@@ -12,4 +12,4 @@ vst = "0.2.1"
 [lib]
 name = "rustvstdemo"
 crate-type = ["cdylib"]
-path = "src/main/rust/lib.rs"
+path = "src/vst2/rust/lib.rs"

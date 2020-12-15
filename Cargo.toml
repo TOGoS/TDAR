@@ -9,6 +9,7 @@ edition = "2018"
 [dependencies]
 vst = "0.2.1"
 rand = "^0.3"
+libmath = "^0.1.4"
 
 [lib]
 name = "rustvstdemo"

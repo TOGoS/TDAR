@@ -5,12 +5,32 @@ extern crate rand;
 
 use math::round::floor;
 use rand::random;
+use vst::api::Events;
 use vst::buffer::AudioBuffer;
+use vst::event::Event;
 use vst::plugin::{Category, Info, Plugin};
+
+struct Voice {
+    /** Sample at which the voice was activated */
+    is_on: bool,
+    on_sample_offset: usize, // Sample-on time
+    pitch: f64,              // In Hz
+}
+
+impl Default for Voice {
+    fn default() -> Self {
+        Self {
+            is_on: false,
+            on_sample_offset: 0,
+            pitch: 400f64,
+        }
+    }
+}
 
 #[derive(Default)]
 struct RustVSTDemo {
-    phase: usize,
+    sample_offset: usize,
+    voice: Voice, // Just one for now!
 }
 
 impl Plugin for RustVSTDemo {
@@ -26,20 +46,45 @@ impl Plugin for RustVSTDemo {
         }
     }
 
+    fn process_events(&mut self, events: &Events) {
+        for event in events.events() {
+            match event {
+                Event::Midi(ev) => {
+                    // See https://www.midi.org/specifications/item/table-1-summary-of-midi-message
+                    match ev.data[0] {
+                        // Note on
+                        144 => {
+                            self.voice.is_on = true;
+                            self.voice.on_sample_offset = self.sample_offset;
+                        }
+                        // Note off
+                        128 => {
+                            self.voice.is_on = false;
+                        }
+                        // Pitch is in data[1]
+                        _ => (),
+                    }
+                }
+                _ => (),
+            }
+        }
+    }
+
     fn process(&mut self, buffer: &mut AudioBuffer<f32>) {
         let (_, mut output_buffer) = buffer.split();
         for output_channel in output_buffer.into_iter() {
-            let mut samplenum = self.phase;
+            let mut samplenum = self.sample_offset;
             for output_sample in output_channel {
-                let rawval: f64 = samplenum as f64 / 400f64;
+                let rawval: f64 = samplenum as f64 / self.voice.pitch;
                 let floor: f64 = floor(rawval, 0);
                 let subphase: f64 = rawval - floor;
                 *output_sample = //(random::<f32>() - 0.5f32) * 2f32;
-		    (subphase * 2f64 - 1f64) as f32;
+		    if self.voice.is_on { (subphase * 2f64 - 1f64) as f32 }
+		else { 0f32 };
                 samplenum += 1;
             }
         }
-        self.phase += buffer.samples();
+        self.sample_offset += buffer.samples();
     }
 }
 

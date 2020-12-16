@@ -12,6 +12,8 @@ use vst::event::Event;
 use vst::plugin::{CanDo, Category, HostCallback, Info, Plugin, PluginParameters};
 use vst::util::AtomicFloat;
 
+const VERSION: &'static str = "0.0.7";
+
 // DONE (0.0.6): Overdrive clipping
 // DONE (0.0.7): Pameterize overdrive
 // TODO: Mono - allow more than one key to be pressed without messing things up!
@@ -114,7 +116,7 @@ fn clamp(val: f32, min: f32, max: f32) -> f32 {
 impl Plugin for RustVSTDemo {
     fn get_info(&self) -> Info {
         Info {
-            name: "Rust VST Demo v0.0.7".to_string(),
+            name: format!("Rust VST Demo v{version}", version = VERSION).to_string(),
             unique_id: 1690619057,
             midi_inputs: 1,
             inputs: 0,

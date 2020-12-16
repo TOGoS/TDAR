@@ -5,16 +5,20 @@ extern crate rand;
 
 use math::round::floor;
 use rand::random;
+use std::sync::Arc;
 use vst::api::{Events, Supported};
 use vst::buffer::AudioBuffer;
 use vst::event::Event;
-use vst::plugin::{CanDo, Category, HostCallback, Info, Plugin};
+use vst::plugin::{CanDo, Category, HostCallback, Info, Plugin, PluginParameters};
+use vst::util::AtomicFloat;
 
+// DONE (0.0.6): Overdrive clipping
+// DONE (0.0.7): Pameterize overdrive
+// TODO: Mono - allow more than one key to be pressed without messing things up!
 // TODO: Polyphony - an arraay of voices!
 // TODO: Alternate shapes
 // TODO: start waveform at note_on
 // TODO: Non-zero attack/release time
-// TODO: Overdrive clipping
 
 struct Voice {
     /** Sample at which the voice was activated */
@@ -38,10 +42,63 @@ struct RustVSTDemo {
     sample_rate: f32,
     sample_offset: usize,
 
+    params: Arc<SynthParameters>,
+
     overdrive_gain: f32,
     overdrive_wet: f32, // 0=pre-overdrive signal only, 1=only overdrive signal, 0.5=equal mix
 
     voice: Voice, // Just one for now!
+}
+
+struct SynthParameters {
+    overdrive_gain: AtomicFloat,
+    overdrive_wet: AtomicFloat,
+}
+
+impl Default for SynthParameters {
+    fn default() -> Self {
+        Self {
+            overdrive_gain: AtomicFloat::new(4f32),
+            overdrive_wet: AtomicFloat::new(1f32),
+        }
+    }
+}
+
+const MAX_GAIN: f32 = 10f32;
+
+impl PluginParameters for SynthParameters {
+    fn get_parameter(&self, index: i32) -> f32 {
+        match index {
+            0 => self.overdrive_gain.get() / MAX_GAIN,
+            1 => self.overdrive_wet.get(),
+            _ => 0.0,
+        }
+    }
+
+    fn get_parameter_text(&self, index: i32) -> String {
+        match index {
+            0 => format!("{:.2}", self.overdrive_gain.get()),
+            1 => format!("{:.1}%", self.overdrive_wet.get() * 100.0),
+            _ => "".to_string(),
+        }
+    }
+
+    fn get_parameter_name(&self, index: i32) -> String {
+        match index {
+            0 => "Overdrive Gain",
+            1 => "Overdrive Dry/Wet",
+            _ => "",
+        }
+        .to_string()
+    }
+
+    fn set_parameter(&self, index: i32, val: f32) {
+        match index {
+            0 => self.overdrive_gain.set(val * MAX_GAIN),
+            1 => self.overdrive_wet.set(val),
+            _ => (),
+        }
+    }
 }
 
 fn clamp(val: f32, min: f32, max: f32) -> f32 {
@@ -57,11 +114,12 @@ fn clamp(val: f32, min: f32, max: f32) -> f32 {
 impl Plugin for RustVSTDemo {
     fn get_info(&self) -> Info {
         Info {
-            name: "Rust VST Demo v0.0.6".to_string(),
+            name: "Rust VST Demo v0.0.7".to_string(),
             unique_id: 1690619057,
             midi_inputs: 1,
             inputs: 0,
             outputs: 2,
+            parameters: 2,
             category: Category::Synth,
             ..Default::default()
         }
@@ -69,8 +127,6 @@ impl Plugin for RustVSTDemo {
 
     fn new(hcb: HostCallback) -> Self {
         return Self {
-            overdrive_gain: 4f32,
-            overdrive_wet: 1f32,
             ..Default::default()
         };
     }
@@ -89,6 +145,10 @@ impl Plugin for RustVSTDemo {
 
     fn set_sample_rate(&mut self, rate: f32) {
         self.sample_rate = rate;
+    }
+
+    fn get_parameter_object(&mut self) -> Arc<dyn PluginParameters> {
+        Arc::clone(&self.params) as Arc<dyn PluginParameters>
     }
 
     fn process_events(&mut self, events: &Events) {
@@ -132,9 +192,10 @@ impl Plugin for RustVSTDemo {
                 } else {
                     0f32
                 };
-                let overdriveval: f32 = clamp(waveval * self.overdrive_gain, -1f32, 1f32);
-                *output_sample =
-                    waveval * (1f32 - self.overdrive_wet) + overdriveval * self.overdrive_wet;
+                let overdrive_gain = self.params.overdrive_gain.get();
+                let overdrive_wet = self.params.overdrive_wet.get();
+                let overdriveval: f32 = clamp(waveval * overdrive_gain, -1f32, 1f32);
+                *output_sample = waveval * (1f32 - overdrive_wet) + overdriveval * overdrive_wet;
                 samplenum += 1;
             }
         }

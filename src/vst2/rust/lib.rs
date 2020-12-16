@@ -10,6 +10,10 @@ use vst::buffer::AudioBuffer;
 use vst::event::Event;
 use vst::plugin::{CanDo, Category, Info, Plugin};
 
+// TODO: Polyphony - an arraay of voices!
+// TODO: Alternate shapes
+// TODO: Overdrive clipping
+
 struct Voice {
     /** Sample at which the voice was activated */
     is_on: bool,
@@ -29,15 +33,16 @@ impl Default for Voice {
 
 #[derive(Default)]
 struct RustVSTDemo {
+    sample_rate: f32,
     sample_offset: usize,
     voice: Voice, // Just one for now!
 }
 
 impl Plugin for RustVSTDemo {
     fn get_info(&self) -> Info {
-        println!("Getting info for Rust VST Demo");
+        //println!("Getting info for Rust VST Demo");
         Info {
-            name: "Rust VST Demo".to_string(),
+            name: "Rust VST Demo v0.0.5".to_string(),
             unique_id: 1690619057,
             midi_inputs: 1,
             inputs: 0,
@@ -59,6 +64,10 @@ impl Plugin for RustVSTDemo {
         }
     }
 
+    fn set_sample_rate(&mut self, rate: f32) {
+        self.sample_rate = rate;
+    }
+
     fn process_events(&mut self, events: &Events) {
         for event in events.events() {
             match event {
@@ -68,6 +77,10 @@ impl Plugin for RustVSTDemo {
                         // Note on
                         144 => {
                             self.voice.is_on = true;
+                            let notenum = ev.data[1];
+                            let midfreq: f64 = 440f64;
+                            self.voice.pitch =
+                                (midfreq / 32f64) * f64::powf(2f64, ((notenum - 9) as f64 / 12f64));
                             self.voice.on_sample_offset = self.sample_offset;
                         }
                         // Note off
@@ -88,7 +101,7 @@ impl Plugin for RustVSTDemo {
         for output_channel in output_buffer.into_iter() {
             let mut samplenum = self.sample_offset;
             for output_sample in output_channel {
-                let rawval: f64 = samplenum as f64 / self.voice.pitch;
+                let rawval: f64 = self.voice.pitch * samplenum as f64 / self.sample_rate as f64;
                 let floor: f64 = floor(rawval, 0);
                 let subphase: f64 = rawval - floor;
                 *output_sample = //(random::<f32>() - 0.5f32) * 2f32;

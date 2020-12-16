@@ -8,10 +8,12 @@ use rand::random;
 use vst::api::{Events, Supported};
 use vst::buffer::AudioBuffer;
 use vst::event::Event;
-use vst::plugin::{CanDo, Category, Info, Plugin};
+use vst::plugin::{CanDo, Category, HostCallback, Info, Plugin};
 
 // TODO: Polyphony - an arraay of voices!
 // TODO: Alternate shapes
+// TODO: start waveform at note_on
+// TODO: Non-zero attack/release time
 // TODO: Overdrive clipping
 
 struct Voice {
@@ -35,14 +37,27 @@ impl Default for Voice {
 struct RustVSTDemo {
     sample_rate: f32,
     sample_offset: usize,
+
+    overdrive_gain: f32,
+    overdrive_wet: f32, // 0=pre-overdrive signal only, 1=only overdrive signal, 0.5=equal mix
+
     voice: Voice, // Just one for now!
+}
+
+fn clamp(val: f32, min: f32, max: f32) -> f32 {
+    if val < min {
+        min
+    } else if val > max {
+        max
+    } else {
+        val
+    }
 }
 
 impl Plugin for RustVSTDemo {
     fn get_info(&self) -> Info {
-        //println!("Getting info for Rust VST Demo");
         Info {
-            name: "Rust VST Demo v0.0.5".to_string(),
+            name: "Rust VST Demo v0.0.6".to_string(),
             unique_id: 1690619057,
             midi_inputs: 1,
             inputs: 0,
@@ -50,6 +65,14 @@ impl Plugin for RustVSTDemo {
             category: Category::Synth,
             ..Default::default()
         }
+    }
+
+    fn new(hcb: HostCallback) -> Self {
+        return Self {
+            overdrive_gain: 4f32,
+            overdrive_wet: 1f32,
+            ..Default::default()
+        };
     }
 
     // It's good to tell our host what our plugin can do.
@@ -104,9 +127,14 @@ impl Plugin for RustVSTDemo {
                 let rawval: f64 = self.voice.pitch * samplenum as f64 / self.sample_rate as f64;
                 let floor: f64 = floor(rawval, 0);
                 let subphase: f64 = rawval - floor;
-                *output_sample = //(random::<f32>() - 0.5f32) * 2f32;
-		    if self.voice.is_on { (subphase * 2f64 - 1f64) as f32 }
-		else { 0f32 };
+                let waveval: f32 = if self.voice.is_on {
+                    (subphase * 2f64 - 1f64) as f32
+                } else {
+                    0f32
+                };
+                let overdriveval: f32 = clamp(waveval * self.overdrive_gain, -1f32, 1f32);
+                *output_sample =
+                    waveval * (1f32 - self.overdrive_wet) + overdriveval * self.overdrive_wet;
                 samplenum += 1;
             }
         }

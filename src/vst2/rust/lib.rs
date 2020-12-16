@@ -5,10 +5,10 @@ extern crate rand;
 
 use math::round::floor;
 use rand::random;
-use vst::api::Events;
+use vst::api::{Events, Supported};
 use vst::buffer::AudioBuffer;
 use vst::event::Event;
-use vst::plugin::{Category, Info, Plugin};
+use vst::plugin::{CanDo, Category, Info, Plugin};
 
 struct Voice {
     /** Sample at which the voice was activated */
@@ -39,10 +39,23 @@ impl Plugin for RustVSTDemo {
         Info {
             name: "Rust VST Demo".to_string(),
             unique_id: 1690619057,
+            midi_inputs: 1,
             inputs: 0,
             outputs: 2,
             category: Category::Synth,
             ..Default::default()
+        }
+    }
+
+    // It's good to tell our host what our plugin can do.
+    // Some VST hosts might not send any midi events to our plugin
+    // if we don't explicitly tell them that the plugin can handle them.
+    fn can_do(&self, can_do: CanDo) -> Supported {
+        match can_do {
+            // Tell our host that the plugin supports receiving MIDI messages
+            CanDo::ReceiveMidiEvent => Supported::Yes,
+            // Maybe it also supports ather things
+            _ => Supported::Maybe,
         }
     }
 

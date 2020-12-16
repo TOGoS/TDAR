@@ -31,3 +31,17 @@ I should try that sometime.
 
 Maybe use ~rust-vst-gui~?  https://github.com/vanderlokken/rust-vst-gui/blob/master/examples/synth.rs
 That looks to work with the same ~vst~ framework, so that's good.
+
+*** I can play my instrument in Live but not in VSTHost
+
+e.g. v0.0.3
+
+I think I need a MIDI in port.  Synth1 has one and I can play it in VSTHost.
+
+Let's read [[https://docs.rs/vst/0.2.1/vst/][the vst docs]].
+
+That didn't help.
+But looking at the [[https://github.com/resamplr/rust-noise-vst-tutorial/blob/master/src/lib.rs][source code]] of the latest version of the tutorial
+I noticed that they implement ~can_do~.
+Adding that made VSTHost recognize that my device accepts MIDI events.  Yay!
+This is 0.0.4.

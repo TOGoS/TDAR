@@ -12,29 +12,53 @@ use vst::event::Event;
 use vst::plugin::{CanDo, Category, HostCallback, Info, Plugin, PluginParameters};
 use vst::util::AtomicFloat;
 
-const VERSION: &'static str = "0.0.8";
+const VERSION: &'static str = "0.0.9";
 
 // DONE (0.0.6): Overdrive clipping
 // DONE (0.0.7): Pameterize overdrive
+// DONE (0.0.8): Pre-overdrive noise
+// DONE (0.0.9): Crappy sample-based smoothing (will have different effect depending on bitrate)
 // TODO: Mono - allow more than one key to be pressed without messing things up!
 // TODO: Polyphony - an arraay of voices!
 // TODO: Alternate shapes
 // TODO: start waveform at note_on
 // TODO: Non-zero attack/release time
 
+enum VoiceState {
+    OFF,
+    ATTACK,
+    DECAY,
+    SUSTAIN,
+    RELEASE,
+}
+
+struct ASDR {
+    attack_time: f32,
+    decay_time: f32,
+    sustain_level: f32,
+    release_time: f32,
+}
+
 struct Voice {
-    /** Sample at which the voice was activated */
-    is_on: bool,
-    on_sample_offset: usize, // Sample-on time
-    pitch: f64,              // In Hz
+    //note: u8,
+    state: VoiceState,
+    /** Sample at which the state was last changed */
+    state_sample_offset: usize,
+    //velocity: f32,
+    pitch: f64, // In Hz
+    /** Accumulator, used for smoothing **/
+    accum_r: f32,
+    accum_l: f32,
 }
 
 impl Default for Voice {
     fn default() -> Self {
         Self {
-            is_on: false,
-            on_sample_offset: 0,
+            state: VoiceState::OFF,
+            state_sample_offset: 0,
             pitch: 400f64,
+            accum_r: 0f32,
+            accum_l: 0f32,
         }
     }
 }
@@ -50,17 +74,29 @@ struct RustVSTDemo {
 }
 
 struct SynthParameters {
+    attack_time: AtomicFloat,
+    decay_time: AtomicFloat,
+    sustain_level: AtomicFloat,
+    release_time: AtomicFloat,
+
     noise_level: AtomicFloat,
     overdrive_gain: AtomicFloat,
     overdrive_wet: AtomicFloat,
+
+    smoothing: AtomicFloat,
 }
 
 impl Default for SynthParameters {
     fn default() -> Self {
         Self {
+            attack_time: AtomicFloat::new(0.001f32),
+            decay_time: AtomicFloat::new(0.1f32),
+            sustain_level: AtomicFloat::new(0.9f32),
+            release_time: AtomicFloat::new(0.1f32),
             overdrive_gain: AtomicFloat::new(4f32),
             overdrive_wet: AtomicFloat::new(1f32),
             noise_level: AtomicFloat::new(0.25f32),
+            smoothing: AtomicFloat::new(0.75f32),
         }
     }
 }
@@ -73,6 +109,7 @@ impl PluginParameters for SynthParameters {
             0 => self.overdrive_gain.get() / MAX_GAIN,
             1 => self.overdrive_wet.get(),
             2 => self.noise_level.get(),
+            3 => self.smoothing.get(),
             _ => 0.0,
         }
     }
@@ -82,6 +119,7 @@ impl PluginParameters for SynthParameters {
             0 => format!("{:.2}", self.overdrive_gain.get()),
             1 => format!("{:.1}%", self.overdrive_wet.get() * 100.0),
             2 => format!("{:.2}", self.noise_level.get()),
+            3 => format!("{:.2}", self.smoothing.get()),
             _ => "".to_string(),
         }
     }
@@ -91,6 +129,7 @@ impl PluginParameters for SynthParameters {
             0 => "Overdrive Gain",
             1 => "Overdrive Dry/Wet",
             2 => "Noise Level",
+            3 => "Smoothing",
             _ => "",
         }
         .to_string()
@@ -101,6 +140,7 @@ impl PluginParameters for SynthParameters {
             0 => self.overdrive_gain.set(val * MAX_GAIN),
             1 => self.overdrive_wet.set(val),
             2 => self.noise_level.set(val),
+            3 => self.smoothing.set(val),
             _ => (),
         }
     }
@@ -124,7 +164,7 @@ impl Plugin for RustVSTDemo {
             midi_inputs: 1,
             inputs: 0,
             outputs: 2,
-            parameters: 3,
+            parameters: 4,
             category: Category::Synth,
             ..Default::default()
         }
@@ -164,16 +204,16 @@ impl Plugin for RustVSTDemo {
                     match ev.data[0] {
                         // Note on
                         144 => {
-                            self.voice.is_on = true;
+                            self.voice.state = VoiceState::ATTACK;
                             let notenum = ev.data[1];
                             let midfreq: f64 = 440f64;
                             self.voice.pitch =
                                 (midfreq / 32f64) * f64::powf(2f64, (notenum - 9) as f64 / 12f64);
-                            self.voice.on_sample_offset = self.sample_offset;
+                            self.voice.state_sample_offset = self.sample_offset;
                         }
                         // Note off
                         128 => {
-                            self.voice.is_on = false;
+                            self.voice.state = VoiceState::RELEASE;
                         }
                         // Pitch is in data[1]
                         _ => (),
@@ -186,24 +226,41 @@ impl Plugin for RustVSTDemo {
 
     fn process(&mut self, buffer: &mut AudioBuffer<f32>) {
         let (_, mut output_buffer) = buffer.split();
+        let mut channel_num: u8 = 0;
+
+        let smoothing = self.params.smoothing.get();
+        let accum_wet = f32::powf(smoothing, 1f32 / 4f32);
+        let accum_dry = 1f32 - accum_wet;
+
+        let overdrive_gain = self.params.overdrive_gain.get();
+        let overdrive_wet = self.params.overdrive_wet.get();
+        let noise_level = self.params.noise_level.get();
+
         for output_channel in output_buffer.into_iter() {
             let mut samplenum = self.sample_offset;
+            let accum: &mut f32 = match channel_num {
+                0 => &mut self.voice.accum_l,
+                _ => &mut self.voice.accum_r,
+            };
             for output_sample in output_channel {
                 let rawval: f64 = self.voice.pitch * samplenum as f64 / self.sample_rate as f64;
                 let floor: f64 = floor(rawval, 0);
                 let subphase: f64 = rawval - floor;
                 let wave_val: f32 = (subphase * 2f64 - 1f64) as f32;
-                let noise_val: f32 =
-                    self.params.noise_level.get() * (random::<f32>() * 2f32 - 1f32);
-                let mult: f32 = if self.voice.is_on { 1f32 } else { 0f32 };
+                let noise_val: f32 = noise_level * (random::<f32>() * 2f32 - 1f32);
+                let mult: f32 = match self.voice.state {
+                    VoiceState::ATTACK => 1f32,
+                    _ => 0f32,
+                };
                 let pre_overdrive_val = wave_val * (1f32 - noise_val) * mult;
-                let overdrive_gain = self.params.overdrive_gain.get();
-                let overdrive_wet = self.params.overdrive_wet.get();
                 let overdrive_val: f32 = clamp(pre_overdrive_val * overdrive_gain, -1f32, 1f32);
-                *output_sample =
+                let new_value =
                     pre_overdrive_val * (1f32 - overdrive_wet) + overdrive_val * overdrive_wet;
+                *accum = *accum * accum_wet + new_value * accum_dry;
+                *output_sample = *accum;
                 samplenum += 1;
             }
+            channel_num += 1;
         }
         self.sample_offset += buffer.samples();
     }

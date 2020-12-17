@@ -12,7 +12,7 @@ use vst::event::Event;
 use vst::plugin::{CanDo, Category, HostCallback, Info, Plugin, PluginParameters};
 use vst::util::AtomicFloat;
 
-const VERSION: &'static str = "0.0.9";
+const VERSION: &'static str = "0.0.10";
 
 // DONE (0.0.6): Overdrive clipping
 // DONE (0.0.7): Pameterize overdrive
@@ -40,7 +40,8 @@ struct ASDR {
 }
 
 struct Voice {
-    //note: u8,
+    /** The MIDI note number, used to associate on/off events */
+    note: u8,
     state: VoiceState,
     /** Sample at which the state was last changed */
     state_sample_offset: usize,
@@ -54,6 +55,7 @@ struct Voice {
 impl Default for Voice {
     fn default() -> Self {
         Self {
+            note: 0,
             state: VoiceState::OFF,
             state_sample_offset: 0,
             pitch: 400f64,
@@ -70,7 +72,7 @@ struct RustVSTDemo {
 
     params: Arc<SynthParameters>,
 
-    voice: Voice, // Just one for now!
+    voices: Vec<Voice>,
 }
 
 struct SynthParameters {
@@ -197,6 +199,7 @@ impl Plugin for RustVSTDemo {
     }
 
     fn process_events(&mut self, events: &Events) {
+        // TODO: Clean up dead voices
         for event in events.events() {
             match event {
                 Event::Midi(ev) => {
@@ -204,16 +207,26 @@ impl Plugin for RustVSTDemo {
                     match ev.data[0] {
                         // Note on
                         144 => {
-                            self.voice.state = VoiceState::ATTACK;
-                            let notenum = ev.data[1];
                             let midfreq: f64 = 440f64;
-                            self.voice.pitch =
-                                (midfreq / 32f64) * f64::powf(2f64, (notenum - 9) as f64 / 12f64);
-                            self.voice.state_sample_offset = self.sample_offset;
+                            let notenum = ev.data[1];
+                            self.voices.push(Voice {
+                                note: notenum,
+                                state: VoiceState::ATTACK,
+                                pitch: (midfreq / 32f64)
+                                    * f64::powf(2f64, (notenum - 9) as f64 / 12f64),
+                                state_sample_offset: self.sample_offset,
+                                ..Voice::default()
+                            });
                         }
                         // Note off
                         128 => {
-                            self.voice.state = VoiceState::RELEASE;
+                            let notenum = ev.data[1];
+                            for voice in &mut self.voices {
+                                if voice.note == notenum {
+                                    voice.state = VoiceState::RELEASE;
+                                    voice.state_sample_offset = self.sample_offset;
+                                }
+                            }
                         }
                         // Pitch is in data[1]
                         _ => (),
@@ -226,7 +239,12 @@ impl Plugin for RustVSTDemo {
 
     fn process(&mut self, buffer: &mut AudioBuffer<f32>) {
         let (_, mut output_buffer) = buffer.split();
-        let mut channel_num: u8 = 0;
+
+        for output_channel in output_buffer.into_iter() {
+            for output_sample in output_channel {
+                *output_sample = 0f32;
+            }
+        }
 
         let smoothing = self.params.smoothing.get();
         let accum_wet = f32::powf(smoothing, 1f32 / 4f32);
@@ -236,31 +254,34 @@ impl Plugin for RustVSTDemo {
         let overdrive_wet = self.params.overdrive_wet.get();
         let noise_level = self.params.noise_level.get();
 
-        for output_channel in output_buffer.into_iter() {
-            let mut samplenum = self.sample_offset;
-            let accum: &mut f32 = match channel_num {
-                0 => &mut self.voice.accum_l,
-                _ => &mut self.voice.accum_r,
-            };
-            for output_sample in output_channel {
-                let rawval: f64 = self.voice.pitch * samplenum as f64 / self.sample_rate as f64;
-                let floor: f64 = floor(rawval, 0);
-                let subphase: f64 = rawval - floor;
-                let wave_val: f32 = (subphase * 2f64 - 1f64) as f32;
-                let noise_val: f32 = noise_level * (random::<f32>() * 2f32 - 1f32);
-                let mult: f32 = match self.voice.state {
-                    VoiceState::ATTACK => 1f32,
-                    _ => 0f32,
+        for voice in &mut self.voices {
+            let mut channel_num: u8 = 0;
+            for output_channel in output_buffer.into_iter() {
+                let mut samplenum = self.sample_offset;
+                let accum: &mut f32 = match channel_num {
+                    0 => &mut voice.accum_l,
+                    _ => &mut voice.accum_r,
                 };
-                let pre_overdrive_val = wave_val * (1f32 - noise_val) * mult;
-                let overdrive_val: f32 = clamp(pre_overdrive_val * overdrive_gain, -1f32, 1f32);
-                let new_value =
-                    pre_overdrive_val * (1f32 - overdrive_wet) + overdrive_val * overdrive_wet;
-                *accum = *accum * accum_wet + new_value * accum_dry;
-                *output_sample = *accum;
-                samplenum += 1;
+                for output_sample in output_channel {
+                    let rawval: f64 = voice.pitch * samplenum as f64 / self.sample_rate as f64;
+                    let floor: f64 = floor(rawval, 0);
+                    let subphase: f64 = rawval - floor;
+                    let wave_val: f32 = (subphase * 2f64 - 1f64) as f32;
+                    let noise_val: f32 = noise_level * (random::<f32>() * 2f32 - 1f32);
+                    let mult: f32 = match voice.state {
+                        VoiceState::ATTACK => 1f32,
+                        _ => 0f32,
+                    };
+                    let pre_overdrive_val = wave_val * (1f32 - noise_val) * mult;
+                    let overdrive_val: f32 = clamp(pre_overdrive_val * overdrive_gain, -1f32, 1f32);
+                    let new_value =
+                        pre_overdrive_val * (1f32 - overdrive_wet) + overdrive_val * overdrive_wet;
+                    *accum = *accum * accum_wet + new_value * accum_dry;
+                    *output_sample += *accum;
+                    samplenum += 1;
+                }
+                channel_num += 1;
             }
-            channel_num += 1;
         }
         self.sample_offset += buffer.samples();
     }

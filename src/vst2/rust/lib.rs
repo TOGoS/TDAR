@@ -18,11 +18,14 @@ const VERSION: &'static str = "0.0.11";
 // DONE (0.0.7): Pameterize overdrive
 // DONE (0.0.8): Pre-overdrive noise
 // DONE (0.0.9): Crappy sample-based smoothing (will have different effect depending on bitrate)
+// DONE (0.0.10): Polyphony - an arraay of voices!
+// DONE (0.0.11): Non-zero attack/release time
+// TODO: Multiple voices with detuning
+// TODO: Detune left/right channels (maybe less at low frequencies)
+// TODO: Treat amplitude parameters as dB, convert accordingly, use NewType idiom (struct Decibels(f32)) to enforce conversion
 // TODO: Mono - allow more than one key to be pressed without messing things up!
-// TODO: Polyphony - an arraay of voices!
 // TODO: Alternate shapes
 // TODO: start waveform at note_on
-// TODO: Non-zero attack/release time
 
 #[repr(u8)]
 #[derive(Clone, Copy, PartialEq)]

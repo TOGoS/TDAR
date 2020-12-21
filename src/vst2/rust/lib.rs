@@ -12,7 +12,7 @@ use vst::event::Event;
 use vst::plugin::{CanDo, Category, HostCallback, Info, Plugin, PluginParameters};
 use vst::util::AtomicFloat;
 
-const VERSION: &'static str = "0.0.11";
+const VERSION: &'static str = "0.0.11-dev";
 
 // DONE (0.0.6): Overdrive clipping
 // DONE (0.0.7): Pameterize overdrive
@@ -29,12 +29,12 @@ const VERSION: &'static str = "0.0.11";
 
 #[repr(u8)]
 #[derive(Clone, Copy, PartialEq)]
-enum VoiceState {
-    OFF,
+enum ADSRState {
     ATTACK,
     DECAY,
     SUSTAIN,
     RELEASE,
+    DEAD,
 }
 
 struct ADSR {
@@ -47,6 +47,108 @@ struct ADSR {
     sustain_level: f32,
     release_duration: f32,
     release_shape: f32,
+}
+
+fn curve_val(v0: f32, v1: f32, dur: f32, pwr: f32, time: f32) -> f32 {
+    // For now just linear interpolate, ignoring _pwr.
+    let vdiff = v1 - v0;
+    let trat = time / dur;
+    //v0 + vdiff * trat
+    if trat < 0f32 || trat > 1f32 {
+        panic!(
+            "trat = {}, outside the expected range of 0-1.  dur={}, time={}",
+            trat, dur, time
+        );
+    }
+    v0 + (vdiff * f32::powf(trat, pwr))
+}
+
+impl ADSR {
+    /// Given an initial state and time offset since the beginning of the state,
+    /// find and return the final state and offset from its beginning
+    /// corresponding to that same point along the envelope
+    fn updated_state_offset(&self, mut state: ADSRState, mut time: f32) -> (ADSRState, f32) {
+        loop {
+            match state {
+                ADSRState::DEAD => {
+                    return (ADSRState::DEAD, 0f32);
+                }
+                ADSRState::ATTACK => {
+                    if time < self.attack_duration {
+                        return (state, time);
+                    }
+                    state = ADSRState::DECAY;
+                    time -= self.attack_duration;
+                }
+                ADSRState::DECAY => {
+                    if time < self.decay_duration {
+                        return (state, time);
+                    }
+                    state = ADSRState::SUSTAIN;
+                    time -= self.attack_duration;
+                }
+                ADSRState::SUSTAIN => {
+                    // Turned off by an event, not by time passing
+                    return (state, time);
+                }
+                ADSRState::RELEASE => {
+                    return if time < self.release_duration {
+                        (state, time)
+                    } else {
+                        (ADSRState::DEAD, 0f32)
+                    }
+                }
+            }
+        }
+    }
+
+    fn level_within_state(&self, state: ADSRState, time: f32) -> f32 {
+        match state {
+            ADSRState::DEAD => {
+                return 0f32;
+            }
+            ADSRState::ATTACK => {
+                return curve_val(
+                    self.initial_level,
+                    self.post_attack_level,
+                    self.attack_duration,
+                    self.attack_shape,
+                    time,
+                );
+            }
+            ADSRState::DECAY => {
+                return curve_val(
+                    self.post_attack_level,
+                    self.sustain_level,
+                    self.decay_duration,
+                    self.decay_shape,
+                    time,
+                );
+            }
+            ADSRState::SUSTAIN => {
+                return self.sustain_level;
+            }
+            ADSRState::RELEASE => {
+                return curve_val(
+                    self.sustain_level,
+                    0f32,
+                    self.release_duration,
+                    self.release_shape,
+                    time,
+                );
+            }
+        }
+    }
+
+    /** Get the value of the ADSR curve at the given time after the start of the given state */
+    fn level_at_state_offset(&self, state: ADSRState, time: f32) -> f32 {
+        let (state, time) = self.updated_state_offset(state, time);
+        self.level_within_state(state, time)
+    }
+
+    fn level_at(&self, time: f32) -> f32 {
+        self.level_at_state_offset(ADSRState::ATTACK, time)
+    }
 }
 
 impl Default for ADSR {
@@ -68,7 +170,7 @@ impl Default for ADSR {
 struct Voice {
     /** The MIDI note number, used to associate on/off events */
     note: u8,
-    state: VoiceState,
+    state: ADSRState,
     /** Sample at which the state was last changed */
     state_sample_offset: usize,
     //velocity: f32,
@@ -80,8 +182,7 @@ struct Voice {
 
 impl Voice {
     fn update_state(&mut self, adsr: &ADSR, to_sample: usize, sample_rate: f32) {
-        let (new_state, new_state_time) = skip_past_states(
-            adsr,
+        let (new_state, new_state_time) = adsr.updated_state_offset(
             self.state,
             (to_sample - self.state_sample_offset) as f32 / sample_rate,
         );
@@ -94,7 +195,7 @@ impl Default for Voice {
     fn default() -> Self {
         Self {
             note: 0,
-            state: VoiceState::OFF,
+            state: ADSRState::DEAD,
             state_sample_offset: 0,
             pitch: 400f64,
             accum_r: 0f32,
@@ -225,100 +326,6 @@ fn clamp(val: f32, min: f32, max: f32) -> f32 {
     }
 }
 
-fn curve_val(v0: f32, v1: f32, dur: f32, pwr: f32, time: f32) -> f32 {
-    // For now just linear interpolate, ignoring _pwr.
-    let vdiff = v1 - v0;
-    let trat = time / dur;
-    //v0 + vdiff * trat
-    if trat < 0f32 || trat > 1f32 {
-        panic!(
-            "trat = {}, outside the expected range of 0-1.  dur={}, time={}",
-            trat, dur, time
-        );
-    }
-    v0 + (vdiff * f32::powf(trat, pwr))
-}
-
-fn skip_past_states(adsr: &ADSR, mut state: VoiceState, mut time: f32) -> (VoiceState, f32) {
-    loop {
-        match state {
-            VoiceState::OFF => {
-                return (VoiceState::OFF, 0f32);
-            }
-            VoiceState::ATTACK => {
-                if time < adsr.attack_duration {
-                    return (state, time);
-                }
-                state = VoiceState::DECAY;
-                time -= adsr.attack_duration;
-            }
-            VoiceState::DECAY => {
-                if time < adsr.decay_duration {
-                    return (state, time);
-                }
-                state = VoiceState::SUSTAIN;
-                time -= adsr.attack_duration;
-            }
-            VoiceState::SUSTAIN => {
-                // Turned off by an event, not by time passing
-                return (state, time);
-            }
-            VoiceState::RELEASE => {
-                return if time < adsr.release_duration {
-                    (state, time)
-                } else {
-                    (VoiceState::OFF, 0f32)
-                }
-            }
-        }
-    }
-}
-
-fn process_adsr(adsr: &ADSR, mut state: VoiceState, mut time: f32) -> (VoiceState, f32, f32) {
-    let (state1, time1) = skip_past_states(adsr, state, time);
-    state = state1;
-    time = time1;
-
-    let value;
-    match state {
-        VoiceState::OFF => {
-            value = 0f32;
-        }
-        VoiceState::ATTACK => {
-            value = curve_val(
-                adsr.initial_level,
-                adsr.post_attack_level,
-                adsr.attack_duration,
-                adsr.attack_shape,
-                time,
-            );
-        }
-        VoiceState::DECAY => {
-            value = curve_val(
-                adsr.post_attack_level,
-                adsr.sustain_level,
-                adsr.decay_duration,
-                adsr.decay_shape,
-                time,
-            );
-        }
-        VoiceState::SUSTAIN => {
-            value = adsr.sustain_level;
-        }
-        VoiceState::RELEASE => {
-            value = curve_val(
-                adsr.sustain_level,
-                0f32,
-                adsr.release_duration,
-                adsr.release_shape,
-                time,
-            );
-        }
-    }
-
-    (state, time, value)
-}
-
 impl Plugin for RustVSTDemo {
     fn get_info(&self) -> Info {
         Info {
@@ -365,7 +372,7 @@ impl Plugin for RustVSTDemo {
             voice.update_state(&adsr, self.sample_offset, self.sample_rate);
         }
         self.voices.retain(|voice: &Voice| match voice.state {
-            VoiceState::OFF => false,
+            ADSRState::DEAD => false,
             _ => true,
         });
 
@@ -380,7 +387,7 @@ impl Plugin for RustVSTDemo {
                             let notenum = ev.data[1];
                             self.voices.push(Voice {
                                 note: notenum,
-                                state: VoiceState::ATTACK,
+                                state: ADSRState::ATTACK,
                                 pitch: (midfreq / 32f64)
                                     * f64::powf(2f64, (notenum - 9) as f64 / 12f64),
                                 state_sample_offset: self.sample_offset,
@@ -391,8 +398,8 @@ impl Plugin for RustVSTDemo {
                         128 => {
                             let notenum = ev.data[1];
                             for voice in &mut self.voices {
-                                if voice.note == notenum && voice.state != VoiceState::RELEASE {
-                                    voice.state = VoiceState::RELEASE;
+                                if voice.note == notenum && voice.state != ADSRState::RELEASE {
+                                    voice.state = ADSRState::RELEASE;
                                     voice.state_sample_offset = self.sample_offset;
                                 }
                             }
@@ -435,8 +442,7 @@ impl Plugin for RustVSTDemo {
                 };
                 for output_sample in output_channel {
                     // TODO: Avoid searching from the beginning for each sample
-                    let (_voice_state, _voice_state_time, mult) = process_adsr(
-                        &amp_adsr,
+                    let amp_level = amp_adsr.level_at_state_offset(
                         voice.state,
                         (samplenum - voice.state_sample_offset) as f32 / self.sample_rate as f32,
                     );
@@ -446,7 +452,7 @@ impl Plugin for RustVSTDemo {
                     let subphase: f64 = rawval - floor;
                     let wave_val: f32 = (subphase * 2f64 - 1f64) as f32;
                     let noise_val: f32 = noise_level * (random::<f32>() * 2f32 - 1f32);
-                    let pre_overdrive_val = wave_val * (1f32 - noise_val) * mult;
+                    let pre_overdrive_val = wave_val * (1f32 - noise_val) * amp_level; // TODO: Maybe apply *after* overdrive idk
                     let overdrive_val: f32 = clamp(pre_overdrive_val * overdrive_gain, -1f32, 1f32);
                     let new_value =
                         pre_overdrive_val * (1f32 - overdrive_wet) + overdrive_val * overdrive_wet;

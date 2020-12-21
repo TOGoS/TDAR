@@ -40,6 +40,31 @@ impl Flicks {
     }
 }
 
+
+
+struct Decibels(f32);
+
+impl Decibels {
+    fn from_amplitude(a:f32) -> Self {
+	Self(20f32 * a.log10())
+    }
+    fn to_amplitude(&self) -> f32 {
+	10f32.powf(self.0 / 20f32)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Decibels;
+
+    #[test]
+    fn test_db() {
+	let a:f32 = 100f32; // Should be able to get exact answers for x where log10(x) is an integer
+	let d = Decibels::from_amplitude(a);
+	assert_eq!(a, d.to_amplitude());
+    }
+}
+
 #[repr(u8)]
 #[derive(Clone, Copy, PartialEq)]
 enum ADSRState {

@@ -87,7 +87,7 @@ struct ADSR {
     release_shape: f32,
 }
 
-fn curve_val(v0: f32, v1: f32, dur: f32, pwr: f32, time: f32) -> f32 {
+fn curve_value_at(v0: f32, v1: f32, dur: f32, pwr: f32, time: f32) -> f32 {
     // For now just linear interpolate, ignoring _pwr.
     let vdiff = v1 - v0;
     let trat = time / dur;
@@ -146,7 +146,7 @@ impl ADSR {
                 return 0f32;
             }
             ADSRState::ATTACK => {
-                return curve_val(
+                return curve_value_at(
                     self.initial_level,
                     self.post_attack_level,
                     self.attack_duration,
@@ -155,7 +155,7 @@ impl ADSR {
                 );
             }
             ADSRState::DECAY => {
-                return curve_val(
+                return curve_value_at(
                     self.post_attack_level,
                     self.sustain_level,
                     self.decay_duration,
@@ -167,7 +167,7 @@ impl ADSR {
                 return self.sustain_level;
             }
             ADSRState::RELEASE => {
-                return curve_val(
+                return curve_value_at(
                     self.sustain_level,
                     0f32,
                     self.release_duration,
@@ -179,13 +179,13 @@ impl ADSR {
     }
 
     /** Get the value of the ADSR curve at the given time after the start of the given state */
-    fn level_at_state_offset(&self, state: ADSRState, time: f32) -> f32 {
+    fn value_at_state_offset(&self, state: ADSRState, time: f32) -> f32 {
         let (state, time) = self.updated_state_offset(state, time);
         self.level_within_state(state, time)
     }
 
-    fn level_at(&self, time: f32) -> f32 {
-        self.level_at_state_offset(ADSRState::ATTACK, time)
+    fn value_at(&self, time: f32) -> f32 {
+        self.value_at_state_offset(ADSRState::ATTACK, time)
     }
 }
 
@@ -480,7 +480,7 @@ impl Plugin for RustVSTDemo {
                 };
                 for output_sample in output_channel {
                     // TODO: Avoid searching from the beginning for each sample
-                    let amp_level = amp_adsr.level_at_state_offset(
+                    let amp_level = amp_adsr.value_at_state_offset(
                         voice.state,
                         (samplenum - voice.state_sample_offset) as f32 / self.sample_rate as f32,
                     );

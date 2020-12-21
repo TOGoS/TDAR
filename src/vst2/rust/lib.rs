@@ -28,6 +28,18 @@ const VERSION: &'static str = "0.0.12-dev";
 // TODO: Alternate shapes
 // TODO: start waveform at note_on
 
+struct Flicks(i64);
+
+impl Flicks {
+    const PER_SECOND: i32 = 705600000;
+    fn from_samples(samples: usize, rate: f64) -> Self {
+        Self((samples as f64 / rate).round() as i64)
+    }
+    fn from_seconds(seconds: f64) -> Self {
+        Self((seconds * Self::PER_SECOND as f64) as i64)
+    }
+}
+
 #[repr(u8)]
 #[derive(Clone, Copy, PartialEq)]
 enum ADSRState {

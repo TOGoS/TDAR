@@ -328,16 +328,31 @@ impl PluginParameters for SynthParameters {
         .to_string()
     }
 
+    fn get_parameter_label(&self, index: i32) -> String {
+        match index {
+            0 => "%",
+            1 => "%",
+            2 => "%",
+            3 => "%",
+            4 => "s",
+            5 => "s",
+            6 => "%",
+            7 => "s",
+            _ => "",
+        }
+        .to_string()
+    }
+
     fn get_parameter_text(&self, index: i32) -> String {
         match index {
-            0 => format!("{:.1}%", self.overdrive_gain.get() * 100.0),
-            1 => format!("{:.1}%", self.overdrive_wet.get() * 100.0),
-            2 => format!("{:.1}%", self.noise_level.get() * 100.0),
-            3 => format!("{:.1}%", self.smoothing.get() * 100.0),
-            4 => format!("{:.2}s", self.attack_duration.get()),
-            5 => format!("{:.2}s", self.decay_duration.get()),
-            6 => format!("{:.1}%", self.sustain_level.get() * 100.0),
-            7 => format!("{:.2}s", self.release_duration.get()),
+            0 => format!("{:.1}", self.overdrive_gain.get() * 100.0),
+            1 => format!("{:.1}", self.overdrive_wet.get() * 100.0),
+            2 => format!("{:.1}", self.noise_level.get() * 100.0),
+            3 => format!("{:.1}", self.smoothing.get() * 100.0),
+            4 => format!("{:.2}", self.attack_duration.get()),
+            5 => format!("{:.2}", self.decay_duration.get()),
+            6 => format!("{:.1}", self.sustain_level.get() * 100.0),
+            7 => format!("{:.2}", self.release_duration.get()),
             _ => "".to_string(),
         }
     }

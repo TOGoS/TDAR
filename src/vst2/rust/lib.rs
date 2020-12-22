@@ -13,7 +13,7 @@ use vst::plugin::{CanDo, Category, HostCallback, Info, Plugin, PluginParameters}
 use vst::util::AtomicFloat;
 
 // Bewtween versions, this should be "<next version>-dev":
-const VERSION: &'static str = "0.0.12-dev";
+const VERSION: &'static str = "0.0.12";
 
 // DONE (0.0.6): Overdrive clipping
 // DONE (0.0.7): Pameterize overdrive
@@ -40,16 +40,14 @@ impl Flicks {
     }
 }
 
-
-
 struct Decibels(f32);
 
 impl Decibels {
-    fn from_amplitude(a:f32) -> Self {
-	Self(20f32 * a.log10())
+    fn from_amplitude(a: f32) -> Self {
+        Self(20f32 * a.log10())
     }
     fn to_amplitude(&self) -> f32 {
-	10f32.powf(self.0 / 20f32)
+        10f32.powf(self.0 / 20f32)
     }
 }
 
@@ -59,9 +57,9 @@ mod tests {
 
     #[test]
     fn test_db() {
-	let a:f32 = 100f32; // Should be able to get exact answers for x where log10(x) is an integer
-	let d = Decibels::from_amplitude(a);
-	assert_eq!(a, d.to_amplitude());
+        let a: f32 = 100f32; // Should be able to get exact answers for x where log10(x) is an integer
+        let d = Decibels::from_amplitude(a);
+        assert_eq!(a, d.to_amplitude());
     }
 }
 

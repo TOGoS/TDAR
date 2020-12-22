@@ -416,6 +416,9 @@ impl Unison {
     }
 }
 
+fn cent_to_detune_factor(cent: f32) -> f32 {
+    2f32.powf(cent / 1200.0)
+}
 
 impl Plugin for RustVSTDemo {
     fn get_info(&self) -> Info {
@@ -521,7 +524,11 @@ impl Plugin for RustVSTDemo {
             overdrive_wet: self.params.overdrive_wet.get(),
             noise_level: self.params.noise_level.get(),
         };
-        let unison: Unison;
+        let unison: Unison = Unison {
+            n: 2,
+            detune_factor: cent_to_detune_factor(5.0),
+            amplitude_factor: 0.5,
+        };
 
         let amp_adsr = self.params.get_amp_adsr();
 
@@ -540,10 +547,11 @@ impl Plugin for RustVSTDemo {
                         (samplenum - voice.state_sample_offset) as f32 / self.sample_rate as f32,
                     );
 
-
                     let new_value = amp_level
-                        * snapeosc
-                            .value_at(voice.pitch * samplenum as f32 / self.sample_rate as f32);
+                        * unison.value_at(
+                            &snapeosc,
+                            voice.pitch * samplenum as f32 / self.sample_rate as f32,
+                        );
 
                     *accum = *accum * accum_wet + new_value * accum_dry;
                     *output_sample += *accum;

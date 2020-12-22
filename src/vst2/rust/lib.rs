@@ -212,7 +212,7 @@ struct Voice {
     /** Sample at which the state was last changed */
     state_sample_offset: usize,
     //velocity: f32,
-    pitch: f64, // In Hz
+    pitch: f32, // In Hz
     /** Accumulator, used for smoothing **/
     accum_r: f32,
     accum_l: f32,
@@ -235,7 +235,7 @@ impl Default for Voice {
             note: 0,
             state: ADSRState::DEAD,
             state_sample_offset: 0,
-            pitch: 400f64,
+            pitch: 400f32,
             accum_r: 0f32,
             accum_l: 0f32,
         }
@@ -364,6 +364,59 @@ fn clamp(val: f32, min: f32, max: f32) -> f32 {
     }
 }
 
+trait Osc {
+    fn value_at(&self, t: f32) -> f32;
+}
+
+struct SnapeOsc {
+    overdrive_gain: f32,
+    noise_level: f32,
+    overdrive_wet: f32,
+}
+impl Osc for SnapeOsc {
+    fn value_at(&self, t: f32) -> f32 {
+        let t_floor: f32 = t.floor();
+        let t_subphase: f32 = t - t_floor;
+        let wave_val: f32 = t_subphase * 2f32 - 1f32;
+        let noise_val: f32 = self.noise_level * random::<f32>();
+        let pre_overdrive_val = wave_val * (1f32 - noise_val);
+        let overdrive_val: f32 = clamp(pre_overdrive_val * self.overdrive_gain, -1f32, 1f32);
+        pre_overdrive_val * (1f32 - self.overdrive_wet) + overdrive_val * self.overdrive_wet
+    }
+}
+
+struct Unison {
+    /// Number of copies of the waveform on each side
+    n: u8,
+    /// Relative frequency of next higher unison wave
+    detune_factor: f32,
+    /// Amplitude of next wave
+    amplitude_factor: f32,
+}
+impl Unison {
+    fn value_at<O: Osc>(&self, osc: &O, t: f32) -> f32 {
+        let mut total = osc.value_at(t);
+        let mut unison_t: f32;
+        let mut unison_amp: f32;
+        unison_t = t;
+        unison_amp = 1.0;
+        for _sn in 0..self.n {
+            unison_t *= self.detune_factor;
+            unison_amp *= self.amplitude_factor;
+            total += osc.value_at(unison_t);
+        }
+        unison_t = t;
+        unison_amp = 1.0;
+        for _sn in 0..self.n {
+            unison_t /= self.detune_factor;
+            unison_amp *= self.amplitude_factor;
+            total += osc.value_at(unison_t);
+        }
+        total
+    }
+}
+
+
 impl Plugin for RustVSTDemo {
     fn get_info(&self) -> Info {
         Info {
@@ -421,13 +474,12 @@ impl Plugin for RustVSTDemo {
                     match ev.data[0] {
                         // Note on
                         144 => {
-                            let midfreq: f64 = 440f64;
+                            let midfreq: f32 = 440f32;
                             let notenum = ev.data[1];
                             self.voices.push(Voice {
                                 note: notenum,
                                 state: ADSRState::ATTACK,
-                                pitch: (midfreq / 32f64)
-                                    * f64::powf(2f64, (notenum - 9) as f64 / 12f64),
+                                pitch: (midfreq / 32f32) * 2f32.powf((notenum - 9) as f32 / 12f32),
                                 state_sample_offset: self.sample_offset,
                                 ..Voice::default()
                             });
@@ -464,9 +516,12 @@ impl Plugin for RustVSTDemo {
         let accum_wet = f32::powf(smoothing, 1f32 / 4f32);
         let accum_dry = 1f32 - accum_wet;
 
-        let overdrive_gain = self.params.overdrive_gain.get();
-        let overdrive_wet = self.params.overdrive_wet.get();
-        let noise_level = self.params.noise_level.get();
+        let snapeosc: SnapeOsc = SnapeOsc {
+            overdrive_gain: self.params.overdrive_gain.get(),
+            overdrive_wet: self.params.overdrive_wet.get(),
+            noise_level: self.params.noise_level.get(),
+        };
+        let unison: Unison;
 
         let amp_adsr = self.params.get_amp_adsr();
 
@@ -485,15 +540,11 @@ impl Plugin for RustVSTDemo {
                         (samplenum - voice.state_sample_offset) as f32 / self.sample_rate as f32,
                     );
 
-                    let rawval: f64 = voice.pitch * samplenum as f64 / self.sample_rate as f64;
-                    let floor: f64 = floor(rawval, 0);
-                    let subphase: f64 = rawval - floor;
-                    let wave_val: f32 = (subphase * 2f64 - 1f64) as f32;
-                    let noise_val: f32 = noise_level * (random::<f32>() * 2f32 - 1f32);
-                    let pre_overdrive_val = wave_val * (1f32 - noise_val) * amp_level; // TODO: Maybe apply *after* overdrive idk
-                    let overdrive_val: f32 = clamp(pre_overdrive_val * overdrive_gain, -1f32, 1f32);
-                    let new_value =
-                        pre_overdrive_val * (1f32 - overdrive_wet) + overdrive_val * overdrive_wet;
+
+                    let new_value = amp_level
+                        * snapeosc
+                            .value_at(voice.pitch * samplenum as f32 / self.sample_rate as f32);
+
                     *accum = *accum * accum_wet + new_value * accum_dry;
                     *output_sample += *accum;
                     samplenum += 1;

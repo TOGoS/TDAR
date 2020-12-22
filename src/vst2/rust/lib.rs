@@ -13,7 +13,7 @@ use vst::plugin::{CanDo, Category, HostCallback, Info, Plugin, PluginParameters}
 use vst::util::AtomicFloat;
 
 // Bewtween versions, this should be "<next version>-dev":
-const VERSION: &'static str = "0.0.12";
+const VERSION: &'static str = "0.0.13";
 
 // DONE (0.0.6): Overdrive clipping
 // DONE (0.0.7): Pameterize overdrive
@@ -401,14 +401,14 @@ impl Unison {
         for _sn in 0..self.n {
             unison_t *= self.detune_factor;
             unison_amp *= self.amplitude_factor;
-            total += osc.value_at(unison_t);
+            total += unison_amp * osc.value_at(unison_t);
         }
         unison_t = t;
         unison_amp = 1.0;
         for _sn in 0..self.n {
             unison_t /= self.detune_factor;
             unison_amp *= self.amplitude_factor;
-            total += osc.value_at(unison_t);
+            total += unison_amp * osc.value_at(unison_t);
         }
         total
     }
@@ -527,6 +527,8 @@ impl Plugin for RustVSTDemo {
             detune_factor: cent_to_detune_factor(5.0),
             amplitude_factor: 0.5,
         };
+        let left_detune_factor = cent_to_detune_factor(5.0);
+        let right_detune_factor = 1.0 / left_detune_factor;
 
         let amp_adsr = self.params.get_amp_adsr();
 
@@ -538,6 +540,10 @@ impl Plugin for RustVSTDemo {
                     0 => &mut voice.accum_l,
                     _ => &mut voice.accum_r,
                 };
+                let channel_detune = match channel_num {
+                    0 => left_detune_factor,
+                    _ => right_detune_factor,
+                };
                 for output_sample in output_channel {
                     // TODO: Avoid searching from the beginning for each sample
                     let amp_level = amp_adsr.value_at_state_offset(
@@ -548,7 +554,8 @@ impl Plugin for RustVSTDemo {
                     let new_value = amp_level
                         * unison.value_at(
                             &snapeosc,
-                            voice.pitch * samplenum as f32 / self.sample_rate as f32,
+                            channel_detune * voice.pitch * samplenum as f32
+                                / self.sample_rate as f32,
                         );
 
                     *accum = *accum * accum_wet + new_value * accum_dry;

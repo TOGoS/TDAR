@@ -21,8 +21,9 @@ const VERSION: &'static str = "0.0.13";
 // DONE (0.0.9): Crappy sample-based smoothing (will have different effect depending on bitrate)
 // DONE (0.0.10): Polyphony - an arraay of voices!
 // DONE (0.0.11): Non-zero attack/release time
-// TODO: Multiple voices with detuning
-// TODO: Detune left/right channels (maybe less at low frequencies)
+// DONE (0.0.12): Multiple voices with detuning
+// DONE (0.0.13): TODO: Detune left/right channels (maybe less at low frequencies)
+// TODO: Fix that things get very out of whack after sitting overnight
 // TODO: Treat amplitude parameters as dB, convert accordingly, use NewType idiom (struct Decibels(f32)) to enforce conversion
 // TODO: Mono - allow more than one key to be pressed without messing things up!
 // TODO: Alternate shapes

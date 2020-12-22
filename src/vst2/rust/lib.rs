@@ -13,7 +13,7 @@ use vst::plugin::{CanDo, Category, HostCallback, Info, Plugin, PluginParameters}
 use vst::util::AtomicFloat;
 
 // Bewtween versions, this should be "<next version>-dev":
-const VERSION: &'static str = "0.0.13";
+const VERSION: &'static str = "0.0.14";
 
 // DONE (0.0.6): Overdrive clipping
 // DONE (0.0.7): Pameterize overdrive
@@ -234,9 +234,9 @@ impl Default for Voice {
             note: 0,
             state: ADSRState::DEAD,
             state_sample_offset: 0,
-            pitch: 400f32,
-            accum_r: 0f32,
-            accum_l: 0f32,
+            pitch: 400.0,
+            accum_r: 0.0,
+            accum_l: 0.0,
         }
     }
 }
@@ -363,8 +363,10 @@ fn clamp(val: f32, min: f32, max: f32) -> f32 {
     }
 }
 
+type OscPhase = f64;
+
 trait Osc {
-    fn value_at(&self, t: f32) -> f32;
+    fn value_at(&self, t: OscPhase) -> f32;
 }
 
 struct SnapeOsc {
@@ -373,9 +375,9 @@ struct SnapeOsc {
     overdrive_wet: f32,
 }
 impl Osc for SnapeOsc {
-    fn value_at(&self, t: f32) -> f32 {
-        let t_floor: f32 = t.floor();
-        let t_subphase: f32 = t - t_floor;
+    fn value_at(&self, t: OscPhase) -> f32 {
+        let t_floor = t.floor();
+        let t_subphase: f32 = (t - t_floor) as f32;
         let wave_val: f32 = t_subphase * 2f32 - 1f32;
         let noise_val: f32 = self.noise_level * random::<f32>();
         let pre_overdrive_val = wave_val * (1f32 - noise_val);
@@ -388,26 +390,26 @@ struct Unison {
     /// Number of copies of the waveform on each side
     n: u8,
     /// Relative frequency of next higher unison wave
-    detune_factor: f32,
+    detune_factor: f64,
     /// Amplitude of next wave
     amplitude_factor: f32,
 }
 impl Unison {
-    fn value_at<O: Osc>(&self, osc: &O, t: f32) -> f32 {
+    fn value_at<O: Osc>(&self, osc: &O, t: OscPhase) -> f32 {
         let mut total = osc.value_at(t);
-        let mut unison_t: f32;
+        let mut unison_t: OscPhase;
         let mut unison_amp: f32;
         unison_t = t;
         unison_amp = 1.0;
         for _sn in 0..self.n {
-            unison_t *= self.detune_factor;
+            unison_t *= self.detune_factor as f64;
             unison_amp *= self.amplitude_factor;
             total += unison_amp * osc.value_at(unison_t);
         }
         unison_t = t;
         unison_amp = 1.0;
         for _sn in 0..self.n {
-            unison_t /= self.detune_factor;
+            unison_t /= self.detune_factor as f64;
             unison_amp *= self.amplitude_factor;
             total += unison_amp * osc.value_at(unison_t);
         }
@@ -415,8 +417,8 @@ impl Unison {
     }
 }
 
-fn cent_to_detune_factor(cent: f32) -> f32 {
-    2f32.powf(cent / 1200.0)
+fn cent_to_detune_factor(cent: f64) -> f64 {
+    2f64.powf(cent / 1200.0)
 }
 
 impl Plugin for RustVSTDemo {
@@ -555,8 +557,8 @@ impl Plugin for RustVSTDemo {
                     let new_value = amp_level
                         * unison.value_at(
                             &snapeosc,
-                            channel_detune * voice.pitch * samplenum as f32
-                                / self.sample_rate as f32,
+                            channel_detune * voice.pitch as f64 * samplenum as f64
+                                / self.sample_rate as f64,
                         );
 
                     *accum = *accum * accum_wet + new_value * accum_dry;

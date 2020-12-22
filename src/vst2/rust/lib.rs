@@ -13,7 +13,7 @@ use vst::plugin::{CanDo, Category, HostCallback, Info, Plugin, PluginParameters}
 use vst::util::AtomicFloat;
 
 // Bewtween versions, this should be "<next version>-dev":
-const VERSION: &'static str = "0.0.14";
+const VERSION: &'static str = "0.0.15-dev";
 
 // DONE (0.0.6): Overdrive clipping
 // DONE (0.0.7): Pameterize overdrive
@@ -294,19 +294,38 @@ impl Default for SynthParameters {
 const MAX_GAIN: f32 = 10f32;
 const MAX_DURATION: f32 = 10f32;
 
+struct QuadraticParameterMapping {
+    exponent: f32,
+    multiplier: f32,
+}
+impl QuadraticParameterMapping {
+    fn encode(&self, value: f32) -> f32 {
+        (value / self.multiplier).powf(1.0 / self.exponent)
+    }
+    fn decode(&self, param_value: f32) -> f32 {
+        (param_value).powf(self.exponent) * self.multiplier
+    }
+}
+
+const SUSTAIN_PMAP: QuadraticParameterMapping = QuadraticParameterMapping {
+    exponent: 4.0,
+    multiplier: 1.0,
+};
+
 impl PluginParameters for SynthParameters {
-    fn get_parameter(&self, index: i32) -> f32 {
+    fn get_parameter_name(&self, index: i32) -> String {
         match index {
-            0 => self.overdrive_gain.get() / MAX_GAIN,
-            1 => self.overdrive_wet.get(),
-            2 => self.noise_level.get(),
-            3 => self.smoothing.get(),
-            4 => self.attack_duration.get() / MAX_DURATION,
-            5 => self.decay_duration.get() / MAX_DURATION,
-            6 => self.sustain_level.get(),
-            7 => self.release_duration.get() / MAX_DURATION,
-            _ => 0.0,
+            0 => "Overdrive Gain",
+            1 => "Overdrive Dry/Wet",
+            2 => "Noise Level",
+            3 => "Smoothing",
+            4 => "Attack Duration",
+            5 => "Decay Duration",
+            6 => "Sustain Level",
+            7 => "Release Duration",
+            _ => "",
         }
+        .to_string()
     }
 
     fn get_parameter_text(&self, index: i32) -> String {
@@ -323,19 +342,18 @@ impl PluginParameters for SynthParameters {
         }
     }
 
-    fn get_parameter_name(&self, index: i32) -> String {
+    fn get_parameter(&self, index: i32) -> f32 {
         match index {
-            0 => "Overdrive Gain",
-            1 => "Overdrive Dry/Wet",
-            2 => "Noise Level",
-            3 => "Smoothing",
-            4 => "Attack Duration",
-            5 => "Decay Duration",
-            6 => "Sustain Level",
-            7 => "Release Duration",
-            _ => "",
+            0 => self.overdrive_gain.get() / MAX_GAIN,
+            1 => self.overdrive_wet.get(),
+            2 => self.noise_level.get(),
+            3 => self.smoothing.get(),
+            4 => self.attack_duration.get() / MAX_DURATION,
+            5 => self.decay_duration.get() / MAX_DURATION,
+            6 => SUSTAIN_PMAP.encode(self.sustain_level.get()),
+            7 => self.release_duration.get() / MAX_DURATION,
+            _ => 0.0,
         }
-        .to_string()
     }
 
     fn set_parameter(&self, index: i32, val: f32) {
@@ -346,7 +364,7 @@ impl PluginParameters for SynthParameters {
             3 => self.smoothing.set(val),
             4 => self.attack_duration.set(val * MAX_DURATION),
             5 => self.decay_duration.set(val * MAX_DURATION),
-            6 => self.sustain_level.set(val),
+            6 => self.sustain_level.set(SUSTAIN_PMAP.decode(val)),
             7 => self.release_duration.set(val * MAX_DURATION),
             _ => (),
         }

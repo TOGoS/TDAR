@@ -4,6 +4,7 @@ extern crate rand;
 extern crate vst;
 
 use rand::random;
+use std::marker::PhantomData;
 use std::sync::Arc;
 use vst::api::{Events, Supported};
 use vst::buffer::AudioBuffer;
@@ -30,6 +31,11 @@ const VERSION: &'static str = "0.0.17-dev";
 // TODO: Alternate shapes
 // TODO: start waveform at note_on
 
+trait Wrapper<X> {
+    fn wrap(f: X) -> Self;
+    fn unwrap(&self) -> X;
+}
+
 struct Flicks(i64);
 
 impl Flicks {
@@ -45,7 +51,6 @@ impl Flicks {
 struct Decibels {
     db_value: f32,
 }
-
 impl Decibels {
     const fn new(db_value: f32) -> Self {
         Self { db_value: db_value }
@@ -55,6 +60,34 @@ impl Decibels {
     }
     fn to_amplitude(&self) -> f32 {
         10f32.powf(self.db_value / 20f32)
+    }
+}
+impl Wrapper<f32> for Decibels {
+    fn wrap(db_value: f32) -> Self {
+        Self { db_value: db_value }
+    }
+    fn unwrap(&self) -> f32 {
+        self.db_value
+    }
+}
+
+struct Cents {
+    cents: f32,
+}
+impl Cents {
+    const fn new(cents: f32) -> Self {
+        Self { cents: cents }
+    }
+    fn to_detune_factor(&self) -> f64 {
+        2f64.powf(self.cents as f64 / 1200.0)
+    }
+}
+impl Wrapper<f32> for Cents {
+    fn wrap(cents: f32) -> Self {
+        Self { cents: cents }
+    }
+    fn unwrap(&self) -> f32 {
+        self.cents
     }
 }
 
@@ -242,35 +275,38 @@ struct RustVSTDemo {
 
 //// Parameter management
 
-struct AtomicDecibels {
+struct AtomicX<X: Wrapper<f32>> {
+    phantom: PhantomData<X>,
     atomic_float: AtomicFloat,
 }
-impl AtomicDecibels {
-    fn new(v: Decibels) -> Self {
+impl<X: Wrapper<f32>> AtomicX<X> {
+    fn new(v: X) -> Self {
         Self {
-            atomic_float: AtomicFloat::new(v.db_value),
+            phantom: PhantomData,
+            atomic_float: AtomicFloat::new(v.unwrap()),
         }
     }
-    fn get(&self) -> Decibels {
-        Decibels::new(self.atomic_float.get())
+    fn get(&self) -> X {
+        X::wrap(self.atomic_float.get())
     }
-    fn set(&self, v: Decibels) {
-        self.atomic_float.set(v.db_value)
+    fn set(&self, v: X) {
+        self.atomic_float.set(v.unwrap())
     }
 }
 
+type AtomicDecibels = AtomicX<Decibels>;
+type AtomicCents = AtomicX<Cents>;
+
 struct DecibelParameterMapping {
-    min_db: Decibels,
-    max_db: Decibels,
+    min: Decibels,
+    max: Decibels,
 }
 impl DecibelParameterMapping {
     fn encode(&self, value: Decibels) -> f32 {
-        (value.db_value - self.min_db.db_value) / (self.max_db.db_value - self.min_db.db_value)
+        (value.db_value - self.min.db_value) / (self.max.db_value - self.min.db_value)
     }
     fn decode(&self, param_value: f32) -> Decibels {
-        Decibels::new(
-            param_value * (self.max_db.db_value - self.min_db.db_value) + self.min_db.db_value,
-        )
+        Decibels::new(param_value * (self.max.db_value - self.min.db_value) + self.min.db_value)
     }
 }
 
@@ -284,6 +320,20 @@ impl LinearParameterMapping {
     }
     fn decode(&self, param_value: f32) -> f32 {
         param_value * (self.max - self.min) + self.min
+    }
+}
+
+struct CentsParameterMapping {
+    min: Cents,
+    max: Cents,
+}
+// TODO: Use Wrapper<f32> for these things
+impl CentsParameterMapping {
+    fn encode(&self, value: Cents) -> f32 {
+        (value.cents - self.min.cents) / (self.max.cents - self.min.cents)
+    }
+    fn decode(&self, param_value: f32) -> Cents {
+        Cents::new(param_value * (self.max.cents - self.min.cents) + self.min.cents)
     }
 }
 
@@ -322,19 +372,32 @@ const ENV_EXPONENT_PMAP: ExponentialParameterMapping = ExponentialParameterMappi
     max_exponent: 4.0,
 };
 const SUSTAIN_PMAP: DecibelParameterMapping = DecibelParameterMapping {
-    min_db: Decibels::new(-64.0),
-    max_db: Decibels::new(6.0),
+    min: Decibels::new(-64.0),
+    max: Decibels::new(6.0),
 };
 const OVERDRIVE_GAIN_PMAP: DecibelParameterMapping = DecibelParameterMapping {
-    min_db: Decibels::new(0.0),
-    max_db: Decibels::new(64.0),
+    min: Decibels::new(0.0),
+    max: Decibels::new(64.0),
 };
 const NOISE_LEVEL_PMAP: DecibelParameterMapping = DecibelParameterMapping {
-    min_db: Decibels::new(-64.0),
-    max_db: Decibels::new(0.0),
+    min: Decibels::new(-64.0),
+    max: Decibels::new(0.0),
+};
+const UNISON_N_PMAP: LinearParameterMapping = LinearParameterMapping { min: 0.0, max: 8.0 };
+const DETUNE_PMAP: CentsParameterMapping = CentsParameterMapping {
+    min: Cents::new(0.0),
+    max: Cents::new(100.0),
+};
+const UNISON_AMPLITUDE_FACTOR_PMAP: DecibelParameterMapping = DecibelParameterMapping {
+    min: Decibels::new(-18.0),
+    max: Decibels::new(18.0),
 };
 
 struct SynthParameters {
+    noise_level: AtomicDecibels,
+    overdrive_gain: AtomicDecibels,
+    overdrive_wet: AtomicFloat,
+
     attack_duration: AtomicFloat,
     attack_exponent: AtomicFloat,
     decay_duration: AtomicFloat,
@@ -343,9 +406,10 @@ struct SynthParameters {
     release_duration: AtomicFloat,
     release_exponent: AtomicFloat,
 
-    noise_level: AtomicDecibels,
-    overdrive_gain: AtomicDecibels,
-    overdrive_wet: AtomicFloat,
+    unison_n: AtomicFloat,
+    unison_detune: AtomicCents,
+    unison_amplitude_factor: AtomicDecibels,
+    stereo_detune: AtomicCents,
 
     smoothing: AtomicFloat,
 }
@@ -369,6 +433,15 @@ impl SynthParameters {
 impl Default for SynthParameters {
     fn default() -> Self {
         Self {
+            overdrive_gain: AtomicDecibels::new(Decibels::new(6.0)),
+            overdrive_wet: AtomicFloat::new(1f32),
+            noise_level: AtomicDecibels::new(Decibels::new(-20.0)),
+
+            unison_n: AtomicFloat::new(2.0),
+            unison_detune: AtomicCents::new(Cents::new(5.0)),
+            unison_amplitude_factor: AtomicDecibels::new(Decibels::new(-3.0)),
+            stereo_detune: AtomicCents::new(Cents::new(5.0)),
+
             attack_duration: AtomicFloat::new(0.001f32),
             attack_exponent: AtomicFloat::new(4.0),
             decay_duration: AtomicFloat::new(0.1f32),
@@ -376,9 +449,7 @@ impl Default for SynthParameters {
             sustain_level: AtomicDecibels::new(Decibels::new(-3.0)),
             release_duration: AtomicFloat::new(0.1f32),
             release_exponent: AtomicFloat::new(1.0 / 4.0),
-            overdrive_gain: AtomicDecibels::new(Decibels::new(6.0)),
-            overdrive_wet: AtomicFloat::new(1f32),
-            noise_level: AtomicDecibels::new(Decibels::new(-20.0)),
+
             smoothing: AtomicFloat::new(0.75f32),
         }
     }
@@ -395,7 +466,11 @@ const DECAY_EXPONENT_IDX: i32 = 7;
 const SUSTAIN_LEVEL_IDX: i32 = 8;
 const RELEASE_DURATION_IDX: i32 = 9;
 const RELEASE_EXPONENT_IDX: i32 = 10;
-const PARAMETER_COUNT: i32 = 11;
+const UNISON_N_IDX: i32 = 11;
+const UNISON_DETUNE_IDX: i32 = 12;
+const UNISON_AMPLITUDE_FACTOR_IDX: i32 = 13;
+const STEREO_DETUNE_IDX: i32 = 14;
+const PARAMETER_COUNT: i32 = 15;
 
 impl PluginParameters for SynthParameters {
     fn get_parameter_name(&self, index: i32) -> String {
@@ -411,6 +486,10 @@ impl PluginParameters for SynthParameters {
             SUSTAIN_LEVEL_IDX => "Sustain Level",
             RELEASE_DURATION_IDX => "Release Duration",
             RELEASE_EXPONENT_IDX => "Release Exponent",
+            UNISON_N_IDX => "Unison N",
+            UNISON_DETUNE_IDX => "Unison Detune",
+            UNISON_AMPLITUDE_FACTOR_IDX => "Unison Amp Factor",
+            STEREO_DETUNE_IDX => "Stereo Detune",
             _ => "",
         }
         .to_string()
@@ -429,6 +508,10 @@ impl PluginParameters for SynthParameters {
             SUSTAIN_LEVEL_IDX => "dB",
             RELEASE_DURATION_IDX => "s",
             RELEASE_EXPONENT_IDX => "",
+            UNISON_N_IDX => "",
+            UNISON_DETUNE_IDX => "cents",
+            UNISON_AMPLITUDE_FACTOR_IDX => "dB",
+            STEREO_DETUNE_IDX => "cents",
             _ => "",
         }
         .to_string()
@@ -447,6 +530,12 @@ impl PluginParameters for SynthParameters {
             SUSTAIN_LEVEL_IDX => format!("{:.1}", self.sustain_level.get().db_value),
             RELEASE_DURATION_IDX => format!("{:.4}", self.release_duration.get()),
             RELEASE_EXPONENT_IDX => format!("{:.4}", self.release_exponent.get()),
+            UNISON_N_IDX => format!("{:.1}", self.unison_n.get()),
+            UNISON_DETUNE_IDX => format!("{:.1}", self.unison_detune.get().cents),
+            UNISON_AMPLITUDE_FACTOR_IDX => {
+                format!("{:.1}", self.unison_amplitude_factor.get().db_value)
+            }
+            STEREO_DETUNE_IDX => format!("{:.1}", self.stereo_detune.get().cents),
             _ => "".to_string(),
         }
     }
@@ -464,6 +553,12 @@ impl PluginParameters for SynthParameters {
             SUSTAIN_LEVEL_IDX => SUSTAIN_PMAP.encode(self.sustain_level.get()),
             RELEASE_DURATION_IDX => ENV_DURATION_PMAP.encode(self.release_duration.get()),
             RELEASE_EXPONENT_IDX => ENV_EXPONENT_PMAP.encode(self.release_exponent.get()),
+            UNISON_N_IDX => UNISON_N_PMAP.encode(self.unison_n.get()),
+            UNISON_DETUNE_IDX => DETUNE_PMAP.encode(self.unison_detune.get()),
+            UNISON_AMPLITUDE_FACTOR_IDX => {
+                UNISON_AMPLITUDE_FACTOR_PMAP.encode(self.unison_amplitude_factor.get())
+            }
+            STEREO_DETUNE_IDX => DETUNE_PMAP.encode(self.stereo_detune.get()),
             _ => 0.0,
         }
     }
@@ -481,6 +576,12 @@ impl PluginParameters for SynthParameters {
             SUSTAIN_LEVEL_IDX => self.sustain_level.set(SUSTAIN_PMAP.decode(val)),
             RELEASE_DURATION_IDX => self.release_duration.set(ENV_DURATION_PMAP.decode(val)),
             RELEASE_EXPONENT_IDX => self.release_exponent.set(ENV_EXPONENT_PMAP.decode(val)),
+            UNISON_N_IDX => self.unison_n.set(UNISON_N_PMAP.decode(val)),
+            UNISON_DETUNE_IDX => self.unison_detune.set(DETUNE_PMAP.decode(val)),
+            UNISON_AMPLITUDE_FACTOR_IDX => self
+                .unison_amplitude_factor
+                .set(UNISON_AMPLITUDE_FACTOR_PMAP.decode(val)),
+            STEREO_DETUNE_IDX => self.stereo_detune.set(DETUNE_PMAP.decode(val)),
             _ => (),
         }
     }
@@ -548,10 +649,6 @@ impl Unison {
         }
         total
     }
-}
-
-fn cent_to_detune_factor(cent: f64) -> f64 {
-    2f64.powf(cent / 1200.0)
 }
 
 impl Plugin for RustVSTDemo {
@@ -659,11 +756,11 @@ impl Plugin for RustVSTDemo {
             noise_level: self.params.noise_level.get().to_amplitude(),
         };
         let unison: Unison = Unison {
-            n: 2,
-            detune_factor: cent_to_detune_factor(5.0),
-            amplitude_factor: 0.5,
+            n: self.params.unison_n.get().floor() as u8,
+            detune_factor: self.params.unison_detune.get().to_detune_factor(),
+            amplitude_factor: self.params.unison_amplitude_factor.get().to_amplitude(),
         };
-        let left_detune_factor = cent_to_detune_factor(5.0);
+        let left_detune_factor = self.params.stereo_detune.get().to_detune_factor();
         let right_detune_factor = 1.0 / left_detune_factor;
 
         let amp_adsr = self.params.get_amp_adsr();

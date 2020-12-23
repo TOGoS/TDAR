@@ -12,7 +12,7 @@ use vst::plugin::{CanDo, Category, HostCallback, Info, Plugin, PluginParameters}
 use vst::util::AtomicFloat;
 
 // Bewtween versions, this should be "<next version>-dev":
-const VERSION: &'static str = "0.0.15";
+const VERSION: &'static str = "0.0.16-dev";
 
 // DONE (0.0.6): Overdrive clipping
 // DONE (0.0.7): Pameterize overdrive

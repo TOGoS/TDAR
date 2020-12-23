@@ -1,7 +1,7 @@
-#[macro_use]
-extern crate vst;
 extern crate math;
 extern crate rand;
+#[macro_use]
+extern crate vst;
 
 use rand::random;
 use std::sync::Arc;
@@ -24,6 +24,7 @@ const VERSION: &'static str = "0.0.16-dev";
 // DONE (0.0.13): TODO: Detune left/right channels (maybe less at low frequencies)
 // DONE (0.0.14, by switching phase from f32 to f64): Fix that things get very out of whack after sitting overnight
 // DONE (0.0.15): Treat amplitude parameters as dB, convert accordingly, use NewType idiom (struct Decibels(f32)) to enforce conversion
+// DONE (0.0.16): Envelope exponent parameters
 // TODO: Make unison parameters
 // TODO: Mono - allow more than one key to be pressed without messing things up!
 // TODO: Alternate shapes
@@ -82,17 +83,16 @@ enum ADSRState {
 struct ADSR {
     initial_level: f32,
     attack_duration: f32,
-    attack_shape: f32,
+    attack_exponent: f32,
     post_attack_level: f32,
     decay_duration: f32,
-    decay_shape: f32,
+    decay_exponent: f32,
     sustain_level: f32,
     release_duration: f32,
-    release_shape: f32,
+    release_exponent: f32,
 }
 
-fn curve_value_at(v0: f32, v1: f32, dur: f32, pwr: f32, time: f32) -> f32 {
-    // For now just linear interpolate, ignoring _pwr.
+fn curve_value_at(v0: f32, v1: f32, dur: f32, exponent: f32, time: f32) -> f32 {
     let vdiff = v1 - v0;
     let trat = time / dur;
     //v0 + vdiff * trat
@@ -102,7 +102,7 @@ fn curve_value_at(v0: f32, v1: f32, dur: f32, pwr: f32, time: f32) -> f32 {
             trat, dur, time
         );
     }
-    v0 + (vdiff * f32::powf(trat, pwr))
+    v0 + (vdiff * f32::powf(trat, exponent))
 }
 
 impl ADSR {
@@ -154,7 +154,7 @@ impl ADSR {
                     self.initial_level,
                     self.post_attack_level,
                     self.attack_duration,
-                    self.attack_shape,
+                    self.attack_exponent,
                     time,
                 );
             }
@@ -163,7 +163,7 @@ impl ADSR {
                     self.post_attack_level,
                     self.sustain_level,
                     self.decay_duration,
-                    self.decay_shape,
+                    self.decay_exponent,
                     time,
                 );
             }
@@ -175,7 +175,7 @@ impl ADSR {
                     self.sustain_level,
                     0f32,
                     self.release_duration,
-                    self.release_shape,
+                    self.release_exponent,
                     time,
                 );
             }
@@ -190,22 +190,6 @@ impl ADSR {
 
     fn value_at(&self, time: f32) -> f32 {
         self.value_at_state_offset(ADSRState::ATTACK, time)
-    }
-}
-
-impl Default for ADSR {
-    fn default() -> Self {
-        Self {
-            initial_level: 0f32,
-            attack_duration: 0.01f32,
-            attack_shape: 2f32,
-            post_attack_level: 1.0f32,
-            decay_duration: 0.3f32,
-            decay_shape: 0.5f32,
-            sustain_level: 0.75f32,
-            release_duration: 0.1f32,
-            release_shape: 0.3f32,
-        }
     }
 }
 
@@ -256,6 +240,8 @@ struct RustVSTDemo {
     voices: Vec<Voice>,
 }
 
+//// Parameter management
+
 struct AtomicDecibels {
     atomic_float: AtomicFloat,
 }
@@ -288,6 +274,19 @@ impl DecibelParameterMapping {
     }
 }
 
+struct LinearParameterMapping {
+    min: f32,
+    max: f32,
+}
+impl LinearParameterMapping {
+    fn encode(&self, value: f32) -> f32 {
+        (value - self.min) / (self.max - self.min)
+    }
+    fn decode(&self, param_value: f32) -> f32 {
+        param_value * (self.max - self.min) + self.min
+    }
+}
+
 struct QuadraticParameterMapping {
     exponent: f32,
     multiplier: f32,
@@ -301,49 +300,15 @@ impl QuadraticParameterMapping {
     }
 }
 
-struct SynthParameters {
-    attack_duration: AtomicFloat,
-    decay_duration: AtomicFloat,
-    sustain_level: AtomicDecibels,
-    release_duration: AtomicFloat,
-
-    noise_level: AtomicDecibels,
-    overdrive_gain: AtomicDecibels,
-    overdrive_wet: AtomicFloat,
-
-    smoothing: AtomicFloat,
-}
-
-impl SynthParameters {
-    fn get_amp_adsr(&self) -> ADSR {
-        ADSR {
-            attack_duration: self.attack_duration.get(),
-            decay_duration: self.decay_duration.get(),
-            sustain_level: self.sustain_level.get().to_amplitude(),
-            release_duration: self.release_duration.get(),
-            ..ADSR::default()
-        }
-    }
-}
-
-impl Default for SynthParameters {
-    fn default() -> Self {
-        Self {
-            attack_duration: AtomicFloat::new(0.001f32),
-            decay_duration: AtomicFloat::new(0.1f32),
-            sustain_level: AtomicDecibels::new(Decibels::new(-3.0)),
-            release_duration: AtomicFloat::new(0.1f32),
-            overdrive_gain: AtomicDecibels::new(Decibels::new(6.0)),
-            overdrive_wet: AtomicFloat::new(1f32),
-            noise_level: AtomicDecibels::new(Decibels::new(-20.0)),
-            smoothing: AtomicFloat::new(0.75f32),
-        }
-    }
-}
-
-const MAX_GAIN: f32 = 10f32;
-const MAX_DURATION: f32 = 10f32;
-
+const ENV_DURATION_PMAP: QuadraticParameterMapping = QuadraticParameterMapping {
+    exponent: 4.0,
+    multiplier: 10.0,
+};
+// TODO: This should not be linear, but exponential: 1/4 1/2 1 2 4
+const ENV_EXPONENT_PMAP: LinearParameterMapping = LinearParameterMapping {
+    min: 0.0,
+    max: 10.0,
+};
 const SUSTAIN_PMAP: DecibelParameterMapping = DecibelParameterMapping {
     min_db: Decibels::new(-64.0),
     max_db: Decibels::new(6.0),
@@ -357,17 +322,83 @@ const NOISE_LEVEL_PMAP: DecibelParameterMapping = DecibelParameterMapping {
     max_db: Decibels::new(0.0),
 };
 
+struct SynthParameters {
+    attack_duration: AtomicFloat,
+    attack_exponent: AtomicFloat,
+    decay_duration: AtomicFloat,
+    decay_exponent: AtomicFloat,
+    sustain_level: AtomicDecibels,
+    release_duration: AtomicFloat,
+    release_exponent: AtomicFloat,
+
+    noise_level: AtomicDecibels,
+    overdrive_gain: AtomicDecibels,
+    overdrive_wet: AtomicFloat,
+
+    smoothing: AtomicFloat,
+}
+
+impl SynthParameters {
+    fn get_amp_adsr(&self) -> ADSR {
+        ADSR {
+            initial_level: 0.0,
+            attack_duration: self.attack_duration.get(),
+            attack_exponent: self.attack_exponent.get(),
+            post_attack_level: 1.0,
+            decay_duration: self.decay_duration.get(),
+            decay_exponent: self.decay_exponent.get(),
+            sustain_level: self.sustain_level.get().to_amplitude(),
+            release_duration: self.release_duration.get(),
+            release_exponent: self.release_exponent.get(),
+        }
+    }
+}
+
+impl Default for SynthParameters {
+    fn default() -> Self {
+        Self {
+            attack_duration: AtomicFloat::new(0.001f32),
+            attack_exponent: AtomicFloat::new(4.0),
+            decay_duration: AtomicFloat::new(0.1f32),
+            decay_exponent: AtomicFloat::new(1.0 / 4.0),
+            sustain_level: AtomicDecibels::new(Decibels::new(-3.0)),
+            release_duration: AtomicFloat::new(0.1f32),
+            release_exponent: AtomicFloat::new(1.0 / 4.0),
+            overdrive_gain: AtomicDecibels::new(Decibels::new(6.0)),
+            overdrive_wet: AtomicFloat::new(1f32),
+            noise_level: AtomicDecibels::new(Decibels::new(-20.0)),
+            smoothing: AtomicFloat::new(0.75f32),
+        }
+    }
+}
+
+const OVERDRIVE_GAIN_IDX: i32 = 0;
+const OVERDRIVE_WET_IDX: i32 = 1;
+const NOISE_LEVEL_IDX: i32 = 2;
+const SMOOTHING_IDX: i32 = 3;
+const ATTACK_DURATION_IDX: i32 = 4;
+const ATTACK_EXPONENT_IDX: i32 = 5;
+const DECAY_DURATION_IDX: i32 = 6;
+const DECAY_EXPONENT_IDX: i32 = 7;
+const SUSTAIN_LEVEL_IDX: i32 = 8;
+const RELEASE_DURATION_IDX: i32 = 9;
+const RELEASE_EXPONENT_IDX: i32 = 10;
+const PARAMETER_COUNT: i32 = 11;
+
 impl PluginParameters for SynthParameters {
     fn get_parameter_name(&self, index: i32) -> String {
         match index {
-            0 => "Overdrive Gain",
-            1 => "Overdrive Dry/Wet",
-            2 => "Noise Level",
-            3 => "Smoothing",
-            4 => "Attack Duration",
-            5 => "Decay Duration",
-            6 => "Sustain Level",
-            7 => "Release Duration",
+            OVERDRIVE_GAIN_IDX => "Overdrive Gain",
+            OVERDRIVE_WET_IDX => "Overdrive Dry/Wet",
+            NOISE_LEVEL_IDX => "Noise Level",
+            SMOOTHING_IDX => "Smoothing",
+            ATTACK_DURATION_IDX => "Attack Duration",
+            ATTACK_EXPONENT_IDX => "Attack Exponent",
+            DECAY_DURATION_IDX => "Decay Duration",
+            DECAY_EXPONENT_IDX => "Decay Exponent",
+            SUSTAIN_LEVEL_IDX => "Sustain Level",
+            RELEASE_DURATION_IDX => "Release Duration",
+            RELEASE_EXPONENT_IDX => "Release Exponent",
             _ => "",
         }
         .to_string()
@@ -375,14 +406,17 @@ impl PluginParameters for SynthParameters {
 
     fn get_parameter_label(&self, index: i32) -> String {
         match index {
-            0 => "dB",
-            1 => "%",
-            2 => "dB",
-            3 => "%",
-            4 => "s",
-            5 => "s",
-            6 => "dB",
-            7 => "s",
+            OVERDRIVE_GAIN_IDX => "dB",
+            OVERDRIVE_WET_IDX => "%",
+            NOISE_LEVEL_IDX => "dB",
+            SMOOTHING_IDX => "%",
+            ATTACK_DURATION_IDX => "s",
+            ATTACK_EXPONENT_IDX => "",
+            DECAY_DURATION_IDX => "dB",
+            DECAY_EXPONENT_IDX => "",
+            SUSTAIN_LEVEL_IDX => "dB",
+            RELEASE_DURATION_IDX => "s",
+            RELEASE_EXPONENT_IDX => "",
             _ => "",
         }
         .to_string()
@@ -390,42 +424,51 @@ impl PluginParameters for SynthParameters {
 
     fn get_parameter_text(&self, index: i32) -> String {
         match index {
-            0 => format!("{:.1}", self.overdrive_gain.get().db_value),
-            1 => format!("{:.1}", self.overdrive_wet.get() * 100.0),
-            2 => format!("{:.1}", self.noise_level.get().db_value),
-            3 => format!("{:.1}", self.smoothing.get() * 100.0),
-            4 => format!("{:.2}", self.attack_duration.get()),
-            5 => format!("{:.2}", self.decay_duration.get()),
-            6 => format!("{:.1}", self.sustain_level.get().db_value),
-            7 => format!("{:.2}", self.release_duration.get()),
+            OVERDRIVE_GAIN_IDX => format!("{:.1}", self.overdrive_gain.get().db_value),
+            OVERDRIVE_WET_IDX => format!("{:.1}", self.overdrive_wet.get() * 100.0),
+            NOISE_LEVEL_IDX => format!("{:.1}", self.noise_level.get().db_value),
+            SMOOTHING_IDX => format!("{:.1}", self.smoothing.get() * 100.0),
+            ATTACK_DURATION_IDX => format!("{:.4}", self.attack_duration.get()),
+            ATTACK_EXPONENT_IDX => format!("{:.4}", self.attack_exponent.get()),
+            DECAY_DURATION_IDX => format!("{:.4}", self.decay_duration.get()),
+            DECAY_EXPONENT_IDX => format!("{:.4}", self.decay_exponent.get()),
+            SUSTAIN_LEVEL_IDX => format!("{:.1}", self.sustain_level.get().db_value),
+            RELEASE_DURATION_IDX => format!("{:.4}", self.release_duration.get()),
+            RELEASE_EXPONENT_IDX => format!("{:.4}", self.release_exponent.get()),
             _ => "".to_string(),
         }
     }
 
     fn get_parameter(&self, index: i32) -> f32 {
         match index {
-            0 => OVERDRIVE_GAIN_PMAP.encode(self.overdrive_gain.get()),
-            1 => self.overdrive_wet.get(),
-            2 => NOISE_LEVEL_PMAP.encode(self.noise_level.get()),
-            3 => self.smoothing.get(),
-            4 => self.attack_duration.get() / MAX_DURATION,
-            5 => self.decay_duration.get() / MAX_DURATION,
-            6 => SUSTAIN_PMAP.encode(self.sustain_level.get()),
-            7 => self.release_duration.get() / MAX_DURATION,
+            OVERDRIVE_GAIN_IDX => OVERDRIVE_GAIN_PMAP.encode(self.overdrive_gain.get()),
+            OVERDRIVE_WET_IDX => self.overdrive_wet.get(),
+            NOISE_LEVEL_IDX => NOISE_LEVEL_PMAP.encode(self.noise_level.get()),
+            SMOOTHING_IDX => self.smoothing.get(),
+            ATTACK_DURATION_IDX => ENV_DURATION_PMAP.encode(self.attack_duration.get()),
+            ATTACK_EXPONENT_IDX => ENV_EXPONENT_PMAP.encode(self.attack_exponent.get()),
+            DECAY_DURATION_IDX => ENV_DURATION_PMAP.encode(self.decay_duration.get()),
+            DECAY_EXPONENT_IDX => ENV_EXPONENT_PMAP.encode(self.decay_exponent.get()),
+            SUSTAIN_LEVEL_IDX => SUSTAIN_PMAP.encode(self.sustain_level.get()),
+            RELEASE_DURATION_IDX => ENV_DURATION_PMAP.encode(self.release_duration.get()),
+            RELEASE_EXPONENT_IDX => ENV_EXPONENT_PMAP.encode(self.release_exponent.get()),
             _ => 0.0,
         }
     }
 
     fn set_parameter(&self, index: i32, val: f32) {
         match index {
-            0 => self.overdrive_gain.set(OVERDRIVE_GAIN_PMAP.decode(val)),
-            1 => self.overdrive_wet.set(val),
-            2 => self.noise_level.set(NOISE_LEVEL_PMAP.decode(val)),
-            3 => self.smoothing.set(val),
-            4 => self.attack_duration.set(val * MAX_DURATION),
-            5 => self.decay_duration.set(val * MAX_DURATION),
-            6 => self.sustain_level.set(SUSTAIN_PMAP.decode(val)),
-            7 => self.release_duration.set(val * MAX_DURATION),
+            OVERDRIVE_GAIN_IDX => self.overdrive_gain.set(OVERDRIVE_GAIN_PMAP.decode(val)),
+            OVERDRIVE_WET_IDX => self.overdrive_wet.set(val),
+            NOISE_LEVEL_IDX => self.noise_level.set(NOISE_LEVEL_PMAP.decode(val)),
+            SMOOTHING_IDX => self.smoothing.set(val),
+            ATTACK_DURATION_IDX => self.attack_duration.set(ENV_DURATION_PMAP.decode(val)),
+            ATTACK_EXPONENT_IDX => self.attack_exponent.set(ENV_EXPONENT_PMAP.decode(val)),
+            DECAY_DURATION_IDX => self.decay_duration.set(ENV_DURATION_PMAP.decode(val)),
+            DECAY_EXPONENT_IDX => self.decay_exponent.set(ENV_EXPONENT_PMAP.decode(val)),
+            SUSTAIN_LEVEL_IDX => self.sustain_level.set(SUSTAIN_PMAP.decode(val)),
+            RELEASE_DURATION_IDX => self.release_duration.set(ENV_DURATION_PMAP.decode(val)),
+            RELEASE_EXPONENT_IDX => self.release_exponent.set(ENV_EXPONENT_PMAP.decode(val)),
             _ => (),
         }
     }
@@ -507,7 +550,7 @@ impl Plugin for RustVSTDemo {
             midi_inputs: 1,
             inputs: 0,
             outputs: 2,
-            parameters: 9,
+            parameters: PARAMETER_COUNT,
             category: Category::Synth,
             ..Default::default()
         }

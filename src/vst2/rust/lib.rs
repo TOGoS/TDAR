@@ -22,8 +22,9 @@ const VERSION: &'static str = "0.0.16-dev";
 // DONE (0.0.11): Non-zero attack/release time
 // DONE (0.0.12): Multiple voices with detuning
 // DONE (0.0.13): TODO: Detune left/right channels (maybe less at low frequencies)
-// TODO: Fix that things get very out of whack after sitting overnight
-// TODO: Treat amplitude parameters as dB, convert accordingly, use NewType idiom (struct Decibels(f32)) to enforce conversion
+// DONE (0.0.14, by switching phase from f32 to f64): Fix that things get very out of whack after sitting overnight
+// DONE (0.0.15): Treat amplitude parameters as dB, convert accordingly, use NewType idiom (struct Decibels(f32)) to enforce conversion
+// TODO: Make unison parameters
 // TODO: Mono - allow more than one key to be pressed without messing things up!
 // TODO: Alternate shapes
 // TODO: start waveform at note_on

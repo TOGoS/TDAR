@@ -3,7 +3,6 @@ extern crate vst;
 extern crate math;
 extern crate rand;
 
-use math::round::floor;
 use rand::random;
 use std::sync::Arc;
 use vst::api::{Events, Supported};
@@ -13,7 +12,7 @@ use vst::plugin::{CanDo, Category, HostCallback, Info, Plugin, PluginParameters}
 use vst::util::AtomicFloat;
 
 // Bewtween versions, this should be "<next version>-dev":
-const VERSION: &'static str = "0.0.15-dev";
+const VERSION: &'static str = "0.0.15";
 
 // DONE (0.0.6): Overdrive clipping
 // DONE (0.0.7): Pameterize overdrive
@@ -41,14 +40,19 @@ impl Flicks {
     }
 }
 
-struct Decibels(f32);
+struct Decibels {
+    db_value: f32,
+}
 
 impl Decibels {
+    const fn new(db_value: f32) -> Self {
+        Self { db_value: db_value }
+    }
     fn from_amplitude(a: f32) -> Self {
-        Self(20f32 * a.log10())
+        Self::new(20f32 * a.log10())
     }
     fn to_amplitude(&self) -> f32 {
-        10f32.powf(self.0 / 20f32)
+        10f32.powf(self.db_value / 20f32)
     }
 }
 
@@ -251,48 +255,37 @@ struct RustVSTDemo {
     voices: Vec<Voice>,
 }
 
-struct SynthParameters {
-    attack_duration: AtomicFloat,
-    decay_duration: AtomicFloat,
-    sustain_level: AtomicFloat,
-    release_duration: AtomicFloat,
-
-    noise_level: AtomicFloat,
-    overdrive_gain: AtomicFloat,
-    overdrive_wet: AtomicFloat,
-
-    smoothing: AtomicFloat,
+struct AtomicDecibels {
+    atomic_float: AtomicFloat,
 }
-
-impl SynthParameters {
-    fn get_amp_adsr(&self) -> ADSR {
-        ADSR {
-            attack_duration: self.attack_duration.get(),
-            decay_duration: self.decay_duration.get(),
-            sustain_level: self.sustain_level.get(),
-            release_duration: self.release_duration.get(),
-            ..ADSR::default()
-        }
-    }
-}
-
-impl Default for SynthParameters {
-    fn default() -> Self {
+impl AtomicDecibels {
+    fn new(v: Decibels) -> Self {
         Self {
-            attack_duration: AtomicFloat::new(0.001f32),
-            decay_duration: AtomicFloat::new(0.1f32),
-            sustain_level: AtomicFloat::new(0.9f32),
-            release_duration: AtomicFloat::new(0.1f32),
-            overdrive_gain: AtomicFloat::new(4f32),
-            overdrive_wet: AtomicFloat::new(1f32),
-            noise_level: AtomicFloat::new(0.25f32),
-            smoothing: AtomicFloat::new(0.75f32),
+            atomic_float: AtomicFloat::new(v.db_value),
         }
+    }
+    fn get(&self) -> Decibels {
+        Decibels::new(self.atomic_float.get())
+    }
+    fn set(&self, v: Decibels) {
+        self.atomic_float.set(v.db_value)
     }
 }
 
-const MAX_GAIN: f32 = 10f32;
-const MAX_DURATION: f32 = 10f32;
+struct DecibelParameterMapping {
+    min_db: Decibels,
+    max_db: Decibels,
+}
+impl DecibelParameterMapping {
+    fn encode(&self, value: Decibels) -> f32 {
+        (value.db_value - self.min_db.db_value) / (self.max_db.db_value - self.min_db.db_value)
+    }
+    fn decode(&self, param_value: f32) -> Decibels {
+        Decibels::new(
+            param_value * (self.max_db.db_value - self.min_db.db_value) + self.min_db.db_value,
+        )
+    }
+}
 
 struct QuadraticParameterMapping {
     exponent: f32,
@@ -307,9 +300,60 @@ impl QuadraticParameterMapping {
     }
 }
 
-const SUSTAIN_PMAP: QuadraticParameterMapping = QuadraticParameterMapping {
-    exponent: 4.0,
-    multiplier: 1.0,
+struct SynthParameters {
+    attack_duration: AtomicFloat,
+    decay_duration: AtomicFloat,
+    sustain_level: AtomicDecibels,
+    release_duration: AtomicFloat,
+
+    noise_level: AtomicDecibels,
+    overdrive_gain: AtomicDecibels,
+    overdrive_wet: AtomicFloat,
+
+    smoothing: AtomicFloat,
+}
+
+impl SynthParameters {
+    fn get_amp_adsr(&self) -> ADSR {
+        ADSR {
+            attack_duration: self.attack_duration.get(),
+            decay_duration: self.decay_duration.get(),
+            sustain_level: self.sustain_level.get().to_amplitude(),
+            release_duration: self.release_duration.get(),
+            ..ADSR::default()
+        }
+    }
+}
+
+impl Default for SynthParameters {
+    fn default() -> Self {
+        Self {
+            attack_duration: AtomicFloat::new(0.001f32),
+            decay_duration: AtomicFloat::new(0.1f32),
+            sustain_level: AtomicDecibels::new(Decibels::new(-3.0)),
+            release_duration: AtomicFloat::new(0.1f32),
+            overdrive_gain: AtomicDecibels::new(Decibels::new(6.0)),
+            overdrive_wet: AtomicFloat::new(1f32),
+            noise_level: AtomicDecibels::new(Decibels::new(-20.0)),
+            smoothing: AtomicFloat::new(0.75f32),
+        }
+    }
+}
+
+const MAX_GAIN: f32 = 10f32;
+const MAX_DURATION: f32 = 10f32;
+
+const SUSTAIN_PMAP: DecibelParameterMapping = DecibelParameterMapping {
+    min_db: Decibels::new(-64.0),
+    max_db: Decibels::new(6.0),
+};
+const OVERDRIVE_GAIN_PMAP: DecibelParameterMapping = DecibelParameterMapping {
+    min_db: Decibels::new(0.0),
+    max_db: Decibels::new(64.0),
+};
+const NOISE_LEVEL_PMAP: DecibelParameterMapping = DecibelParameterMapping {
+    min_db: Decibels::new(-64.0),
+    max_db: Decibels::new(0.0),
 };
 
 impl PluginParameters for SynthParameters {
@@ -330,13 +374,13 @@ impl PluginParameters for SynthParameters {
 
     fn get_parameter_label(&self, index: i32) -> String {
         match index {
-            0 => "%",
+            0 => "dB",
             1 => "%",
-            2 => "%",
+            2 => "dB",
             3 => "%",
             4 => "s",
             5 => "s",
-            6 => "%",
+            6 => "dB",
             7 => "s",
             _ => "",
         }
@@ -345,13 +389,13 @@ impl PluginParameters for SynthParameters {
 
     fn get_parameter_text(&self, index: i32) -> String {
         match index {
-            0 => format!("{:.1}", self.overdrive_gain.get() * 100.0),
+            0 => format!("{:.1}", self.overdrive_gain.get().db_value),
             1 => format!("{:.1}", self.overdrive_wet.get() * 100.0),
-            2 => format!("{:.1}", self.noise_level.get() * 100.0),
+            2 => format!("{:.1}", self.noise_level.get().db_value),
             3 => format!("{:.1}", self.smoothing.get() * 100.0),
             4 => format!("{:.2}", self.attack_duration.get()),
             5 => format!("{:.2}", self.decay_duration.get()),
-            6 => format!("{:.1}", self.sustain_level.get() * 100.0),
+            6 => format!("{:.1}", self.sustain_level.get().db_value),
             7 => format!("{:.2}", self.release_duration.get()),
             _ => "".to_string(),
         }
@@ -359,9 +403,9 @@ impl PluginParameters for SynthParameters {
 
     fn get_parameter(&self, index: i32) -> f32 {
         match index {
-            0 => self.overdrive_gain.get() / MAX_GAIN,
+            0 => OVERDRIVE_GAIN_PMAP.encode(self.overdrive_gain.get()),
             1 => self.overdrive_wet.get(),
-            2 => self.noise_level.get(),
+            2 => NOISE_LEVEL_PMAP.encode(self.noise_level.get()),
             3 => self.smoothing.get(),
             4 => self.attack_duration.get() / MAX_DURATION,
             5 => self.decay_duration.get() / MAX_DURATION,
@@ -373,9 +417,9 @@ impl PluginParameters for SynthParameters {
 
     fn set_parameter(&self, index: i32, val: f32) {
         match index {
-            0 => self.overdrive_gain.set(val * MAX_GAIN),
+            0 => self.overdrive_gain.set(OVERDRIVE_GAIN_PMAP.decode(val)),
             1 => self.overdrive_wet.set(val),
-            2 => self.noise_level.set(val),
+            2 => self.noise_level.set(NOISE_LEVEL_PMAP.decode(val)),
             3 => self.smoothing.set(val),
             4 => self.attack_duration.set(val * MAX_DURATION),
             5 => self.decay_duration.set(val * MAX_DURATION),
@@ -554,9 +598,9 @@ impl Plugin for RustVSTDemo {
         let accum_dry = 1f32 - accum_wet;
 
         let snapeosc: SnapeOsc = SnapeOsc {
-            overdrive_gain: self.params.overdrive_gain.get(),
+            overdrive_gain: self.params.overdrive_gain.get().to_amplitude(),
             overdrive_wet: self.params.overdrive_wet.get(),
-            noise_level: self.params.noise_level.get(),
+            noise_level: self.params.noise_level.get().to_amplitude(),
         };
         let unison: Unison = Unison {
             n: 2,

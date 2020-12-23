@@ -287,6 +287,19 @@ impl LinearParameterMapping {
     }
 }
 
+struct ExponentialParameterMapping {
+    min_exponent: f32,
+    max_exponent: f32,
+}
+impl ExponentialParameterMapping {
+    fn encode(&self, value: f32) -> f32 {
+        (value.log(2.0) - self.min_exponent) / (self.max_exponent - self.min_exponent)
+    }
+    fn decode(&self, param_value: f32) -> f32 {
+        2f32.powf(param_value * (self.max_exponent - self.min_exponent) + self.min_exponent)
+    }
+}
+
 struct QuadraticParameterMapping {
     exponent: f32,
     multiplier: f32,
@@ -304,10 +317,9 @@ const ENV_DURATION_PMAP: QuadraticParameterMapping = QuadraticParameterMapping {
     exponent: 4.0,
     multiplier: 10.0,
 };
-// TODO: This should not be linear, but exponential: 1/4 1/2 1 2 4
-const ENV_EXPONENT_PMAP: LinearParameterMapping = LinearParameterMapping {
-    min: 0.0,
-    max: 10.0,
+const ENV_EXPONENT_PMAP: ExponentialParameterMapping = ExponentialParameterMapping {
+    min_exponent: -4.0,
+    max_exponent: 4.0,
 };
 const SUSTAIN_PMAP: DecibelParameterMapping = DecibelParameterMapping {
     min_db: Decibels::new(-64.0),

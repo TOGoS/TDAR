@@ -13,7 +13,7 @@ use vst::plugin::{CanDo, Category, HostCallback, Info, Plugin, PluginParameters}
 use vst::util::AtomicFloat;
 
 // Bewtween versions, this should be "<next version>-dev":
-const VERSION: &'static str = "0.0.17-dev";
+const VERSION: &'static str = "0.0.17";
 
 // DONE (0.0.6): Overdrive clipping
 // DONE (0.0.7): Pameterize overdrive
@@ -26,7 +26,8 @@ const VERSION: &'static str = "0.0.17-dev";
 // DONE (0.0.14, by switching phase from f32 to f64): Fix that things get very out of whack after sitting overnight
 // DONE (0.0.15): Treat amplitude parameters as dB, convert accordingly, use NewType idiom (struct Decibels(f32)) to enforce conversion
 // DONE (0.0.16): Envelope exponent parameters
-// TODO: Make unison parameters
+// DONE (0.0.17): Make unison parameters
+// TODO: Avoid oscillator discontinuities when changing pitch (e.g. when changing detune settings)
 // TODO: Mono - allow more than one key to be pressed without messing things up!
 // TODO: Alternate shapes
 // TODO: start waveform at note_on

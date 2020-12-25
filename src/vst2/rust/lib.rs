@@ -504,7 +504,7 @@ impl PluginParameters for SynthParameters {
             SMOOTHING_IDX => "%",
             ATTACK_DURATION_IDX => "s",
             ATTACK_EXPONENT_IDX => "",
-            DECAY_DURATION_IDX => "dB",
+            DECAY_DURATION_IDX => "s",
             DECAY_EXPONENT_IDX => "",
             SUSTAIN_LEVEL_IDX => "dB",
             RELEASE_DURATION_IDX => "s",

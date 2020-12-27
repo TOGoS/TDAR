@@ -13,7 +13,7 @@ use vst::plugin::{CanDo, Category, HostCallback, Info, Plugin, PluginParameters}
 use vst::util::AtomicFloat;
 
 // Bewtween versions, this should be "<next version>-dev":
-const VERSION: &'static str = "0.0.18-dev";
+const VERSION: &'static str = "0.0.18";
 
 // DONE (0.0.6): Overdrive clipping
 // DONE (0.0.7): Pameterize overdrive
@@ -27,10 +27,15 @@ const VERSION: &'static str = "0.0.18-dev";
 // DONE (0.0.15): Treat amplitude parameters as dB, convert accordingly, use NewType idiom (struct Decibels(f32)) to enforce conversion
 // DONE (0.0.16): Envelope exponent parameters
 // DONE (0.0.17): Make unison parameters
-// TODO: Avoid oscillator discontinuities when changing pitch (e.g. when changing detune settings)
+// DONE (0.0.18): Avoid aliasing by always using integer sample-length wavelengths
+// DONE (0.0.18): Avoid oscillator discontinuities when changing pitch (e.g. when changing detune settings)
+// TODO: Probably completely refactor this entire thing with more physicall-modelled
+//   oscillators and components, each with their own output buffer
 // TODO: Mono - allow more than one key to be pressed without messing things up!
 // TODO: Alternate shapes
 // TODO: start waveform at note_on
+
+type SampleRate = f32;
 
 trait Wrapper<X> {
     fn wrap(f: X) -> Self;
@@ -143,7 +148,7 @@ impl ADSR {
     /// Given an initial state and time offset since the beginning of the state,
     /// find and return the final state and offset from its beginning
     /// corresponding to that same point along the envelope
-    fn updated_state_offset(&self, mut state: ADSRState, mut time: f32) -> (ADSRState, f32) {
+    fn get_updated_state_offset(&self, mut state: ADSRState, mut time: f32) -> (ADSRState, f32) {
         loop {
             match state {
                 ADSRState::DEAD => {
@@ -178,7 +183,7 @@ impl ADSR {
         }
     }
 
-    fn level_within_state(&self, state: ADSRState, time: f32) -> f32 {
+    fn get_value_within_state(&self, state: ADSRState, time: f32) -> f32 {
         match state {
             ADSRState::DEAD => {
                 return 0f32;
@@ -217,61 +222,51 @@ impl ADSR {
     }
 
     /** Get the value of the ADSR curve at the given time after the start of the given state */
-    fn value_at_state_offset(&self, state: ADSRState, time: f32) -> f32 {
-        let (state, time) = self.updated_state_offset(state, time);
-        self.level_within_state(state, time)
+    fn get_value_at_state_offset(&self, state: ADSRState, time: f32) -> f32 {
+        let (state, time) = self.get_updated_state_offset(state, time);
+        self.get_value_within_state(state, time)
     }
 
-    fn value_at(&self, time: f32) -> f32 {
-        self.value_at_state_offset(ADSRState::ATTACK, time)
-    }
-}
-
-struct Voice {
-    /** The MIDI note number, used to associate on/off events */
-    note: u8,
-    state: ADSRState,
-    /** Sample at which the state was last changed */
-    state_sample_offset: usize,
-    //velocity: f32,
-    pitch: f32, // In Hz
-    /** Accumulator, used for smoothing **/
-    accum_r: f32,
-    accum_l: f32,
-}
-
-impl Voice {
-    fn update_state(&mut self, adsr: &ADSR, to_sample: usize, sample_rate: f32) {
-        let (new_state, new_state_time) = adsr.updated_state_offset(
-            self.state,
-            (to_sample - self.state_sample_offset) as f32 / sample_rate,
-        );
-        self.state = new_state;
-        self.state_sample_offset = to_sample - (new_state_time * sample_rate) as usize;
+    fn get_value_at(&self, time: f32) -> f32 {
+        self.get_value_at_state_offset(ADSRState::ATTACK, time)
     }
 }
 
-impl Default for Voice {
-    fn default() -> Self {
-        Self {
-            note: 0,
-            state: ADSRState::DEAD,
-            state_sample_offset: 0,
-            pitch: 400.0,
-            accum_r: 0.0,
-            accum_l: 0.0,
-        }
-    }
+type SampleIndex = usize;
+type SampleDuration = i64;
+type OscPosition = u32;
+type OscWavelength = u32;
+
+struct PhaseAccumulator {
+    position_at: SampleIndex,
+    position: OscPosition,
+    wavelength: OscWavelength,
 }
 
-#[derive(Default)]
-struct RustVSTDemo {
-    sample_rate: f32,
-    sample_offset: usize,
+// When we're given a sample number,
+// where within the sample do we want to sample?
+const SAMPLE_SAMPLE_OFFSET: f32 = 0.5;
 
-    params: Arc<SynthParameters>,
-
-    voices: Vec<Voice>,
+impl PhaseAccumulator {
+    fn get_position_at(&self, time: SampleIndex) -> OscPosition {
+        ((self.position as SampleDuration + (time - self.position_at) as SampleDuration)
+            as SampleDuration
+            % self.wavelength as SampleDuration) as OscPosition
+    }
+    fn get_phase_at(&self, time: SampleIndex) -> f32 {
+        (self.get_position_at(time) as f32 + SAMPLE_SAMPLE_OFFSET) / self.wavelength as f32
+    }
+    /// Update the state of the oscillator before changing wavelength
+    fn update_to(&mut self, time: SampleIndex) {
+        self.position = self.get_position_at(time);
+        self.position_at = time;
+    }
+    fn set_phase(&mut self, phase: f64, sample_rate: SampleRate) {
+        self.position = (phase * sample_rate as f64).round() as OscPosition;
+    }
+    fn set_pitch(&mut self, pitch: f64, sample_rate: SampleRate) {
+        self.wavelength = (sample_rate as f64 / pitch).round() as OscWavelength;
+    }
 }
 
 //// Parameter management
@@ -598,19 +593,22 @@ fn clamp(val: f32, min: f32, max: f32) -> f32 {
     }
 }
 
-type OscPhase = f64;
+//// Waveforms
 
-trait Osc {
-    fn value_at(&self, t: OscPhase) -> f32;
+type WavePhase = f32;
+
+/// A Simple frequency-agnostic function with domain [0..1]
+trait Waveform {
+    fn get_value_at(&self, t: WavePhase) -> f32;
 }
 
-struct SnapeOsc {
+struct SnapeWaveform {
     overdrive_gain: f32,
     noise_level: f32,
     overdrive_wet: f32,
 }
-impl Osc for SnapeOsc {
-    fn value_at(&self, t: OscPhase) -> f32 {
+impl Waveform for SnapeWaveform {
+    fn get_value_at(&self, t: WavePhase) -> f32 {
         let t_floor = t.floor();
         let t_subphase: f32 = (t - t_floor) as f32;
         let wave_val: f32 = t_subphase * 2f32 - 1f32;
@@ -621,35 +619,162 @@ impl Osc for SnapeOsc {
     }
 }
 
-struct Unison {
+struct UnisonPart {
+    phase_accumulator: PhaseAccumulator,
+    amplitude: f32,
+}
+impl UnisonPart {
+    fn get_value_at<W: Waveform>(&self, waveform: &W, sample: SampleIndex) -> f32 {
+        self.amplitude * waveform.get_value_at(self.phase_accumulator.get_phase_at(sample))
+    }
+}
+impl Default for UnisonPart {
+    fn default() -> Self {
+        Self {
+            phase_accumulator: PhaseAccumulator {
+                position: 0,
+                position_at: 0,
+                wavelength: 100,
+            },
+            amplitude: 1.0,
+        }
+    }
+}
+
+struct UnisonParameters {
     /// Number of copies of the waveform on each side
     n: u8,
     /// Relative frequency of next higher unison wave
     detune_factor: f64,
+    stereo_detune_factor: f64,
     /// Amplitude of next wave
     amplitude_factor: f32,
 }
-impl Unison {
-    fn value_at<O: Osc>(&self, osc: &O, t: OscPhase) -> f32 {
-        let mut total = osc.value_at(t);
-        let mut unison_t: OscPhase;
-        let mut unison_amp: f32;
-        unison_t = t;
-        unison_amp = 1.0;
-        for _sn in 0..self.n {
-            unison_t *= self.detune_factor as f64;
-            unison_amp *= self.amplitude_factor;
-            total += unison_amp * osc.value_at(unison_t);
-        }
-        unison_t = t;
-        unison_amp = 1.0;
-        for _sn in 0..self.n {
-            unison_t /= self.detune_factor as f64;
-            unison_amp *= self.amplitude_factor;
-            total += unison_amp * osc.value_at(unison_t);
-        }
-        total
+
+struct Voice {
+    unison_parts: Vec<UnisonPart>,
+
+    /** The MIDI note number, used to associate on/off events */
+    note: u8,
+    state: ADSRState,
+    /** Sample at which the state was last changed */
+    state_sample_offset: SampleIndex,
+    //velocity: f32,
+    pitch: f64, // In Hz
+    /** Accumulator, used for smoothing **/
+    accum_r: f32,
+    accum_l: f32,
+}
+
+impl Voice {
+    fn update_state(&mut self, adsr: &ADSR, to_sample: SampleIndex, sample_rate: SampleRate) {
+        let (new_state, new_state_time) = adsr.get_updated_state_offset(
+            self.state,
+            (to_sample - self.state_sample_offset) as f32 / sample_rate,
+        );
+        self.state = new_state;
+        self.state_sample_offset = to_sample - (new_state_time * sample_rate) as SampleIndex;
     }
+
+    fn update_oscillators(
+        &mut self,
+        unison_parameters: &UnisonParameters,
+        to_sample: SampleIndex,
+        sample_rate: SampleRate,
+    ) {
+        let osc_per_channel_count = 1 + unison_parameters.n * 2;
+        let osc_count = osc_per_channel_count * 2;
+        let left_detune_factor = unison_parameters.stereo_detune_factor;
+        let right_detune_factor = 1.0 / left_detune_factor;
+        let channel_detune_factors = [left_detune_factor, right_detune_factor];
+
+        self.unison_parts
+            .resize_with(osc_count as usize, Default::default);
+
+        for osc in &mut self.unison_parts {
+            // Avoid discontinuities when changing detunes?
+            osc.phase_accumulator.update_to(to_sample);
+        }
+
+        let mut osc_num = 0;
+        for channel_num in 0..2 {
+            let mut amp = 1f32;
+            let pitch = self.pitch * channel_detune_factors[channel_num];
+            self.unison_parts[osc_num].amplitude = amp;
+            self.unison_parts[osc_num]
+                .phase_accumulator
+                .set_pitch(pitch, sample_rate);
+            osc_num += 1;
+
+            let mut upper_pitch = pitch;
+            let mut lower_pitch = pitch;
+            for unison_num in 0..unison_parameters.n {
+                upper_pitch *= unison_parameters.detune_factor;
+                lower_pitch /= unison_parameters.detune_factor;
+                amp *= unison_parameters.amplitude_factor;
+
+                self.unison_parts[osc_num].amplitude = amp;
+                self.unison_parts[osc_num]
+                    .phase_accumulator
+                    .set_pitch(upper_pitch, sample_rate);
+                osc_num += 1;
+
+                self.unison_parts[osc_num].amplitude = amp;
+                self.unison_parts[osc_num]
+                    .phase_accumulator
+                    .set_pitch(lower_pitch, sample_rate);
+                osc_num += 1;
+            }
+        }
+    }
+
+    fn get_value_at<W: Waveform>(
+        &self,
+        waveform: &W,
+        amp_adsr: &ADSR,
+        channel_num: u8,
+        sample_num: SampleIndex,
+        sample_rate: SampleRate,
+    ) -> f32 {
+        let amp_level = amp_adsr.get_value_at_state_offset(
+            self.state,
+            (sample_num - self.state_sample_offset) as f32 / sample_rate as f32,
+        );
+
+        let mut a: f32 = 0.0;
+        let osc_count: usize = self.unison_parts.len() / 2;
+        let osc_offset: usize = channel_num as usize * osc_count;
+        for i in 0..osc_count {
+            a += self.unison_parts[i + osc_offset].get_value_at(waveform, sample_num);
+        }
+        amp_level * a
+    }
+}
+
+impl Default for Voice {
+    fn default() -> Self {
+        Self {
+            unison_parts: vec![],
+            note: 0,
+            state: ADSRState::DEAD,
+            state_sample_offset: 0,
+            pitch: 400.0,
+            accum_r: 0.0,
+            accum_l: 0.0,
+        }
+    }
+}
+
+//// The Plugin
+
+#[derive(Default)]
+struct RustVSTDemo {
+    sample_rate: SampleRate,
+    sample_offset: SampleIndex,
+
+    params: Arc<SynthParameters>,
+
+    voices: Vec<Voice>,
 }
 
 impl Plugin for RustVSTDemo {
@@ -709,12 +834,12 @@ impl Plugin for RustVSTDemo {
                     match ev.data[0] {
                         // Note on
                         144 => {
-                            let midfreq: f32 = 440f32;
+                            let midfreq: f64 = 440.0;
                             let notenum = ev.data[1];
                             self.voices.push(Voice {
                                 note: notenum,
                                 state: ADSRState::ATTACK,
-                                pitch: (midfreq / 32f32) * 2f32.powf((notenum - 9) as f32 / 12f32),
+                                pitch: (midfreq / 32.0) * 2f64.powf((notenum - 9) as f64 / 12.0),
                                 state_sample_offset: self.sample_offset,
                                 ..Voice::default()
                             });
@@ -751,50 +876,44 @@ impl Plugin for RustVSTDemo {
         let accum_wet = f32::powf(smoothing, 1f32 / 4f32);
         let accum_dry = 1f32 - accum_wet;
 
-        let snapeosc: SnapeOsc = SnapeOsc {
+        let snapewaveform: SnapeWaveform = SnapeWaveform {
             overdrive_gain: self.params.overdrive_gain.get().to_amplitude(),
             overdrive_wet: self.params.overdrive_wet.get(),
             noise_level: self.params.noise_level.get().to_amplitude(),
         };
-        let unison: Unison = Unison {
+        let unison_parameters: UnisonParameters = UnisonParameters {
             n: self.params.unison_n.get().floor() as u8,
             detune_factor: self.params.unison_detune.get().to_detune_factor(),
             amplitude_factor: self.params.unison_amplitude_factor.get().to_amplitude(),
+            stereo_detune_factor: self.params.stereo_detune.get().to_detune_factor(),
         };
-        let left_detune_factor = self.params.stereo_detune.get().to_detune_factor();
-        let right_detune_factor = 1.0 / left_detune_factor;
 
         let amp_adsr = self.params.get_amp_adsr();
 
         for voice in &mut self.voices {
+            voice.update_oscillators(&unison_parameters, self.sample_offset, self.sample_rate);
             let mut channel_num: u8 = 0;
             for output_channel in output_buffer.into_iter() {
-                let mut samplenum = self.sample_offset;
-                let accum: &mut f32 = match channel_num {
-                    0 => &mut voice.accum_l,
-                    _ => &mut voice.accum_r,
-                };
-                let channel_detune = match channel_num {
-                    0 => left_detune_factor,
-                    _ => right_detune_factor,
-                };
+                let mut sample_num = self.sample_offset;
                 for output_sample in output_channel {
                     // TODO: Avoid searching from the beginning for each sample
-                    let amp_level = amp_adsr.value_at_state_offset(
-                        voice.state,
-                        (samplenum - voice.state_sample_offset) as f32 / self.sample_rate as f32,
+
+                    let new_value = voice.get_value_at(
+                        &snapewaveform,
+                        &amp_adsr,
+                        channel_num,
+                        sample_num,
+                        self.sample_rate,
                     );
 
-                    let new_value = amp_level
-                        * unison.value_at(
-                            &snapeosc,
-                            channel_detune * voice.pitch as f64 * samplenum as f64
-                                / self.sample_rate as f64,
-                        );
+                    let accum: &mut f32 = match channel_num {
+                        0 => &mut voice.accum_l,
+                        _ => &mut voice.accum_r,
+                    };
 
                     *accum = *accum * accum_wet + new_value * accum_dry;
                     *output_sample += *accum;
-                    samplenum += 1;
+                    sample_num += 1;
                 }
                 channel_num += 1;
             }

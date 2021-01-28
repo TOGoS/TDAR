@@ -73,3 +73,18 @@ Hmm, and what does ~Info#preset_chunks~ have to say?
 
 A-ha!  So if I wanted to, I could save much more complex information
 than just a list of float32 parameter values.  Interesting!
+
+** Attempting to add a GUI
+
+Started looking at https://github.com/gabdube/native-windows-gui
+(and even made a PR to fix that master wasn't compiling),
+but
+1. was having a hard time figuring out how to create an NWG window based on a c_void
+2. it wouldn't be cross-platform
+
+So maybe I'll check out https://github.com/antonok-edm/ampli-fe
+
+[2021-01-28T16:30] So the problem with ampli-fe is it just crashes lol.
+
+I'm never going to use a mac so I don't really care about cross-platform.
+

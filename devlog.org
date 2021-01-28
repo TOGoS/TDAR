@@ -45,3 +45,31 @@ But looking at the [[https://github.com/resamplr/rust-noise-vst-tutorial/blob/ma
 I noticed that they implement ~can_do~.
 Adding that made VSTHost recognize that my device accepts MIDI events.  Yay!
 This is 0.0.4.
+
+*** How is VST plugin state saved?
+
+A: Let's look at ~vst.rs/src/plugin.rs~
+
+Maybe 'presets' have something to do with it?
+
+#+BEGIN_SRC rust
+    /// If `preset_chunks` is set to true in plugin info, this should return the raw chunk data for
+    /// the current preset.
+    fn get_preset_data(&self) -> Vec<u8> {
+        Vec::new()
+    }
+#+END_SRC
+
+Hmm, and what does ~Info#preset_chunks~ have to say?
+
+#+BEGIN_SRC rust
+    /// Indicates that preset data is handled in formatless chunks.
+    ///
+    /// If false, host saves and restores plugin by reading/writing parameter data. If true, it is
+    /// up to the plugin to manage saving preset data by implementing the
+    /// `{get, load}_{preset, bank}_chunks()` methods. Default is `false`.
+    pub preset_chunks: bool,
+#+END_SRC
+
+A-ha!  So if I wanted to, I could save much more complex information
+than just a list of float32 parameter values.  Interesting!

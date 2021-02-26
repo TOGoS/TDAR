@@ -1,0 +1,40 @@
+#+TITLE: SynthGen2100
+
+** Idea
+
+Do you want to design a synth and have it work as a VST plugin,
+or as a VCV rack plugin, or a Max For Live patch,
+without having to re-code it (but perhaps designing UIs for each,
+if you want a non-default UI)?
+
+SynthGen2100 is for you!
+
+Define your synth using this visual editor
+(looks a lot like Max)
+or write code in a lisp-like functional language.
+Export, and voila!
+
+** Pricing
+
+Free:
+- A generic device that can load your device parameters
+  (with a watermark or frame around it)
+- Unlimited exports of device with watermark and time limit
+  (stops producing sound after 30 minutes or whatever)
+- Should be good enough for development/testing
+
+Also free: Device source can be shared and manually imported into a generic SynthGen device.
+
+Cheap (educational, pro-hobbyist):
+- Unlimited exports of devices that last longer and have smaller watermark
+
+When you're ready:
+- Pay per device (probably allow re-exporting similar devices during a time window in case of accidents)
+- Always get all the formats, because I want to encourage them to be available for all DAWs/whatever
+
+Far future advanced features:
+- A store -- upload device definitions and I sell them for you and take a cut
+
+** Prior art
+
+- [[http://www.synthedit.com/][SynthEdit by Jeff McClintock]] - Says it's from 1987!  Wow, old!

@@ -1,0 +1,8 @@
+#!/usr/bin/php
+<?php
+
+require_once __DIR__.'/../src/bootstrap/php/init-environment.php';
+
+$SG = new TOGoS_SynthGen2100();
+$dll = $SG->getVst2PluginDll();
+echo "Generated ".$dll->getLength()."-byte DLL\n";

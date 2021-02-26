@@ -1,0 +1,11 @@
+{
+	"name": "SynthGen2100",
+	"require": {
+		"ryprop/nife": "^0.2.10"
+	},
+	"autoload": {
+		"psr-0": {
+			"TOGoS_": "src/main/php/"
+		}
+	}
+}

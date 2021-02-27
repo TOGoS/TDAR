@@ -1,0 +1,10 @@
+** How do I get php-mode installed in emacs?
+
+#+BEGIN_SRC elisp
+(require 'package)
+(add-to-list 'package-archives
+             '("melpa" . "http://melpa.org/packages/") t)
+(package-refresh-contents)
+; And then do: M-x package-install RET php-mode RET
+; (there's probably a way to do this non-interactively, but (package-install "php-mode") doesn't work)
+#+END_SRC

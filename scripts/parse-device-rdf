@@ -1,0 +1,58 @@
+#!/usr/bin/php
+<?php
+
+require_once __DIR__.'/../src/bootstrap/php/init-environment.php';
+
+function rdfObjectIsJustAList($rdfObj) {
+	foreach( $rdfObj->getUris() as $uri ) return false;
+	if( $rdfObj->getDataValue() !== null ) return false;
+	foreach( $rdfObj->getProperties() as $k=>$props ) {
+		if( $k == TOGoS_XMLRDFParser_RDF_Namespaces::RDF_TYPE ) {
+			foreach( $props as $typeObj ) {
+				if( $typeObj->getUri() !== TOGoS_XMLRDFParser_RDF_Namespaces::RDF_COLLECTION ) return false;
+			}
+		} else if( $k == TOGoS_XMLRDFParser_RDF_Namespaces::RDF_ITEM ) {
+		} else {
+			return false;
+		}
+	}
+	return true;
+}
+
+function rdfObjectToJsoLd($rdfObj) {
+	$dataValue = $rdfObj->getDataValue();
+	if( $dataValue !== null ) return $dataValue;
+
+	$jso = array();
+	if( rdfObjectIsJustAList($rdfObj) ) {
+		foreach( $rdfObj->getItems() as $item ) {
+			$jso["@list"][] = rdfObjectToJsoLd($item);
+		}
+		return $jso;
+	}
+
+	foreach( $rdfObj->getUris() as $uri ) {
+		$jso['@id'] = $uri;
+	}
+
+	foreach( $rdfObj->getProperties() as $k => $rdfValues ) {
+		$jso[$k] = array();
+		foreach( $rdfValues as $rdfValue ) {
+			$jso[$k][] = rdfObjectToJsoLd($rdfValue);
+		}
+		if( count($jso[$k]) == 1 ) {
+			$jso[$k] = $jso[$k][0];
+		}
+	}
+	
+	return $jso;
+}
+
+function dumpRdfObject($rdfObj) {
+	echo EarthIT_JSON::prettyEncode(rdfObjectToJsoLd($rdfObj)), "\n";
+}
+
+
+$parser = new TOGoS_XMLRDFParser_RDF_XMLRDFifier(array('strict' => true));
+$rdfObject = $parser->parse(file_get_contents(SynthGen2100_ROOT_DIR."/src/example-devices/rdf/MyFirstDevice.xml"));
+dumpRdfObject($rdfObject);

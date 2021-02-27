@@ -255,6 +255,7 @@ Polyphony?  Ah, let's worry about that later!
 Probably will have separate 'multichannel' types for each component
 to handle such things.
 
-[2021-02-27T14:45] created [[src/example-devices/rdf/MyFirstDevice.xml][MyFirstDevice.xml]].
+*** Example device in RDF+XML
 
-**** TODO: What are limitation of M4L parameter names?
+[2021-02-27T14:45] created [[src/example-devices/rdf/MyFirstDevice.xml][MyFirstDevice.xml]].
+*** TODO Parse that device into a PHP object

@@ -1,7 +1,9 @@
 {
 	"name": "togos/synthgen2100",
 	"require": {
-		"ryprop/nife": "^0.2.10"
+		"earthit/php-common": "^1.6.1",
+		"ryprop/nife": "^0.2.10",
+		"togos/xml-rdf-parser": "^2.2.0"
 	},
 	"autoload": {
 		"psr-0": {

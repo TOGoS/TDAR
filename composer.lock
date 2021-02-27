@@ -1,11 +1,47 @@
 {
     "_readme": [
         "This file locks the dependencies of your project to a known state",
-        "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#composer-lock-the-lock-file",
+        "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "fd42c4aafe4ad57a4328990c0e0ecbb0",
+    "content-hash": "fb2dd46bafefa7fa0466f16a7aa41668",
     "packages": [
+        {
+            "name": "earthit/php-common",
+            "version": "1.6.1",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/EarthlingInteractive/PHPCommon.git",
+                "reference": "149bd800c265c76cfa7cd7b6c55c32aeba932413"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/EarthlingInteractive/PHPCommon/zipball/149bd800c265c76cfa7cd7b6c55c32aeba932413",
+                "reference": "149bd800c265c76cfa7cd7b6c55c32aeba932413",
+                "shasum": ""
+            },
+            "require": {
+                "php": ">=5.2",
+                "ryprop/nife": "^0.2"
+            },
+            "require-dev": {
+                "phpunit/phpunit": "^3.7"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-0": {
+                    "EarthIT_": "lib/",
+                    "JsonSerializable": "lib/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "description": "EarthIT Common PHP Classes",
+            "support": {
+                "issues": "https://github.com/EarthlingInteractive/PHPCommon/issues",
+                "source": "https://github.com/EarthlingInteractive/PHPCommon/tree/master"
+            },
+            "time": "2017-03-13T17:25:15+00:00"
+        },
         {
             "name": "ryprop/nife",
             "version": "0.2.10",
@@ -47,6 +83,43 @@
                 "nife"
             ],
             "time": "2016-11-18T00:09:20+00:00"
+        },
+        {
+            "name": "togos/xml-rdf-parser",
+            "version": "2.2.0",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/TOGoS/PHPXMLRDFParser.git",
+                "reference": "dae64ca53949011e3c8d1c3492356c84a775b1e0"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/TOGoS/PHPXMLRDFParser/zipball/dae64ca53949011e3c8d1c3492356c84a775b1e0",
+                "reference": "dae64ca53949011e3c8d1c3492356c84a775b1e0",
+                "shasum": ""
+            },
+            "require": {
+                "php": ">=5.2"
+            },
+            "require-dev": {
+                "phpunit/phpunit": "^3.7"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-0": {
+                    "TOGoS_XMLRDFParser": "lib/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "description": "Library for XML and XML+RDF parsing",
+            "support": {
+                "issues": "https://github.com/TOGoS/PHPXMLRDFParser/issues",
+                "source": "https://github.com/TOGoS/PHPXMLRDFParser/tree/2.2.0"
+            },
+            "time": "2015-11-26T00:01:40+00:00"
         }
     ],
     "packages-dev": [],
@@ -56,5 +129,6 @@
     "prefer-stable": false,
     "prefer-lowest": false,
     "platform": [],
-    "platform-dev": []
+    "platform-dev": [],
+    "plugin-api-version": "2.0.0"
 }

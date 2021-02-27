@@ -1,0 +1,65 @@
+<sg:Device
+	xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+	xmlns:sg="http://ns.nuke24.net/SynthGen2100/"
+	xmlns:tvmf="http://ns.nuke24.net/TOGVM/Functions/"
+	xmlns:tvme="http://ns.nuke24.net/TOGVM/Expression/"
+>
+	<sg:components rdf:parseType="Collection">
+		<sg:BinaryInput>
+			<sg:componentName>clockreset</sg:componentName>
+		</sg:BinaryInput>
+		<sg:TimeKeeper>
+			<sg:componentName>clock0</sg:componentName>
+		</sg:TimeKeeper>
+		<sg:ValueGenerator>
+			<sg:componentName>gen0</sg:componentName>
+			<sg:valueGenerator>
+				<sg:Function>
+					<sg:functionParameters>
+						<sg:FunctionParameter>
+							<sg:parameterName>ctx</sg:parameterName>
+							<sg:parameterType rdf:resource="http://ns.nuke24.net/SynthGen2100/GeneratorContext"/>
+						</sg:FunctionParameter>
+					</sg:functionParameters>
+					<sg:functionValueExpression>
+						<tvme:FunctionApplication>
+							<tvme:function rdf:resource="http://ns.nuke24.net/SynthGen2100/Functions/Sine"/>
+							<tvme:arguments rdf:parseType="Collection">
+								<tvme:FunctionApplication>
+									<tvme:function rdf:resource="http://ns.nuke24.net/SynthGen2100/Functions/GetDeviceValue"/>
+									<tvme:arguments rdf:parseType="Collection">
+										<tvme:NamedValue>
+											<tvme:name>context</tvme:name>
+											<tvme:valueExpression>
+												<tvme:Variable><tvme:variableName>ctx</tvme:variableName></tvme:Variable>
+											</tvme:valueExpression>
+										</tvme:NamedValue>
+										<tvme:NamedValue>
+											<tvme:name>path</tvme:name>
+											<tvme:valueExpression>
+												<tvme:LiteralString><tvme:literalValue>clock0.seconds</tvme:literalValue></tvme:LiteralString>
+											</tvme:valueExpression>
+										</tvme:NamedValue>
+									</tvme:arguments>
+								</tvme:FunctionApplication>
+							</tvme:arguments>
+						</tvme:FunctionApplication>
+					</sg:functionValueExpression>
+				</sg:Function>
+			</sg:valueGenerator>
+		</sg:ValueGenerator>
+		<sg:Output>
+			<sg:componentName>out0</sg:componentName>
+		</sg:Output>
+	</sg:components>
+	<sg:internalBindings rdf:parseType="Collection">
+		<sg:Binding>
+			<sg:source rdf:resource="sg2100:devctx:components/clockreset.out"/>  <!-- Yea, inputs have an output on the inside of the device! -->
+			<sg:dest rdf:resource="sg2100:devctx:components/clock0.reset"/>
+		</sg:Binding>
+		<sg:Binding>
+			<sg:source rdf:resource="sg2100:devctx:components/gen0.out"/>
+			<sg:dest rdf:resource="sg2100:devctx:components/out0.in"/> <!-- Yea, outputs have an input on the inside of the device! -->
+		</sg:Binding>
+	</sg:internalBindings>
+</sg:Device>

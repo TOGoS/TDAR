@@ -177,3 +177,84 @@ to the init() function in plugin.cpp.
 - Component library?  What's that?
 - How does one do frequency-domain effects in VCV rack
   given that we're only receiving one sample at a time?
+
+** [2021-02-27]
+
+As I was trying to fall asleep last night,
+I realized that I might have trouble encoding named function arguments
+in RDF+XML, since, while RDF+XML has ~parseType="Collection"~,
+it doesn't have any concise way to do a map with string keys.
+
+Approaches:
+- Invent my own parseType="TOGoS:MapWithStringKeys" or something (no)
+- Maybe the easiest:
+  Define a 'NamedArgument' expression that can be used in the expression list
+  but has special 'syntactic' meaning, similar to ~Splat~.
+  It would in turn have ~name~ and ~valueExpression~
+  (and maybe even the option of a ~nameExpression~) properties.
+  - ~AssociativeArrayConstruction~ is already defined differently,
+    (with alternating key and value expressions),
+    so there's no immediate need to make this also apply to that situation.
+    You might say it's a little different anyway, this is more metadata-ey.
+
+Okay, glad I got that sorted out!
+
+This brings me to the prereqs for pushing ahead.
+
+- [X] Update TOGVM-Spec to include NamedArguments.
+- [X] Start listing namespaces on ns.nuke24.net.
+- [ ] Write a device
+  - This may require thinking on schema a bit...
+
+*** Schema thoughts
+
+VCV Rack has 'modules' and 'plugins'.
+
+I want to separate my device logic from the device appearance.
+Are those separate types of things?
+Or just two devices, one of which has a look and the other is pure logic?
+
+Devices have sub-components.
+
+Multiple panels can be associated with a device
+(and perhaps a single panel could be applicable to multiple devices?)
+
+That seems about right.  Device provides the functionality.  Panel provides the UI.
+
+When a device/panel is instantiated, do they become a single object,
+or do they remain conceptually separate, but linked?
+
+It may be useful to let them remain separate,
+so that a single device may have multiple panels.
+
+Perhaps each device has an internal (conceptual) pub/sub system
+to which panels attach.
+This may be useful for remote-controlling devices, too,
+via OSC or MQTT or whatever, as the mappings already exist!
+
+Max 4 Live also gives parameters names, allowing them to be remote-controlled
+(by the DAW using automation or by loading a preset or whatever).
+
+So, yes, I think it will be reasonable to define parameterss with names,
+and perhaps read/write/read+write information.
+
+Are parameters different than inputs and outputs?
+Maybe not fundambentally.
+In case I decide to unify them, they should share the same namespace.
+Perhaps all components within a device share that same namespace.
+Parameters, input ports, output ports are all themselves components.
+
+Delay buffers should probably be their own type of component, also.
+
+We also need a way to specify the logic for generating output values!
+So perhaps each output can have a value generator function,
+which takes as a parameter the current time, and can access inputs,
+parameters, delay lines, etc.
+
+Polyphony?  Ah, let's worry about that later!
+Probably will have separate 'multichannel' types for each component
+to handle such things.
+
+[2021-02-27T14:45] created [[src/example-devices/rdf/MyFirstDevice.xml][MyFirstDevice.xml]].
+
+**** TODO: What are limitation of M4L parameter names?

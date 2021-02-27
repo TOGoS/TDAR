@@ -1,0 +1,21 @@
+#+TITLE: SynthGen2100 TODO
+
+** DONE First Steps
+
+- [X] Create project
+- [X] Emit *something*, even if it's a prebuilt VST plugin
+- [X] Create TODO file (that's this)
+
+** TODO Research Target Platforms
+
+- [X] Manually create a VCV Rack plugin using the SDK
+- [ ] Manually create a VST plugin using the SDK
+  - VST2 or VST3; doesn't matter -- whichever is easier
+
+** TODO Design Schema
+
+- [ ] Assemble an example instrument file that does something very simple, like emit a sawtooth wave
+
+** TODO Generate Some Code
+
+- [ ] Generate C++ into VST template

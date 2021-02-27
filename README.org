@@ -14,6 +14,20 @@ Define your synth using this visual editor
 or write code in a lisp-like functional language.
 Export, and voila!
 
+** Features
+
+- Generate devices for various environments from a single source file.  e.g.
+  - Standalone command-line programs (using one file handle per in/out as a baseline,
+    but providing options for multiplexing, which is probably needed for polyphony;
+    maybe even a plain-text one-line-per-sample protocol for STDIN/STDOUT for easy development)
+  - HTML/JS demos
+- Function generators are arbitrary mathematical functions and can be oversampled
+- External resources (sounds, VST plugins, submodules) can be referenced by URI
+  (e.g. http://xyz, urn:bitprint:XYZ, ipfs://xyz, etc)
+  so they can be fetched reliably but only when needed
+- Eventually, a wide variety of building blocks for sequencing,
+  external communication 
+
 ** Pricing
 
 Free:

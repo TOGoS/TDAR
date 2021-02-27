@@ -1,0 +1,179 @@
+#+TITLE: SynthGen2100 devlog
+
+** [2021-02-26T15:22:45-06:00] I guess I'll try to make a VCV rack plugin?
+
+*** Rando idea about a custom TCL-like language with a-la-carte polymorphism for defining compilation
+
+#+BEGIN_SRC tcl-like
+to <verb> [a <classname>] [when {<conditional expression>}] do {
+  ...steps to do it...
+}
+#+END_SRC
+
+e.g.
+
+#+BEGIN_SRC
+# In this language we don't have variables, lol.
+# Just functions that return values.
+alias newline {http://ns.nuke24.net/example/functions/CharToString 0x0A}
+
+to http://ns.nuke24.net/example/functions/Emit a http://ns.nuke24.net/example/classes/String when {equals $compiler-host-language PHP} do {
+	compiler echo { } [http://ns.nuke24.net/example/functions/PHPQuote [arg 1]] {;} [newline]
+}
+#+END_SRC
+
+This is all a total sidetrack.
+
+Let's get back to building Rack plugins.
+
+*** VCV Rack SDK
+
+Following the directions at https://vcvrack.com/manual/Building#windows.
+
+Installed MSYS2, running the 64-bit shell.
+
+#+BEGIN_SRC sh
+pacman -Syu
+#+END_SRC
+
+Restart...
+
+#+BEGIN_SRC sh
+pacman -Su git wget make tar unzip zip mingw-w64-x86_64-gcc mingw-w64-x86_64-gdb mingw-w64-x86_64-cmake autoconf automake mingw-w64-x86_64-libtool mingw-w64-x86_64-jq python
+#+END_SRC
+
+Let's try building https://github.com/VCVRack/Fundamental.
+
+[2021-02-26T22:38:14-06:00] The 'v1' branch
+is where the latest commit is, and it seems to have the fewest problems
+when I try to build it with the version of the SDK that I have.
+
+(Maybe v2 is for VCV Rack v2?)
+
+[2021-02-26T22:47:19-06:00] Hey it built!
+Uhhh now what do I do with it.
+
+Hmm.  I tried copying the built ~Fundamental-1.4.0-win.zip~ into the Rack directory, replacing the
+~Fundamental.zip~ that was there, but when I remove it altogether VCV Rack still
+has e.g. VCO2.  Maybe those are built-in?
+
+Maybe I should go ahead and try to write my own plugin.
+
+*** MyFirstVCVPlugin
+
+[2021-02-26T22:59]
+
+[[https://vcvrack.com/manual/PluginDevelopmentTutorial][Oh here we go]]!  Wasn't finding that in the 'Rack Devlopment' section.
+
+#+BEGIN_QUOTE
+The helper.py script included in the Rack SDK is an easy way to create a plugin template
+#+END_QUOTE
+
+Hmm alright.
+
+I used "MyFirstVCVPlugin[X]" for all fields it asked for
+(e.g. "MyFirstVCVPluginName") so I can easily grep for them later.
+
+(I mistyped what should have been "MyFirstVCVPluginAuthorEmail" as "MyFirstVCVPluginEmail")
+
+#+BEGIN_SRC sh
+cd MyFirstVCVPlugin/
+make dist
+#+END_SRC
+
+[2021-02-26T23:06] It ran.  Is the output useable?  Maybe I'll read the tutorial more, first.
+
+#+BEGIN_QUOTE
+You can change this manifest later by editing plugin.json. (See Manifest).
+#+END_QUOTE
+
+So hopefully everything's in there and all that prefix stuff I did is actually unnecessary.
+
+#+BEGIN_QUOTE
+To test your build system, you may run make in the plugin
+directory. If it succeeds, an “empty” plugin will be built containing
+no modules. However, this is an good opportunity to check that your
+build environment is set up correctly.
+#+END_QUOTE
+
+Cool, cool.
+
+#+BEGIN_QUOTE
+Open MyModule.svg with Inkscape, open the Layers panel, and hide the components layer to hide component placeholders.
+#+END_QUOTE
+
+I think I'll skip that part.
+I'll be editing my SVGs by hand or generating them, right?
+Don't want to fool with Inkscape!
+
+#+BEGIN_QUOTE
+These variables store the internal state of the module. Then add the following code to the process() function, which is called every audio frame (e.g. 44,100 times per second if the sample rate is 44,100 Hz).
+#+END_QUOTE
+
+Oh wow, it really doess call process for each sample!
+Which hints at why every wire introduces a 1-sample latency,
+if process is called on every module in parallel.
+
+#+BEGIN_QUOTE
+#+BEGIN_SRC c++
+	void process(const ProcessArgs &args) override {
+		// Compute the frequency from the pitch parameter and input
+		float pitch = params[PITCH_PARAM].getValue();
+#+END_SRC
+#+END_QUOTE
+
+So I am confused how that would work, as ~params~ isn't defined anywhere?
+Maybe I do a quick just that line and see what happens when I try to compile.
+
+Hmm.  It made successfully.  I guess params, etc must come from rack.hpp.
+
+Oh!  It's an instance variable.  See ~Rack-SDK/include/engine/Module.hpp~:
+
+#+BEGIN_SRC C++
+/** DSP processor instance for your module. */
+struct Module {
+	plugin::Model* model = NULL;	/** Unique ID for referring to the module in the engine.
+	Assigned when added to the engine.
+	*/
+	int id = -1;
+
+	/** Arrays of components.
+	Initialized with config().
+	*/
+	std::vector<Param> params;
+	std::vector<Output> outputs;
+	std::vector<Input> inputs;
+	std::vector<Light> lights;
+	std::vector<ParamQuantity*> paramQuantities;
+#+END_SRC
+
+[2021-02-26T23:33] Okay back to tutorial.
+
+[2021-02-26T23:39] ~make install~ worked (after I fixed a compile error).
+It knew where my user folder was (plugins go into ~C:\Users\TOGoS\Documents\Rack\plugins-v1\~).
+
+#+BEGIN_QUOTE
+[0.099 warn src/plugin.cpp:156] Could not load plugin C:\Users\TOGoS\DOCUME~1/Rack/plugins-v1/MyFirstVCVPlugin: Manifest contains module MyModule but it is not defined in the plugin
+#+END_QUOTE
+
+Oops!  Maybe because the tutorial didn't explicitly tell me to 
+
+#+BEGIN_EXAMPLE
+To enable the module, add
+extern Model *modelMyModule;
+to plugin.hpp, and add
+p->addModel(modelMyModule);
+to the init() function in plugin.cpp.
+#+END_EXAMPLE
+
+(that's the output from ~createmodule~ that they quoted in the tutorial).
+
+*** Next steps?
+
+- Push ahead: Write a SynthGen2100 device in RDF/XML.
+  - Prereq: RDF Vocabulary
+    - Prereq to that: Fix up ns.nuke24.net
+- Check out the SVG, mess with it
+- Component library?  What's that?
+- How does one do frequency-domain effects in VCV rack
+  given that we're only receiving one sample at a time?

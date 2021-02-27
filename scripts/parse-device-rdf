@@ -3,6 +3,15 @@
 
 require_once __DIR__.'/../src/bootstrap/php/init-environment.php';
 
+function rdfObjectIsJustAUri($rdfObj) {
+	if( $rdfObj->getDataValue() !== null ) return false;
+	foreach( $rdfObj->getProperties() as $k=>$props ) {
+		return false;
+	}
+	return count($rdfObj->getUris()) == 1;
+	return false;
+}
+
 function rdfObjectIsJustAList($rdfObj) {
 	foreach( $rdfObj->getUris() as $uri ) return false;
 	if( $rdfObj->getDataValue() !== null ) return false;
@@ -36,6 +45,14 @@ function rdfObjectToJsoLd($rdfObj) {
 	}
 
 	foreach( $rdfObj->getProperties() as $k => $rdfValues ) {
+		if( $k == TOGoS_XMLRDFParser_RDF_Namespaces::RDF_TYPE && count($rdfValues) == 1 ) {
+			foreach( $rdfValues as $typeVal ) {
+				if( rdfObjectIsJustAUri($typeVal) ) {
+					$jso["@type"] = $typeVal->getUri();
+					continue 2;
+				}
+			}
+		}
 		$jso[$k] = array();
 		foreach( $rdfValues as $rdfValue ) {
 			$jso[$k][] = rdfObjectToJsoLd($rdfValue);

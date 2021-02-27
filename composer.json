@@ -1,5 +1,5 @@
 {
-	"name": "SynthGen2100",
+	"name": "togos/synthgen2100",
 	"require": {
 		"ryprop/nife": "^0.2.10"
 	},

@@ -1,9 +1,16 @@
 <sg:Device
+	xmlns:dc="http://purl.org/dc/terms/"
 	xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
 	xmlns:sg="http://ns.nuke24.net/SynthGen2100/"
-	xmlns:tvmf="http://ns.nuke24.net/TOGVM/Functions/"
 	xmlns:tvme="http://ns.nuke24.net/TOGVM/Expression/"
+	xmlns:tvmf="http://ns.nuke24.net/TOGVM/Functions/"
 >
+	<dc:description>
+		My first RDF-defined device.
+		Will I ever be able to parse it?
+		Contains a single analog output, which produces a low frequency sine wave.
+		A single binary input resets the clock when transitioned from 0 to 1.
+	</dc:description>
 	<sg:components rdf:parseType="Collection">
 		<sg:BinaryInput>
 			<sg:componentName>clockreset</sg:componentName>

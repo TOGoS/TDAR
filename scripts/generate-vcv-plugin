@@ -1,0 +1,329 @@
+#!/usr/bin/php
+<?php
+
+require_once __DIR__.'/../src/bootstrap/php/init-environment.php';
+
+/// Abstract device / panel classes
+
+class TOGoS_SynthGen2100_Device_Component {
+	public $name;
+}
+class TOGoS_SynthGen2100_Device_Input extends TOGoS_SynthGen2100_Device_Component {
+	public $name;
+	
+}
+class TOGoS_SynthGen2100_Device_Link {
+	public $sourcePath;
+	public $destPath;
+}
+class TOGoS_SynthGen2100_Device {
+	protected $components = array();
+	protected $links;
+}
+
+
+class TOGoS_SynthGen2100_Panel_Component {
+}
+class TOGoS_SynthGen2100_Panel_Light extends TOGoS_SynthGen2100_Panel_Component {
+	protected $valuePath;
+}
+class TOGoS_SynthGen2100_Panel {
+	protected $components = array();
+}
+
+
+
+class TOGoS_SynthGen2100_Package {
+	public $title;
+	public $devices = array();
+	public $panels = array();
+	/** device key => penel key for all device,panels we want to go together */
+	public $devicePanelPairings = array();
+}
+
+
+//// VCV-specific stuff
+
+class TOGoS_SynthGen2100_VCV_Plugin {
+	// All the stuff from the JSON goes in here!
+	// And also our device collection
+	public $package;
+}
+
+
+
+
+//// Classes for emitting CPP code
+
+interface TOGoS_SynthGen2100_CPPEmitter {
+	public function emitRaw($text);
+	public function emitIndent();
+	public function emitLine($line);
+	public function deltaIndent($delta);
+	public function emitExpression(TOGoS_SynthGen2100_CPP_Expression $expression);
+	public function emitStatement(TOGoS_SynthGen2100_CPP_Statement $expression);
+}
+class TOGoS_SynthGen2100_NormalCPPEmitter implements TOGoS_SynthGen2100_CPPEmitter {
+	protected $callback;
+	protected $indent = 0;
+	public function __construct($callback) {
+		$this->callback = $callback;
+	}
+	public function emitRaw($text) {
+		call_user_func($this->callback, $text);
+	}
+	public function emitIndent() {
+		$this->emitRaw(str_repeat("\t",$this->indent));
+	}
+	public function deltaIndent($delta) {
+		$this->indent += $delta;
+	}
+	public function emitLine($text) {
+		$this->emitIndent();
+		$this->emitRaw($text);
+		$this->emitRaw("\n");
+	}
+	public function emitExpression(TOGoS_SynthGen2100_CPP_Expression $expr) {
+		$expr->writeTo($this);
+	}
+	public function emitStatement(TOGoS_SynthGen2100_CPP_Statement $expr) {
+		$this->emitIndent();
+		$expr->writeTo($this);
+		$this->emitRaw(";\n");
+	}
+}
+
+//// CPP Expression classes
+
+interface TOGoS_SynthGen2100_CPP_Expression {
+	public function writeTo(TOGoS_SynthGen2100_CPPEmitter $cpp);
+}
+interface TOGoS_SynthGen2100_CPP_Statement extends TOGoS_SynthGen2100_CPP_Expression {
+	public function writeTo(TOGoS_SynthGen2100_CPPEmitter $cpp);
+	public function requiresSemicolon();
+}
+class TOGoS_SynthGen2100_CPP_ReturnStatement implements TOGoS_SynthGen2100_CPP_Statement {
+	protected $valueExpression;
+	public function __construct($valueExpression) {
+		$this->valueExpression = $valueExpression;
+	}
+	public function writeTo(TOGoS_SynthGen2100_CPPEmitter $cpp) {
+		$cpp->emitRaw("return ");
+		$this->valueExpression->writeTo($cpp);
+	}
+	public function requiresSemicolon() {
+		return true;
+	}
+}
+class TOGoS_SynthGen2100_CPP_SetStatement implements TOGoS_SynthGen2100_CPP_Statement {
+	protected $variableExpression;
+	protected $valueExpression;
+	public function __construct($variableExpression, $valueExpression) {
+		$this->variableExpression = $variableExpression;
+		$this->valueExpression = $valueExpression;
+	}
+	public function writeTo(TOGoS_SynthGen2100_CPPEmitter $cpp) {
+		$this->variableExpression->writeTo($cpp);
+		$cpp->emitRaw(" = ");
+		$this->valueExpression->writeTo($cpp);
+	}
+	public function requiresSemicolon() {
+		return true;
+	}
+}
+class TOGoS_SynthGen2100_CPP_BareExpression implements TOGoS_SynthGen2100_CPP_Expression {
+	protected $sourceText;
+	public function __construct($sourceText) {
+		$this->sourceText = $sourceText;
+	}
+	public function writeTo(TOGoS_SynthGen2100_CPPEmitter $cpp) {
+		$cpp->emitRaw($this->sourceText);
+	}
+}
+class TOGoS_SynthGen2100_CPP_FunctionCallExpression implements TOGoS_SynthGen2100_CPP_Expression {
+	protected $functionExpression;
+	protected $argExpressions;
+	public function __construct($functionExpression, $argExpressions) {
+		$this->functionExpression = $functionExpression;
+		$this->argExpressions = $argExpressions;
+	}
+	public function writeTo(TOGoS_SynthGen2100_CPPEmitter $cpp) {
+		$this->functionExpression->writeTo($cpp);
+		$cpp->emitRaw("(");
+		foreach( $this->argExpressions as $arg ) {
+			$arg->writeTo($cpp);
+		}
+		$cpp->emitRaw(")");
+	}
+}
+class TOGoS_SynthGen2100_CPP_NewExpression implements TOGoS_SynthGen2100_CPP_Expression {
+	protected $classExpression;
+	protected $argExpressions;
+	public function __construct($classExpression, $argExpressions) {
+		$this->classExpression = $classExpression;
+		$this->argExpressions = $argExpressions;
+	}
+	public function writeTo(TOGoS_SynthGen2100_CPPEmitter $cpp) {
+		$cpp->emitRaw("new ");
+		$this->classExpression->writeTo($cpp);
+		$cpp->emitRaw("(");
+		foreach( $this->argExpressions as $arg ) {
+			$arg->writeTo($cpp);
+		}
+		$cpp->emitRaw(")");
+	}
+}
+
+class TOGoS_SynthGen2100_VCV_CPP_Model {
+	public $modelNiceName;
+	public $modelSlug;
+	public $moduleClassName;
+	public $moduleConstructionExpression;
+	public $widgetConstructionExpressionFunction; // associated model pointer expression -> widget construction expression
+}
+
+class TOGoS_SynthGen2100_VCV_PluginSourceGenerator {
+	protected $usedIdentifiers = array(
+		'plugin',
+		'Module',
+		'Plugin',
+		// And any other name we don't want to conflict with!
+		// All the C++ keywords???
+	);
+	
+	protected $cpp;
+
+	public function __construct(TOGoS_SynthGen2100_CPPEmitter $cpp) {
+		$this->cpp = $cpp;
+	}
+
+	protected function newIdentifier($preferred) {
+		$prefix = $preferred;
+		$num = 1;
+		while( isset($this->usedClassNames[$preferred]) ) {
+			$preferred = $prefix . (++$num);
+		}
+		return $this->usedClassNames[$preferred] = $preferred;
+	}
+
+
+	protected function emitModuleClass(TOGoS_SynthGen2100_Device $device) {
+		$this->cpp->emitLine("class {$moduleClassName} : Module {");
+		$this->cpp->deltaIndent(+1);
+		// TODO: ALL THE STUFF THAT GOES IN A MODULE WOW
+		$this->cpp->deltaIndent(-1);
+		$this->cpp->emitLine("}");
+	}
+	
+	protected function emitWidgetClass(TOGoS_SynthGen2100_Panel $panel) {
+		$this->cpp->emitLine("struct {$widgetClassName} : ModuleWidget {");
+		$this->cpp->deltaIndent(+1);
+		// TODO: Widget stuff
+		$this->cpp->deltaIndent(-1);
+		$this->cpp->emitLine("}");
+	}
+	
+	protected function emitModelInitialization(TOGoS_SynthGen2100_VCV_CPP_Model $model) {
+		$modelClassName = $this->newIdentifier(TOGoS_SynthGen2100_WordUtil::toPascalCase($model->niceName));
+		$this->cpp->emitLine("class $modelClassName : plugin::Model {");
+		$this->cpp->deltaIndent(+1);
+
+		$this->cpp->emitLine("engine::Module* createModule() override {");
+		$this->cpp->deltaIndent(+1);
+		$this->cpp->emitRaw("{$model->moduleClassName} *module = ");
+		$this->model->moduleConstructionExpression->writeTo($this->cpp);
+		$this->cpp->emitLine("module->model = this;");
+		$this->cpp->emitLine("return module;");
+		$this->cpp->deltaIndent(-1);
+		$this->cpp->emitLine("}");
+		$this->cpp->emitLine("app::ModuleWidget* createModuleWidget() override {");
+		$this->cpp->deltaIndent(+1);
+		$this->cpp->emitIndent();
+		$this->cpp->emitRaw("{$model->moduleClassName} *module = ");
+		$this->model->moduleConstructionExpression->writeTo($this->cpp);
+		$this->cpp->emitLine("module->engine::Module::model = this;");
+		$this->cpp->emitIndent();
+		$this->cpp->emitRaw("app::ModuleWidget *moduleWidget = ");
+		call_user_func($model->widgetConstructionExpressionFunction, new TOGoS_SynthGen2100_CPP_BareExpression("module"))->writeTo($this->cpp);
+		$this->cpp->emitLine(";");
+		$this->cpp->emitLine("moduleWidget->model = this;");
+		$this->cpp->emitLine("return moduleWidget;");
+		$this->cpp->deltaIndent(-1);
+		$this->cpp->emitLine("}");
+		$this->cpp->emitLine("app::ModuleWidget* createModuleWidgetNull() override {");
+		$this->cpp->deltaIndent(+1);
+		$this->cpp->emitRaw("return ");
+		call_user_func($model->widgetConstructionExpressionFunction, new TOGoS_SynthGen2100_CPP_BareExpression("nullptr"))->writeTo($this->cpp);
+		$this->cpp->emitLine(";");
+		$this->cpp->deltaIndent(-1);
+		$this->cpp->emitLine("	app::ModuleWidget* mw = new TModuleWidget(NULL, panelSvgPath);");
+		$this->cpp->emitLine("	mw->model = this;");
+		$this->cpp->emitLine("	return mw;");
+		$this->cpp->emitLine("}");
+
+		$this->cpp->deltaIndent(-1);
+		$this->cpp->emitLine("}");
+	}
+	
+	protected function emitPluginInit(array $models) {
+		$this->cpp->emitLine("Plugin *pluginInstance;");
+		$this->cpp->emitLine("");
+		$this->cpp->emitLine("void init(Plugin *p) {");
+		$this->cpp->deltaIndent(+1);
+		$this->cpp->emitLine("pluginInstance = p;");
+		foreach( $models as $m ) {
+			$this->cpp->emitLine("p->addModel({$m->instanceVariableName});");
+		}
+		$this->cpp->deltaIndent(-1);
+		$this->cpp->emitLine("}");
+	}
+	
+	public function emitPluginSource(TOGoS_SynthGen2100_VCV_Plugin $plugin) {
+		$this->cpp->emitLine('#include "plugin.hpp"');
+		$this->cpp->emitLine('');
+
+		$moduleClasses = array();
+		$widgetClasses = array();
+		// TODO: Emit module, widget classes
+		$models = array();
+		foreach( $plugin->package->devicePanelPairings as $deviceKey => $panelKey ) {
+			// TODO: ??
+		}
+
+		foreach( $models as $model ) {
+			$this->emitModelInitialization($model);
+		}
+		$this->emitPluginInit($models);
+	}
+}
+
+class TOGoS_SynthGen2100_FileWriter {
+	protected $path;
+	protected $fh;
+	public function __construct($path, $mode='w') {
+		$this->path = $path;
+		$dir = dirname($path);
+		mkdir($dir, 0644, true);
+		$this->fh = fopen($path, $mode);
+		if( $this->fh === false ) {
+			throw new Exception("Failed to open $path in mode '$mode'");
+		}
+	}
+	public function __invoke($string) {
+		if( fwrite($this->fh, $string) === false ) {
+			throw new Exception("Failed to write ".strlen($string)." to ".$this->path);
+		}
+	}
+	public function __destruct() {
+		fclose($this->fh);
+	}
+}
+
+$plugin = new TOGoS_SynthGen2100_VCV_Plugin();
+$plugin->package = new TOGoS_SynthGen2100_Package();
+
+//$pluginCppWriter = new TOGoS_SynthGen2100_FileWriter("temp/GeneratedVCVPlugin/src/plugin.cpp");
+$pluginCppWriter = function($str) { echo $str; };
+$pluginCppEmitter = new TOGoS_SynthGen2100_NormalCPPEmitter($pluginCppWriter);
+$pluginSourceGenerator = new TOGoS_SynthGen2100_VCV_PluginSourceGenerator($pluginCppEmitter);
+$pluginSourceGenerator->emitPluginSource($plugin);

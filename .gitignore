@@ -1,5 +1,6 @@
 /data/data/rustvstdemo-0.0.18.dll
 /vendor/
+/temp/
 
 # Emacs temporary and backup files:
 .\#*

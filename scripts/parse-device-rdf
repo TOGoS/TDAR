@@ -53,6 +53,7 @@ function rdfObjectToJsoLd($rdfObj) {
 				}
 			}
 		}
+		
 		$jso[$k] = array();
 		foreach( $rdfValues as $rdfValue ) {
 			$jso[$k][] = rdfObjectToJsoLd($rdfValue);

@@ -258,4 +258,22 @@ to handle such things.
 *** Example device in RDF+XML
 
 [2021-02-27T14:45] created [[src/example-devices/rdf/MyFirstDevice.xml][MyFirstDevice.xml]].
+*** TODO Generate a VCV Rack Device
+
+[2021-02-27T19:22]
+Yeah so I'm thinking maybe the best way to go about this
+is to write the code to generate each different device format
+and once I've done that I'll have a better appreciation of
+how a device should be defined.
+
+[2021-02-27T21:42]
+Started work on generating C++ code for a VCV Rack plugin,
+which shouldn't be too bad as I think I only need to generate
+a cpp file, a json file, and however many SVGs.
+
+Wrote lots of code.  Lots of loose ends.  Real mess!
+Runs successfully so far, with zero models defined.
+
+Time to close up the computers and go for a walk.
+
 *** TODO Parse that device into a PHP object

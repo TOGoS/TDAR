@@ -52,9 +52,28 @@ impl CPPExpression for FloatLiteral {
 
 trait CPPClassMember {}
 
+struct CPPClassExtension {
+    is_public: bool,
+    class_name: String
+}
+
 struct CPPClassDef {
-    name: String,
+    class_name: String,
+    parents: Vec<CPPClassExtension>,
     members: Vec<Box<dyn CPPClassMember>>,
+}
+impl CPPExpression for CPPClassDef {
+    fn emit(&self, stream: &mut dyn CPPWriter) -> io::Result<()> {
+	stream.write(b"class ");
+	stream.write(self.class_name.as_bytes());
+	stream.write(b" {");
+	stream.delta_indent(1);
+	stream.endline();
+	stream.delta_indent(-1);
+	stream.endline();
+	stream.write(b"}");
+	Ok(())
+    }
 }
 
 fn main() -> io::Result<()> {
@@ -72,10 +91,16 @@ fn main() -> io::Result<()> {
         current_indent: 0,
     };
 
-    let expression = FloatLiteral {
-        literal_value: 7.5f32,
+    let some_class = CPPClassDef {
+	class_name: "MyClass".to_string(),
+	parents: vec![],
+	members: vec![],
     };
-    expression.emit(&mut cpp_writer)?;
+    
+    //let expression = FloatLiteral {
+    //    literal_value: 7.5f32,
+    //};
+    some_class.emit(&mut cpp_writer)?;
 
     Ok(())
 }

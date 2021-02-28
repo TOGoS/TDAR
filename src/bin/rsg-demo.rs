@@ -1,13 +1,5 @@
-type TRef<T> = std::sync::Arc<T>;
-
-struct Device {
-    title: String,
-}
-
-struct Package {
-    title: String,
-    devices: Vec<TRef<Device>>,
-}
+use synthgen2100::world::{Device, Package};
+use synthgen2100::util::TRef;
 
 //// Generic expression classes
 

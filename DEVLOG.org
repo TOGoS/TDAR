@@ -277,3 +277,41 @@ Runs successfully so far, with zero models defined.
 Time to close up the computers and go for a walk.
 
 *** TODO Parse that device into a PHP object
+
+** [2021-02-28]
+
+*** Doubts
+
+[2021-02-28T09:20]
+
+Is PHP the right language for this?
+Something with type checking might be much better.
+A good time to learn [[https://haxe.org/][Haxe]]?
+
+Should I just be processing text templates instead of building up ASTs?
+
+Questions I ask myself.
+
+But for now let's push ahead.
+
+Maybe look nto Haxe more once I get this VCV Rack thing generated.
+
+*** Back to work
+
+[2021-02-28T09:30]
+
+#+BEGIN_SRC sh
+scripts/generate-vcv-plugin
+#+END_SRC
+
+#+BEGIN_EXAMPLE
+#include "plugin.hpp"
+
+Plugin *pluginInstance;
+
+void init(Plugin *p) {
+        pluginInstance = p;
+}
+#+END_EXAMPLE
+
+Hmm, definitely needs more meat.

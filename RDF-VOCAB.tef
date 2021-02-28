@@ -1,0 +1,26 @@
+=namespace http://ns.nuke24.net/SynthGen2100/Signal/
+
+Signals.
+
+=type http://ns.nuke24.net/SynthGen2100/Signal/Analog
+
+Continuously-variable stream of real numbers (simulated at some discrete sample rate, probably with float32s)
+
+=type http://ns.nuke24.net/SynthGen2100/Signal/Binary
+extends: http://ns.nuke24.net/SynthGen2100/Signal/Analog
+
+Coontinuously-variable stream of 0 or 1
+
+=type http://ns.nuke24.net/SynthGen2100/Signal/Packet
+extends: http://ns.nuke24.net/SynthGen2100/Signal/Binary
+
+A binary signal with potentially higher-than-usual sample rate,
+which is used only to transmit packets.
+
+=type http://ns.nuke24.net/SynthGen2100/Signal/MultiAnalog
+
+Carries any number of analog signals
+
+=type http://ns.nuke24.net/SynthGen2100/Signal/MultiBinary
+
+Carries any number of binary signals

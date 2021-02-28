@@ -5,12 +5,21 @@ require_once __DIR__.'/../src/bootstrap/php/init-environment.php';
 
 /// Abstract device / panel classes
 
+class TOGoS_SynthGen2100_SignalType {
+	const ANALOG = 'http://ns.nuke24.net/SynthGen2100/Signal/Analog';
+	const BINARY = 'http://ns.nuke24.net/SynthGen2100/Signal/Binary';
+	const PACKET = 'http://ns.nuke24.net/SynthGen2100/Signal/Packet';
+	const MULTI_ANALOG = 'http://ns.nuke24.net/SynthGen2100/Signal/MultiAnalog';
+	const MULTI_BINARY = 'http://ns.nuke24.net/SynthGen2100/Signal/MultiBinary';
+}
+
 class TOGoS_SynthGen2100_Device_Component {
+	// Convention for component names is lowercaseN,
+	// with-dashes-if-you-must
 	public $name;
 }
 class TOGoS_SynthGen2100_Device_Input extends TOGoS_SynthGen2100_Device_Component {
-	public $name;
-	
+	public $signalType;
 }
 class TOGoS_SynthGen2100_Device_Link {
 	public $sourcePath;
@@ -45,9 +54,21 @@ class TOGoS_SynthGen2100_Package {
 //// VCV-specific stuff
 
 class TOGoS_SynthGen2100_VCV_Plugin {
-	// All the stuff from the JSON goes in here!
-	// And also our device collection
+	/** Contains devices and panels to be turned into modules and widgets */
 	public $package;
+	
+	// Various metadata (see plugin.json)
+	public $slug;
+	public $name;
+	// ...license, version, websites, etc.
+
+	static function fromPackage(TOGoS_SynthGen2100_Package $package) {
+		$plugin = new self;
+		$plugin->slug = TOGoS_SynthGen2100_WordUtil::toPascalCase($package->title);
+		$plugin->name = $package->title;
+		$plugin->package = $package;
+		return $plugin;
+	}
 }
 
 
@@ -224,7 +245,7 @@ class TOGoS_SynthGen2100_VCV_PluginSourceGenerator {
 	}
 	
 	protected function emitModelInitialization(TOGoS_SynthGen2100_VCV_CPP_Model $model) {
-		$modelClassName = $this->newIdentifier(TOGoS_SynthGen2100_WordUtil::toPascalCase($model->niceName));
+		$modelClassName = $this->newIdentifier(TOGoS_SynthGen2100_WordUtil::toPascalCase($model->title));
 		$this->cpp->emitLine("class $modelClassName : plugin::Model {");
 		$this->cpp->deltaIndent(+1);
 
@@ -319,8 +340,10 @@ class TOGoS_SynthGen2100_FileWriter {
 	}
 }
 
-$plugin = new TOGoS_SynthGen2100_VCV_Plugin();
-$plugin->package = new TOGoS_SynthGen2100_Package();
+$package = new TOGoS_SynthGen2100_Package();
+$package->title = "Test SynthGen2100 Package";
+
+$plugin = TOGoS_SynthGen2100_VCV_Plugin::fromPackage($package);
 
 //$pluginCppWriter = new TOGoS_SynthGen2100_FileWriter("temp/GeneratedVCVPlugin/src/plugin.cpp");
 $pluginCppWriter = function($str) { echo $str; };

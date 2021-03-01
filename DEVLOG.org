@@ -315,3 +315,174 @@ void init(Plugin *p) {
 #+END_EXAMPLE
 
 Hmm, definitely needs more meat.
+
+*** Haxe
+
+[2021-02-28T10:06] Okay I was just kidding.
+Witht the amount of little struct-like classes I'm writing
+it would definitely pay to do this in a better language.
+Since Haxe can interop with C++/PHP/JavaScript, it seems a good choice.
+
+Heck, maybe I can even use Haxe's C++ emitter?
+
+Let's get Haxing.
+
+*** DONE Write Hello World in Haxe
+
+*** DONE Haxe structs and null-safety
+
+See if it's good for the kind of heavily datastructure-based programming I want to do
+
+#+BEGIN_QUOTE
+The Haxe compiler offers opt-in compile-time checking for nullable values. It attempts to catch various possible issues with nullable values.
+#+END_QUOTE
+
+Putting
+
+#+BEGIN_SRC haxe
+@:nullSafety(Strict)
+#+END_SRC
+
+Above every function does the job.
+
+How can I do it for the whole package?
+
+#+BEGIN_SRC haxe
+@:nullSafety(Strict)
+package togos.hellohaxe;
+#+END_SRC
+
+Is not valid syntax.  'Unexpected packge' it says.
+
+*** DONE Learn mode about Haxe types
+
+https://haxe.org/manual/types-abstract.html
+
+#+BEGIN_SRC haxe
+abstract AbstractInt(Int) {
+  inline public function new(i:Int) {
+    this = i;
+  }
+}
+#+END_SRC
+
+Cool, cool.
+
+#+BEGIN_QUOTE
+Define: Float
+
+Represents a double-precision IEEE 64-bit floating point number.
+#+END_QUOTE
+
+Good to know!
+
+#+BEGIN_QUOTE
+- C++, Java, C#, Neko, Flash :: 32-bit signed integers with usual overflow practices
+- PHP, JS, Flash 8 :: No native Int type, loss of precision will occur if a number reaches the float limit (252)
+
+Alternatively, the haxe.Int32 and haxe.Int64 classes can be used to
+ensure correct overflow behavior at the cost of additional
+computations on certain platforms.
+#+END_QUOTE
+
+Also good to know!  Hey maybe I could use that Int64 type for my JavaScript implementation of Tiger hash.
+
+*** Struct testing
+
+#+BEGIN_EXAMPLE
+src/main/haxe/togos/hellohaxe/NullabilityDemo.hx:18: lines 18-20 : Object requires field nonNullThing
+src/main/haxe/togos/hellohaxe/NullabilityDemo.hx:18: lines 18-20 : { nonNullthing : Unknown<0> } has extra field nonNullthing
+src/main/haxe/togos/hellohaxe/NullabilityDemo.hx:18: lines 18-20 : { nonNullthing : Unknown<0> } should be togos.hellohaxe.StructB
+src/main/haxe/togos/hellohaxe/NullabilityDemo.hx:18: lines 18-20 : ... { nonNullthing : Unknown<0> } has no field nonNullThing (Suggestion: nonNullthing)
+#+END_EXAMPLE
+
+Good stuff.  Notably it errors on missing fields, extra fields (both because I mistyped "nonNullThing" as "nunNullthing"), and null in place of the expected StructB type.
+
+Do I want to use structures or classes?
+
+#+BEGIN_QUOTE
+Using structures and, by extension, structural subtyping, has no
+impact on performance when compiling to dynamic targets. However, on
+static targets access is typically slower. While some of them (JVM,
+HL) optimize common cases, the worst case requires a dynamic lookup
+which can be orders of magnitude slower than class field access.
++END_QUOTE
+
+Hmm.  So structures look similar to class instances but are actually treated differently.
+I probably want classes, then.
+
+[[https://www.reddit.com/r/haxe/comments/lummvg/null_safety_in_structs/][Asked about it]] on [[https://www.reddit.com/r/haxe/][haxe reddit]].
+
+*** Rust?
+
+Perhaps I should be writing this all in Rust, lol.
+Well, the nice thing about that would be that maybe I could directly interpret the device definitions for the command-line device runner.
+
+And there is [[https://github.com/oxigraph/rio][an RDF/XML parser library for Rust]].
+
+I'm only 2 days into this project.
+I should not feel bad about doing many weeks of exploratory work!
+
+[2021-02-28T12:53]
+Oh yeah, Rust does the whole 'a la carte polymorphism' thing, too.
+Srsly I should probably be using Rust.
+I will be a happier developer.
+
+[2021-02-28T13:30]
+#+BEGIN_EXAMPLE
+error[E0716]: temporary value dropped while borrowed
+  --> src\bin\rsg-demo.rs:33:29
+   |
+33 |     let mut stdout_handle = io::stdout().lock();
+   |                             ^^^^^^^^^^^^       - temporary value is freed at the end of this statement
+   |                             |
+   |                             creates a temporary which is freed while still in use
+...
+38 |     expression.emit_cpp(&stdout_handle);
+   |                         -------------- borrow later used here
+   |
+   = note: consider using a `let` binding to create a longer lived value
+#+END_EXAMPLE
+
+I would have really liked the compiler to give me that error
+that one time I was working with a std::shared_future in the
+Factorio noise generation code.
+
+[2021-02-28T14:02]
+Now I'm trying to learn about Lifetimes because the compiler told me to put in all those "<'a>"s:
+
+#+BEGIN_SRC rust
+struct BasicCPPWriter<'a> {
+    writer: &'a mut dyn io::Write,
+    current_indent: i32,
+}
+trait CPPWriter {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize>;
+    fn deltaIndent(&mut self, delta: i32);
+}
+impl <'a> CPPWriter for BasicCPPWriter<'a> {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        self.writer.write(buf)
+    }
+    fn deltaIndent(&mut self, delta: i32) {
+        self.current_indent = self.current_indent + delta;
+    }
+}
+#+END_SRC
+
+...and I'd like to know what each one means.
+Specifically, why does the impl need one?
+Maybe it's just because the struct has a paramater, so syntactically impl needs to define it.
+Eh okay I've convinced myself.  That's good enough.
+
+[2021-02-28T14:09] I'd just like to say that I fell much better about
+this C++-generation-from-datastructures code in Rust than I did with PHP.
+*** Okay, there'll be multiple prototype folders
+
+- P0001 :: the PHP stuff I wrote the other night
+- P0002 :: the Rust stuff I did today.
+
+I like the way the Rust stuff is going,
+but to keep myself motivated I should...maybe...idk.
+Maybe generating all this C++ code the way I'm doing
+is good, relatively mindless grunt work for while the MoviPrep is doing its work on me.

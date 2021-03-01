@@ -486,3 +486,17 @@ I like the way the Rust stuff is going,
 but to keep myself motivated I should...maybe...idk.
 Maybe generating all this C++ code the way I'm doing
 is good, relatively mindless grunt work for while the MoviPrep is doing its work on me.
+
+*** More thoughts on the Rust stuff
+
+[2021-02-28T21:27]
+
+I was trying to make 'generic' dyn Expression objects
+that know how to emit themselves as C++,
+but I didn't like that the generic expression classes
+had to know about C++ stuff.
+
+Maybe a better approach is to have the generic expressions be an enum,
+and I can translate that stuff to C++ structures as needed.
+Or maybe C++ify them directly.
+But they won't have to know about C++.

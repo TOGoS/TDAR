@@ -1,6 +1,10 @@
-#[path="./util.rs"]
+#[path = "./expression.rs"]
+mod expression;
+#[path = "./util.rs"]
 mod util;
 
+use expression::Expression;
+use std::io::{Error, ErrorKind};
 use util::TRef;
 
 // Maybe by 'generic expressions' should be enums
@@ -15,6 +19,13 @@ pub struct VariableSet {
 }
 pub struct VariableGet {
     pub variable_name: String,
+}
+pub struct CPPSourceExpression {
+    pub source_text: String,
+}
+pub struct FunctionCall {
+    pub function_expression: TRef<dyn CPPExpression>,
+    pub argument_expressions: Vec<TRef<dyn CPPExpression>>,
 }
 
 use std::io;
@@ -70,6 +81,11 @@ struct PointerType {
     target_type: TRef<dyn Type>,
 }
 
+struct TOGVMCPPExpression {
+    expression: Expression,
+    // Will need, like, variable map, function map or something
+}
+
 //// C++ emission
 
 struct BasicCPPWriter<'a> {
@@ -79,6 +95,7 @@ struct BasicCPPWriter<'a> {
 trait CPPWriter {
     fn write(&mut self, buf: &[u8]) -> io::Result<()>;
     fn write_expr(&mut self, expr: &dyn CPPExpression) -> io::Result<()>;
+    fn write_stmt(&mut self, expr: &dyn CPPStatement) -> io::Result<()>;
     fn delta_indent(&mut self, delta: i32);
     // Emit a newline and indent to the beginning of the next based on the current indent
     fn begin_line(&mut self) -> io::Result<()>;
@@ -91,6 +108,9 @@ impl<'a> CPPWriter for BasicCPPWriter<'a> {
     }
     fn write_expr(&mut self, expr: &dyn CPPExpression) -> io::Result<()> {
         expr.emit_cpp_expr(self)
+    }
+    fn write_stmt(&mut self, stmt: &dyn CPPStatement) -> io::Result<()> {
+        stmt.emit_cpp_stmt(self)
     }
     fn delta_indent(&mut self, delta: i32) {
         self.current_indent = self.current_indent + delta;
@@ -253,7 +273,57 @@ impl CPPExpression for ConstType {
     }
 }
 
+impl CPPExpression for TOGVMCPPExpression {
+    fn emit_cpp_expr(&self, stream: &mut dyn CPPWriter) -> io::Result<()> {
+        //panic("Emitting a TOGVM expression!");
+        Err(Error::new(ErrorKind::Other, "oh no!"))
+    }
+}
+
+impl CPPExpression for CPPSourceExpression {
+    fn emit_cpp_expr(&self, stream: &mut dyn CPPWriter) -> io::Result<()> {
+	stream.write(self.source_text.as_bytes())?;
+	Ok(())
+    }
+}
+impl CPPExpression for FunctionCall {
+    fn emit_cpp_expr(&self, stream: &mut dyn CPPWriter) -> io::Result<()> {
+	stream.write_expr(&(*self.function_expression))?;
+	stream.write(b"(")?;
+	let mut is_first_arg = true;
+	for arg in &self.argument_expressions {
+	    let argg : &TRef<dyn CPPExpression> = arg;
+	    let arge : &dyn CPPExpression = &**argg;
+	    if is_first_arg {
+		is_first_arg = false;
+	    } else {
+		stream.write(b", ")?;
+	    }
+	    stream.write_expr(&**arg)?;
+	}
+	stream.write(b")")?;
+	Ok(())
+    }
+}
+impl CPPStatement for FunctionCall {
+    fn emit_cpp_stmt(&self, stream: &mut dyn CPPWriter) -> io::Result<()> {
+	stream.begin_line()?;
+	stream.write_expr(self)?;
+	stream.write(b";")?;
+	stream.end_line()?;
+	Ok(())
+    }
+}
+
+fn cpp_src(source_text: String) -> TRef<dyn CPPExpression> {
+    TRef::new(CPPSourceExpression { source_text: source_text })
+}
+
 pub fn generate_plugin_cpp() -> io::Result<()> {
+    let funcgen_expression = Expression::LiteralFloat {
+        literal_value: 5f64,
+    };
+
     /*
     let _package = Package {
         title: "My first package".to_string(),
@@ -273,6 +343,43 @@ pub fn generate_plugin_cpp() -> io::Result<()> {
     let plugin_include = CPPIncludeStatement {
         style: CPPIncludeStyle::QUOTED,
         path: "plugin.cpp".to_string(),
+    };
+
+    let void_type = TRef::new(NamedType {
+        type_name: "void".to_string(),
+    });
+    let processargs_const_ptr_type = TRef::new(ConstType {
+        target_type: TRef::new(PointerType {
+            target_type: TRef::new(ConstType {
+                target_type: TRef::new(NamedType {
+                    type_name: "ProcessArgs".to_string(),
+                }),
+            }),
+        }),
+    });
+
+    let process_function_def = CPPFunctionDef {
+        function_name: "process".to_string(),
+        return_type: void_type.clone(),
+        parameters: vec![CPPVariableDeclaration {
+            variable_name: "args".to_string(),
+            variable_type: processargs_const_ptr_type.clone(),
+        }],
+        statements: vec![TRef::new(FunctionCall {
+            function_expression: cpp_src("outputs[0].setVoltage".to_string()),
+            argument_expressions: vec![TRef::new(TOGVMCPPExpression {
+                expression: funcgen_expression,
+            })],
+        })],
+    };
+
+    let module_class = CPPClassDef {
+        class_name: "MyModule".to_string(),
+        parents: vec![CPPClassParent {
+            is_public: false,
+            class_name: "Module".to_string(),
+        }],
+        members: vec![TRef::new(process_function_def)],
     };
 
     let model_class = CPPClassDef {
@@ -297,9 +404,7 @@ pub fn generate_plugin_cpp() -> io::Result<()> {
 
     let plugin_init_function = CPPFunctionDef {
         function_name: "init".to_string(),
-        return_type: TRef::new(NamedType {
-            type_name: "void".to_string(),
-        }),
+        return_type: void_type.clone(),
         parameters: vec![CPPVariableDeclaration {
             variable_name: "p".to_string(),
             variable_type: plugin_pointer_type.clone(),
@@ -316,11 +421,12 @@ pub fn generate_plugin_cpp() -> io::Result<()> {
     //    literal_value: 7.5f32,
     //};
 
-    plugin_include.emit_cpp_stmt(&mut cpp_writer)?;
-    cpp_writer.end_line()?;
-    model_class.emit_cpp_stmt(&mut cpp_writer)?;
-    plugin_instance_global.emit_cpp_stmt(&mut cpp_writer)?;
-    plugin_init_function.emit_cpp_stmt(&mut cpp_writer)?;
+    cpp_writer.write_stmt(&plugin_include)?;
+    cpp_writer.write(b"\n")?;
+    cpp_writer.write_stmt(&module_class)?;
+    cpp_writer.write_stmt(&model_class)?;
+    cpp_writer.write_stmt(&plugin_instance_global)?;
+    cpp_writer.write_stmt(&plugin_init_function)?;
 
     Ok(())
 }

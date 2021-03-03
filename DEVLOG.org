@@ -510,7 +510,11 @@ swamp that I walked into, which I'm not even sure how useful it is):
   - Just generate the function code for now.
   - Start with something excessively simple, like a sawtooth wave,
     or even cheat by having one built into the language.
-  - PHP
+  - PHP.  Or Rust.  Yeah let's go Rust for this.
 - Panel editor
   - This would be fun because graphics
   - JavaScript
+
+** Help!
+
+*** Emacs keeps forgetting

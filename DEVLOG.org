@@ -500,3 +500,17 @@ Maybe a better approach is to have the generic expressions be an enum,
 and I can translate that stuff to C++ structures as needed.
 Or maybe C++ify them directly.
 But they won't have to know about C++.
+** [2021-03-03]
+
+So, I am thinking there are two MVPs that I could get to relatively quickly,
+that would help keep me motivated (as opposed to this C++-generation-from-Rust-code
+swamp that I walked into, which I'm not even sure how useful it is):
+
+- Function generator
+  - Just generate the function code for now.
+  - Start with something excessively simple, like a sawtooth wave,
+    or even cheat by having one built into the language.
+  - PHP
+- Panel editor
+  - This would be fun because graphics
+  - JavaScript

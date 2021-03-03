@@ -63,6 +63,9 @@ trait Type: CPPExpression {}
 struct NamedType {
     type_name: String,
 }
+struct ConstType {
+    target_type: TRef<dyn Type>,
+}
 struct PointerType {
     target_type: TRef<dyn Type>,
 }
@@ -242,6 +245,13 @@ impl CPPExpression for PointerType {
         stream.write(b" *")
     }
 }
+impl Type for ConstType {}
+impl CPPExpression for ConstType {
+    fn emit_cpp_expr(&self, stream: &mut dyn CPPWriter) -> io::Result<()> {
+        self.target_type.emit_cpp_expr(stream)?;
+        stream.write(b" const")
+    }
+}
 
 pub fn generate_plugin_cpp() -> io::Result<()> {
     /*
@@ -265,7 +275,7 @@ pub fn generate_plugin_cpp() -> io::Result<()> {
         path: "plugin.cpp".to_string(),
     };
 
-    let some_class = CPPClassDef {
+    let model_class = CPPClassDef {
         class_name: "MyModel".to_string(),
         parents: vec![CPPClassParent {
             is_public: false,
@@ -308,7 +318,7 @@ pub fn generate_plugin_cpp() -> io::Result<()> {
 
     plugin_include.emit_cpp_stmt(&mut cpp_writer)?;
     cpp_writer.end_line()?;
-    some_class.emit_cpp_stmt(&mut cpp_writer)?;
+    model_class.emit_cpp_stmt(&mut cpp_writer)?;
     plugin_instance_global.emit_cpp_stmt(&mut cpp_writer)?;
     plugin_init_function.emit_cpp_stmt(&mut cpp_writer)?;
 

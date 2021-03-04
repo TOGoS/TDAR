@@ -11,7 +11,7 @@ use util::TRef;
 // https://www.possiblerust.com/guide/enum-or-trait-object
 
 pub struct FloatLiteral {
-    pub literal_value: f32,
+    pub literal_value: f64,
 }
 pub struct VariableSet {
     pub variable_name: String,
@@ -127,9 +127,13 @@ impl<'a> CPPWriter for BasicCPPWriter<'a> {
     }
 }
 
+fn format_float(v: f64) -> String {
+    format!("{:.6}", v)
+}
+
 impl CPPExpression for FloatLiteral {
     fn emit_cpp_expr(&self, stream: &mut dyn CPPWriter) -> io::Result<()> {
-        stream.write(format!("{:.2}", self.literal_value).as_bytes())?;
+        stream.write(format_float(self.literal_value).as_bytes())?;
         Ok(())
     }
 }
@@ -278,8 +282,15 @@ impl CPPExpression for ConstType {
 
 impl CPPExpression for TOGVMCPPExpression {
     fn emit_cpp_expr(&self, stream: &mut dyn CPPWriter) -> io::Result<()> {
-        //panic("Emitting a TOGVM expression!");
-        Err(Error::new(ErrorKind::Other, "oh no!"))
+        match self.expression {
+            Expression::LiteralFloat { literal_value } => {
+                stream.write(format_float(literal_value).as_bytes())
+            }
+            _ => Err(Error::new(
+                ErrorKind::Other,
+                "oh no, unhandled Expression type",
+            )),
+        }
     }
 }
 
@@ -295,8 +306,6 @@ impl CPPExpression for FunctionCall {
         stream.write(b"(")?;
         let mut is_first_arg = true;
         for arg in &self.argument_expressions {
-            let argg: &TRef<dyn CPPExpression> = arg;
-            let arge: &dyn CPPExpression = &**argg;
             if is_first_arg {
                 is_first_arg = false;
             } else {

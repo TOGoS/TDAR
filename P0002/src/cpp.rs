@@ -282,41 +282,43 @@ impl CPPExpression for TOGVMCPPExpression {
 
 impl CPPExpression for CPPSourceExpression {
     fn emit_cpp_expr(&self, stream: &mut dyn CPPWriter) -> io::Result<()> {
-	stream.write(self.source_text.as_bytes())?;
-	Ok(())
+        stream.write(self.source_text.as_bytes())?;
+        Ok(())
     }
 }
 impl CPPExpression for FunctionCall {
     fn emit_cpp_expr(&self, stream: &mut dyn CPPWriter) -> io::Result<()> {
-	stream.write_expr(&(*self.function_expression))?;
-	stream.write(b"(")?;
-	let mut is_first_arg = true;
-	for arg in &self.argument_expressions {
-	    let argg : &TRef<dyn CPPExpression> = arg;
-	    let arge : &dyn CPPExpression = &**argg;
-	    if is_first_arg {
-		is_first_arg = false;
-	    } else {
-		stream.write(b", ")?;
-	    }
-	    stream.write_expr(&**arg)?;
-	}
-	stream.write(b")")?;
-	Ok(())
+        stream.write_expr(&(*self.function_expression))?;
+        stream.write(b"(")?;
+        let mut is_first_arg = true;
+        for arg in &self.argument_expressions {
+            let argg: &TRef<dyn CPPExpression> = arg;
+            let arge: &dyn CPPExpression = &**argg;
+            if is_first_arg {
+                is_first_arg = false;
+            } else {
+                stream.write(b", ")?;
+            }
+            stream.write_expr(&**arg)?;
+        }
+        stream.write(b")")?;
+        Ok(())
     }
 }
 impl CPPStatement for FunctionCall {
     fn emit_cpp_stmt(&self, stream: &mut dyn CPPWriter) -> io::Result<()> {
-	stream.begin_line()?;
-	stream.write_expr(self)?;
-	stream.write(b";")?;
-	stream.end_line()?;
-	Ok(())
+        stream.begin_line()?;
+        stream.write_expr(self)?;
+        stream.write(b";")?;
+        stream.end_line()?;
+        Ok(())
     }
 }
 
 fn cpp_src(source_text: String) -> TRef<dyn CPPExpression> {
-    TRef::new(CPPSourceExpression { source_text: source_text })
+    TRef::new(CPPSourceExpression {
+        source_text: source_text,
+    })
 }
 
 pub fn generate_plugin_cpp() -> io::Result<()> {

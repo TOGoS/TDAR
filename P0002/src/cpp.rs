@@ -4,6 +4,7 @@ mod expression;
 mod util;
 
 use expression::Expression;
+use std::collections::HashMap;
 use std::io::{Error, ErrorKind};
 use util::TRef;
 
@@ -81,9 +82,15 @@ struct PointerType {
     target_type: TRef<dyn Type>,
 }
 
+enum CPPableFunction {
+    Infix { symbol: String },
+    Prefix { name: String },
+}
+
 struct TOGVMCPPExpression {
     expression: Expression,
-    // Will need, like, variable map, function map or something
+    variables: HashMap<String, TRef<dyn CPPExpression>>,
+    functions: HashMap<String, CPPableFunction>,
 }
 
 //// C++ emission
@@ -280,17 +287,83 @@ impl CPPExpression for ConstType {
     }
 }
 
+fn compile_error2(prefix: &str, param1: &str) -> io::Result<()> {
+    Err(Error::new(
+        ErrorKind::Other,
+        format!("{}: {}", prefix, param1),
+    ))
+}
+
+impl TOGVMCPPExpression {
+    fn emit_cpp_funcall(
+        &self,
+        stream: &mut dyn CPPWriter,
+        function_name: &String,
+        argument_expressions: &Vec<TRef<Expression>>,
+    ) -> io::Result<()> {
+        match self.functions.get(function_name) {
+            Some(CPPableFunction::Infix { symbol }) => {
+                stream.write(b"(")?;
+                let mut first = true;
+                for arg in argument_expressions {
+                    if first {
+                        first = false;
+                    } else {
+                        stream.write(b" ")?;
+                        stream.write(symbol.as_bytes())?;
+                        stream.write(b" ")?;
+                    }
+                    self.emit_cpp_expr2(stream, &**arg)?;
+                }
+                stream.write(b")")?;
+                Ok(())
+            }
+            Some(CPPableFunction::Prefix { name }) => {
+                stream.write(name.as_bytes())?;
+                stream.write(b"(")?;
+                let mut first = true;
+                for arg in argument_expressions {
+                    if first {
+                        first = false;
+                    } else {
+                        stream.write(b", ")?;
+                    }
+                    self.emit_cpp_expr2(stream, &**arg)?;
+                }
+                stream.write(b")")?;
+                Ok(())
+            }
+            None => compile_error2("Undefined function", function_name),
+        }
+    }
+    fn emit_cpp_expr2(&self, stream: &mut dyn CPPWriter, expr: &Expression) -> io::Result<()> {
+        match expr {
+            Expression::LiteralFloat { literal_value } => {
+                stream.write(format_float(*literal_value).as_bytes())
+            }
+            Expression::Variable { variable_name } => match self.variables.get(&**variable_name) {
+                Some(var_value_expr) => stream.write_expr(&**var_value_expr),
+                None => compile_error2("Undefined variable", variable_name),
+            },
+            Expression::FunctionApplication {
+                function_expression,
+                argument_expressions,
+            } => match &**function_expression {
+                Expression::Variable { variable_name } => {
+                    self.emit_cpp_funcall(stream, &*variable_name, argument_expressions)
+                }
+                _ => compile_error2(
+                    "Unhandled function expression type (non-Variable)",
+                    function_expression.type_name(),
+                ),
+            },
+            _ => compile_error2("Unhandled expression type", expr.type_name()),
+        }
+    }
+}
 impl CPPExpression for TOGVMCPPExpression {
     fn emit_cpp_expr(&self, stream: &mut dyn CPPWriter) -> io::Result<()> {
-        match self.expression {
-            Expression::LiteralFloat { literal_value } => {
-                stream.write(format_float(literal_value).as_bytes())
-            }
-            _ => Err(Error::new(
-                ErrorKind::Other,
-                "oh no, unhandled Expression type",
-            )),
-        }
+        self.emit_cpp_expr2(stream, &self.expression)
     }
 }
 
@@ -333,10 +406,71 @@ fn cpp_src(source_text: String) -> TRef<dyn CPPExpression> {
     })
 }
 
+fn litfloat_expr(value: f64) -> TRef<Expression> {
+    TRef::new(Expression::LiteralFloat {
+        literal_value: value,
+    })
+}
+fn var_expr(name: &TRef<String>) -> TRef<Expression> {
+    TRef::new(Expression::Variable {
+        variable_name: name.clone(),
+    })
+}
+
 pub fn generate_plugin_cpp() -> io::Result<()> {
-    let funcgen_expression = Expression::LiteralFloat {
-        literal_value: 5f64,
+    let sine_function_name =
+        TRef::new("http://ns.nuke24.net/SynthGen2100/Functions/Sine".to_string());
+    let multiply_function_name =
+        TRef::new("http://ns.nuke24.net/TOGVM/Functions/Multiply".to_string());
+    let divide_function_name = TRef::new("http://ns.nuke24.net/TOGVM/Functions/Divide".to_string());
+    let phase_variable_name =
+        TRef::new("http://ns.nuke24.net/SynthGen2100/Variables/Phase".to_string());
+    let pi_constant_name = TRef::new("http://ns.nuke24.net/SynthGen2100/Constants/Pi".to_string());
+
+    let sine_function_expression = var_expr(&sine_function_name);
+    let multiply_function = var_expr(&multiply_function_name);
+    let phase_variable = var_expr(&phase_variable_name);
+    let pi_constant = var_expr(&pi_constant_name);
+
+    let two_pi_expression = TRef::new(Expression::FunctionApplication {
+        function_expression: multiply_function.clone(),
+        argument_expressions: vec![litfloat_expr(2f64), pi_constant.clone()],
+    });
+
+    // sin(phase * 2 * PI)
+
+    let funcgen_expression = Expression::FunctionApplication {
+        function_expression: sine_function_expression.clone(),
+        argument_expressions: vec![TRef::new(Expression::FunctionApplication {
+            function_expression: multiply_function.clone(),
+            argument_expressions: vec![phase_variable.clone(), two_pi_expression.clone()],
+        })],
     };
+
+    let pi_cpp_expression = TRef::new(CPPSourceExpression {
+        source_text: "M_PI".to_string(),
+    });
+    let phase_cpp_expression = TRef::new(CPPSourceExpression {
+        source_text: "phase".to_string(),
+    });
+
+    // wg = waveform generator
+    let mut wg_variables: HashMap<String, TRef<dyn CPPExpression>> = HashMap::new();
+    wg_variables.insert((*phase_variable_name).clone(), phase_cpp_expression);
+    wg_variables.insert((*pi_constant_name).clone(), pi_cpp_expression);
+    let mut wg_functions = HashMap::new();
+    wg_functions.insert(
+        (*sine_function_name).clone(),
+        CPPableFunction::Prefix {
+            name: "std::sin".to_string(),
+        },
+    );
+    wg_functions.insert(
+        (*multiply_function_name).clone(),
+        CPPableFunction::Infix {
+            symbol: "*".to_string(),
+        },
+    );
 
     /*
     let _package = Package {
@@ -383,6 +517,8 @@ pub fn generate_plugin_cpp() -> io::Result<()> {
             function_expression: cpp_src("outputs[0].setVoltage".to_string()),
             argument_expressions: vec![TRef::new(TOGVMCPPExpression {
                 expression: funcgen_expression,
+                variables: wg_variables,
+                functions: wg_functions,
             })],
         })],
     };

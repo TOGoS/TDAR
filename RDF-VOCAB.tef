@@ -24,3 +24,30 @@ Carries any number of analog signals
 =type http://ns.nuke24.net/SynthGen2100/Signal/MultiBinary
 
 Carries any number of binary signals
+
+
+=function http://ns.nuke24.net/SynthGen2100/Functions/Sine
+=function http://ns.nuke24.net/SynthGen2100/Functions/Cosine
+=function http://ns.nuke24.net/SynthGen2100/Functions/Floor
+=function http://ns.nuke24.net/TOGVM/Functions/Multiply
+=number http://ns.nuke24.net/SynthGen2100/Constants/Pi
+
+
+# I'm defining the following for purposes
+# of getting something very basic working.
+
+=variable http://ns.nuke24.net/SynthGen2100/Variables/TimeSinceReset
+
+Can be referenced by waveform generators.
+Value is the time since the last reset.
+
+=variable http://ns.nuke24.net/SynthGen2100/Variables/Phase
+
+Current phase of this waveform generator,
+taking frequency and time since reset into account, [0...1).
+Probably less useful when doing unison, etc,
+as each unison voice will need to track its own phase!
+
+=variable http://ns.nuke24.net/SynthGen2100/Variables/Frequency
+
+Current input frequency of this waveform generator.

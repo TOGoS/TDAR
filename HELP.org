@@ -1,0 +1,10 @@
+** Emacs keeps forgetting my packages
+
+#+BEGIN_SRC elisp
+(progn
+  (require 'package)
+  (add-to-list 'package-archives '("melpa" . "http://melpa.org/packages/"))
+  (package-refresh-contents)
+  (package-install 'php-mode)
+  (package-install 'rust-mode))
+#+END_SRC

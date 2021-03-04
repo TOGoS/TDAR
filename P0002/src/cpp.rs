@@ -227,6 +227,9 @@ impl CPPStatement for CPPClassDef {
         stream.end_line()?;
 
         stream.delta_indent(1);
+        for member in &self.members {
+            stream.write_stmt(&**member)?;
+        }
         stream.delta_indent(-1);
 
         stream.begin_line()?;

@@ -8,3 +8,9 @@
   (package-install 'php-mode)
   (package-install 'rust-mode))
 #+END_SRC
+
+** How can I run MinGW scripts from the (Windows) command-line?
+
+#+BEGIN_SRC sh
+C:\apps\msys64\usr\bin\env.exe MSYSTEM=MINGW64 /usr/bin/bash -l -c "echo hi"
+#+END_SRC

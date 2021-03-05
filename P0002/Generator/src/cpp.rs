@@ -1,5 +1,6 @@
-use crate::util::TRef;
+use crate::device::{Component, Device, SignalRole, SignalType};
 use crate::expression::Expression;
+use crate::util::TRef;
 use std::collections::HashMap;
 use std::io::{Error, ErrorKind};
 
@@ -83,7 +84,7 @@ enum CPPableFunction {
 }
 
 struct TOGVMCPPExpression {
-    expression: Expression,
+    expression: TRef<Expression>,
     variables: HashMap<String, TRef<dyn CPPExpression>>,
     functions: HashMap<String, CPPableFunction>,
 }
@@ -434,12 +435,38 @@ pub fn generate_plugin_cpp() -> io::Result<()> {
 
     // sin(phase * 2 * PI)
 
-    let funcgen_expression = Expression::FunctionApplication {
+    let funcgen_expression = TRef::new(Expression::FunctionApplication {
         function_expression: sine_function_expression.clone(),
         argument_expressions: vec![TRef::new(Expression::FunctionApplication {
             function_expression: multiply_function.clone(),
             argument_expressions: vec![phase_variable.clone(), two_pi_expression.clone()],
         })],
+    });
+
+    // Let's try to directly copy my hand-written RDF+XML!
+    let device = Device {
+        components:
+            vec![
+                Component::Input {
+                    name: "gate".to_string(),
+                    signal_role: SignalRole::Gate,
+                    is_poly: true,
+		    is_primary: true,
+                },
+                Component::TimeKeeper {
+                    name: "noteclock".to_string(),
+                    is_poly: true,
+                    reset_expression: TRef::new(Expression::Variable {
+                        variable_name: TRef::new("component:clockreset.value".to_string()),
+                    }),
+                },
+                Component::Output {
+                    name: "out0".to_string(),
+                    signal_role: SignalRole::Audio,
+                    is_poly: true,
+                    value_expression: funcgen_expression.clone(),
+                },
+            ]
     };
 
     let pi_cpp_expression = TRef::new(CPPSourceExpression {
@@ -511,7 +538,7 @@ pub fn generate_plugin_cpp() -> io::Result<()> {
         statements: vec![TRef::new(FunctionCall {
             function_expression: cpp_src("outputs[0].setVoltage".to_string()),
             argument_expressions: vec![TRef::new(TOGVMCPPExpression {
-                expression: funcgen_expression,
+                expression: funcgen_expression.clone(),
                 variables: wg_variables,
                 functions: wg_functions,
             })],

@@ -3,18 +3,22 @@ use crate::util::TRef;
 
 // Good reading: https://vcvrack.com/manual/VoltageStandards#polyphony
 
-enum SignalType {
+pub enum SignalType {
     Analog,
     Binary,
     Packet,
 }
 
-enum SignalRole {
+pub enum SignalRole {
     Audio,
     Gate,
     Trigger,
     VoltPerOctave,
+    // Roles that are actually not roles,
+    // but just imply a type:
     Numeric,
+    Binary,
+    Packet,
 }
 
 // Polyphony:
@@ -26,10 +30,9 @@ enum SignalRole {
 // A monophonic expression referencing a poly component?
 // Well, maybe it should have to specify component:whatever.value.sum or component:whatever.value.first
 
-enum Component {
+pub enum Component {
     Input {
         name: String,
-        signal_type: SignalType,
         signal_role: SignalRole,
         is_primary: bool, // Needed for polyphony channel count in VCV Rack
         is_poly: bool,
@@ -68,6 +71,6 @@ enum Component {
     },
 }
 
-struct Device {
-    components: Vec<Component>,
+pub struct Device {
+    pub components: Vec<Component>,
 }

@@ -44,3 +44,6 @@ impl fmt::Display for Expression {
         write!(f, "{:?}", self)
     }
 }
+
+pub const FN_COMPONENT_VALUE: &str = "http://ns.nuke24.net/SynthGen2100/Functions/ComponentValue"; // (component -- value)
+pub const FN_DELAY_VALUE: &str = "http://ns.nuke24.net/SynthGen2100/Functions/DelayValue"; // (component delay-time-seconds -- value)

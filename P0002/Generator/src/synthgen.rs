@@ -1,48 +1,73 @@
 use crate::expression::Expression;
 use crate::util::TRef;
 
+// Good reading: https://vcvrack.com/manual/VoltageStandards#polyphony
+
+enum SignalType {
+    Analog,
+    Binary,
+    Packet,
+}
+
+enum SignalRole {
+    Audio,
+    Gate,
+    Trigger,
+    VoltPerOctave,
+    Numeric,
+}
+
+// Polyphony:
+// If an input is poly, it has multiple channels.
+// If an output is poly, it can generate multiple channels.
+// Expressions in poly components, when referring to values in other poly components,
+// will automatically refer to the value of the corresponding channel.
+// i.e. component:whatever.value = component:whatever.value.corresponding
+// A monophonic expression referencing a poly component?
+// Well, maybe it should have to specify component:whatever.value.sum or component:whatever.value.first
+
 enum Component {
-    AnalogInput {
+    Input {
         name: String,
+        signal_type: SignalType,
+        signal_role: SignalRole,
+        is_primary: bool, // Needed for polyphony channel count in VCV Rack
+        is_poly: bool,
     },
-    BinaryInput {
+    Output {
         name: String,
-    },
-    LineInput {
-	name: String,
-    },
-    AnalogOutput {
-        name: String,
+        signal_role: SignalRole,
         value_expression: TRef<Expression>,
-    },
-    BinaryOutput {
-	name: String,
-        value_expression: TRef<Expression>,
-    },
-    LineOutput {
-	name: String,
-        value_expression: TRef<Expression>,
-    },
-    // Parameters / indicators
-    // are similar to inputs/outputs,
-    // but can only be accessed through the device's panel / UI.
-    // Some systems (e.g. VCV Rack) make a distinction at the device level.
-    AnalogParameter {
-        name: String,
-	min_value: f64,
-	max_value: f64,
-	default_value: f64,
-	title: String,
-	unit_title: String,
-    },
-    AnalogIndicator {
-        name: String,
+        is_poly: bool,
     },
     DelayBuffer {
         name: String,
         value_expression: TRef<Expression>,
+        is_poly: bool,
+    },
+    TimeKeeper {
+        name: String,
+        reset_expression: TRef<Expression>,
+        is_poly: bool,
+    },
+    // Parameters / indicators
+    // are similar to inputs/outputs,
+    // but can only be accessed through the device's panel / UI,
+    // and cannot be polyphonic.
+    // Some systems (e.g. VCV Rack) make a distinction at the device level.
+    AnalogParameter {
+        name: String,
+        min_value: f64,
+        max_value: f64,
+        default_value: f64,
+        title: String,
+        unit_title: String,
+    },
+    Indicator {
+        name: String,
     },
 }
 
-pub const FN_COMPONENT_VALUE: &str = "http://ns.nuke24.net/SynthGen2100/Functions/ComponentValue"; // (component -- value)
-pub const FN_DELAY_VALUE: &str = "http://ns.nuke24.net/SynthGen2100/Functions/DelayValue"; // (component delay-time-seconds -- value)
+struct Device {
+    components: Vec<Component>,
+}

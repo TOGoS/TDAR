@@ -13,31 +13,20 @@
 		A single binary input resets the clock when transitioned from 0 to 1.
 	</dc:description>
 	<sg:components rdf:parseType="Collection">
-		<sgc:BinaryInput>
-			<sgc:componentName>clockreset</sgc:componentName>
-		</sgc:BinaryInput>
+		<sgc:Input>
+			<sgc:signalRole rdf:resource="http://ns.nuke24.net/SynthGen2100/SignalRoles/Gate"/>
+			<sgc:signalType rdf:resource="http://ns.nuke24.net/SynthGen2100/Signal/Binary"/>
+			<sgc:componentName>gate</sgc:componentName>
+			<sgc:isPolyphonic>true</sgc:isPolyphonic>
+		</sgc:Input>
 		<sgc:TimeKeeper>
-			<sgc:componentName>clock0</sgc:componentName>
+			<sgc:componentName>noteclock</sgc:componentName>
 			<sgc:resetExpression>
 				<tvme:Variable rdf:resource="component:clockreset.value"/>
 			</sgc:resetExpression>
+			<sgc:isPolyphonic>true</sgc:isPolyphonic>
 		</sgc:TimeKeeper>
-		<sgc:ValueGenerator>
-			<sgc:componentName>gen0</sgc:componentName>
-			<sg:valueGenerator>
-				<sg:Function>
-					<sg:functionParameters>
-						<sg:FunctionParameter>
-							<sg:parameterName>ctx</sg:parameterName>
-							<sg:parameterType rdf:resource="http://ns.nuke24.net/SynthGen2100/GeneratorContext"/>
-						</sg:FunctionParameter>
-					</sg:functionParameters>
-					<sg:functionValueExpression>
-					</sg:functionValueExpression>
-				</sg:Function>
-			</sg:valueGenerator>
-		</sgc:ValueGenerator>
-		<sgc:LineOutput>
+		<sgc:Output>
 			<sgc:componentName>out0</sgc:componentName>
 			<sgc:valueExpression>
 				<tvme:FunctionApplication>
@@ -47,7 +36,11 @@
 					</tvme:arguments>
 				</tvme:FunctionApplication>
 			</sgc:valueExpression>
-		</sgc:LineOutput>
+			<!-- signal role = audio hints that VCV Rack voltage = value * 5 -->
+			<sgc:signalRole rdf:resource="http://ns.nuke24.net/SynthGen2100/SignalRoles/Audio"/>
+			<sgc:signalType rdf:resource="http://ns.nuke24.net/SynthGen2100/Signal/Binary"/>
+			<sgc:isPolyphonic>true</sgc:isPolyphonic>
+		</sgc:Output>
 	</sg:components>
 	<sg:internalBindings rdf:parseType="Collection">
 		<sg:Binding>

@@ -22,7 +22,7 @@
 		<sgc:TimeKeeper>
 			<sgc:componentName>noteclock</sgc:componentName>
 			<sgc:resetExpression>
-				<tvme:Variable rdf:resource="component:clockreset.value"/>
+				<tvme:Variable rdf:about="component:clockreset.value"/>
 			</sgc:resetExpression>
 			<sgc:isPolyphonic>true</sgc:isPolyphonic>
 		</sgc:TimeKeeper>
@@ -32,7 +32,7 @@
 				<tvme:FunctionApplication>
 					<tvme:function rdf:resource="http://ns.nuke24.net/SynthGen2100/Functions/Sine"/>
 					<tvme:arguments rdf:parseType="Collection">
-						<tvme:Variable rdf:resource="component:clock0.seconds"/>
+						<tvme:Variable rdf:about="component:clock0.seconds"/>
 					</tvme:arguments>
 				</tvme:FunctionApplication>
 			</sgc:valueExpression>

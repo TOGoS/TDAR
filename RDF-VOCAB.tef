@@ -1,6 +1,6 @@
 =namespace http://ns.nuke24.net/SynthGen2100/Signal/
 
-Signals.
+Signal types.
 
 =type http://ns.nuke24.net/SynthGen2100/Signal/Analog
 
@@ -26,9 +26,46 @@ Carries any number of analog signals
 Carries any number of binary signals
 
 
+
+=type http://ns.nuke24.net/SynthGen2100/Device
+
+
+
+=namespace http://ns.nuke24.net/SynthGen2100/Component/
+
+Component classes and attributes
+
+=attribute http://ns.nuke24.net/SynthGen2100/Component/componentName
+
+Component 'slug', or identifier, unique within a device.
+
+Naming convention: "oneword" or "words-with-dashes",
+possibly with some numbers at the end.
+Think Linux device names.  "eth0" and such.
+
+"out0", "out1" for left, right output channels,
+"in0", "in1" for primary left, right inputs.
+
+
+
 =function http://ns.nuke24.net/SynthGen2100/Functions/Sine
 =function http://ns.nuke24.net/SynthGen2100/Functions/Cosine
 =function http://ns.nuke24.net/SynthGen2100/Functions/Floor
+=function http://ns.nuke24.net/SynthGen2100/Functions/DelayValue
+
+Gets a value from a delay buffer.
+
+arguments: delay component, delay
+
+The 'delay' function will have to be analyzed to determine min/max.
+May need to use http://ns.nuke24.net/TOGVM/Functions/Clamp to make the range explicit.
+
+Minimum/maximum delay needed for practical purposes:
+How large a buffer do we need?
+If there is feedback, how small do we need to make the buffers?
+(Seems like a delay line that uses its own value at t-X samples as input can use do processing in, at most, X sample chunks).
+
+
 =function http://ns.nuke24.net/TOGVM/Functions/Multiply
 =number http://ns.nuke24.net/SynthGen2100/Constants/Pi
 
@@ -51,3 +88,15 @@ as each unison voice will need to track its own phase!
 =variable http://ns.nuke24.net/SynthGen2100/Variables/Frequency
 
 Current input frequency of this waveform generator.
+
+
+
+=attribute http://purl.org/dc/terms/description
+
+A description of any object.
+If literal, assumed plain text.
+May reference an external resource.
+
+=attribute http://purl.org/dc/terms/title
+
+Human-friendly title.

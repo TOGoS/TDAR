@@ -1,7 +1,4 @@
-#[path = "./util.rs"]
-mod util;
-
-use util::TRef;
+use crate::util::TRef;
 use core::fmt;
 
 #[derive(Debug)]

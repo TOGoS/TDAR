@@ -1,12 +1,7 @@
-#[path = "./expression.rs"]
-mod expression;
-#[path = "./util.rs"]
-mod util;
-
-use expression::Expression;
+use crate::util::TRef;
+use crate::expression::Expression;
 use std::collections::HashMap;
 use std::io::{Error, ErrorKind};
-use util::TRef;
 
 // Maybe by 'generic expressions' should be enums
 // https://www.possiblerust.com/guide/enum-or-trait-object

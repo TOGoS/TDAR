@@ -1,0 +1,6 @@
+/target
+
+# Emacs temporary and backup files:
+.\#*
+\#*
+*~

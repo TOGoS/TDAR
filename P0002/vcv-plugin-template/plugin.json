@@ -1,0 +1,35 @@
+{
+  "slug": "MyFirstVCVPlugin",
+  "name": "MyFirstVCVPluginName",
+  "version": "0.0.1",
+  "license": "\u00c2\u0192MIT",
+  "brand": "MyFirstVCVPluginBrand",
+  "author": "MyFirstVCVPluginAuthor",
+  "authorEmail": "MyFirstVCVPluginAuthorEmail",
+  "authorUrl": "MyFirstVCVPluginAuthorWebsiteURL",
+  "pluginUrl": "MyFirstVCVPluginWebsiteURL",
+  "manualUrl": "MyFirstVCVPluginManualURL",
+  "sourceUrl": "MyFirstVCVPluginSourceCodeURL",
+  "donateUrl": "MyFirstVCVPluginDonateURL",
+  "changelogUrl": "",
+  "modules": [
+    {
+      "slug": "MyFirstModule",
+      "name": "MyFirstVCVModuleName",
+      "description": "MyFirstVCVModuleDescription",
+      "tags": [
+        "MyFirstVCVModuleTag1",
+        "MyFirstVCVModuleTag2"
+      ]
+    },
+    {
+      "slug": "MySecondModule",
+      "name": "MySecondVCVModuleName",
+      "description": "MySecondVCVModuleDescription",
+      "tags": [
+        "MyFirstVCVModuleTag1",
+        "MyFirstVCVModuleTag2"
+      ]
+    }
+  ]
+}

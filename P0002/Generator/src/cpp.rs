@@ -244,7 +244,7 @@ impl CPPStatement for CPPClassDef {
         stream.delta_indent(-1);
 
         stream.begin_line()?;
-        stream.write(b"}")?;
+        stream.write(b"};")?;
         stream.end_line()?;
         Ok(())
     }
@@ -490,7 +490,7 @@ pub fn generate_plugin_cpp() -> io::Result<()> {
 
     let plugin_include = CPPIncludeStatement {
         style: CPPIncludeStyle::QUOTED,
-        path: "plugin.cpp".to_string(),
+        path: "plugin.hpp".to_string(),
     };
 
     let void_type = TRef::new(NamedType {

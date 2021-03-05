@@ -46,16 +46,34 @@ Think Linux device names.  "eth0" and such.
 "out0", "out1" for left, right output channels,
 "in0", "in1" for primary left, right inputs.
 
+=attribute http://ns.nuke24.net/SynthGen2100/Component/valueExpression
 
+TOGVM expression that provides a value for a component.
+
+
+
+
+=namespace =function http://ns.nuke24.net/TOGVM/Functions
+
+Functions.
 
 =function http://ns.nuke24.net/SynthGen2100/Functions/Sine
 =function http://ns.nuke24.net/SynthGen2100/Functions/Cosine
 =function http://ns.nuke24.net/SynthGen2100/Functions/Floor
+=function http://ns.nuke24.net/SynthGen2100/Functions/DeviceValue
+
+Gets a value from a component.
+
+Arguments: component
+
+The component argument is probably a variable named 'component:xyz' or something.
+
+
 =function http://ns.nuke24.net/SynthGen2100/Functions/DelayValue
 
 Gets a value from a delay buffer.
 
-arguments: delay component, delay
+Arguments: delay component, delay
 
 The 'delay' function will have to be analyzed to determine min/max.
 May need to use http://ns.nuke24.net/TOGVM/Functions/Clamp to make the range explicit.
@@ -64,6 +82,9 @@ Minimum/maximum delay needed for practical purposes:
 How large a buffer do we need?
 If there is feedback, how small do we need to make the buffers?
 (Seems like a delay line that uses its own value at t-X samples as input can use do processing in, at most, X sample chunks).
+
+
+
 
 
 =function http://ns.nuke24.net/TOGVM/Functions/Multiply
@@ -79,6 +100,7 @@ Can be referenced by waveform generators.
 Value is the time since the last reset.
 
 =variable http://ns.nuke24.net/SynthGen2100/Variables/Phase
+deprecated: yeah
 
 Current phase of this waveform generator,
 taking frequency and time since reset into account, [0...1).
@@ -86,8 +108,16 @@ Probably less useful when doing unison, etc,
 as each unison voice will need to track its own phase!
 
 =variable http://ns.nuke24.net/SynthGen2100/Variables/Frequency
+deprecated: yes
 
 Current input frequency of this waveform generator.
+Defined to help me bootstrap things.
+
+=variable http://ns.nuke24.net/SynthGen2100/Variables/AudioValueMultiplier
+
+The value that generally corresponds to 0db in the target system.
+Is normal -1 to +1, as in VST plugin output?  Then the value is 1.
+Is it -5 to +5, as in VCV Rack?  Then the value is 5.
 
 
 

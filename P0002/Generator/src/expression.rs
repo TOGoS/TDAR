@@ -14,6 +14,14 @@ pub enum Expression {
         function_expression: TRef<Expression>,
         argument_expressions: Vec<TRef<Expression>>,
     },
+    ComponentValue {
+	component_name: String,
+	attribute_name: String,
+    },
+    DelayValue {
+	component_name: String,
+	delay_expression: TRef<Expression>,
+    }
 }
 impl Expression {
     pub fn type_name(&self) -> &str {
@@ -21,6 +29,8 @@ impl Expression {
 	    Expression::LiteralFloat { .. } => "LiteralFloat",
 	    Expression::Variable { .. } => "Variable",
 	    Expression::FunctionApplication { .. } => "FunctionApplication",
+	    Expression::ComponentValue { .. } => "ComponentValue",
+	    Expression::DelayValue { .. } => "DelayValue",
 	}
     }
 }

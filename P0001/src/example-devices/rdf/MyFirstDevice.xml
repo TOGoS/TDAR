@@ -14,13 +14,16 @@
 	</dc:description>
 	<sg:components rdf:parseType="Collection">
 		<sgc:BinaryInput>
-			<sgc:slug>clockreset</sgc:slug>
+			<sgc:componentName>clockreset</sgc:componentName>
 		</sgc:BinaryInput>
 		<sgc:TimeKeeper>
-			<sgc:slug>clock0</sgc:slug>
+			<sgc:componentName>clock0</sgc:componentName>
+			<sgc:resetExpression>
+				<tvme:Variable rdf:resource="component:clockreset.value"/>
+			</sgc:resetExpression>
 		</sgc:TimeKeeper>
 		<sgc:ValueGenerator>
-			<sgc:slug>gen0</sgc:slug>
+			<sgc:componentName>gen0</sgc:componentName>
 			<sg:valueGenerator>
 				<sg:Function>
 					<sg:functionParameters>
@@ -30,35 +33,21 @@
 						</sg:FunctionParameter>
 					</sg:functionParameters>
 					<sg:functionValueExpression>
-						<tvme:FunctionApplication>
-							<tvme:function rdf:resource="http://ns.nuke24.net/SynthGen2100/Functions/Sine"/>
-							<tvme:arguments rdf:parseType="Collection">
-								<tvme:FunctionApplication>
-									<tvme:function rdf:resource="http://ns.nuke24.net/SynthGen2100/Functions/GetDeviceValue"/>
-									<tvme:arguments rdf:parseType="Collection">
-										<tvme:NamedValue>
-											<tvme:name>context</tvme:name>
-											<tvme:valueExpression>
-												<tvme:Variable><tvme:variableName>ctx</tvme:variableName></tvme:Variable>
-											</tvme:valueExpression>
-										</tvme:NamedValue>
-										<tvme:NamedValue>
-											<tvme:name>path</tvme:name>
-											<tvme:valueExpression>
-												<tvme:LiteralString><tvme:literalValue>clock0.seconds</tvme:literalValue></tvme:LiteralString>
-											</tvme:valueExpression>
-										</tvme:NamedValue>
-									</tvme:arguments>
-								</tvme:FunctionApplication>
-							</tvme:arguments>
-						</tvme:FunctionApplication>
 					</sg:functionValueExpression>
 				</sg:Function>
 			</sg:valueGenerator>
 		</sgc:ValueGenerator>
-		<sgc:Output>
-			<sgc:slug>out0</sgc:slug>
-		</sgc:Output>
+		<sgc:LineOutput>
+			<sgc:componentName>out0</sgc:componentName>
+			<sgc:valueExpression>
+				<tvme:FunctionApplication>
+					<tvme:function rdf:resource="http://ns.nuke24.net/SynthGen2100/Functions/Sine"/>
+					<tvme:arguments rdf:parseType="Collection">
+						<tvme:Variable rdf:resource="component:clock0.seconds"/>
+					</tvme:arguments>
+				</tvme:FunctionApplication>
+			</sgc:valueExpression>
+		</sgc:LineOutput>
 	</sg:components>
 	<sg:internalBindings rdf:parseType="Collection">
 		<sg:Binding>

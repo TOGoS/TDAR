@@ -34,7 +34,7 @@ use std::io;
 pub trait CPPExpression {
     fn emit_cpp_expr(&self, stream: &mut dyn CPPWriter) -> io::Result<()>;
 }
-trait CPPStatement {
+pub trait CPPStatement {
     fn emit_cpp_stmt(&self, stream: &mut dyn CPPWriter) -> io::Result<()>;
 }
 
@@ -99,7 +99,7 @@ struct BasicCPPWriter<'a> {
     writer: &'a mut dyn io::Write,
     current_indent: i32,
 }
-trait CPPWriter {
+pub trait CPPWriter {
     fn write(&mut self, buf: &[u8]) -> io::Result<()>;
     fn write_expr(&mut self, expr: &dyn CPPExpression) -> io::Result<()>;
     fn write_stmt(&mut self, expr: &dyn CPPStatement) -> io::Result<()>;

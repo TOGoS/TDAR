@@ -11,11 +11,15 @@
 - [X] Manually create a VCV Rack plugin using the SDK
 - [ ] Manually create a VST plugin using the SDK
   - VST2 or VST3; doesn't matter -- whichever is easier
+- [ ] Look at Reason Rack SDK
 
-** TODO Design Schema
+** DONE Design Schema (or draft of it, anyway)
 
-- [ ] Assemble an example instrument file that does something very simple, like emit a sawtooth wave
+- [X] Assemble an example instrument file that does something very simple, like emit a sawtooth wave
 
 ** TODO Generate Some Code
 
-- [ ] Generate C++ into VST template
+- [ ] Generate VCV Rack module
+  - [ ] Function generator
+  - [ ] Surrounding code...
+  - [ ] plugin.json

@@ -515,6 +515,3 @@ swamp that I walked into, which I'm not even sure how useful it is):
   - This would be fun because graphics
   - JavaScript
 
-** Help!
-
-*** Emacs keeps forgetting

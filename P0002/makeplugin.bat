@@ -2,10 +2,13 @@
 
 setlocal
 
-if not defined mingw_dir (echo Please set mingw_dir >&2 && exit /b 1)
-if not defined rack_sdk_dir (echo Please set rack_sdk_dir >&2 && exit /b 1)
+set p0002_dir=%~dp0
 
-set p0002_dir=%~dp0.
+set any_errors=0
+if not defined mingw_dir (echo Please set mingw_dir >&2 && set any_errors=1)
+if not defined rack_sdk_dir (echo Please set rack_sdk_dir >&2 && set any_errors=1)
+if "%any_errors%"=="1" goto fail
+
 set p0002_dir_mingw=%p0002_dir:\=/%
 set rack_sdk_dir_mingw=%rack_sdk_dir:\=/%
 

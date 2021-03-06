@@ -14,3 +14,16 @@
 #+BEGIN_SRC sh
 C:\apps\msys64\usr\bin\env.exe MSYSTEM=MINGW64 /usr/bin/bash -l -c "echo hi"
 #+END_SRC
+** When I try to Make my VCV plugin I get "SLUG could not be found in manifest"
+
+I think this happens because you opened MinGW the wrong way,
+or jq is not installed, or it is just not on the path for some reason.
+
+To install jq in MinGW:
+
+#+BEGIN_SRC sh
+pacman -S mingw-w64-x86_64-jq
+#+END_SRC
+
+[[P0002/makeplugin.bat][makeplugin.bat]] has a command to start MinGW bash in the correct way.
+Otherwise, run 'MSYS2 MinGW 64-bit' from the start menu.

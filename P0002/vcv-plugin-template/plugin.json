@@ -1,34 +1,25 @@
 {
-  "slug": "MyFirstVCVPlugin",
-  "name": "MyFirstVCVPluginName",
-  "version": "0.0.1",
-  "license": "\u00c2\u0192MIT",
-  "brand": "MyFirstVCVPluginBrand",
-  "author": "MyFirstVCVPluginAuthor",
-  "authorEmail": "MyFirstVCVPluginAuthorEmail",
-  "authorUrl": "MyFirstVCVPluginAuthorWebsiteURL",
-  "pluginUrl": "MyFirstVCVPluginWebsiteURL",
-  "manualUrl": "MyFirstVCVPluginManualURL",
-  "sourceUrl": "MyFirstVCVPluginSourceCodeURL",
-  "donateUrl": "MyFirstVCVPluginDonateURL",
-  "changelogUrl": "",
+  "slug": "SG2100TPSlug",
+  "name": "SG2100TPName",
+  "version": "1.0.1",
+  "license": "MIT",
+  "brand": "SG2100TPBrand",
+  "author": "SG2100TPAuthorName",
+  "authorEmail": "SG2100TPAuthorEmail",
+  "authorUrl": "SG2100TPAuthorURL",
+  "pluginUrl": "SG2100TPURL",
+  "manualUrl": "SG2100TPManualURL",
+  "sourceUrl": "SG2100TPSourceURL",
+  "donateUrl": "SG2100TPDonateURL",
+  "changelogUrl": "SG2100TPChangelogURL",
   "modules": [
     {
-      "slug": "MyFirstModule",
-      "name": "MyFirstVCVModuleName",
-      "description": "MyFirstVCVModuleDescription",
+      "slug": "SG2100TPModel1",
+      "name": "SG2100TPModel1Name",
+      "description": "SG2100TPModel1Description",
       "tags": [
-        "MyFirstVCVModuleTag1",
-        "MyFirstVCVModuleTag2"
-      ]
-    },
-    {
-      "slug": "MySecondModule",
-      "name": "MySecondVCVModuleName",
-      "description": "MySecondVCVModuleDescription",
-      "tags": [
-        "MyFirstVCVModuleTag1",
-        "MyFirstVCVModuleTag2"
+        "SG2100TPModel1Tag1",
+        "SG2100TPModel1Tag2"
       ]
     }
   ]

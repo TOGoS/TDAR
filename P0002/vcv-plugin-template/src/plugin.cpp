@@ -74,14 +74,14 @@ struct MyModuleWidget : ModuleWidget {
 
 
 template <typename TModule, typename TModuleWidget>
-plugin::Model* createMyModel(const std::string &slug, const TModule::ConstructionParams &moduleParams, const TModuleWidget::ConstructionParams &widgetParams) {
+plugin::Model* createMyModel(const std::string &slug, const typename TModule::ConstructionParams &moduleParams, const typename TModuleWidget::ConstructionParams &widgetParams) {
 	struct TModel : plugin::Model {
-		const TModule::ConstructionParams &moduleParams;
-		const TModuleWidget::ConstructionParams &widgetParams
+		const typename TModule::ConstructionParams moduleParams;
+		const typename TModuleWidget::ConstructionParams widgetParams;
 		TModel(
 			const std::string &slug,
-			const TModule::ConstructionParams &moduleParams,
-			const TModuleWidget::ConstructionParams &widgetParams
+			const typename TModule::ConstructionParams &moduleParams,
+			const typename TModuleWidget::ConstructionParams &widgetParams
 		) : moduleParams(moduleParams), widgetParams(widgetParams) {
 			this->slug = slug;
 		}
@@ -91,7 +91,7 @@ plugin::Model* createMyModel(const std::string &slug, const TModule::Constructio
 			return m;
 		}
 		app::ModuleWidget* createModuleWidget() override {
-			TModule* m = new TModule;
+			TModule* m = new TModule(moduleParams);
 			m->engine::Module::model = this;
 			app::ModuleWidget* mw = new TModuleWidget(m, widgetParams);
 			mw->model = this;
@@ -113,7 +113,7 @@ plugin::Model* createMyModel(const std::string &slug, const TModule::Constructio
 //// Models
 
 
-Model *myModel1 = createMyModel<MyModule, MyModuleWidget>("MyModel1", {}, {"res/MyModule.svg"});
+Model *myModel1 = createMyModel<MyModule, MyModuleWidget>("SG2100TPModel1", {}, {"res/MyModule.svg"});
 //Model *secondModuleModel = createMyModel<MyModule, MyModuleWidget>("MySecondModule", "res/MyAlternateModule.svg");
 
 //// Plugin

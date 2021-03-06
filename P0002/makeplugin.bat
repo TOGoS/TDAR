@@ -1,35 +1,35 @@
-@echo off
+@echo on
 
 setlocal
 
-set mingw_dir=C:\apps\msys64
-set here_win=%~dp0.
-set here_mingw=/%here_win%
-set here_mingw=%here_mingw:C:\=c/%
-set here_mingw=%here_mingw:D:\=d/%
-set here_mingw=%here_mingw:E:\=e/%
-set here_mingw=%here_mingw:\=/%
-set rack_sdk_dir_mingw=/d/apps/Rack-SDK
+if not defined mingw_dir (echo Please set mingw_dir >&2 && exit /b 1)
+if not defined rack_sdk_dir (echo Please set rack_sdk_dir >&2 && exit /b 1)
 
-echo Here (win):   %here_win%
-echo Here (mingw): %here_mingw%
+set p0002_dir=%~dp0.
+set p0002_dir_mingw=%p0002_dir:\=/%
+set rack_sdk_dir_mingw=%rack_sdk_dir:\=/%
 
-set vcv_plugin_template_dir_win=%here_win%\vcv-plugin-template
-set vcv_plugin_template_dir_mingw=%here_mingw%/vcv-plugin-template
+echo P0002 (win):   %p0002_win%
+echo P0002 (mingw): %p0002_mingw%
 
-set vcv_plugin_dir_win=%here_win%\target\vcv-plugin
-set vcv_plugin_dir_mingw=%here_mingw%/target/vcv-plugin
+set vcv_plugin_template_dir=%p0002_dir%\vcv-plugin-template
+set vcv_plugin_template_dir_mingw=%vcv_plugin_template_dir:\=/%
 
-mkdir %here_win%\target
+set vcv_plugin_dir=%p0002_dir%\target\vcv-plugin
+set vcv_plugin_dir_mingw=%vcv_plugin_dir:\=/%
 
-%mingw_dir%\usr\bin\env.exe MSYSTEM=MINGW64 /usr/bin/bash -l -c "rm -rf %vcv_plugin_dir_mingw%"
-%mingw_dir%\usr\bin\env.exe MSYSTEM=MINGW64 /usr/bin/bash -l -c "cp -r %vcv_plugin_template_dir_mingw% %vcv_plugin_dir_mingw%"
+mkdir %p0002_dir%\target
+
+set dobash=%mingw_dir%\usr\bin\env.exe RACK_DIR=%rack_sdk_dir_mingw% MSYSTEM=MINGW64 /usr/bin/bash -l -c
+
+%dobash% "rm -rf %vcv_plugin_dir_mingw%"
+%dobash% "cp -r %vcv_plugin_template_dir_mingw% %vcv_plugin_dir_mingw%"
 
 cd generator
-cargo run >%vcv_plugin_dir_win%\src\plugin.cpp
+cargo run >%vcv_plugin_dir%\src\plugin.cpp
 if errorlevel 1 (echo Cargo run failed >&2 && goto fail)
 
-%mingw_dir%\usr\bin\env.exe RACK_DIR=%rack_sdk_dir_mingw% MSYSTEM=MINGW64 /usr/bin/bash -l -c "cd %vcv_plugin_dir_mingw% && make install"
+%dobash% "cd %vcv_plugin_dir_mingw% && make install"
 if errorlevel 1 (echo Plugin build failed >&2 && goto fail)
 
 
@@ -37,8 +37,8 @@ if errorlevel 1 (echo Plugin build failed >&2 && goto fail)
 goto end
 
 :fail
-cd %here_win%
+cd %p0002_dir%
 exit /B 1
 
 :end
-cd %here_win%
+cd %p0002_dir%

@@ -15,7 +15,7 @@ set rack_sdk_dir_mingw=%rack_sdk_dir:\=/%
 echo P0002 (win):   %p0002_win%
 echo P0002 (mingw): %p0002_mingw%
 
-set vcv_plugin_template_dir=%p0002_dir%\vcv-plugin-template
+set vcv_plugin_template_dir=%p0002_dir%\VCVPluginTemplate
 set vcv_plugin_template_dir_mingw=%vcv_plugin_template_dir:\=/%
 
 set vcv_plugin_dir=%p0002_dir%\target\vcv-plugin

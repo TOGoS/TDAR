@@ -413,6 +413,66 @@ fn var_expr(name: &TRef<String>) -> TRef<Expression> {
     })
 }
 
+#[derive(Copy, Clone)]
+struct TimeDelay {
+    seconds: f64,
+    samples: u32,
+}
+impl TimeDelay {
+    fn is_zero(&self) -> bool {
+        self.seconds == 0.0 && self.samples == 0
+    }
+    fn is_one_sample(&self) -> bool {
+        self.seconds == 0.0 && self.samples == 1
+    }
+    fn zero() -> TimeDelay {
+        TimeDelay {
+            seconds: 0.0,
+            samples: 0,
+        }
+    }
+    fn n_samples(n: u32) -> TimeDelay {
+        TimeDelay {
+            seconds: 0.0,
+            samples: n,
+        }
+    }
+}
+
+struct ComponentVariable {
+    component_name: String,
+    attribute_name: String,
+    // Usually min/max delay will be both 0 or both 1 sample
+    // (special case for 'previous value'?).
+    // Arbitrary other values only make sense when target is a delay buffers.
+    min_delay: TimeDelay,
+    max_delay: TimeDelay,
+}
+
+use regex::Regex;
+
+fn parse_component_variable(varname: &str) -> Option<ComponentVariable> {
+    lazy_static! {
+	static ref cv_regex: Regex = Regex::new(r"(?x) ^component : ([0-9a-zA-Z+-]+) \. ([0-9a-zA-Z+-]+) (?:\. (previous))? $").unwrap();
+    }
+    return match cv_regex.captures(varname) {
+        None => None,
+        Some(cap) => {
+            let delay = if cap.get(3).is_some() {
+                TimeDelay::zero()
+            } else {
+                TimeDelay::n_samples(1)
+            };
+            Some(ComponentVariable {
+                component_name: cap.get(1).unwrap().as_str().to_string(),
+                attribute_name: cap.get(2).unwrap().as_str().to_string(),
+                min_delay: delay,
+                max_delay: delay,
+            })
+        }
+    };
+}
+
 pub fn generate_plugin_cpp() -> io::Result<()> {
     let sine_function_name =
         TRef::new("http://ns.nuke24.net/SynthGen2100/Functions/Sine".to_string());
@@ -445,28 +505,27 @@ pub fn generate_plugin_cpp() -> io::Result<()> {
 
     // Let's try to directly copy my hand-written RDF+XML!
     let device = Device {
-        components:
-            vec![
-                Component::Input {
-                    name: "gate".to_string(),
-                    signal_role: SignalRole::Gate,
-                    is_poly: true,
-		    is_primary: true,
-                },
-                Component::TimeKeeper {
-                    name: "noteclock".to_string(),
-                    is_poly: true,
-                    reset_expression: TRef::new(Expression::Variable {
-                        variable_name: TRef::new("component:clockreset.value".to_string()),
-                    }),
-                },
-                Component::Output {
-                    name: "out0".to_string(),
-                    signal_role: SignalRole::Audio,
-                    is_poly: true,
-                    value_expression: funcgen_expression.clone(),
-                },
-            ]
+        components: vec![
+            Component::Input {
+                name: "gate".to_string(),
+                signal_role: SignalRole::Gate,
+                is_poly: true,
+                is_primary: true,
+            },
+            Component::TimeKeeper {
+                name: "noteclock".to_string(),
+                is_poly: true,
+                reset_expression: TRef::new(Expression::Variable {
+                    variable_name: TRef::new("component:clockreset.value".to_string()),
+                }),
+            },
+            Component::Output {
+                name: "out0".to_string(),
+                signal_role: SignalRole::Audio,
+                is_poly: true,
+                value_expression: funcgen_expression.clone(),
+            },
+        ],
     };
 
     let pi_cpp_expression = TRef::new(CPPSourceExpression {

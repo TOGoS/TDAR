@@ -4,7 +4,7 @@
 //// MyModule
 
 struct TimeKeeper {
-	long sampleNumber;
+	long sampleNumber[rack::engine::PORT_MAX_CHANNELS];
 };
 
 struct MyModule : Module {
@@ -23,17 +23,47 @@ struct MyModule : Module {
 		NUM_LIGHTS
 	};
 
-	TimeKeeper noteclock;
 	struct ConstructionParams {
 	};
 	
 	MyModule(const ConstructionParams& params) {
 		config(NUM_PARAMS, NUM_INPUTS, NUM_OUTPUTS, NUM_LIGHTS);
 	}
+
+	static constexpr float pi = std::acos(0.0) * 2;
+	static constexpr float two_pi = std::acos(0.0) * 4;
+	static constexpr float subsampleOffsets[] = {-0.4, -0.1, 0.1, 0.4};
+	static constexpr size_t subsampleCount = sizeof(subsampleOffsets) / sizeof(float);
+
+	// Gate variables
+	float gateValuePrevious[rack::engine::PORT_MAX_CHANNELS];
+	bool gateTriggered[rack::engine::PORT_MAX_CHANNELS];
+	
+	TimeKeeper noteclock;
 	
 	void process(const ProcessArgs& args) override {
-		// TODO
-		outputs[OUT0].setVoltage(0.f);
+		int channelCount = inputs[GATE].getChannels(); // Because 'gate' is our primary input
+		// Update gate
+		for( int channel=0; channel<channelCount; ++channel ) {
+			float gateValue = inputs[GATE].getVoltage(channel);
+			gateTriggered[channel] = gateValuePrevious[channel] <= 0 && gateValue > 0;
+			gateValuePrevious[channel] = gateValue;
+		}
+
+		// Update noteclock
+		for( int channel=0; channel<channelCount; ++channel ) {
+			noteclock.sampleNumber[channel] = gateTriggered[channel] ? 0 : noteclock.sampleNumber[channel] + 1;
+		}
+
+		// Update out0
+		for( int channel=0; channel<channelCount; ++channel ) {
+			float value = 0;
+			for( auto offset : subsampleOffsets ) {
+				float phase = (noteclock.sampleNumber[channel] + offset) * 440.f / args.sampleRate;
+				value += std::sin(phase * two_pi);
+			}
+			outputs[OUT0].setVoltage(value / subsampleCount, channel);
+		}
 	}
 };
 

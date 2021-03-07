@@ -515,3 +515,36 @@ swamp that I walked into, which I'm not even sure how useful it is):
   - This would be fun because graphics
   - JavaScript
 
+** [2021-03-07]
+
+What do we need to know to generate a VCV Rack module?
+
+We have our high-level SG2100 components.
+
+- Figure out dependencies between components, and dependencies on subcomponents
+  (e.g. do we need to remember previous values from an input so it can be used 
+  as a trigger)
+  - Maybe this can be done by identifying values used,
+    'out0.value', 'gate.value', 'gate.value.previous' and so forth
+
+[2021-03-07T10:49:53-06:00] Made a TimeDelay struct
+that can be in seconds and/or samples.
+It should be copyable.
+
+TIL:
+
+[[https://stackoverflow.com/questions/31012923/what-is-the-difference-between-copy-and-clone][What's the difference betwen Copy and Clone?]]
+
+And, about the ~Clone~ trait:
+
+#+BEGIN_QUOTE
+This trait can be used with #[derive] if all fields are Clone. The derived implementation of Clone calls clone on each field.
+#+END_QUOTE
+
+How does ~#[derive]~ work, anyway?
+
+[[https://doc.rust-lang.org/rust-by-example/trait/derive.html][Ah, it's built-in compiler smarts]].
+
+#+BEGIN_QUOTE
+The compiler is capable of providing basic implementations for some traits via the #[derive] attribute.
+#+END_QUOTE

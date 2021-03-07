@@ -413,7 +413,7 @@ fn var_expr(name: &TRef<String>) -> TRef<Expression> {
     })
 }
 
-#[derive(Copy, Clone)]
+#[derive(Copy, Clone, Debug, PartialEq)]
 struct TimeDelay {
     seconds: f64,
     samples: u32,
@@ -459,9 +459,9 @@ fn parse_component_variable(varname: &str) -> Option<ComponentVariable> {
         None => None,
         Some(cap) => {
             let delay = if cap.get(3).is_some() {
-                TimeDelay::zero()
-            } else {
                 TimeDelay::n_samples(1)
+            } else {
+                TimeDelay::zero()
             };
             Some(ComponentVariable {
                 component_name: cap.get(1).unwrap().as_str().to_string(),
@@ -471,6 +471,39 @@ fn parse_component_variable(varname: &str) -> Option<ComponentVariable> {
             })
         }
     };
+}
+
+#[cfg(test)]
+mod test {
+    use super::*;
+
+    #[test]
+    fn test_parse_komponent_gate_value() {
+	let parsed_opt = parse_component_variable("komponent:gate.value");
+	assert!(parsed_opt.is_none());
+    }
+
+    #[test]
+    fn test_parse_component_gate_value() {
+	let parsed_opt = parse_component_variable("component:gate.value");
+	assert!(parsed_opt.is_some());
+	let parsed = parsed_opt.unwrap();
+	assert_eq!(parsed.component_name, "gate");
+	assert_eq!(parsed.attribute_name, "value");
+	assert_eq!(parsed.min_delay, TimeDelay::zero());
+	assert_eq!(parsed.max_delay, TimeDelay::zero());
+    }
+
+    #[test]
+    fn test_parse_component_gate_value_previous() {
+	let parsed_opt = parse_component_variable("component:gate.value.previous");
+	assert!(parsed_opt.is_some());
+	let parsed = parsed_opt.unwrap();
+	assert_eq!(parsed.component_name, "gate");
+	assert_eq!(parsed.attribute_name, "value");
+	assert_eq!(parsed.min_delay, TimeDelay::n_samples(1));
+	assert_eq!(parsed.max_delay, TimeDelay::n_samples(1));
+    }
 }
 
 pub fn generate_plugin_cpp() -> io::Result<()> {

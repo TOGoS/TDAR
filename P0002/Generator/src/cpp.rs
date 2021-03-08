@@ -439,6 +439,9 @@ impl TimeDelay {
     }
 }
 
+/*
+// This info is slightly different than that in an Expression::ComponentValue,
+// and is for determining dependencies between components and workable block sizes
 struct ComponentVariable {
     component_name: String,
     attribute_name: String,
@@ -448,63 +451,7 @@ struct ComponentVariable {
     min_delay: TimeDelay,
     max_delay: TimeDelay,
 }
-
-use regex::Regex;
-
-fn parse_component_variable(varname: &str) -> Option<ComponentVariable> {
-    lazy_static! {
-	static ref cv_regex: Regex = Regex::new(r"(?x) ^component : ([0-9a-zA-Z+-]+) \. ([0-9a-zA-Z+-]+) (?:\. (previous))? $").unwrap();
-    }
-    return match cv_regex.captures(varname) {
-        None => None,
-        Some(cap) => {
-            let delay = if cap.get(3).is_some() {
-                TimeDelay::n_samples(1)
-            } else {
-                TimeDelay::zero()
-            };
-            Some(ComponentVariable {
-                component_name: cap.get(1).unwrap().as_str().to_string(),
-                attribute_name: cap.get(2).unwrap().as_str().to_string(),
-                min_delay: delay,
-                max_delay: delay,
-            })
-        }
-    };
-}
-
-#[cfg(test)]
-mod test {
-    use super::*;
-
-    #[test]
-    fn test_parse_komponent_gate_value() {
-	let parsed_opt = parse_component_variable("komponent:gate.value");
-	assert!(parsed_opt.is_none());
-    }
-
-    #[test]
-    fn test_parse_component_gate_value() {
-	let parsed_opt = parse_component_variable("component:gate.value");
-	assert!(parsed_opt.is_some());
-	let parsed = parsed_opt.unwrap();
-	assert_eq!(parsed.component_name, "gate");
-	assert_eq!(parsed.attribute_name, "value");
-	assert_eq!(parsed.min_delay, TimeDelay::zero());
-	assert_eq!(parsed.max_delay, TimeDelay::zero());
-    }
-
-    #[test]
-    fn test_parse_component_gate_value_previous() {
-	let parsed_opt = parse_component_variable("component:gate.value.previous");
-	assert!(parsed_opt.is_some());
-	let parsed = parsed_opt.unwrap();
-	assert_eq!(parsed.component_name, "gate");
-	assert_eq!(parsed.attribute_name, "value");
-	assert_eq!(parsed.min_delay, TimeDelay::n_samples(1));
-	assert_eq!(parsed.max_delay, TimeDelay::n_samples(1));
-    }
-}
+*/
 
 pub fn generate_plugin_cpp() -> io::Result<()> {
     let sine_function_name =

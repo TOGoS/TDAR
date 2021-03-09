@@ -590,24 +590,27 @@ pub fn generate_plugin_cpp() -> io::Result<()> {
         })],
     };
 
-    let module_class = CPPClassDef {
+    let mut classes:Vec<TRef<dyn CPPStatement>> = vec![];
+
+    
+    classes.push(TRef::new(CPPClassDef {
         class_name: "MyModule".to_string(),
         parents: vec![CPPClassParent {
             is_public: false,
             class_name: "Module".to_string(),
         }],
         members: vec![TRef::new(process_function_def)],
-    };
+    }));
 
-    let model_class = CPPClassDef {
+    classes.push(TRef::new(CPPClassDef {
         class_name: "MyModel".to_string(),
         parents: vec![CPPClassParent {
             is_public: false,
             class_name: "ModuleWidget".to_string(),
         }],
         members: vec![],
-    };
-
+    }));
+    
     let plugin_pointer_type = TRef::new(PointerType {
         target_type: TRef::new(NamedType {
             type_name: "Plugin".to_string(),
@@ -642,8 +645,10 @@ pub fn generate_plugin_cpp() -> io::Result<()> {
 	cpp_writer.write_stmt(&**include)?;
     }
     cpp_writer.write(b"\n")?;
-    cpp_writer.write_stmt(&module_class)?;
-    cpp_writer.write_stmt(&model_class)?;
+    for class in &classes {
+	cpp_writer.write_stmt(&**class)?;
+	cpp_writer.write(b"\n")?;
+    }
     cpp_writer.write_stmt(&plugin_instance_global)?;
     cpp_writer.write_stmt(&plugin_init_function)?;
 

@@ -549,10 +549,16 @@ pub fn generate_plugin_cpp() -> io::Result<()> {
         current_indent: 0,
     };
 
-    let plugin_include = CPPIncludeStatement {
-        style: CPPIncludeStyle::QUOTED,
-        path: "plugin.hpp".to_string(),
-    };
+    let includes = vec![
+	TRef::new(CPPIncludeStatement {
+            style: CPPIncludeStyle::QUOTED,
+            path: "plugin.hpp".to_string(),
+	}),
+	TRef::new(CPPIncludeStatement {
+            style: CPPIncludeStyle::QUOTED,
+            path: "sg2100/createvcvmodel.hpp".to_string(),
+	})
+    ];
 
     let void_type = TRef::new(NamedType {
         type_name: "void".to_string(),
@@ -632,7 +638,9 @@ pub fn generate_plugin_cpp() -> io::Result<()> {
     //    literal_value: 7.5f32,
     //};
 
-    cpp_writer.write_stmt(&plugin_include)?;
+    for include in &includes {
+	cpp_writer.write_stmt(&**include)?;
+    }
     cpp_writer.write(b"\n")?;
     cpp_writer.write_stmt(&module_class)?;
     cpp_writer.write_stmt(&model_class)?;

@@ -1,8 +1,10 @@
-use crate::device::{Component, Device, SignalRole, SignalType};
+use crate::device::{Component, Device, SignalRole};
 use crate::expression::Expression;
 use crate::util::TRef;
 use std::collections::HashMap;
 use std::io::{Error, ErrorKind};
+
+// Maybe (local-set-key (kbd "C-c C-c") 'tog-cargo-build)
 
 // Maybe by 'generic expressions' should be enums
 // https://www.possiblerust.com/guide/enum-or-trait-object
@@ -20,9 +22,21 @@ pub struct VariableGet {
 pub struct CPPSourceExpression {
     pub source_text: String,
 }
-pub struct FunctionCall {
+pub struct CPPFunctionCall {
     pub function_expression: TRef<dyn CPPExpression>,
+    pub template_argument_expressions: Vec<TRef<dyn CPPExpression>>,
     pub argument_expressions: Vec<TRef<dyn CPPExpression>>,
+}
+impl Default for CPPFunctionCall {
+    fn default() -> Self {
+        Self {
+            function_expression: TRef::new(CPPSourceExpression {
+                source_text: "please compile error".to_string(),
+            }),
+            template_argument_expressions: vec![],
+            argument_expressions: vec![],
+        }
+    }
 }
 
 use std::io;
@@ -87,6 +101,10 @@ struct TOGVMCPPExpression {
     expression: TRef<Expression>,
     variables: HashMap<String, TRef<dyn CPPExpression>>,
     functions: HashMap<String, CPPableFunction>,
+}
+
+struct CPPStructInitializer {
+    value_expressions: Vec<TRef<dyn CPPExpression>>,
 }
 
 //// C++ emission
@@ -290,6 +308,31 @@ fn compile_error2(prefix: &str, param1: &str) -> io::Result<()> {
     ))
 }
 
+impl CPPExpression for CPPStructInitializer {
+    fn emit_cpp_expr(&self, stream: &mut dyn CPPWriter) -> io::Result<()> {
+        stream.write(b"{")?;
+        let mut first_value = true;
+        stream.delta_indent(1);
+        for value in &self.value_expressions {
+            if first_value {
+                first_value = false;
+            } else {
+                stream.write(b",")?;
+            }
+            stream.end_line()?;
+            stream.begin_line()?;
+            stream.write_expr(&**value)?;
+        }
+        stream.delta_indent(-1);
+        if !first_value {
+            stream.end_line()?;
+            stream.begin_line()?;
+        }
+        stream.write(b"}")?;
+        Ok(())
+    }
+}
+
 impl TOGVMCPPExpression {
     fn emit_cpp_funcall(
         &self,
@@ -369,7 +412,7 @@ impl CPPExpression for CPPSourceExpression {
         Ok(())
     }
 }
-impl CPPExpression for FunctionCall {
+impl CPPExpression for CPPFunctionCall {
     fn emit_cpp_expr(&self, stream: &mut dyn CPPWriter) -> io::Result<()> {
         stream.write_expr(&(*self.function_expression))?;
         stream.write(b"(")?;
@@ -386,7 +429,7 @@ impl CPPExpression for FunctionCall {
         Ok(())
     }
 }
-impl CPPStatement for FunctionCall {
+impl CPPStatement for CPPFunctionCall {
     fn emit_cpp_stmt(&self, stream: &mut dyn CPPWriter) -> io::Result<()> {
         stream.begin_line()?;
         stream.write_expr(self)?;
@@ -396,10 +439,17 @@ impl CPPStatement for FunctionCall {
     }
 }
 
-fn cpp_src(source_text: String) -> TRef<dyn CPPExpression> {
+fn cpp_src(source_text: &str) -> TRef<dyn CPPExpression> {
     TRef::new(CPPSourceExpression {
-        source_text: source_text,
+        source_text: source_text.to_string(),
     })
+}
+fn cpp_str(value: &str) -> TRef<dyn CPPExpression> {
+    let mut src: String = "".to_string();
+    src.push('"');
+    src.push_str(value); // TODO ESCAPING!
+    src.push('"');
+    cpp_src(src.as_str())
 }
 
 fn litfloat_expr(value: f64) -> TRef<Expression> {
@@ -550,14 +600,14 @@ pub fn generate_plugin_cpp() -> io::Result<()> {
     };
 
     let includes = vec![
-	TRef::new(CPPIncludeStatement {
+        TRef::new(CPPIncludeStatement {
             style: CPPIncludeStyle::QUOTED,
             path: "plugin.hpp".to_string(),
-	}),
-	TRef::new(CPPIncludeStatement {
+        }),
+        TRef::new(CPPIncludeStatement {
             style: CPPIncludeStyle::QUOTED,
             path: "sg2100/createvcvmodel.hpp".to_string(),
-	})
+        }),
     ];
 
     let void_type = TRef::new(NamedType {
@@ -580,19 +630,19 @@ pub fn generate_plugin_cpp() -> io::Result<()> {
             variable_name: "args".to_string(),
             variable_type: processargs_const_ptr_type.clone(),
         }],
-        statements: vec![TRef::new(FunctionCall {
-            function_expression: cpp_src("outputs[0].setVoltage".to_string()),
+        statements: vec![TRef::new(CPPFunctionCall {
+            function_expression: cpp_src("outputs[0].setVoltage"),
             argument_expressions: vec![TRef::new(TOGVMCPPExpression {
                 expression: funcgen_expression.clone(),
                 variables: wg_variables,
                 functions: wg_functions,
             })],
+            ..Default::default()
         })],
     };
 
-    let mut classes:Vec<TRef<dyn CPPStatement>> = vec![];
+    let mut classes: Vec<TRef<dyn CPPStatement>> = vec![];
 
-    
     classes.push(TRef::new(CPPClassDef {
         class_name: "MyModule".to_string(),
         parents: vec![CPPClassParent {
@@ -610,7 +660,7 @@ pub fn generate_plugin_cpp() -> io::Result<()> {
         }],
         members: vec![],
     }));
-    
+
     let plugin_pointer_type = TRef::new(PointerType {
         target_type: TRef::new(NamedType {
             type_name: "Plugin".to_string(),
@@ -622,6 +672,31 @@ pub fn generate_plugin_cpp() -> io::Result<()> {
         variable_type: plugin_pointer_type.clone(),
     };
 
+    let mut plugin_init_statements: Vec<TRef<dyn CPPStatement>> = vec![TRef::new(VariableSet {
+        variable_name: "pluginInstance".to_string(),
+        value_expression: TRef::new(VariableGet {
+            variable_name: "p".to_string(),
+        }),
+    })];
+
+    plugin_init_statements.push(TRef::new(CPPFunctionCall {
+        function_expression: cpp_src("p->addModel"),
+        argument_expressions: vec![TRef::new(CPPFunctionCall {
+            function_expression: cpp_src("sg2100::createcvModel"),
+            template_argument_expressions: vec![cpp_src("MyModule"), cpp_src("MyModuleWidget")],
+            argument_expressions: vec![
+                cpp_str("SG2100Model1"),
+                TRef::new(CPPStructInitializer {
+                    value_expressions: vec![],
+                }),
+                TRef::new(CPPStructInitializer {
+                    value_expressions: vec![cpp_str("res/MyModule.svg")],
+                }),
+            ],
+        })],
+	..Default::default()
+    }));
+
     let plugin_init_function = CPPFunctionDef {
         function_name: "init".to_string(),
         return_type: void_type.clone(),
@@ -629,25 +704,16 @@ pub fn generate_plugin_cpp() -> io::Result<()> {
             variable_name: "p".to_string(),
             variable_type: plugin_pointer_type.clone(),
         }],
-        statements: vec![TRef::new(VariableSet {
-            variable_name: "pluginInstance".to_string(),
-            value_expression: TRef::new(VariableGet {
-                variable_name: "p".to_string(),
-            }),
-        })],
+        statements: plugin_init_statements,
     };
 
-    //let expression = FloatLiteral {
-    //    literal_value: 7.5f32,
-    //};
-
     for include in &includes {
-	cpp_writer.write_stmt(&**include)?;
+        cpp_writer.write_stmt(&**include)?;
     }
     cpp_writer.write(b"\n")?;
     for class in &classes {
-	cpp_writer.write_stmt(&**class)?;
-	cpp_writer.write(b"\n")?;
+        cpp_writer.write_stmt(&**class)?;
+        cpp_writer.write(b"\n")?;
     }
     cpp_writer.write_stmt(&plugin_instance_global)?;
     cpp_writer.write_stmt(&plugin_init_function)?;

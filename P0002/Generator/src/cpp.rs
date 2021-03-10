@@ -75,7 +75,28 @@ struct CPPFunctionDef {
     return_type: TRef<dyn Type>,
 }
 
+enum CPPMemberVisibility {
+    Public,
+    Private,
+    Protected,
+}
+impl CPPStatement for CPPMemberVisibility {
+    fn emit_cpp_stmt(&self, stream: &mut dyn CPPWriter) -> io::Result<()> {
+        stream.delta_indent(-1);
+        stream.begin_line()?;
+        stream.write(match self {
+            Public => b"public:",
+            Protected => b"protected:",
+            Private => b"public:",
+        })?;
+        stream.end_line()?;
+        stream.delta_indent(1);
+        Ok(())
+    }
+}
+
 struct CPPClassDef {
+    metaclass_name: String,
     class_name: String,
     parents: Vec<CPPClassParent>,
     members: Vec<TRef<dyn CPPStatement>>,
@@ -415,19 +436,19 @@ impl CPPExpression for CPPSourceExpression {
 impl CPPExpression for CPPFunctionCall {
     fn emit_cpp_expr(&self, stream: &mut dyn CPPWriter) -> io::Result<()> {
         stream.write_expr(&(*self.function_expression))?;
-	if self.template_argument_expressions.len() > 0 {
-	    stream.write(b"<")?;
-	    let mut first_ta = true;
-	    for ta in &self.template_argument_expressions {
-		if first_ta {
-		    first_ta = false;
-		} else {
-		    stream.write(b", ")?;
-		}
-		stream.write_expr(&**ta)?;
-	    }
-	    stream.write(b">")?;
-	}
+        if self.template_argument_expressions.len() > 0 {
+            stream.write(b"<")?;
+            let mut first_ta = true;
+            for ta in &self.template_argument_expressions {
+                if first_ta {
+                    first_ta = false;
+                } else {
+                    stream.write(b", ")?;
+                }
+                stream.write_expr(&**ta)?;
+            }
+            stream.write(b">")?;
+        }
         stream.write(b"(")?;
         let mut is_first_arg = true;
         for arg in &self.argument_expressions {
@@ -517,6 +538,8 @@ struct ComponentVariable {
 */
 
 pub fn generate_plugin_cpp() -> io::Result<()> {
+    let public = TRef::new(CPPMemberVisibility::Public);
+
     let sine_function_name =
         TRef::new("http://ns.nuke24.net/SynthGen2100/Functions/Sine".to_string());
     let multiply_function_name =
@@ -657,21 +680,40 @@ pub fn generate_plugin_cpp() -> io::Result<()> {
     let mut classes: Vec<TRef<dyn CPPStatement>> = vec![];
 
     classes.push(TRef::new(CPPClassDef {
+        metaclass_name: "class".to_string(),
         class_name: "MyModule".to_string(),
         parents: vec![CPPClassParent {
             is_public: false,
             class_name: "Module".to_string(),
         }],
-        members: vec![TRef::new(process_function_def)],
+        members: vec![
+            public.clone(),
+            TRef::new(CPPClassDef {
+                metaclass_name: "struct".to_string(),
+                class_name: "ConstructionParams".to_string(),
+                parents: vec![],
+                members: vec![],
+            }),
+            TRef::new(process_function_def),
+        ],
     }));
 
     classes.push(TRef::new(CPPClassDef {
+        metaclass_name: "class".to_string(),
         class_name: "MyModuleWidget".to_string(),
         parents: vec![CPPClassParent {
             is_public: false,
             class_name: "ModuleWidget".to_string(),
         }],
-        members: vec![],
+        members: vec![
+            public.clone(),
+            TRef::new(CPPClassDef {
+                metaclass_name: "struct".to_string(),
+                class_name: "ConstructionParams".to_string(),
+                parents: vec![],
+                members: vec![],
+            }),
+        ],
     }));
 
     let plugin_pointer_type = TRef::new(PointerType {
@@ -707,7 +749,7 @@ pub fn generate_plugin_cpp() -> io::Result<()> {
                 }),
             ],
         })],
-	..Default::default()
+        ..Default::default()
     }));
 
     let plugin_init_function = CPPFunctionDef {

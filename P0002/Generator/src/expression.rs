@@ -89,9 +89,9 @@ use regex::Regex;
 impl Expression {
     fn parse(varname: &str) -> Option<TRef<Expression>> {
         lazy_static! {
-            static ref cv_regex: Regex = Regex::new(r"(?x) ^component : ([0-9a-zA-Z+-]+) \. ([0-9a-zA-Z+-]+) (?:\. (corresponding|first|sum|average))? (?:\. (current|previous))? $").unwrap();
+            static ref CV_REGEX: Regex = Regex::new(r"(?x) ^component : ([0-9a-zA-Z+-]+) \. ([0-9a-zA-Z+-]+) (?:\. (corresponding|first|sum|average))? (?:\. (current|previous))? $").unwrap();
         }
-        return match cv_regex.captures(varname) {
+        return match CV_REGEX.captures(varname) {
             None => None,
             Some(cap) => Some(TRef::new(Expression::ComponentValue {
                 component_name: cap.get(1).unwrap().as_str().to_string(),

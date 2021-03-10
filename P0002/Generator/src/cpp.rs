@@ -639,6 +639,7 @@ fn named_type(name: &str) -> TRef<dyn Type> {
     })
 }
 
+/*
 #[derive(Copy, Clone, Debug, PartialEq)]
 struct TimeDelay {
     seconds: f64,
@@ -676,6 +677,7 @@ struct CompiledValueNode {
     min_delay: TimeDelay,
     max_delay: TimeDelay,
 }
+*/
 
 struct ValueNode {
     new_value_expression: TRef<Expression>,

@@ -68,11 +68,22 @@ struct CPPIncludeStatement {
     path: String,
 }
 
-struct CPPFunctionDef {
+struct CPPMemberInitializer {
+    pub member_name: String,
+    pub argument_expressions: Vec<TRef<dyn CPPExpression>>,
+}
+
+struct CPPFunctionDefinition {
     function_name: String,
     parameters: Vec<CPPVariableDeclaration>,
     statements: Vec<TRef<dyn CPPStatement>>,
     return_type: TRef<dyn Type>,
+}
+struct CPPConstructorDefinition {
+    class_name: String,
+    parameters: Vec<CPPVariableDeclaration>,
+    statements: Vec<TRef<dyn CPPStatement>>,
+    initializers: Vec<CPPMemberInitializer>
 }
 
 enum CPPMemberVisibility {
@@ -85,9 +96,9 @@ impl CPPStatement for CPPMemberVisibility {
         stream.delta_indent(-1);
         stream.begin_line()?;
         stream.write(match self {
-            Public => b"public:",
-            Protected => b"protected:",
-            Private => b"public:",
+            CPPMemberVisibility::Public => b"public:",
+            CPPMemberVisibility::Protected => b"protected:",
+            CPPMemberVisibility::Private => b"public:",
         })?;
         stream.end_line()?;
         stream.delta_indent(1);
@@ -95,7 +106,7 @@ impl CPPStatement for CPPMemberVisibility {
     }
 }
 
-struct CPPClassDef {
+struct CPPClassDefinition {
     metaclass_name: String,
     class_name: String,
     parents: Vec<CPPClassParent>,
@@ -110,6 +121,9 @@ struct ConstType {
     target_type: TRef<dyn Type>,
 }
 struct PointerType {
+    target_type: TRef<dyn Type>,
+}
+struct ReferenceType {
     target_type: TRef<dyn Type>,
 }
 
@@ -219,38 +233,62 @@ impl CPPStatement for CPPVariableDeclaration {
     }
 }
 
-impl CPPStatement for CPPFunctionDef {
+fn emit_function_params(params: &Vec<CPPVariableDeclaration>, stream: &mut dyn CPPWriter) -> io::Result<()> {
+    stream.write(b"(")?;
+    let mut first_parameter = true;
+    for param in params {
+        if first_parameter {
+            first_parameter = false;
+        } else {
+            stream.write(b", ")?;
+        }
+        param.emit_cpp_expr(stream)?;
+    }
+    stream.write(b")")?;
+    Ok(())
+}
+
+fn emit_function_body(statements: &Vec<TRef<dyn CPPStatement>>, stream: &mut dyn CPPWriter) -> io::Result<()> {
+    stream.write(b"{")?;
+    stream.end_line()?;
+    stream.delta_indent(1);
+    for stmt in statements {
+        stmt.emit_cpp_stmt(stream)?;
+    }
+    stream.delta_indent(-1);
+    stream.begin_line()?;
+    stream.write(b"}")?;
+    stream.end_line()?;
+    Ok(())
+}
+
+impl CPPStatement for CPPFunctionDefinition {
     fn emit_cpp_stmt(&self, stream: &mut dyn CPPWriter) -> io::Result<()> {
         stream.begin_line()?;
         self.return_type.emit_cpp_expr(stream)?;
         stream.write(b" ")?;
         stream.write(self.function_name.as_bytes())?;
-        stream.write(b"(")?;
-        let mut first_parameter = true;
-        for param in &self.parameters {
-            if first_parameter {
-                first_parameter = false;
-            } else {
-                stream.write(b", ")?;
-            }
-            param.emit_cpp_expr(stream)?;
-        }
-        stream.write(b") {")?;
-        stream.end_line()?;
-
-        stream.delta_indent(1);
-        for stmt in &self.statements {
-            stmt.emit_cpp_stmt(stream)?;
-        }
-        stream.delta_indent(-1);
-        stream.begin_line()?;
-        stream.write(b"}")?;
-        stream.end_line()?;
+	emit_function_params(&self.parameters, stream)?;
+        stream.write(b" ")?;
+	emit_function_body(&self.statements, stream)?;
         Ok(())
     }
 }
 
-impl CPPStatement for CPPClassDef {
+impl CPPStatement for CPPConstructorDefinition {
+    fn emit_cpp_stmt(&self, stream: &mut dyn CPPWriter) -> io::Result<()> {
+        stream.begin_line()?;
+	stream.write(self.class_name.as_bytes())?;
+	emit_function_params(&self.parameters, stream)?;
+	// TODO
+	//emit_initializers(&...)
+        stream.write(b" ")?;
+	emit_function_body(&self.statements, stream)?;
+        Ok(())
+    }
+}
+
+impl CPPStatement for CPPClassDefinition {
     fn emit_cpp_stmt(&self, stream: &mut dyn CPPWriter) -> io::Result<()> {
         stream.begin_line()?;
         stream.write(b"class ")?;
@@ -312,6 +350,13 @@ impl CPPExpression for PointerType {
     fn emit_cpp_expr(&self, stream: &mut dyn CPPWriter) -> io::Result<()> {
         self.target_type.emit_cpp_expr(stream)?;
         stream.write(b" *")
+    }
+}
+impl Type for ReferenceType {}
+impl CPPExpression for ReferenceType {
+    fn emit_cpp_expr(&self, stream: &mut dyn CPPWriter) -> io::Result<()> {
+        self.target_type.emit_cpp_expr(stream)?;
+        stream.write(b" &")
     }
 }
 impl Type for ConstType {}
@@ -496,6 +541,18 @@ fn var_expr(name: &TRef<String>) -> TRef<Expression> {
         variable_name: name.clone(),
     })
 }
+fn ref_type(target: TRef<dyn Type>) -> TRef<dyn Type> {
+    TRef::new(ReferenceType { target_type: target })
+}
+fn ptr_type(target: TRef<dyn Type>) -> TRef<dyn Type> {
+    TRef::new(PointerType { target_type: target })
+}
+fn const_type(target: TRef<dyn Type>) -> TRef<dyn Type> {
+    TRef::new(ConstType { target_type: target })
+}
+fn named_type(name: &str) -> TRef<dyn Type> {
+    TRef::new(NamedType { type_name: name.to_string() })
+}
 
 #[derive(Copy, Clone, Debug, PartialEq)]
 struct TimeDelay {
@@ -540,6 +597,12 @@ struct ComponentVariable {
 pub fn generate_plugin_cpp() -> io::Result<()> {
     let public = TRef::new(CPPMemberVisibility::Public);
 
+    let std_string_type = named_type("std::string");
+    let void_type = named_type("void");
+    let processargs_const_ref_type = ref_type(const_type(named_type("ProcessArgs")));
+
+    //
+    
     let sine_function_name =
         TRef::new("http://ns.nuke24.net/SynthGen2100/Functions/Sine".to_string());
     let multiply_function_name =
@@ -594,12 +657,8 @@ pub fn generate_plugin_cpp() -> io::Result<()> {
         ],
     };
 
-    let pi_cpp_expression = TRef::new(CPPSourceExpression {
-        source_text: "M_PI".to_string(),
-    });
-    let phase_cpp_expression = TRef::new(CPPSourceExpression {
-        source_text: "phase".to_string(),
-    });
+    let pi_cpp_expression = cpp_src("M_PI");
+    let phase_cpp_expression = cpp_src("phase");
 
     // wg = waveform generator
     let mut wg_variables: HashMap<String, TRef<dyn CPPExpression>> = HashMap::new();
@@ -646,25 +705,12 @@ pub fn generate_plugin_cpp() -> io::Result<()> {
         }),
     ];
 
-    let void_type = TRef::new(NamedType {
-        type_name: "void".to_string(),
-    });
-    let processargs_const_ptr_type = TRef::new(ConstType {
-        target_type: TRef::new(PointerType {
-            target_type: TRef::new(ConstType {
-                target_type: TRef::new(NamedType {
-                    type_name: "ProcessArgs".to_string(),
-                }),
-            }),
-        }),
-    });
-
-    let process_function_def = CPPFunctionDef {
+    let process_function_def = CPPFunctionDefinition {
         function_name: "process".to_string(),
         return_type: void_type.clone(),
         parameters: vec![CPPVariableDeclaration {
             variable_name: "args".to_string(),
-            variable_type: processargs_const_ptr_type.clone(),
+            variable_type: processargs_const_ref_type.clone(),
         }],
         statements: vec![TRef::new(CPPFunctionCall {
             function_expression: cpp_src("outputs[0].setVoltage"),
@@ -679,54 +725,92 @@ pub fn generate_plugin_cpp() -> io::Result<()> {
 
     let mut classes: Vec<TRef<dyn CPPStatement>> = vec![];
 
-    classes.push(TRef::new(CPPClassDef {
+    classes.push(TRef::new(CPPClassDefinition {
         metaclass_name: "class".to_string(),
         class_name: "MyModule".to_string(),
         parents: vec![CPPClassParent {
-            is_public: false,
+            is_public: true,
             class_name: "Module".to_string(),
         }],
         members: vec![
             public.clone(),
-            TRef::new(CPPClassDef {
+            TRef::new(CPPClassDefinition {
                 metaclass_name: "struct".to_string(),
                 class_name: "ConstructionParams".to_string(),
                 parents: vec![],
                 members: vec![],
             }),
+	    TRef::new(CPPConstructorDefinition {
+		class_name: "MyModule".to_string(),
+		parameters: vec![
+		    CPPVariableDeclaration {
+			variable_name: "params".to_string(),
+			variable_type: ref_type(const_type(named_type("ConstructionParams"))),
+		    }
+		],
+		initializers: vec![],
+		statements: vec![
+		    // TODO initialize inputs, outputs, etc
+		]
+	    }),
             TRef::new(process_function_def),
         ],
     }));
 
-    classes.push(TRef::new(CPPClassDef {
+    classes.push(TRef::new(CPPClassDefinition {
         metaclass_name: "class".to_string(),
         class_name: "MyModuleWidget".to_string(),
         parents: vec![CPPClassParent {
-            is_public: false,
+            is_public: true,
             class_name: "ModuleWidget".to_string(),
         }],
         members: vec![
             public.clone(),
-            TRef::new(CPPClassDef {
+            TRef::new(CPPClassDefinition {
                 metaclass_name: "struct".to_string(),
                 class_name: "ConstructionParams".to_string(),
                 parents: vec![],
-                members: vec![],
+                members: vec![
+		    TRef::new(CPPVariableDeclaration {
+			variable_type: std_string_type.clone(),
+			variable_name: "panelSvgPath".to_string(),
+		    })
+		],
             }),
+	    TRef::new(CPPConstructorDefinition {
+		class_name: "MyModuleWidget".to_string(),
+		parameters: vec![
+		    CPPVariableDeclaration {
+			variable_name: "module".to_string(),
+			variable_type: ptr_type(named_type("Module")),
+		    },
+		    CPPVariableDeclaration {
+			variable_name: "params".to_string(),
+			variable_type: ref_type(const_type(named_type("ConstructionParams"))),
+		    }
+		],
+		initializers: vec![],
+		statements: vec![
+		    TRef::new(CPPFunctionCall {
+			function_expression: cpp_src("setModule"),
+			template_argument_expressions: vec![],
+			argument_expressions: vec![
+			    cpp_src("module")
+			]
+		    })
+		    // TODO initialize inputs, outputs, etc
+		]
+	    }),
         ],
     }));
 
-    let plugin_pointer_type = TRef::new(PointerType {
-        target_type: TRef::new(NamedType {
-            type_name: "Plugin".to_string(),
-        }),
-    });
+    let plugin_pointer_type = ptr_type(named_type("Plugin"));
 
     let plugin_instance_global = CPPVariableDeclaration {
         variable_name: "pluginInstance".to_string(),
         variable_type: plugin_pointer_type.clone(),
     };
-
+    
     let mut plugin_init_statements: Vec<TRef<dyn CPPStatement>> = vec![TRef::new(VariableSet {
         variable_name: "pluginInstance".to_string(),
         value_expression: TRef::new(VariableGet {
@@ -752,7 +836,7 @@ pub fn generate_plugin_cpp() -> io::Result<()> {
         ..Default::default()
     }));
 
-    let plugin_init_function = CPPFunctionDef {
+    let plugin_init_function = CPPFunctionDefinition {
         function_name: "init".to_string(),
         return_type: void_type.clone(),
         parameters: vec![CPPVariableDeclaration {

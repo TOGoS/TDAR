@@ -415,6 +415,19 @@ impl CPPExpression for CPPSourceExpression {
 impl CPPExpression for CPPFunctionCall {
     fn emit_cpp_expr(&self, stream: &mut dyn CPPWriter) -> io::Result<()> {
         stream.write_expr(&(*self.function_expression))?;
+	if self.template_argument_expressions.len() > 0 {
+	    stream.write(b"<")?;
+	    let mut first_ta = true;
+	    for ta in &self.template_argument_expressions {
+		if first_ta {
+		    first_ta = false;
+		} else {
+		    stream.write(b", ")?;
+		}
+		stream.write_expr(&**ta)?;
+	    }
+	    stream.write(b">")?;
+	}
         stream.write(b"(")?;
         let mut is_first_arg = true;
         for arg in &self.argument_expressions {

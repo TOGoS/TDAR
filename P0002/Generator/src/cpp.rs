@@ -1,7 +1,7 @@
 //use crate::device::{Component, Device, SignalRole};
 use crate::expression::Expression;
 use crate::util::TRef;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::io::{Error, ErrorKind};
 
 // Maybe (local-set-key (kbd "C-c C-c") 'tog-cargo-build)
@@ -127,6 +127,11 @@ struct CPPClassDefinition {
     class_name: String,
     parents: Vec<CPPClassParent>,
     members: Vec<TRef<dyn CPPStatement>>,
+}
+
+struct CPPEnumDefinition {
+    enum_name: String,
+    value_names: Vec<String>,
 }
 
 trait Type: CPPExpression {}
@@ -357,6 +362,37 @@ impl CPPStatement for CPPClassDefinition {
         Ok(())
     }
 }
+
+impl CPPStatement for CPPEnumDefinition {
+    fn emit_cpp_stmt(&self, stream: &mut dyn CPPWriter) -> io::Result<()> {
+        stream.begin_line()?;
+        stream.write(b"enum ")?;
+        stream.write(self.enum_name.as_bytes())?;
+        stream.write(b" {")?;
+
+        let mut first_value = true;
+        stream.delta_indent(1);
+        for value_name in &self.value_names {
+            if first_value {
+                first_value = false;
+            } else {
+                stream.write(b",")?;
+            }
+            stream.end_line()?;
+            stream.begin_line()?;
+            stream.write(value_name.as_bytes())?;
+        }
+        stream.delta_indent(-1);
+        if !first_value {
+            stream.end_line()?;
+            stream.begin_line()?;
+        }
+        stream.write(b"};")?;
+        stream.end_line()?;
+        Ok(())
+    }
+}
+
 impl CPPStatement for VariableSet {
     fn emit_cpp_stmt(&self, stream: &mut dyn CPPWriter) -> io::Result<()> {
         stream.begin_line()?;
@@ -558,6 +594,12 @@ fn cpp_src(source_text: &str) -> TRef<dyn CPPExpression> {
         source_text: source_text.to_string(),
     })
 }
+fn cpp_ident(identifier: &str) -> TRef<dyn CPPExpression> {
+    // Same as cpp_src for now...
+    TRef::new(CPPSourceExpression {
+        source_text: identifier.to_string(),
+    })
+}
 fn cpp_str(value: &str) -> TRef<dyn CPPExpression> {
     let mut src: String = "".to_string();
     src.push('"');
@@ -636,23 +678,27 @@ struct CompiledValueNode {
 }
 
 struct ValueNode {
-    name: String,
     new_value_expression: TRef<Expression>,
+    channel_count_expression: TRef<Expression>,
 }
 
-struct VCVModuleInput {
-    name: String,
-}
-struct VCVModuleOutput {
-    name: String, // Corresponds to a ValueNode
-}
+struct VCVModuleInput {}
+struct VCVModuleOutput {}
 /** Input to our plugin generator */
 struct VCVModuleConfig {
     // For namespacing purposes, inputs, outputs, etc
     // are considered components.
-    inputs: Vec<VCVModuleInput>,
-    outputs: Vec<VCVModuleOutput>,
-    value_nodes: Vec<ValueNode>,
+    inputs: HashMap<String, VCVModuleInput>,
+    outputs: HashMap<String, VCVModuleOutput>,
+    value_nodes: HashMap<String, ValueNode>,
+}
+
+struct VCVModuleCompiled {
+    // Map component names to SOME_ENUM_VALUE
+    input_number_names: HashMap<String, String>,
+    output_number_names: HashMap<String, String>,
+    light_number_names: HashMap<String, String>,
+    param_number_names: HashMap<String, String>,
 }
 
 lazy_static! {
@@ -664,9 +710,25 @@ lazy_static! {
     static ref PUBLIC_MARKER: TRef<dyn CPPStatement> = TRef::new(CPPMemberVisibility::Public);
 }
 
-struct VCVPluginGenerator {}
+struct VCVPluginGenerator {
+    used_identifiers: HashSet<String>,
+}
 impl VCVPluginGenerator {
-    pub fn generate_vcv_module_cpp_class(&self, vcvmod: &VCVModuleConfig) -> CPPClassDefinition {
+    fn new_identifier(&mut self, sugg: &str) -> String {
+        let mut how_about = format!("{}", sugg);
+        let mut number = 1;
+        while self.used_identifiers.contains(&how_about) {
+            number = number + 1;
+            how_about = format!("{}_{}", sugg, number);
+        }
+        self.used_identifiers.insert(how_about.clone());
+        how_about
+    }
+
+    pub fn generate_vcv_module_cpp_class(
+        &mut self,
+        vcvmod: &VCVModuleConfig,
+    ) -> CPPClassDefinition {
         let mut process_statements: Vec<TRef<dyn CPPStatement>> = vec![];
 
         let process_function_def = CPPFunctionDefinition {
@@ -681,6 +743,52 @@ impl VCVPluginGenerator {
             ..Default::default()
         };
 
+        let mut input_enum_names: Vec<String> = vec![];
+        let mut output_enum_names: Vec<String> = vec![];
+        let mut param_enum_names: Vec<String> = vec![];
+        let mut light_enum_names: Vec<String> = vec![];
+
+        let mut component_number_names: HashMap<String, String> = HashMap::new();
+
+        for (name, input) in &vcvmod.inputs {
+            let number_name = self.new_identifier(&format!("IN_{}", name.to_uppercase()));
+            component_number_names.insert(name.clone(), number_name.clone());
+            input_enum_names.push(number_name);
+        }
+        for (name, ouput) in &vcvmod.outputs {
+            let number_name = self.new_identifier(&format!("OUT_{}", name.to_uppercase()));
+            component_number_names.insert(name.clone(), number_name.clone());
+            output_enum_names.push(number_name);
+        }
+        // TODO: Similar for other components
+
+        let num_params_name = self.new_identifier("NUM_PARAMS");
+        let num_inputs_name = self.new_identifier("NUM_INPUTS");
+        let num_outputs_name = self.new_identifier("NUM_OUTPUTS");
+        let num_lights_name = self.new_identifier("NUM_LIGHTS");
+
+        param_enum_names.push(num_params_name.clone());
+        input_enum_names.push(num_inputs_name.clone());
+        output_enum_names.push(num_outputs_name.clone());
+        light_enum_names.push(num_lights_name.clone());
+
+        let param_ids_enum = TRef::new(CPPEnumDefinition {
+            enum_name: "ParamIDs".to_string(),
+            value_names: param_enum_names,
+        });
+        let input_ids_enum = TRef::new(CPPEnumDefinition {
+            enum_name: "InputIDs".to_string(),
+            value_names: input_enum_names,
+        });
+        let output_ids_enum = TRef::new(CPPEnumDefinition {
+            enum_name: "OutputIDs".to_string(),
+            value_names: output_enum_names,
+        });
+        let light_ids_enum = TRef::new(CPPEnumDefinition {
+            enum_name: "LightIDs".to_string(),
+            value_names: light_enum_names,
+        });
+
         CPPClassDefinition {
             metaclass_name: "class".to_string(),
             class_name: "MyModule".to_string(),
@@ -690,6 +798,10 @@ impl VCVPluginGenerator {
             }],
             members: vec![
                 PUBLIC_MARKER.clone(),
+                param_ids_enum,
+                input_ids_enum,
+                output_ids_enum,
+                light_ids_enum,
                 TRef::new(CPPClassDefinition {
                     metaclass_name: "struct".to_string(),
                     class_name: "ConstructionParams".to_string(),
@@ -704,6 +816,16 @@ impl VCVPluginGenerator {
                     }],
                     initializers: vec![],
                     statements: vec![
+                        TRef::new(CPPFunctionCall {
+                            function_expression: cpp_ident("config"),
+                            argument_expressions: vec![
+                                cpp_ident(&num_params_name),
+                                cpp_ident(&num_inputs_name),
+                                cpp_ident(&num_outputs_name),
+                                cpp_ident(&num_lights_name),
+                            ],
+                            ..Default::default()
+                        }),
                         // TODO initialize inputs, outputs, etc
                     ],
                 }),
@@ -712,7 +834,7 @@ impl VCVPluginGenerator {
         }
     }
 
-    pub fn generate_plugin_cpp_statements(&self) -> Vec<TRef<dyn CPPStatement>> {
+    pub fn generate_plugin_cpp_statements(&mut self) -> Vec<TRef<dyn CPPStatement>> {
         //
 
         let sine_function_name =
@@ -803,11 +925,14 @@ impl VCVPluginGenerator {
         };
         */
 
-        let modconfig: VCVModuleConfig = VCVModuleConfig {
-            inputs: vec![],      // TODO
-            outputs: vec![],     // TODO
-            value_nodes: vec![], // TODO
+        let mut modconfig: VCVModuleConfig = VCVModuleConfig {
+            inputs: HashMap::new(),      // TODO
+            outputs: HashMap::new(),     // TODO
+            value_nodes: HashMap::new(), // TODO
         };
+        modconfig
+            .outputs
+            .insert("out0".to_string(), VCVModuleOutput {});
 
         let mut includes: Vec<TRef<dyn CPPStatement>> = vec![
             TRef::new(CPPIncludeStatement {
@@ -920,7 +1045,9 @@ impl VCVPluginGenerator {
     }
 
     fn new() -> Self {
-        Self {}
+        Self {
+            used_identifiers: HashSet::new(),
+        }
     }
 }
 

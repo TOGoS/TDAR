@@ -1,6 +1,8 @@
 #include <functional>
 
-class SubSampler {
+namespace sg2100 {
+
+class Oversampler {
 public:
 	static inline float average(float *offsets, int subsampleCount, std::function<float(float)> generator) {
 		float sum = 0;
@@ -10,3 +12,5 @@ public:
 		return sum / subsampleCount;
 	}
 };
+
+}

@@ -1,7 +1,7 @@
 #include <cmath>
 #include "plugin.hpp"
 #include "sg2100/createvcvmodel.hpp"
-#include "sg2100/SubSampler.hpp"
+#include "sg2100/Oversampler.hpp"
 #include "sg2100/ValueNode.hpp"
 
 //// MyModule
@@ -59,7 +59,7 @@ struct MyModule : Module {
 		FOREACH_CHANNEL(channel,channelCount) gateNode.setCurrentValue(channel, inputs[GATE].getVoltage(channel));
 		FOREACH_CHANNEL(channel,channelCount) triggerNode.setCurrentValue(channel, gateNode.getValue(channel, 0) > 0 && gateNode.getValue(channel, 1) <= 0 ? 1 : 0);
 		FOREACH_CHANNEL(channel,channelCount) noteclockNode.setCurrentValue(channel, triggerNode.getValue(channel, 0) > 0 ? 0 : noteclockNode.getValue(channel, 1) + 1);
-		FOREACH_CHANNEL(channel,channelCount) out0Node.setCurrentValue(channel, SubSampler::average(subsampleOffsets, 3, [this,channel,args](float subsampleOffset) {
+		FOREACH_CHANNEL(channel,channelCount) out0Node.setCurrentValue(channel, sg2100::Oversampler::average(subsampleOffsets, 3, [this,channel,args](float subsampleOffset) {
 			float phase = (noteclockNode.getValue(channel, 0) + subsampleOffset) * 440.f / args.sampleRate;
 			return std::sin(phase * two_pi) * gateNode.getValue(channel, 0);
 		}));

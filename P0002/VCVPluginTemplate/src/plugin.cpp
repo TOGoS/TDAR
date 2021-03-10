@@ -2,24 +2,9 @@
 #include "plugin.hpp"
 #include "sg2100/createvcvmodel.hpp"
 #include "sg2100/SubSampler.hpp"
+#include "sg2100/ValueNode.hpp"
 
 //// MyModule
-
-template <typename Value, size_t CHANNELS, size_t BUFSIZE>
-struct ValueNode {
-	Value buffer[CHANNELS][BUFSIZE];
-	size_t currentSample = BUFSIZE-1;
-	inline void step() {
-		if( --currentSample > BUFSIZE ) currentSample = BUFSIZE-1;
-	}
-	inline void setCurrentValue(size_t channel, Value val) {
-		buffer[channel][currentSample] = val;
-	}
-	/** Offset = how many samples back into the past? */
-	inline Value getValue(size_t channel, size_t offset) const {
-		return buffer[channel][(currentSample + offset) % BUFSIZE];
-	}
-};
 
 #define FOREACH_CHANNEL(CVAR,CCOUNT) for( int CVAR=CCOUNT-1; CVAR >= 0; --CVAR )
 
@@ -54,10 +39,10 @@ struct MyModule : Module {
 	static constexpr float pi = std::acos(0.0) * 2;
 	static constexpr float two_pi = std::acos(0.0) * 4;
 
-	ValueNode<float,rack::engine::PORT_MAX_CHANNELS,2> gateNode;
-	ValueNode<float,rack::engine::PORT_MAX_CHANNELS,1> triggerNode;
-	ValueNode<long,rack::engine::PORT_MAX_CHANNELS,1> noteclockNode;
-	ValueNode<float,rack::engine::PORT_MAX_CHANNELS,1> out0Node;
+	sg2100::ValueNode<float,rack::engine::PORT_MAX_CHANNELS,2> gateNode;
+	sg2100::ValueNode<float,rack::engine::PORT_MAX_CHANNELS,1> triggerNode;
+	sg2100::ValueNode<long,rack::engine::PORT_MAX_CHANNELS,1> noteclockNode;
+	sg2100::ValueNode<float,rack::engine::PORT_MAX_CHANNELS,1> out0Node;
 
 	float subsampleOffsets[3] = {-0.33, 0, 0.33};
 	

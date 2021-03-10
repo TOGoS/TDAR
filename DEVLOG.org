@@ -548,3 +548,14 @@ How does ~#[derive]~ work, anyway?
 #+BEGIN_QUOTE
 The compiler is capable of providing basic implementations for some traits via the #[derive] attribute.
 #+END_QUOTE
+** [2021-03-10] New/refined model for device behavior
+
+A bunch of, let's call them 'nodes'.
+An input is a node.  An output is a node.
+Other things can be nodes, too.
+Each node can have a current value.
+But also an infinite series of past values!
+So we don't need special cases for previous values,
+or special delay buffer components.
+We just need to keep track of the maximum delay at which
+each node will be queried so that we can size the buffers.

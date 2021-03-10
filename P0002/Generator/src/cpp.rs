@@ -1,4 +1,4 @@
-use crate::device::{Component, Device, SignalRole};
+//use crate::device::{Component, Device, SignalRole};
 use crate::expression::Expression;
 use crate::util::TRef;
 use std::collections::HashMap;
@@ -41,11 +41,15 @@ impl Default for CPPFunctionCall {
 
 use std::io;
 
-pub trait CPPExpression {
+pub trait CPPExpression: Send + Sync {
     fn emit_cpp_expr(&self, stream: &mut dyn CPPWriter) -> io::Result<()>;
 }
-pub trait CPPStatement {
+pub trait CPPStatement: Send + Sync {
     fn emit_cpp_stmt(&self, stream: &mut dyn CPPWriter) -> io::Result<()>;
+}
+
+struct CPPStatementGroup {
+    statements: Vec<TRef<dyn CPPStatement>>,
 }
 
 struct CPPVariableDeclaration {
@@ -98,7 +102,6 @@ struct CPPConstructorDefinition {
     statements: Vec<TRef<dyn CPPStatement>>,
     initializers: Vec<CPPMemberInitializer>,
 }
-
 enum CPPMemberVisibility {
     Public,
     Private,
@@ -156,6 +159,15 @@ struct CPPStructInitializer {
 }
 
 //// C++ emission
+
+impl CPPStatement for CPPStatementGroup {
+    fn emit_cpp_stmt(&self, stream: &mut dyn CPPWriter) -> io::Result<()> {
+        for stmt in &self.statements {
+            stream.write_stmt(&**stmt)?;
+        }
+        Ok(())
+    }
+}
 
 struct BasicCPPWriter<'a> {
     writer: &'a mut dyn io::Write,
@@ -610,113 +622,308 @@ impl TimeDelay {
     }
 }
 
-/*
 // This info is slightly different than that in an Expression::ComponentValue,
 // and is for determining dependencies between components and workable block sizes
-struct ComponentVariable {
-    component_name: String,
-    attribute_name: String,
+struct CompiledValueNode {
+    name: String,
+    dependent_count: u32,
     // Usually min/max delay will be both 0 or both 1 sample
     // (special case for 'previous value'?).
     // Arbitrary other values only make sense when target is a delay buffers.
     min_delay: TimeDelay,
     max_delay: TimeDelay,
 }
-*/
+
+struct ValueNode {
+    name: String,
+    new_value_expression: TRef<Expression>,
+}
+
+struct VCVModuleInput {
+    name: String,
+}
+struct VCVModuleOutput {
+    name: String, // Corresponds to a ValueNode
+}
+/** Input to our plugin generator */
+struct VCVModuleConfig {
+    // For namespacing purposes, inputs, outputs, etc
+    // are considered components.
+    inputs: Vec<VCVModuleInput>,
+    outputs: Vec<VCVModuleOutput>,
+    value_nodes: Vec<ValueNode>,
+}
+
+lazy_static! {
+    static ref STD_STRING_TYPE: TRef<dyn Type> = named_type("std::string");
+    static ref VOID_TYPE: TRef<dyn Type> = named_type("void");
+    static ref PROCESSARGS_CONST_REF_TYPE: TRef<dyn Type> =
+        ref_type(const_type(named_type("ProcessArgs")));
+    static ref PLUGIN_POINTER_TYPE: TRef<dyn Type> = ptr_type(named_type("Plugin"));
+    static ref PUBLIC_MARKER: TRef<dyn CPPStatement> = TRef::new(CPPMemberVisibility::Public);
+}
+
+struct VCVPluginGenerator {}
+impl VCVPluginGenerator {
+    pub fn generate_vcv_module_cpp_class(&self, vcvmod: &VCVModuleConfig) -> CPPClassDefinition {
+        let mut process_statements: Vec<TRef<dyn CPPStatement>> = vec![];
+
+        let process_function_def = CPPFunctionDefinition {
+            function_name: "process".to_string(),
+            return_type: VOID_TYPE.clone(),
+            is_override: true,
+            parameters: vec![CPPVariableDeclaration {
+                variable_name: "args".to_string(),
+                variable_type: PROCESSARGS_CONST_REF_TYPE.clone(),
+            }],
+            statements: process_statements,
+            ..Default::default()
+        };
+
+        CPPClassDefinition {
+            metaclass_name: "class".to_string(),
+            class_name: "MyModule".to_string(),
+            parents: vec![CPPClassParent {
+                is_public: true,
+                class_name: "Module".to_string(),
+            }],
+            members: vec![
+                PUBLIC_MARKER.clone(),
+                TRef::new(CPPClassDefinition {
+                    metaclass_name: "struct".to_string(),
+                    class_name: "ConstructionParams".to_string(),
+                    parents: vec![],
+                    members: vec![],
+                }),
+                TRef::new(CPPConstructorDefinition {
+                    class_name: "MyModule".to_string(),
+                    parameters: vec![CPPVariableDeclaration {
+                        variable_name: "params".to_string(),
+                        variable_type: ref_type(const_type(named_type("ConstructionParams"))),
+                    }],
+                    initializers: vec![],
+                    statements: vec![
+                        // TODO initialize inputs, outputs, etc
+                    ],
+                }),
+                TRef::new(process_function_def),
+            ],
+        }
+    }
+
+    pub fn generate_plugin_cpp_statements(&self) -> Vec<TRef<dyn CPPStatement>> {
+        //
+
+        let sine_function_name =
+            TRef::new("http://ns.nuke24.net/SynthGen2100/Functions/Sine".to_string());
+        let multiply_function_name =
+            TRef::new("http://ns.nuke24.net/TOGVM/Functions/Multiply".to_string());
+        let divide_function_name =
+            TRef::new("http://ns.nuke24.net/TOGVM/Functions/Divide".to_string());
+        let phase_variable_name =
+            TRef::new("http://ns.nuke24.net/SynthGen2100/Variables/Phase".to_string());
+        let pi_constant_name =
+            TRef::new("http://ns.nuke24.net/SynthGen2100/Constants/Pi".to_string());
+
+        let sine_function_expression = var_expr(&sine_function_name);
+        let multiply_function = var_expr(&multiply_function_name);
+        let phase_variable = var_expr(&phase_variable_name);
+        let pi_constant = var_expr(&pi_constant_name);
+
+        let two_pi_expression = TRef::new(Expression::FunctionApplication {
+            function_expression: multiply_function.clone(),
+            argument_expressions: vec![litfloat_expr(2f64), pi_constant.clone()],
+        });
+
+        // sin(phase * 2 * PI)
+
+        let funcgen_expression = TRef::new(Expression::FunctionApplication {
+            function_expression: sine_function_expression.clone(),
+            argument_expressions: vec![TRef::new(Expression::FunctionApplication {
+                function_expression: multiply_function.clone(),
+                argument_expressions: vec![phase_variable.clone(), two_pi_expression.clone()],
+            })],
+        });
+
+        // Let's try to directly copy my hand-written RDF+XML!
+        /*
+        let device = Device {
+            components: vec![
+                Component::Input {
+                    name: "gate".to_string(),
+                    signal_role: SignalRole::Gate,
+                    is_poly: true,
+                    is_primary: true,
+                },
+                Component::TimeKeeper {
+                    name: "noteclock".to_string(),
+                    is_poly: true,
+                    reset_expression: TRef::new(Expression::Variable {
+                        variable_name: TRef::new("component:clockreset.value".to_string()),
+                    }),
+                },
+                Component::Output {
+                    name: "out0".to_string(),
+                    signal_role: SignalRole::Audio,
+                    is_poly: true,
+                    value_expression: funcgen_expression.clone(),
+                },
+            ],
+        };
+         */
+
+        let pi_cpp_expression = cpp_src("M_PI");
+        let phase_cpp_expression = cpp_src("phase");
+
+        // wg = waveform generator
+        let mut wg_variables: HashMap<String, TRef<dyn CPPExpression>> = HashMap::new();
+        wg_variables.insert((*phase_variable_name).clone(), phase_cpp_expression);
+        wg_variables.insert((*pi_constant_name).clone(), pi_cpp_expression);
+        let mut wg_functions = HashMap::new();
+        wg_functions.insert(
+            (*sine_function_name).clone(),
+            CPPableFunction::Prefix {
+                name: "std::sin".to_string(),
+            },
+        );
+        wg_functions.insert(
+            (*multiply_function_name).clone(),
+            CPPableFunction::Infix {
+                symbol: "*".to_string(),
+            },
+        );
+
+        /*
+        let _package = Package {
+            title: "My first package".to_string(),
+            devices: vec![TRef::new(Device {
+                title: "My first device".to_string(),
+            })],
+        };
+        */
+
+        let modconfig: VCVModuleConfig = VCVModuleConfig {
+            inputs: vec![],      // TODO
+            outputs: vec![],     // TODO
+            value_nodes: vec![], // TODO
+        };
+
+        let mut includes: Vec<TRef<dyn CPPStatement>> = vec![
+            TRef::new(CPPIncludeStatement {
+                style: CPPIncludeStyle::QUOTED,
+                path: "plugin.hpp".to_string(),
+            }),
+            TRef::new(CPPIncludeStatement {
+                style: CPPIncludeStyle::QUOTED,
+                path: "sg2100/createvcvmodel.hpp".to_string(),
+            }),
+        ];
+
+        let mut classes: Vec<TRef<dyn CPPStatement>> = vec![];
+
+        let module_class_def = self.generate_vcv_module_cpp_class(&modconfig);
+        classes.push(TRef::new(module_class_def));
+
+        classes.push(TRef::new(CPPClassDefinition {
+            metaclass_name: "class".to_string(),
+            class_name: "MyModuleWidget".to_string(),
+            parents: vec![CPPClassParent {
+                is_public: true,
+                class_name: "ModuleWidget".to_string(),
+            }],
+            members: vec![
+                PUBLIC_MARKER.clone(),
+                TRef::new(CPPClassDefinition {
+                    metaclass_name: "struct".to_string(),
+                    class_name: "ConstructionParams".to_string(),
+                    parents: vec![],
+                    members: vec![TRef::new(CPPVariableDeclaration {
+                        variable_type: STD_STRING_TYPE.clone(),
+                        variable_name: "panelSvgPath".to_string(),
+                    })],
+                }),
+                TRef::new(CPPConstructorDefinition {
+                    class_name: "MyModuleWidget".to_string(),
+                    parameters: vec![
+                        CPPVariableDeclaration {
+                            variable_name: "module".to_string(),
+                            variable_type: ptr_type(named_type("Module")),
+                        },
+                        CPPVariableDeclaration {
+                            variable_name: "params".to_string(),
+                            variable_type: ref_type(const_type(named_type("ConstructionParams"))),
+                        },
+                    ],
+                    initializers: vec![],
+                    statements: vec![
+                        TRef::new(CPPFunctionCall {
+                            function_expression: cpp_src("setModule"),
+                            template_argument_expressions: vec![],
+                            argument_expressions: vec![cpp_src("module")],
+                        }), // TODO initialize inputs, outputs, etc
+                    ],
+                }),
+            ],
+        }));
+
+        let plugin_instance_global = CPPVariableDeclaration {
+            variable_name: "pluginInstance".to_string(),
+            variable_type: PLUGIN_POINTER_TYPE.clone(),
+        };
+
+        let mut plugin_init_statements: Vec<TRef<dyn CPPStatement>> =
+            vec![TRef::new(VariableSet {
+                variable_name: "pluginInstance".to_string(),
+                value_expression: TRef::new(VariableGet {
+                    variable_name: "p".to_string(),
+                }),
+            })];
+
+        plugin_init_statements.push(TRef::new(CPPFunctionCall {
+            function_expression: cpp_src("p->addModel"),
+            argument_expressions: vec![TRef::new(CPPFunctionCall {
+                function_expression: cpp_src("sg2100::createVcvModel"),
+                template_argument_expressions: vec![cpp_src("MyModule"), cpp_src("MyModuleWidget")],
+                argument_expressions: vec![
+                    cpp_str("SG2100Model1"),
+                    TRef::new(CPPStructInitializer {
+                        value_expressions: vec![],
+                    }),
+                    TRef::new(CPPStructInitializer {
+                        value_expressions: vec![cpp_str("res/MyModule.svg")],
+                    }),
+                ],
+            })],
+            ..Default::default()
+        }));
+
+        let plugin_init_function = CPPFunctionDefinition {
+            function_name: "init".to_string(),
+            return_type: VOID_TYPE.clone(),
+            parameters: vec![CPPVariableDeclaration {
+                variable_name: "p".to_string(),
+                variable_type: PLUGIN_POINTER_TYPE.clone(),
+            }],
+            statements: plugin_init_statements,
+            ..Default::default()
+        };
+
+        let mut statements: Vec<TRef<dyn CPPStatement>> = vec![];
+        statements.push(TRef::new(CPPStatementGroup {
+            statements: includes,
+        }));
+        statements.append(&mut classes);
+        statements.push(TRef::new(plugin_instance_global));
+        statements.push(TRef::new(plugin_init_function));
+        statements
+    }
+
+    fn new() -> Self {
+        Self {}
+    }
+}
 
 pub fn generate_plugin_cpp() -> io::Result<()> {
-    let public = TRef::new(CPPMemberVisibility::Public);
-
-    let std_string_type = named_type("std::string");
-    let void_type = named_type("void");
-    let processargs_const_ref_type = ref_type(const_type(named_type("ProcessArgs")));
-
-    //
-
-    let sine_function_name =
-        TRef::new("http://ns.nuke24.net/SynthGen2100/Functions/Sine".to_string());
-    let multiply_function_name =
-        TRef::new("http://ns.nuke24.net/TOGVM/Functions/Multiply".to_string());
-    let divide_function_name = TRef::new("http://ns.nuke24.net/TOGVM/Functions/Divide".to_string());
-    let phase_variable_name =
-        TRef::new("http://ns.nuke24.net/SynthGen2100/Variables/Phase".to_string());
-    let pi_constant_name = TRef::new("http://ns.nuke24.net/SynthGen2100/Constants/Pi".to_string());
-
-    let sine_function_expression = var_expr(&sine_function_name);
-    let multiply_function = var_expr(&multiply_function_name);
-    let phase_variable = var_expr(&phase_variable_name);
-    let pi_constant = var_expr(&pi_constant_name);
-
-    let two_pi_expression = TRef::new(Expression::FunctionApplication {
-        function_expression: multiply_function.clone(),
-        argument_expressions: vec![litfloat_expr(2f64), pi_constant.clone()],
-    });
-
-    // sin(phase * 2 * PI)
-
-    let funcgen_expression = TRef::new(Expression::FunctionApplication {
-        function_expression: sine_function_expression.clone(),
-        argument_expressions: vec![TRef::new(Expression::FunctionApplication {
-            function_expression: multiply_function.clone(),
-            argument_expressions: vec![phase_variable.clone(), two_pi_expression.clone()],
-        })],
-    });
-
-    // Let's try to directly copy my hand-written RDF+XML!
-    let device = Device {
-        components: vec![
-            Component::Input {
-                name: "gate".to_string(),
-                signal_role: SignalRole::Gate,
-                is_poly: true,
-                is_primary: true,
-            },
-            Component::TimeKeeper {
-                name: "noteclock".to_string(),
-                is_poly: true,
-                reset_expression: TRef::new(Expression::Variable {
-                    variable_name: TRef::new("component:clockreset.value".to_string()),
-                }),
-            },
-            Component::Output {
-                name: "out0".to_string(),
-                signal_role: SignalRole::Audio,
-                is_poly: true,
-                value_expression: funcgen_expression.clone(),
-            },
-        ],
-    };
-
-    let pi_cpp_expression = cpp_src("M_PI");
-    let phase_cpp_expression = cpp_src("phase");
-
-    // wg = waveform generator
-    let mut wg_variables: HashMap<String, TRef<dyn CPPExpression>> = HashMap::new();
-    wg_variables.insert((*phase_variable_name).clone(), phase_cpp_expression);
-    wg_variables.insert((*pi_constant_name).clone(), pi_cpp_expression);
-    let mut wg_functions = HashMap::new();
-    wg_functions.insert(
-        (*sine_function_name).clone(),
-        CPPableFunction::Prefix {
-            name: "std::sin".to_string(),
-        },
-    );
-    wg_functions.insert(
-        (*multiply_function_name).clone(),
-        CPPableFunction::Infix {
-            symbol: "*".to_string(),
-        },
-    );
-
-    /*
-    let _package = Package {
-        title: "My first package".to_string(),
-        devices: vec![TRef::new(Device {
-            title: "My first device".to_string(),
-        })],
-    };
-    */
-
     let stdout = io::stdout();
     let mut stdout_handle = stdout.lock();
     let mut cpp_writer = BasicCPPWriter {
@@ -724,164 +931,11 @@ pub fn generate_plugin_cpp() -> io::Result<()> {
         current_indent: 0,
     };
 
-    let includes = vec![
-        TRef::new(CPPIncludeStatement {
-            style: CPPIncludeStyle::QUOTED,
-            path: "plugin.hpp".to_string(),
-        }),
-        TRef::new(CPPIncludeStatement {
-            style: CPPIncludeStyle::QUOTED,
-            path: "sg2100/createvcvmodel.hpp".to_string(),
-        }),
-    ];
-
-    let process_function_def = CPPFunctionDefinition {
-        function_name: "process".to_string(),
-        return_type: void_type.clone(),
-        is_override: true,
-        parameters: vec![CPPVariableDeclaration {
-            variable_name: "args".to_string(),
-            variable_type: processargs_const_ref_type.clone(),
-        }],
-        statements: vec![TRef::new(CPPFunctionCall {
-            function_expression: cpp_src("outputs[0].setVoltage"),
-            argument_expressions: vec![TRef::new(TOGVMCPPExpression {
-                expression: funcgen_expression.clone(),
-                variables: wg_variables,
-                functions: wg_functions,
-            })],
-            ..Default::default()
-        })],
-        ..Default::default()
-    };
-
-    let mut classes: Vec<TRef<dyn CPPStatement>> = vec![];
-
-    classes.push(TRef::new(CPPClassDefinition {
-        metaclass_name: "class".to_string(),
-        class_name: "MyModule".to_string(),
-        parents: vec![CPPClassParent {
-            is_public: true,
-            class_name: "Module".to_string(),
-        }],
-        members: vec![
-            public.clone(),
-            TRef::new(CPPClassDefinition {
-                metaclass_name: "struct".to_string(),
-                class_name: "ConstructionParams".to_string(),
-                parents: vec![],
-                members: vec![],
-            }),
-            TRef::new(CPPConstructorDefinition {
-                class_name: "MyModule".to_string(),
-                parameters: vec![CPPVariableDeclaration {
-                    variable_name: "params".to_string(),
-                    variable_type: ref_type(const_type(named_type("ConstructionParams"))),
-                }],
-                initializers: vec![],
-                statements: vec![
-                    // TODO initialize inputs, outputs, etc
-                ],
-            }),
-            TRef::new(process_function_def),
-        ],
-    }));
-
-    classes.push(TRef::new(CPPClassDefinition {
-        metaclass_name: "class".to_string(),
-        class_name: "MyModuleWidget".to_string(),
-        parents: vec![CPPClassParent {
-            is_public: true,
-            class_name: "ModuleWidget".to_string(),
-        }],
-        members: vec![
-            public.clone(),
-            TRef::new(CPPClassDefinition {
-                metaclass_name: "struct".to_string(),
-                class_name: "ConstructionParams".to_string(),
-                parents: vec![],
-                members: vec![TRef::new(CPPVariableDeclaration {
-                    variable_type: std_string_type.clone(),
-                    variable_name: "panelSvgPath".to_string(),
-                })],
-            }),
-            TRef::new(CPPConstructorDefinition {
-                class_name: "MyModuleWidget".to_string(),
-                parameters: vec![
-                    CPPVariableDeclaration {
-                        variable_name: "module".to_string(),
-                        variable_type: ptr_type(named_type("Module")),
-                    },
-                    CPPVariableDeclaration {
-                        variable_name: "params".to_string(),
-                        variable_type: ref_type(const_type(named_type("ConstructionParams"))),
-                    },
-                ],
-                initializers: vec![],
-                statements: vec![
-                    TRef::new(CPPFunctionCall {
-                        function_expression: cpp_src("setModule"),
-                        template_argument_expressions: vec![],
-                        argument_expressions: vec![cpp_src("module")],
-                    }), // TODO initialize inputs, outputs, etc
-                ],
-            }),
-        ],
-    }));
-
-    let plugin_pointer_type = ptr_type(named_type("Plugin"));
-
-    let plugin_instance_global = CPPVariableDeclaration {
-        variable_name: "pluginInstance".to_string(),
-        variable_type: plugin_pointer_type.clone(),
-    };
-
-    let mut plugin_init_statements: Vec<TRef<dyn CPPStatement>> = vec![TRef::new(VariableSet {
-        variable_name: "pluginInstance".to_string(),
-        value_expression: TRef::new(VariableGet {
-            variable_name: "p".to_string(),
-        }),
-    })];
-
-    plugin_init_statements.push(TRef::new(CPPFunctionCall {
-        function_expression: cpp_src("p->addModel"),
-        argument_expressions: vec![TRef::new(CPPFunctionCall {
-            function_expression: cpp_src("sg2100::createVcvModel"),
-            template_argument_expressions: vec![cpp_src("MyModule"), cpp_src("MyModuleWidget")],
-            argument_expressions: vec![
-                cpp_str("SG2100Model1"),
-                TRef::new(CPPStructInitializer {
-                    value_expressions: vec![],
-                }),
-                TRef::new(CPPStructInitializer {
-                    value_expressions: vec![cpp_str("res/MyModule.svg")],
-                }),
-            ],
-        })],
-        ..Default::default()
-    }));
-
-    let plugin_init_function = CPPFunctionDefinition {
-        function_name: "init".to_string(),
-        return_type: void_type.clone(),
-        parameters: vec![CPPVariableDeclaration {
-            variable_name: "p".to_string(),
-            variable_type: plugin_pointer_type.clone(),
-        }],
-        statements: plugin_init_statements,
-        ..Default::default()
-    };
-
-    for include in &includes {
-        cpp_writer.write_stmt(&**include)?;
+    for stmt in &VCVPluginGenerator::new().generate_plugin_cpp_statements() {
+        cpp_writer.write_stmt(&**stmt)?;
+        cpp_writer.begin_line()?;
+        // Blank line between top-level statements
+        cpp_writer.end_line()?;
     }
-    cpp_writer.write(b"\n")?;
-    for class in &classes {
-        cpp_writer.write_stmt(&**class)?;
-        cpp_writer.write(b"\n")?;
-    }
-    cpp_writer.write_stmt(&plugin_instance_global)?;
-    cpp_writer.write_stmt(&plugin_init_function)?;
-
     Ok(())
 }

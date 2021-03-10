@@ -325,7 +325,8 @@ impl CPPStatement for CPPConstructorDefinition {
 impl CPPStatement for CPPClassDefinition {
     fn emit_cpp_stmt(&self, stream: &mut dyn CPPWriter) -> io::Result<()> {
         stream.begin_line()?;
-        stream.write(b"class ")?;
+        stream.write(self.metaclass_name.as_bytes())?;
+        stream.write(b" ")?;
         stream.write(self.class_name.as_bytes())?;
         let mut first_parent = true;
         for parent in &self.parents {

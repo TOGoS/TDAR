@@ -682,14 +682,18 @@ struct ValueNode {
     channel_count_expression: TRef<Expression>,
 }
 
+struct VCVModuleParam {}
 struct VCVModuleInput {}
 struct VCVModuleOutput {}
+struct VCVModuleLight {}
 /** Input to our plugin generator */
 struct VCVModuleConfig {
     // For namespacing purposes, inputs, outputs, etc
     // are considered components.
+    params: HashMap<String, VCVModuleParam>,
     inputs: HashMap<String, VCVModuleInput>,
     outputs: HashMap<String, VCVModuleOutput>,
+    lights: HashMap<String, VCVModuleLight>,
     value_nodes: HashMap<String, ValueNode>,
 }
 
@@ -750,15 +754,25 @@ impl VCVPluginGenerator {
 
         let mut component_number_names: HashMap<String, String> = HashMap::new();
 
-        for (name, input) in &vcvmod.inputs {
+        for (name, _param) in &vcvmod.params {
+            let number_name = self.new_identifier(&format!("PARAM_{}", name.to_uppercase()));
+            component_number_names.insert(name.clone(), number_name.clone());
+            param_enum_names.push(number_name);
+        }
+        for (name, _input) in &vcvmod.inputs {
             let number_name = self.new_identifier(&format!("IN_{}", name.to_uppercase()));
             component_number_names.insert(name.clone(), number_name.clone());
             input_enum_names.push(number_name);
         }
-        for (name, ouput) in &vcvmod.outputs {
+        for (name, _ouput) in &vcvmod.outputs {
             let number_name = self.new_identifier(&format!("OUT_{}", name.to_uppercase()));
             component_number_names.insert(name.clone(), number_name.clone());
             output_enum_names.push(number_name);
+        }
+        for (name, _light) in &vcvmod.lights {
+            let number_name = self.new_identifier(&format!("LIGHT_{}", name.to_uppercase()));
+            component_number_names.insert(name.clone(), number_name.clone());
+            light_enum_names.push(number_name);
         }
         // TODO: Similar for other components
 
@@ -926,9 +940,11 @@ impl VCVPluginGenerator {
         */
 
         let mut modconfig: VCVModuleConfig = VCVModuleConfig {
-            inputs: HashMap::new(),      // TODO
-            outputs: HashMap::new(),     // TODO
-            value_nodes: HashMap::new(), // TODO
+            params: HashMap::new(),
+            inputs: HashMap::new(),
+            outputs: HashMap::new(),
+            lights: HashMap::new(),
+            value_nodes: HashMap::new(),
         };
         modconfig
             .outputs

@@ -666,7 +666,7 @@ pub fn generate_plugin_cpp() -> io::Result<()> {
     }));
 
     classes.push(TRef::new(CPPClassDef {
-        class_name: "MyModel".to_string(),
+        class_name: "MyModuleWidget".to_string(),
         parents: vec![CPPClassParent {
             is_public: false,
             class_name: "ModuleWidget".to_string(),

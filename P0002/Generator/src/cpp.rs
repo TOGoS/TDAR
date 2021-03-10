@@ -682,7 +682,7 @@ pub fn generate_plugin_cpp() -> io::Result<()> {
     plugin_init_statements.push(TRef::new(CPPFunctionCall {
         function_expression: cpp_src("p->addModel"),
         argument_expressions: vec![TRef::new(CPPFunctionCall {
-            function_expression: cpp_src("sg2100::createcvModel"),
+            function_expression: cpp_src("sg2100::createVcvModel"),
             template_argument_expressions: vec![cpp_src("MyModule"), cpp_src("MyModuleWidget")],
             argument_expressions: vec![
                 cpp_str("SG2100Model1"),

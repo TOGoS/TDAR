@@ -699,12 +699,10 @@ struct VCVModuleConfig {
     value_nodes: HashMap<String, ValueNode>,
 }
 
-struct VCVModuleCompiled {
+struct CPPVCVModule {
     // Map component names to SOME_ENUM_VALUE
-    input_number_names: HashMap<String, String>,
-    output_number_names: HashMap<String, String>,
-    light_number_names: HashMap<String, String>,
-    param_number_names: HashMap<String, String>,
+    component_number_names: HashMap<String, String>,
+    class_definition: CPPClassDefinition,
 }
 
 lazy_static! {
@@ -731,10 +729,7 @@ impl VCVPluginGenerator {
         how_about
     }
 
-    pub fn generate_vcv_module_cpp_class(
-        &mut self,
-        vcvmod: &VCVModuleConfig,
-    ) -> CPPClassDefinition {
+    pub fn vcv_module_config_to_cpp(&mut self, vcvmod: &VCVModuleConfig) -> CPPVCVModule {
         let mut process_statements: Vec<TRef<dyn CPPStatement>> = vec![];
 
         let process_function_def = CPPFunctionDefinition {
@@ -805,7 +800,7 @@ impl VCVPluginGenerator {
             value_names: light_enum_names,
         });
 
-        CPPClassDefinition {
+        let class_def = CPPClassDefinition {
             metaclass_name: "class".to_string(),
             class_name: "MyModule".to_string(),
             parents: vec![CPPClassParent {
@@ -847,6 +842,11 @@ impl VCVPluginGenerator {
                 }),
                 TRef::new(process_function_def),
             ],
+        };
+
+        CPPVCVModule {
+            component_number_names: component_number_names,
+            class_definition: class_def,
         }
     }
 
@@ -965,8 +965,8 @@ impl VCVPluginGenerator {
 
         let mut classes: Vec<TRef<dyn CPPStatement>> = vec![];
 
-        let module_class_def = self.generate_vcv_module_cpp_class(&modconfig);
-        classes.push(TRef::new(module_class_def));
+        let module_compiled = self.vcv_module_config_to_cpp(&modconfig);
+        classes.push(TRef::new(module_compiled.class_definition));
 
         classes.push(TRef::new(CPPClassDefinition {
             metaclass_name: "class".to_string(),

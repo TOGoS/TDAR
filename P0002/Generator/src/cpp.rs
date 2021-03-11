@@ -699,11 +699,15 @@ lazy_static! {
 
 use crate::vcv::{VCVModuleClass, ValueNode};
 
+
+use core::cmp::Ordering;
+
 struct Range {
     min: f64,
     max: f64,
 }
 
+#[derive(Eq,PartialEq)]
 enum MemoizationState {
     NotStarted,
     InProgress,
@@ -711,6 +715,7 @@ enum MemoizationState {
 }
 
 struct OrderedValueNode<'a> {
+    node_name: String,
     count_state: MemoizationState,
     // How many other nodes does this one depend on?
     dependee_count: u32,
@@ -719,6 +724,29 @@ struct OrderedValueNode<'a> {
     // Is this a 'root' node that is needed even if not referenced by other nodes (e.g. an output)
     is_root: bool,
 }
+impl OrderedValueNode<'_> {
+    fn is_used(&self) -> bool {
+	self.is_root || self.count_state == MemoizationState::Complete
+    }
+}
+impl PartialEq for OrderedValueNode<'_> {
+    fn eq(&self, other:&Self) -> bool {
+	self.dependee_count == other.dependee_count
+    }
+}
+impl Eq for OrderedValueNode<'_> {}
+impl PartialOrd for OrderedValueNode<'_> {
+    fn partial_cmp(&self, other:&Self) -> Option<Ordering> {
+	Some(self.dependee_count.cmp(&other.dependee_count))
+    }
+}
+impl Ord for OrderedValueNode<'_> {
+    fn cmp(&self, other:&Self) -> Ordering {
+	self.dependee_count.cmp(&other.dependee_count)
+    }
+}
+
+
 struct ValueNodeOrderer<'a> {
     nodes: HashMap<String, OrderedValueNode<'a>>,
 }
@@ -732,6 +760,7 @@ impl<'a> ValueNodeOrderer<'a> {
         self.nodes.insert(
             node_name.to_string(),
             OrderedValueNode {
+		node_name: node_name.to_string(),
                 count_state: MemoizationState::NotStarted,
                 dependee_count: 0,
                 max_delay_samples: 0,
@@ -834,12 +863,15 @@ impl<'a> ValueNodeOrderer<'a> {
         node.dependee_count = dependee_count;
         dependee_count
     }
-    fn get_ordered_nodes(&mut self) {
+    fn get_ordered_nodes(&mut self) -> Vec<&OrderedValueNode> {
 	let node_names:Vec<String> = self.nodes.keys().map(|k| k.clone()).collect();
         for name in &node_names {
             self.calculate_node_order(name);
         }
-        // TODO: Return them in a Vec
+	let mut nodes:Vec<&OrderedValueNode> = self.nodes.values().collect();
+	nodes.retain(|node| node.is_used());
+	nodes.sort();
+	nodes
     }
 }
 
@@ -862,6 +894,13 @@ impl VCVPluginGenerator {
         let mut process_statements: Vec<TRef<dyn CPPStatement>> = vec![];
         process_statements.push(cpp_comment("TODO: processing"));
 
+	let mut orderer = ValueNodeOrderer::new();
+	// TODO: Add all the nodes
+	let ordered_nodes = orderer.get_ordered_nodes();
+	for onode in &ordered_nodes {
+	    // TODO: Do something with them
+	    process_statements.push(cpp_comment(&format!("{}", onode.node_name)));
+	}
         // TODO: Use a node orderey thing to order nodes,
         // and then based on their expressions,
         // build up process_statements.

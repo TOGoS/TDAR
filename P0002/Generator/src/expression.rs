@@ -39,10 +39,6 @@ pub enum Expression {
         channel: ComponentValueChannel,
         delay_samples_expression: TRef<Expression>,
     },
-    DelayValue {
-        component_name: String,
-        delay_expression: TRef<Expression>,
-    },
 }
 impl Expression {
     pub fn type_name(&self) -> &str {
@@ -51,7 +47,6 @@ impl Expression {
             Expression::Variable { .. } => "Variable",
             Expression::FunctionApplication { .. } => "FunctionApplication",
             Expression::ComponentValue { .. } => "ComponentValue",
-            Expression::DelayValue { .. } => "DelayValue",
         }
     }
     pub fn litfloat(value: f64) -> TRef<Expression> {
@@ -72,7 +67,6 @@ impl fmt::Display for Expression {
 }
 
 pub const FN_COMPONENT_VALUE: &str = "http://ns.nuke24.net/SynthGen2100/Functions/ComponentValue"; // (component -- value)
-pub const FN_DELAY_VALUE: &str = "http://ns.nuke24.net/SynthGen2100/Functions/DelayValue"; // (component delay-time-seconds -- value)
 
 use regex::Regex;
 

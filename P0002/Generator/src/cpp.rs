@@ -166,21 +166,29 @@ struct CPPStructInitializer {
 
 //// C++ emission
 
+fn write_statements(
+    statements: &Vec<TRef<dyn CPPStatement>>,
+    spacing: u32,
+    stream: &mut dyn CPPWriter,
+) -> io::Result<()> {
+    let mut first = true;
+    for stmt in statements {
+        if first {
+            first = false;
+        } else {
+            for _i in 0..spacing {
+                stream.begin_line()?;
+                stream.end_line()?;
+            }
+        }
+        stream.write_stmt(&**stmt)?;
+    }
+    Ok(())
+}
+
 impl CPPStatement for CPPStatementGroup {
     fn emit_cpp_stmt(&self, stream: &mut dyn CPPWriter) -> io::Result<()> {
-        let mut first = true;
-        for stmt in &self.statements {
-            if first {
-                first = false;
-            } else {
-                for i in 0..self.spacing {
-                    stream.begin_line();
-                    stream.end_line();
-                }
-            }
-            stream.write_stmt(&**stmt)?;
-        }
-        Ok(())
+	write_statements(&self.statements, self.spacing, stream)
     }
 }
 
@@ -335,26 +343,6 @@ impl CPPStatement for CPPConstructorDefinition {
         emit_function_body(&self.statements, stream)?;
         Ok(())
     }
-}
-
-fn write_statements(
-    statements: &Vec<TRef<dyn CPPStatement>>,
-    spacing: u32,
-    stream: &mut dyn CPPWriter,
-) -> io::Result<()> {
-    let mut first = true;
-    for stmt in statements {
-        if first {
-            first = false;
-        } else {
-            for _i in 0..spacing {
-                stream.begin_line()?;
-                stream.end_line()?;
-            }
-        }
-        stream.write_stmt(&**stmt)?;
-    }
-    Ok(())
 }
 
 impl CPPStatement for CPPClassDefinition {

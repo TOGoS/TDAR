@@ -679,27 +679,7 @@ struct CompiledValueNode {
 }
 */
 
-struct ValueNode {
-    new_value_expression: TRef<Expression>,
-    channel_count_expression: TRef<Expression>,
-}
-
-struct VCVModuleParam {}
-struct VCVModuleInput {}
-struct VCVModuleOutput {}
-struct VCVModuleLight {}
-/** Input to our plugin generator */
-struct VCVModuleConfig {
-    // For namespacing purposes, inputs, outputs, etc
-    // are considered components.
-    params: HashMap<String, VCVModuleParam>,
-    inputs: HashMap<String, VCVModuleInput>,
-    outputs: HashMap<String, VCVModuleOutput>,
-    lights: HashMap<String, VCVModuleLight>,
-    value_nodes: HashMap<String, ValueNode>,
-}
-
-struct CPPVCVModule {
+struct CPPVCVModuleClass {
     // Map component names to SOME_ENUM_VALUE
     component_number_names: HashMap<String, String>,
     class_definition: CPPClassDefinition,
@@ -713,6 +693,8 @@ lazy_static! {
     static ref PLUGIN_POINTER_TYPE: TRef<dyn Type> = ptr_type(named_type("Plugin"));
     static ref PUBLIC_MARKER: TRef<dyn CPPStatement> = TRef::new(CPPMemberVisibility::Public);
 }
+
+use crate::vcv::{VCVModuleClass, VCVModuleInput, VCVModuleOutput, VCVModuleParam, ValueNode};
 
 struct VCVPluginGenerator {
     used_identifiers: HashSet<String>,
@@ -729,7 +711,7 @@ impl VCVPluginGenerator {
         how_about
     }
 
-    pub fn vcv_module_config_to_cpp(&mut self, vcvmod: &VCVModuleConfig) -> CPPVCVModule {
+    pub fn vcv_module_config_to_cpp(&mut self, vcvmod: &VCVModuleClass) -> CPPVCVModuleClass {
         let mut process_statements: Vec<TRef<dyn CPPStatement>> = vec![];
 
         let process_function_def = CPPFunctionDefinition {
@@ -844,15 +826,14 @@ impl VCVPluginGenerator {
             ],
         };
 
-        CPPVCVModule {
+        CPPVCVModuleClass {
             component_number_names: component_number_names,
             class_definition: class_def,
         }
     }
 
     pub fn generate_plugin_cpp_statements(&mut self) -> Vec<TRef<dyn CPPStatement>> {
-        //
-
+	/*
         let sine_function_name =
             TRef::new("http://ns.nuke24.net/SynthGen2100/Functions/Sine".to_string());
         let multiply_function_name =
@@ -883,6 +864,7 @@ impl VCVPluginGenerator {
                 argument_expressions: vec![phase_variable.clone(), two_pi_expression.clone()],
             })],
         });
+	 */
 
         // Let's try to directly copy my hand-written RDF+XML!
         /*
@@ -909,7 +891,6 @@ impl VCVPluginGenerator {
                 },
             ],
         };
-         */
 
         let pi_cpp_expression = cpp_src("M_PI");
         let phase_cpp_expression = cpp_src("phase");
@@ -931,6 +912,7 @@ impl VCVPluginGenerator {
                 symbol: "*".to_string(),
             },
         );
+         */
 
         /*
         let _package = Package {
@@ -941,16 +923,7 @@ impl VCVPluginGenerator {
         };
         */
 
-        let mut modconfig: VCVModuleConfig = VCVModuleConfig {
-            params: HashMap::new(),
-            inputs: HashMap::new(),
-            outputs: HashMap::new(),
-            lights: HashMap::new(),
-            value_nodes: HashMap::new(),
-        };
-        modconfig
-            .outputs
-            .insert("out0".to_string(), VCVModuleOutput {});
+	let modconfig = crate::vcvtestmodule::make_test_module();
 
         let mut includes: Vec<TRef<dyn CPPStatement>> = vec![
             TRef::new(CPPIncludeStatement {

@@ -71,7 +71,7 @@ pub const FN_COMPONENT_VALUE: &str = "http://ns.nuke24.net/SynthGen2100/Function
 use regex::Regex;
 
 impl Expression {
-    fn parse(varname: &str) -> Option<TRef<Expression>> {
+    pub fn parse(varname: &str) -> Option<TRef<Expression>> {
         lazy_static! {
             static ref CV_REGEX: Regex = Regex::new(r"(?x) ^component : ([0-9a-zA-Z+-]+) \. ([0-9a-zA-Z+-]+) (?:\. (corresponding|first|sum|average))? (?:\. (current|previous))? $").unwrap();
         }

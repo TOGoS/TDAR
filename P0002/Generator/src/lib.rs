@@ -7,3 +7,4 @@ pub mod expression;
 pub mod vcv;
 pub mod vcvtestmodule;
 pub mod util;
+mod wordutil;

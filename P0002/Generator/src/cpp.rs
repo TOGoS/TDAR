@@ -12,6 +12,9 @@ use std::io::{Error, ErrorKind};
 pub struct FloatLiteral {
     pub literal_value: f64,
 }
+pub struct IntLiteral {
+    pub literal_value: i64,
+}
 pub struct VariableSet {
     pub variable_name: String,
     pub value_expression: TRef<dyn CPPExpression>,
@@ -148,6 +151,10 @@ struct PointerType {
 struct ReferenceType {
     target_type: TRef<dyn Type>,
 }
+struct CPPTemplatedType {
+    target_type: TRef<dyn Type>,
+    template_argument_expressions: Vec<TRef<dyn CPPExpression>>,
+}
 
 enum CPPableFunction {
     Infix { symbol: String },
@@ -162,6 +169,10 @@ struct TOGVMCPPExpression {
 
 struct CPPStructInitializer {
     value_expressions: Vec<TRef<dyn CPPExpression>>,
+}
+
+struct CPPTypeExpression {
+    the_type: TRef<dyn Type>,
 }
 
 //// C++ emission
@@ -188,7 +199,7 @@ fn write_statements(
 
 impl CPPStatement for CPPStatementGroup {
     fn emit_cpp_stmt(&self, stream: &mut dyn CPPWriter) -> io::Result<()> {
-	write_statements(&self.statements, self.spacing, stream)
+        write_statements(&self.statements, self.spacing, stream)
     }
 }
 
@@ -237,8 +248,13 @@ fn format_float(v: f64) -> String {
 
 impl CPPExpression for FloatLiteral {
     fn emit_cpp_expr(&self, stream: &mut dyn CPPWriter) -> io::Result<()> {
-        stream.write(format_float(self.literal_value).as_bytes())?;
-        Ok(())
+        stream.write(format_float(self.literal_value).as_bytes())
+    }
+}
+
+impl CPPExpression for IntLiteral {
+    fn emit_cpp_expr(&self, stream: &mut dyn CPPWriter) -> io::Result<()> {
+        stream.write(format!("{}", self.literal_value).as_bytes())
     }
 }
 
@@ -426,6 +442,9 @@ impl CPPExpression for VariableGet {
         stream.write(self.variable_name.as_bytes())
     }
 }
+
+//// Types
+
 impl Type for NamedType {}
 impl CPPExpression for NamedType {
     fn emit_cpp_expr(&self, stream: &mut dyn CPPWriter) -> io::Result<()> {
@@ -451,6 +470,31 @@ impl CPPExpression for ConstType {
     fn emit_cpp_expr(&self, stream: &mut dyn CPPWriter) -> io::Result<()> {
         self.target_type.emit_cpp_expr(stream)?;
         stream.write(b" const")
+    }
+}
+
+impl Type for CPPTemplatedType {}
+impl CPPExpression for CPPTemplatedType {
+    fn emit_cpp_expr(&self, stream: &mut dyn CPPWriter) -> io::Result<()> {
+        self.target_type.emit_cpp_expr(stream)?;
+        stream.write(b"<")?;
+        let mut first = true;
+        for arg in &self.template_argument_expressions {
+            if first {
+                first = false;
+            } else {
+                stream.write(b", ")?;
+            }
+            stream.write_expr(&**arg)?;
+        }
+        stream.write(b">")?;
+        Ok(())
+    }
+}
+
+impl CPPExpression for CPPTypeExpression {
+    fn emit_cpp_expr(&self, stream: &mut dyn CPPWriter) -> io::Result<()> {
+        self.the_type.emit_cpp_expr(stream)
     }
 }
 
@@ -623,6 +667,12 @@ fn cpp_comment(text: &str) -> TRef<dyn CPPStatement> {
         source_text: format!("// {}", text),
     })
 }
+fn cpp_quoted_include(path: &str) -> TRef<dyn CPPStatement> {
+    TRef::new(CPPIncludeStatement {
+        style: CPPIncludeStyle::QUOTED,
+        path: path.to_string(),
+    })
+}
 fn cpp_ident(identifier: &str) -> TRef<dyn CPPExpression> {
     // Same as cpp_src for now...
     TRef::new(CPPSourceExpression {
@@ -656,6 +706,15 @@ fn named_type(name: &str) -> TRef<dyn Type> {
     TRef::new(NamedType {
         type_name: name.to_string(),
     })
+}
+fn templated_type(target: TRef<dyn Type>, targs: Vec<TRef<dyn CPPExpression>>) -> TRef<dyn Type> {
+    TRef::new(CPPTemplatedType {
+        target_type: named_type("sg2100::ValueNode"),
+        template_argument_expressions: targs,
+    })
+}
+fn type_expression(target: TRef<dyn Type>) -> TRef<dyn CPPExpression> {
+    TRef::new(CPPTypeExpression { the_type: target })
 }
 
 /*
@@ -899,6 +958,8 @@ impl<'a> ValueNodeOrderer<'a> {
     }
 }
 
+use crate::wordutil::camel_case;
+
 struct VCVPluginGenerator {
     used_identifiers: HashSet<String>,
 }
@@ -931,12 +992,30 @@ impl VCVPluginGenerator {
             orderer.add_node(&name, &node, root_node_names.contains(name));
         }
 
+        let node_variable_names = HashMap::<String, String>::new();
+
         // TODO: Add all the nodes
         let ordered_nodes = orderer.get_ordered_nodes();
         for onode in &ordered_nodes {
             // TODO: Do something with them
             let node_name = &onode.node_name;
-            node_instance_vars.push(cpp_comment(&format!("TODO: ValueNode for {}", node_name)));
+            let node_variable_name =
+                self.new_identifier(&camel_case(&format!("{} node", node_name)));
+            // e.g. sg2100::ValueNode<float,rack::engine::PORT_MAX_CHANNELS,2> gateNode;
+            node_instance_vars.push(TRef::new(CPPVariableDeclaration {
+                variable_name: node_variable_name.clone(),
+                variable_type: templated_type(
+                    named_type("sg2100::ValueNode"),
+                    vec![
+                        type_expression(named_type("float")),
+                        cpp_src("rack::engine::PORT_MAX_CHANNELS /* TODO: only if needed */"),
+                        TRef::new(IntLiteral {
+                            literal_value: onode.max_delay_samples as i64,
+                        }),
+                    ],
+                ),
+            }));
+
             process_statements.push(cpp_comment(&format!(
                 "TODO: generate value for {}",
                 node_name
@@ -1072,14 +1151,9 @@ impl VCVPluginGenerator {
         let modconfig = crate::vcvtestmodule::make_test_module();
 
         let includes: Vec<TRef<dyn CPPStatement>> = vec![
-            TRef::new(CPPIncludeStatement {
-                style: CPPIncludeStyle::QUOTED,
-                path: "plugin.hpp".to_string(),
-            }),
-            TRef::new(CPPIncludeStatement {
-                style: CPPIncludeStyle::QUOTED,
-                path: "sg2100/createvcvmodel.hpp".to_string(),
-            }),
+            cpp_quoted_include("plugin.hpp"),
+            cpp_quoted_include("sg2100/createvcvmodel.hpp"),
+            cpp_quoted_include("sg2100/ValueNode.hpp"),
         ];
 
         let mut classes: Vec<TRef<dyn CPPStatement>> = vec![];

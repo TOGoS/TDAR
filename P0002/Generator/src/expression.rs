@@ -3,6 +3,7 @@ use core::fmt;
 
 #[derive(Debug, Copy, Clone, Eq, PartialEq)]
 pub enum ComponentValueChannel {
+    ChannelCount,
     Corresponding,
     Specific { channel_number: u32 },
     Sum,
@@ -11,6 +12,7 @@ pub enum ComponentValueChannel {
 impl ComponentValueChannel {
     pub fn parse(name: &str) -> ComponentValueChannel {
         match name {
+            "nchannels" => ComponentValueChannel::ChannelCount,
             "corresponding" => ComponentValueChannel::Corresponding,
             "first" => ComponentValueChannel::Specific { channel_number: 0 },
             "sum" => ComponentValueChannel::Sum,
@@ -73,7 +75,7 @@ use regex::Regex;
 impl Expression {
     pub fn parse(varname: &str) -> Option<TRef<Expression>> {
         lazy_static! {
-            static ref CV_REGEX: Regex = Regex::new(r"(?x) ^component : ([0-9a-zA-Z+-]+) \. ([0-9a-zA-Z+-]+) (?:\. (corresponding|first|sum|average))? (?:\. (current|previous))? $").unwrap();
+            static ref CV_REGEX: Regex = Regex::new(r"(?x) ^component : ([0-9a-zA-Z+-]+) \. ([0-9a-zA-Z+-]+?) (?:\. (nchannels|corresponding|first|sum|average))? (?:\. (current|previous))? $").unwrap();
         }
         return match CV_REGEX.captures(varname) {
             None => None,
@@ -165,6 +167,27 @@ mod test {
                 assert_eq!(component_name, "gate");
                 assert_eq!(attribute_name, "value");
                 assert_eq!(channel, &ComponentValueChannel::Sum);
+                assert_eq!(delay_samples_expression, &Expression::litfloat(0.0));
+                true
+            }
+            _ => false,
+        });
+    }
+
+    #[test]
+    fn test_parse_component_gate_value_count_current() {
+        let parsed_opt = Expression::parse("component:gate.value.nchannels");
+        assert!(parsed_opt.is_some());
+        assert!(match &*parsed_opt.unwrap() {
+            Expression::ComponentValue {
+                component_name,
+                attribute_name,
+                channel,
+                delay_samples_expression,
+            } => {
+                assert_eq!(component_name, "gate");
+                assert_eq!(attribute_name, "value");
+                assert_eq!(channel, &ComponentValueChannel::ChannelCount);
                 assert_eq!(delay_samples_expression, &Expression::litfloat(0.0));
                 true
             }

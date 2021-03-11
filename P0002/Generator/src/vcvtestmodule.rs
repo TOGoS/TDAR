@@ -84,15 +84,15 @@ pub fn make_test_module() -> VCVModuleClass {
     modconfig.value_nodes.insert(
         "trigger".to_string(),
         ValueNode {
-	    channel_count_expression: Expression::parse("component:gate.nchannels").unwrap(),
+            channel_count_expression: Expression::parse("component:gate.value.nchannels").unwrap(),
             new_value_expression: ex::and(
                 ex::le(
-		    Expression::parse("component:gate.value.previous").unwrap(),
+                    Expression::parse("component:gate.value.previous").unwrap(),
                     ex::litfloat(0.0),
                 ),
                 ex::gt(
-		    Expression::parse("component:gate.value.current").unwrap(),
-		    ex::litfloat(0.0),
+                    Expression::parse("component:gate.value.current").unwrap(),
+                    ex::litfloat(0.0),
                 ),
             ),
         },

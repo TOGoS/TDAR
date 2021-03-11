@@ -697,7 +697,151 @@ lazy_static! {
     static ref PUBLIC_MARKER: TRef<dyn CPPStatement> = TRef::new(CPPMemberVisibility::Public);
 }
 
-use crate::vcv::{VCVModuleClass, VCVModuleInput, VCVModuleOutput, VCVModuleParam, ValueNode};
+use crate::vcv::{VCVModuleClass, ValueNode};
+
+struct Range {
+    min: f64,
+    max: f64,
+}
+
+enum MemoizationState {
+    NotStarted,
+    InProgress,
+    Complete,
+}
+
+struct OrderedValueNode<'a> {
+    count_state: MemoizationState,
+    // How many other nodes does this one depend on?
+    dependee_count: u32,
+    max_delay_samples: u32,
+    value_node: &'a ValueNode,
+    // Is this a 'root' node that is needed even if not referenced by other nodes (e.g. ann output)
+    is_root: bool,
+}
+struct ValueNodeOrderer<'a> {
+    nodes: HashMap<String, OrderedValueNode<'a>>,
+}
+impl<'a> ValueNodeOrderer<'a> {
+    fn new() -> Self {
+        Self {
+            nodes: HashMap::new(),
+        }
+    }
+    fn add_node(&mut self, node_name: &str, value_node: &'a ValueNode, is_root: bool) {
+        self.nodes.insert(
+            node_name.to_string(),
+            OrderedValueNode {
+                count_state: MemoizationState::NotStarted,
+                dependee_count: 0,
+                max_delay_samples: 0,
+                value_node: value_node,
+                is_root: is_root,
+            },
+        );
+    }
+
+    fn indicate_node_max_delay_samples(&mut self, node_name: &String, max: f64) {
+        if max < 0.0 {
+            panic!(
+                "Sub-zero delay passed to indicate_node_max_delay_samples( \"{}\", {}",
+                node_name, max
+            );
+        }
+        if max == 0.0 {
+            return;
+        }
+        match self.nodes.get_mut(node_name) {
+            None => panic!("No such node as {}", node_name),
+            Some(node) => {
+                node.max_delay_samples = std::cmp::max(max.ceil() as u32, node.max_delay_samples)
+            }
+        }
+    }
+
+    fn expression_value_range(&mut self, expr: &TRef<Expression>) -> Range {
+        match &**expr {
+            Expression::LiteralFloat { literal_value } => Range {
+                min: *literal_value,
+                max: *literal_value,
+            },
+            // TODO: support http://ns.nuke24.net/TOGVM/Functions/Clamp( ... )
+            _ => panic!("Can't determine range for {} expression", expr.type_name()),
+        }
+    }
+
+    fn count_expression_dependees(&mut self, expr: &TRef<Expression>) -> u32 {
+        match &**expr {
+            Expression::LiteralFloat { .. } => 0,
+            Expression::FunctionApplication {
+                function_expression,
+                argument_expressions,
+            } => {
+                let mut count = self.count_expression_dependees(&function_expression);
+                for arg in argument_expressions {
+                    count += self.count_expression_dependees(&arg);
+                }
+                count
+            }
+            Expression::ComponentValue {
+                component_name,
+                attribute_name,
+                channel: _,
+                delay_samples_expression,
+            } => {
+                let node_name = format!("{}.{}", component_name, attribute_name);
+                let range = self.expression_value_range(&delay_samples_expression);
+                self.indicate_node_max_delay_samples(&node_name, range.max);
+                if range.min < 1.0 {
+                    self.calculate_node_order(&node_name)
+                } else {
+                    0
+                }
+            }
+            _ => {
+                panic!(
+                    "count_expression_dependees no supporty {}",
+                    Expression::type_name(&**expr)
+                )
+            }
+        }
+    }
+
+    fn calculate_node_order(&mut self, node_name: &str) -> u32 {
+	// Clone TRefs for expressions first
+	// so Rust doesn't complain about multiple mutable references
+        let (channel_count_expression, new_value_expression) = match self.nodes.get_mut(node_name) {
+            None => panic!("No such node as {}", node_name),
+            Some(node) => match node.count_state {
+                MemoizationState::Complete => return node.dependee_count,
+                MemoizationState::InProgress => panic!("Recursive depency in {}", node_name),
+                MemoizationState::NotStarted => {
+                    node.count_state = MemoizationState::InProgress;
+                    (
+                        node.value_node.channel_count_expression.clone(),
+                        node.value_node.new_value_expression.clone(),
+                    )
+                }
+            },
+        };
+
+        let dependee_count = 1
+            + self.count_expression_dependees(&channel_count_expression)
+            + self.count_expression_dependees(&new_value_expression);
+
+        let mut node = self.nodes.get_mut(node_name).unwrap();
+        node.count_state = MemoizationState::Complete;
+        node.dependee_count = dependee_count;
+        dependee_count
+    }
+    fn get_ordered_nodes(&mut self) {
+	let node_names:Vec<String> = self.nodes.keys().map(|k| k.clone()).collect();
+        for name in &node_names {
+            self.calculate_node_order(name);
+        }
+        // TODO: Return them in a Vec
+    }
+}
 
 struct VCVPluginGenerator {
     used_identifiers: HashSet<String>,

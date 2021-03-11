@@ -1,5 +1,5 @@
 use crate::expression::Expression;
-use crate::vcv::{VCVModuleClass, VCVModuleOutput, ValueNode};
+use crate::vcv::{VCVModuleClass, VCVModuleInput, VCVModuleOutput, ValueNode};
 use std::collections::HashMap;
 
 // Expression construction helper functions
@@ -78,6 +78,7 @@ pub fn make_test_module() -> VCVModuleClass {
         lights: HashMap::new(),
         value_nodes: HashMap::new(),
     };
+    modconfig.inputs.insert("gate".to_string(), VCVModuleInput {});
     modconfig
         .outputs
         .insert("out0".to_string(), VCVModuleOutput {});

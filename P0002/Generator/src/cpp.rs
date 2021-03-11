@@ -981,19 +981,50 @@ impl VCVPluginGenerator {
 
         let mut orderer = ValueNodeOrderer::new();
 
+	let mut param_node_names = HashMap::<String,String>::new();
+	let mut input_node_names = HashMap::<String,String>::new();
+	let mut output_node_names = HashMap::<String,String>::new();
+	let mut light_node_names = HashMap::<String,String>::new();
         let mut root_node_names = HashSet::<String>::new();
+	
         for (name, output) in &vcvmod.outputs {
-            root_node_names.insert(component_attribute_node_name(name, "value"));
+	    let node_name = component_attribute_node_name(name, "value");
+	    output_node_names.insert(name.clone(), node_name.clone());
+            root_node_names.insert(node_name);
         }
         for (name, output) in &vcvmod.lights {
-            root_node_names.insert(component_attribute_node_name(name, "value"));
+	    let node_name = component_attribute_node_name(name, "brightness");
+	    light_node_names.insert(name.clone(), node_name.clone());
+            root_node_names.insert(node_name);
         }
+	
         for (name, node) in &vcvmod.value_nodes {
             orderer.add_node(&name, &node, root_node_names.contains(name));
         }
 
         let node_variable_names = HashMap::<String, String>::new();
 
+	for (name, _param) in &vcvmod.params {
+	    let node_name = component_attribute_node_name(name, "value");
+	    if let Some(node) = vcvmod.value_nodes.get(&node_name) {
+		process_statements.push(cpp_comment(&format!(
+                    "TODO: Read '{}' param into {}",
+                    name,
+		    node_name
+		)));
+	    }
+	}
+	for (name, _input) in &vcvmod.inputs {
+	    let node_name = component_attribute_node_name(name, "value");
+	    if let Some(node) = vcvmod.value_nodes.get(&node_name) {
+		process_statements.push(cpp_comment(&format!(
+                    "TODO: Read '{}' input into {}",
+                    name,
+		    node_name
+		)));
+	    }
+	}
+	
         // TODO: Add all the nodes
         let ordered_nodes = orderer.get_ordered_nodes();
         for onode in &ordered_nodes {
@@ -1017,10 +1048,25 @@ impl VCVPluginGenerator {
             }));
 
             process_statements.push(cpp_comment(&format!(
-                "TODO: generate value for {}",
+                "TODO: generate value for '{}' node",
                 node_name
             )));
         }
+
+	for (name, _output) in &vcvmod.outputs {
+	    process_statements.push(cpp_comment(&format!(
+                "TODO: populate '{}' output",
+                name
+            )));
+	}
+	for (name, _light) in &vcvmod.lights {
+	    process_statements.push(cpp_comment(&format!(
+                "TODO: populate '{}' light brightness",
+                name
+            )));
+	}
+
+	
         // TODO: Use a node orderey thing to order nodes,
         // and then based on their expressions,
         // build up process_statements.

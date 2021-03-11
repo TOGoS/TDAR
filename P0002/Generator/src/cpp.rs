@@ -716,7 +716,7 @@ struct OrderedValueNode<'a> {
     dependee_count: u32,
     max_delay_samples: u32,
     value_node: &'a ValueNode,
-    // Is this a 'root' node that is needed even if not referenced by other nodes (e.g. ann output)
+    // Is this a 'root' node that is needed even if not referenced by other nodes (e.g. an output)
     is_root: bool,
 }
 struct ValueNodeOrderer<'a> {

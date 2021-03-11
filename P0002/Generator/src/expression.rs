@@ -20,21 +20,6 @@ impl ComponentValueChannel {
     }
 }
 
-#[derive(Debug, Copy, Clone, Eq, PartialEq)]
-pub enum ComponentValueTime {
-    Current,
-    PreviousSample,
-}
-impl ComponentValueTime {
-    pub fn parse(name: &str) -> ComponentValueTime {
-        match name {
-            "current" => ComponentValueTime::Current,
-            "previous" => ComponentValueTime::PreviousSample,
-            _ => panic!("Unrecognized component value time {}", name),
-        }
-    }
-}
-
 #[derive(Debug, Clone, PartialEq)]
 pub enum Expression {
     LiteralFloat {
@@ -52,7 +37,7 @@ pub enum Expression {
         component_name: String,
         attribute_name: String,
         channel: ComponentValueChannel,
-        time: ComponentValueTime,
+        delay_samples_expression: TRef<Expression>,
     },
     DelayValue {
         component_name: String,
@@ -68,6 +53,11 @@ impl Expression {
             Expression::ComponentValue { .. } => "ComponentValue",
             Expression::DelayValue { .. } => "DelayValue",
         }
+    }
+    pub fn litfloat(value: f64) -> TRef<Expression> {
+        TRef::new(Expression::LiteralFloat {
+            literal_value: value,
+        })
     }
 }
 impl fmt::Display for Expression {
@@ -100,10 +90,16 @@ impl Expression {
                     .get(3)
                     .map(|m| ComponentValueChannel::parse(m.as_str()))
                     .unwrap_or(ComponentValueChannel::Corresponding),
-                time: cap
+                delay_samples_expression: cap
                     .get(4)
-                    .map(|m| ComponentValueTime::parse(m.as_str()))
-                    .unwrap_or(ComponentValueTime::Current),
+                    .map(|m| {
+                        if m.as_str() == "previous" {
+                            Expression::litfloat(1.0)
+                        } else {
+                            Expression::litfloat(0.0)
+                        }
+                    })
+                    .unwrap_or(Expression::litfloat(0.0)),
             })),
         };
     }
@@ -128,14 +124,14 @@ mod test {
                 component_name,
                 attribute_name,
                 channel,
-                time,
+                delay_samples_expression,
             } => {
                 assert_eq!(component_name, "gate");
                 assert_eq!(attribute_name, "value");
                 assert_eq!(channel, &ComponentValueChannel::Corresponding);
-                assert_eq!(time, &ComponentValueTime::Current);
+                assert_eq!(delay_samples_expression, &Expression::litfloat(0.0));
                 true
-            },
+            }
             _ => false,
         })
     }
@@ -144,43 +140,41 @@ mod test {
     fn test_parse_component_gate_value_previous() {
         let parsed_opt = Expression::parse("component:gate.value.corresponding.previous");
         assert!(parsed_opt.is_some());
-	assert!(match &*parsed_opt.unwrap() {
+        assert!(match &*parsed_opt.unwrap() {
             Expression::ComponentValue {
                 component_name,
                 attribute_name,
                 channel,
-                time,
+                delay_samples_expression,
             } => {
                 assert_eq!(component_name, "gate");
                 assert_eq!(attribute_name, "value");
                 assert_eq!(channel, &ComponentValueChannel::Corresponding);
-                assert_eq!(time, &ComponentValueTime::PreviousSample);
-		true
-	    },
-	    _ => false,
-
-	});
+                assert_eq!(delay_samples_expression, &Expression::litfloat(1.0));
+                true
+            }
+            _ => false,
+        });
     }
 
     #[test]
     fn test_parse_component_gate_value_sum_current() {
         let parsed_opt = Expression::parse("component:gate.value.sum.current");
         assert!(parsed_opt.is_some());
-	assert!(match &*parsed_opt.unwrap() {
+        assert!(match &*parsed_opt.unwrap() {
             Expression::ComponentValue {
                 component_name,
                 attribute_name,
                 channel,
-                time,
+                delay_samples_expression,
             } => {
                 assert_eq!(component_name, "gate");
                 assert_eq!(attribute_name, "value");
                 assert_eq!(channel, &ComponentValueChannel::Sum);
-                assert_eq!(time, &ComponentValueTime::Current);
-		true
-	    },
-	    _ => false,
-
-	});
+                assert_eq!(delay_samples_expression, &Expression::litfloat(0.0));
+                true
+            }
+            _ => false,
+        });
     }
 }

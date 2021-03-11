@@ -1,5 +1,5 @@
-use crate::expression::{self, ComponentValueChannel, Expression};
-use crate::vcv::{VCVModuleClass, VCVModuleInput, VCVModuleOutput, ValueNode};
+use crate::expression::{Expression};
+use crate::vcv::{VCVModuleClass, VCVModuleOutput, ValueNode};
 use std::collections::HashMap;
 
 // Expression construction helper functions

@@ -549,6 +549,14 @@ impl CPPExpression for CPPSourceExpression {
         Ok(())
     }
 }
+impl CPPStatement for CPPSourceExpression {
+    fn emit_cpp_stmt(&self, stream: &mut dyn CPPWriter) -> io::Result<()> {
+        stream.begin_line()?;
+        stream.write(self.source_text.as_bytes())?;
+        stream.end_line()?;
+        Ok(())
+    }
+}
 impl CPPExpression for CPPFunctionCall {
     fn emit_cpp_expr(&self, stream: &mut dyn CPPWriter) -> io::Result<()> {
         stream.write_expr(&(*self.function_expression))?;
@@ -594,6 +602,11 @@ fn cpp_src(source_text: &str) -> TRef<dyn CPPExpression> {
         source_text: source_text.to_string(),
     })
 }
+fn cpp_comment(text: &str) -> TRef<dyn CPPStatement> {
+    TRef::new(CPPSourceExpression {
+        source_text: format!("// {}", text),
+    })
+}
 fn cpp_ident(identifier: &str) -> TRef<dyn CPPExpression> {
     // Same as cpp_src for now...
     TRef::new(CPPSourceExpression {
@@ -608,16 +621,6 @@ fn cpp_str(value: &str) -> TRef<dyn CPPExpression> {
     cpp_src(src.as_str())
 }
 
-fn litfloat_expr(value: f64) -> TRef<Expression> {
-    TRef::new(Expression::LiteralFloat {
-        literal_value: value,
-    })
-}
-fn var_expr(name: &TRef<String>) -> TRef<Expression> {
-    TRef::new(Expression::Variable {
-        variable_name: name.clone(),
-    })
-}
 fn ref_type(target: TRef<dyn Type>) -> TRef<dyn Type> {
     TRef::new(ReferenceType {
         target_type: target,
@@ -713,6 +716,11 @@ impl VCVPluginGenerator {
 
     pub fn vcv_module_config_to_cpp(&mut self, vcvmod: &VCVModuleClass) -> CPPVCVModuleClass {
         let mut process_statements: Vec<TRef<dyn CPPStatement>> = vec![];
+        process_statements.push(cpp_comment("TODO: processing"));
+
+        // TODO: Use a node orderey thing to order nodes,
+        // and then based on their expressions,
+        // build up process_statements.
 
         let process_function_def = CPPFunctionDefinition {
             function_name: "process".to_string(),
@@ -923,9 +931,9 @@ impl VCVPluginGenerator {
         };
         */
 
-	let modconfig = crate::vcvtestmodule::make_test_module();
+        let modconfig = crate::vcvtestmodule::make_test_module();
 
-        let mut includes: Vec<TRef<dyn CPPStatement>> = vec![
+        let includes: Vec<TRef<dyn CPPStatement>> = vec![
             TRef::new(CPPIncludeStatement {
                 style: CPPIncludeStyle::QUOTED,
                 path: "plugin.hpp".to_string(),

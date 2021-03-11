@@ -50,6 +50,7 @@ pub trait CPPStatement: Send + Sync {
 
 struct CPPStatementGroup {
     statements: Vec<TRef<dyn CPPStatement>>,
+    spacing: u32,
 }
 
 struct CPPVariableDeclaration {
@@ -167,7 +168,16 @@ struct CPPStructInitializer {
 
 impl CPPStatement for CPPStatementGroup {
     fn emit_cpp_stmt(&self, stream: &mut dyn CPPWriter) -> io::Result<()> {
+        let mut first = true;
         for stmt in &self.statements {
+            if first {
+                first = false;
+            } else {
+                for i in 0..self.spacing {
+                    stream.begin_line();
+                    stream.end_line();
+                }
+            }
             stream.write_stmt(&**stmt)?;
         }
         Ok(())
@@ -327,6 +337,26 @@ impl CPPStatement for CPPConstructorDefinition {
     }
 }
 
+fn write_statements(
+    statements: &Vec<TRef<dyn CPPStatement>>,
+    spacing: u32,
+    stream: &mut dyn CPPWriter,
+) -> io::Result<()> {
+    let mut first = true;
+    for stmt in statements {
+        if first {
+            first = false;
+        } else {
+            for _i in 0..spacing {
+                stream.begin_line()?;
+                stream.end_line()?;
+            }
+        }
+        stream.write_stmt(&**stmt)?;
+    }
+    Ok(())
+}
+
 impl CPPStatement for CPPClassDefinition {
     fn emit_cpp_stmt(&self, stream: &mut dyn CPPWriter) -> io::Result<()> {
         stream.begin_line()?;
@@ -351,9 +381,7 @@ impl CPPStatement for CPPClassDefinition {
         stream.end_line()?;
 
         stream.delta_indent(1);
-        for member in &self.members {
-            stream.write_stmt(&**member)?;
-        }
+        write_statements(&self.members, 1, stream)?;
         stream.delta_indent(-1);
 
         stream.begin_line()?;
@@ -697,8 +725,7 @@ lazy_static! {
     static ref PUBLIC_MARKER: TRef<dyn CPPStatement> = TRef::new(CPPMemberVisibility::Public);
 }
 
-use crate::vcv::{VCVModuleClass, ValueNode};
-
+use crate::vcv::{component_attribute_node_name, VCVModuleClass, ValueNode};
 
 use core::cmp::Ordering;
 
@@ -707,7 +734,7 @@ struct Range {
     max: f64,
 }
 
-#[derive(Eq,PartialEq)]
+#[derive(Eq, PartialEq)]
 enum MemoizationState {
     NotStarted,
     InProgress,
@@ -726,26 +753,25 @@ struct OrderedValueNode<'a> {
 }
 impl OrderedValueNode<'_> {
     fn is_used(&self) -> bool {
-	self.is_root || self.count_state == MemoizationState::Complete
+        self.is_root || self.count_state == MemoizationState::Complete
     }
 }
 impl PartialEq for OrderedValueNode<'_> {
-    fn eq(&self, other:&Self) -> bool {
-	self.dependee_count == other.dependee_count
+    fn eq(&self, other: &Self) -> bool {
+        self.dependee_count == other.dependee_count
     }
 }
 impl Eq for OrderedValueNode<'_> {}
 impl PartialOrd for OrderedValueNode<'_> {
-    fn partial_cmp(&self, other:&Self) -> Option<Ordering> {
-	Some(self.dependee_count.cmp(&other.dependee_count))
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.dependee_count.cmp(&other.dependee_count))
     }
 }
 impl Ord for OrderedValueNode<'_> {
-    fn cmp(&self, other:&Self) -> Ordering {
-	self.dependee_count.cmp(&other.dependee_count)
+    fn cmp(&self, other: &Self) -> Ordering {
+        self.dependee_count.cmp(&other.dependee_count)
     }
 }
-
 
 struct ValueNodeOrderer<'a> {
     nodes: HashMap<String, OrderedValueNode<'a>>,
@@ -760,7 +786,7 @@ impl<'a> ValueNodeOrderer<'a> {
         self.nodes.insert(
             node_name.to_string(),
             OrderedValueNode {
-		node_name: node_name.to_string(),
+                node_name: node_name.to_string(),
                 count_state: MemoizationState::NotStarted,
                 dependee_count: 0,
                 max_delay_samples: 0,
@@ -827,6 +853,7 @@ impl<'a> ValueNodeOrderer<'a> {
                     0
                 }
             }
+            Expression::Variable { .. } => 0, // Function references, etc.
             _ => {
                 panic!(
                     "count_expression_dependees no supporty {}",
@@ -837,8 +864,8 @@ impl<'a> ValueNodeOrderer<'a> {
     }
 
     fn calculate_node_order(&mut self, node_name: &str) -> u32 {
-	// Clone TRefs for expressions first
-	// so Rust doesn't complain about multiple mutable references
+        // Clone TRefs for expressions first
+        // so Rust doesn't complain about multiple mutable references
         let (channel_count_expression, new_value_expression) = match self.nodes.get_mut(node_name) {
             None => panic!("No such node as {}", node_name),
             Some(node) => match node.count_state {
@@ -846,10 +873,19 @@ impl<'a> ValueNodeOrderer<'a> {
                 MemoizationState::InProgress => panic!("Recursive depency in {}", node_name),
                 MemoizationState::NotStarted => {
                     node.count_state = MemoizationState::InProgress;
-                    (
-                        node.value_node.channel_count_expression.clone(),
-                        node.value_node.new_value_expression.clone(),
-                    )
+                    match node.value_node {
+                        ValueNode::Input { .. } => {
+                            node.count_state = MemoizationState::Complete;
+                            return node.dependee_count;
+                        }
+                        ValueNode::Generated {
+                            channel_count_expression,
+                            new_value_expression,
+                        } => (
+                            channel_count_expression.clone(),
+                            new_value_expression.clone(),
+                        ),
+                    }
                 }
             },
         };
@@ -864,14 +900,14 @@ impl<'a> ValueNodeOrderer<'a> {
         dependee_count
     }
     fn get_ordered_nodes(&mut self) -> Vec<&OrderedValueNode> {
-	let node_names:Vec<String> = self.nodes.keys().map(|k| k.clone()).collect();
+        let node_names: Vec<String> = self.nodes.keys().map(|k| k.clone()).collect();
         for name in &node_names {
             self.calculate_node_order(name);
         }
-	let mut nodes:Vec<&OrderedValueNode> = self.nodes.values().collect();
-	nodes.retain(|node| node.is_used());
-	nodes.sort();
-	nodes
+        let mut nodes: Vec<&OrderedValueNode> = self.nodes.values().collect();
+        nodes.retain(|node| node.is_used());
+        nodes.sort();
+        nodes
     }
 }
 
@@ -891,16 +927,33 @@ impl VCVPluginGenerator {
     }
 
     pub fn vcv_module_config_to_cpp(&mut self, vcvmod: &VCVModuleClass) -> CPPVCVModuleClass {
+        let mut node_instance_vars: Vec<TRef<dyn CPPStatement>> = vec![];
         let mut process_statements: Vec<TRef<dyn CPPStatement>> = vec![];
-        process_statements.push(cpp_comment("TODO: processing"));
 
-	let mut orderer = ValueNodeOrderer::new();
-	// TODO: Add all the nodes
-	let ordered_nodes = orderer.get_ordered_nodes();
-	for onode in &ordered_nodes {
-	    // TODO: Do something with them
-	    process_statements.push(cpp_comment(&format!("{}", onode.node_name)));
-	}
+        let mut orderer = ValueNodeOrderer::new();
+
+        let mut root_node_names = HashSet::<String>::new();
+        for (name, output) in &vcvmod.outputs {
+            root_node_names.insert(component_attribute_node_name(name, "value"));
+        }
+        for (name, output) in &vcvmod.lights {
+            root_node_names.insert(component_attribute_node_name(name, "value"));
+        }
+        for (name, node) in &vcvmod.value_nodes {
+            orderer.add_node(&name, &node, root_node_names.contains(name));
+        }
+
+        // TODO: Add all the nodes
+        let ordered_nodes = orderer.get_ordered_nodes();
+        for onode in &ordered_nodes {
+            // TODO: Do something with them
+            let node_name = &onode.node_name;
+            node_instance_vars.push(cpp_comment(&format!("TODO: ValueNode for {}", node_name)));
+            process_statements.push(cpp_comment(&format!(
+                "TODO: generate value for {}",
+                node_name
+            )));
+        }
         // TODO: Use a node orderey thing to order nodes,
         // and then based on their expressions,
         // build up process_statements.
@@ -992,6 +1045,10 @@ impl VCVPluginGenerator {
                     parents: vec![],
                     members: vec![],
                 }),
+                TRef::new(CPPStatementGroup {
+                    statements: node_instance_vars,
+                    spacing: 0,
+                }),
                 TRef::new(CPPConstructorDefinition {
                     class_name: "MyModule".to_string(),
                     parameters: vec![CPPVariableDeclaration {
@@ -1023,7 +1080,7 @@ impl VCVPluginGenerator {
         }
     }
 
-    pub fn generate_plugin_cpp_statements(&mut self) -> Vec<TRef<dyn CPPStatement>> {
+    pub fn generate_plugin_cpp(&mut self) -> TRef<dyn CPPStatement> {
         let modconfig = crate::vcvtestmodule::make_test_module();
 
         let includes: Vec<TRef<dyn CPPStatement>> = vec![
@@ -1129,11 +1186,16 @@ impl VCVPluginGenerator {
         let mut statements: Vec<TRef<dyn CPPStatement>> = vec![];
         statements.push(TRef::new(CPPStatementGroup {
             statements: includes,
+            spacing: 0,
         }));
         statements.append(&mut classes);
         statements.push(TRef::new(plugin_instance_global));
         statements.push(TRef::new(plugin_init_function));
-        statements
+
+        TRef::new(CPPStatementGroup {
+            statements: statements,
+            spacing: 1,
+        })
     }
 
     fn new() -> Self {
@@ -1151,11 +1213,5 @@ pub fn generate_plugin_cpp() -> io::Result<()> {
         current_indent: 0,
     };
 
-    for stmt in &VCVPluginGenerator::new().generate_plugin_cpp_statements() {
-        cpp_writer.write_stmt(&**stmt)?;
-        cpp_writer.begin_line()?;
-        // Blank line between top-level statements
-        cpp_writer.end_line()?;
-    }
-    Ok(())
+    cpp_writer.write_stmt(&*VCVPluginGenerator::new().generate_plugin_cpp())
 }

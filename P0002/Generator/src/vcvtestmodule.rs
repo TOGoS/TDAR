@@ -1,4 +1,4 @@
-use crate::expression::{Expression};
+use crate::expression::Expression;
 use crate::vcv::{VCVModuleClass, VCVModuleOutput, ValueNode};
 use std::collections::HashMap;
 
@@ -82,8 +82,23 @@ pub fn make_test_module() -> VCVModuleClass {
         .outputs
         .insert("out0".to_string(), VCVModuleOutput {});
     modconfig.value_nodes.insert(
-        "trigger".to_string(),
-        ValueNode {
+        "gate.value".to_string(),
+        ValueNode::Input {
+            //component_name: "gate".to_string(),
+            //attribute_name: "value".to_string(),
+        },
+    );
+    modconfig.value_nodes.insert(
+        "out0.value".to_string(),
+        ValueNode::Generated {
+            // Beh just pass gate through for now lol
+            channel_count_expression: Expression::parse("component:gate.value.nchannels").unwrap(),
+            new_value_expression: Expression::parse("component:gate.value").unwrap(),
+        },
+    );
+    modconfig.value_nodes.insert(
+        "trigger.value".to_string(),
+        ValueNode::Generated {
             channel_count_expression: Expression::parse("component:gate.value.nchannels").unwrap(),
             new_value_expression: ex::and(
                 ex::le(

@@ -1,5 +1,5 @@
 //use crate::device::{Component, Device, SignalRole};
-use crate::expression::Expression;
+use crate::expression::{ComponentValueChannel, Expression};
 use crate::util::TRef;
 use std::collections::{HashMap, HashSet};
 use std::io::{Error, ErrorKind};
@@ -1179,12 +1179,9 @@ impl VCVPluginGenerator {
             Expression::ComponentValue {
                 component_name,
                 attribute_name,
-                channel: ChannelCount,
+                channel: ComponentValueChannel::ChannelCount,
                 delay_samples_expression,
             } => {
-                // Uh, don't we want to always reference the buffers
-                // when querying other nodes?
-                // We only care about 'input' ones for populating them
                 let target_node_name = format!("{}.{}", component_name, attribute_name);
                 let delay_range = expression_value_range(&delay_samples_expression);
                 if !delay_range.is_zero() {

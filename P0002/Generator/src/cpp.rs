@@ -161,10 +161,10 @@ enum CPPableFunction {
     Prefix { name: String },
 }
 
-struct TOGVMCPPExpression {
-    expression: TRef<Expression>,
-    variables: HashMap<String, TRef<dyn CPPExpression>>,
-    functions: HashMap<String, CPPableFunction>,
+struct TOGVMCPPExpression<'a> {
+    expression: &'a Expression,
+    variables: &'a HashMap<String, TRef<dyn CPPExpression>>,
+    functions: &'a HashMap<String, CPPableFunction>,
 }
 
 struct CPPStructInitializer {
@@ -530,7 +530,7 @@ impl CPPExpression for CPPStructInitializer {
     }
 }
 
-impl TOGVMCPPExpression {
+impl TOGVMCPPExpression<'_> {
     fn emit_cpp_funcall(
         &self,
         stream: &mut dyn CPPWriter,
@@ -597,9 +597,9 @@ impl TOGVMCPPExpression {
         }
     }
 }
-impl CPPExpression for TOGVMCPPExpression {
+impl CPPExpression for TOGVMCPPExpression<'_> {
     fn emit_cpp_expr(&self, stream: &mut dyn CPPWriter) -> io::Result<()> {
-        self.emit_cpp_expr2(stream, &self.expression)
+        self.emit_cpp_expr2(stream, self.expression)
     }
 }
 

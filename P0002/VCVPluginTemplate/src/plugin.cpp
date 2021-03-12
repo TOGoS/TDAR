@@ -47,7 +47,10 @@ struct MyModule : Module {
 	float subsampleOffsets[3] = {-0.33, 0, 0.33};
 	
 	void process(const ProcessArgs& args) override {
-		int channelCount = inputs[GATE].getChannels(); // Because 'gate' is our primary input
+		int gateChannelCount = inputs[GATE].getChannels();
+		int triggerChannelCount = gateChannelCount;
+		int noteclockChannelCount = triggerChannelCount;
+		int out0ChannelCount = noteclockChannelCount;
 
 		// Step all nodes forward one sample
 		gateNode.step();
@@ -56,17 +59,17 @@ struct MyModule : Module {
 
 		// Update node values.
 		// Different nodes may have different channel counts, so they each get their own loop
-		FOREACH_CHANNEL(channel,channelCount) gateNode.setCurrentValue(channel, inputs[GATE].getVoltage(channel));
-		FOREACH_CHANNEL(channel,channelCount) triggerNode.setCurrentValue(channel, gateNode.getValue(channel, 0) > 0 && gateNode.getValue(channel, 1) <= 0 ? 1 : 0);
-		FOREACH_CHANNEL(channel,channelCount) noteclockNode.setCurrentValue(channel, triggerNode.getValue(channel, 0) > 0 ? 0 : noteclockNode.getValue(channel, 1) + 1);
-		FOREACH_CHANNEL(channel,channelCount) out0Node.setCurrentValue(channel, sg2100::Oversampler::average(subsampleOffsets, 3, [this,channel,args](float subsampleOffset) {
+		FOREACH_CHANNEL(channel,gateChannelCount) gateNode.setCurrentValue(channel, inputs[GATE].getVoltage(channel));
+		FOREACH_CHANNEL(channel,triggerChannelCount) triggerNode.setCurrentValue(channel, gateNode.getValue(channel, 0) > 0 && gateNode.getValue(channel, 1) <= 0 ? 1 : 0);
+		FOREACH_CHANNEL(channel,noteclockChannelCount) noteclockNode.setCurrentValue(channel, triggerNode.getValue(channel, 0) > 0 ? 0 : noteclockNode.getValue(channel, 1) + 1);
+		FOREACH_CHANNEL(channel,out0ChannelCount) out0Node.setCurrentValue(channel, sg2100::Oversampler::average(subsampleOffsets, 3, [this,channel,args](float subsampleOffset) {
 			float phase = (noteclockNode.getValue(channel, 0) + subsampleOffset) * 440.f / args.sampleRate;
 			return std::sin(phase * two_pi) * gateNode.getValue(channel, 0);
 		}));
 		
 		// Update outputs
-		outputs[OUT0].setChannels(channelCount);
-		FOREACH_CHANNEL(channel,channelCount) outputs[OUT0].setVoltage(out0Node.getValue(channel, 0), channel);
+		outputs[OUT0].setChannels(out0ChannelCount);
+		FOREACH_CHANNEL(channel,out0ChannelCount) outputs[OUT0].setVoltage(out0Node.getValue(channel, 0), channel);
 
 		// For debuggin' -- not expecting Generator to emit this stuff
 		lights[CHANNEL0_LIGHT].setBrightness(gateNode.getValue(0, 0));

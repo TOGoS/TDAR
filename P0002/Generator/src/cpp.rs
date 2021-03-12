@@ -1254,7 +1254,7 @@ impl VCVPluginGenerator {
                         type_expression(named_type("float")),
                         cpp_src("rack::engine::PORT_MAX_CHANNELS /* TODO: only if needed */"),
                         TRef::new(IntLiteral {
-                            literal_value: onode.max_delay_samples as i64,
+                            literal_value: onode.max_delay_samples as i64 + 1,
                         }),
                     ],
                 ),

@@ -960,6 +960,14 @@ impl<'a> ValueNodeOrderer<'a> {
 
 use crate::wordutil::camel_case;
 
+/** Used while compiling the module class.
+ * Maps a value node name (e.g. 'gate.value')
+ * to the corresponding input or parameter */
+enum VCVInputish {
+    Param { number_name: String },
+    Input { number_name: String },
+}
+
 struct VCVPluginGenerator {
     used_identifiers: HashSet<String>,
 }
@@ -976,129 +984,35 @@ impl VCVPluginGenerator {
     }
 
     pub fn vcv_module_config_to_cpp(&mut self, vcvmod: &VCVModuleClass) -> CPPVCVModuleClass {
-        let mut node_instance_vars: Vec<TRef<dyn CPPStatement>> = vec![];
-        let mut process_statements: Vec<TRef<dyn CPPStatement>> = vec![];
-
-        let mut orderer = ValueNodeOrderer::new();
-
-	let mut param_node_names = HashMap::<String,String>::new();
-	let mut input_node_names = HashMap::<String,String>::new();
-	let mut output_node_names = HashMap::<String,String>::new();
-	let mut light_node_names = HashMap::<String,String>::new();
-        let mut root_node_names = HashSet::<String>::new();
-	
-        for (name, output) in &vcvmod.outputs {
-	    let node_name = component_attribute_node_name(name, "value");
-	    output_node_names.insert(name.clone(), node_name.clone());
-            root_node_names.insert(node_name);
-        }
-        for (name, output) in &vcvmod.lights {
-	    let node_name = component_attribute_node_name(name, "brightness");
-	    light_node_names.insert(name.clone(), node_name.clone());
-            root_node_names.insert(node_name);
-        }
-	
-        for (name, node) in &vcvmod.value_nodes {
-            orderer.add_node(&name, &node, root_node_names.contains(name));
-        }
-
-        let node_variable_names = HashMap::<String, String>::new();
-
-	for (name, _param) in &vcvmod.params {
-	    let node_name = component_attribute_node_name(name, "value");
-	    if let Some(node) = vcvmod.value_nodes.get(&node_name) {
-		process_statements.push(cpp_comment(&format!(
-                    "TODO: Read '{}' param into {}",
-                    name,
-		    node_name
-		)));
-	    }
-	}
-	for (name, _input) in &vcvmod.inputs {
-	    let node_name = component_attribute_node_name(name, "value");
-	    if let Some(node) = vcvmod.value_nodes.get(&node_name) {
-		process_statements.push(cpp_comment(&format!(
-                    "TODO: Read '{}' input into {}",
-                    name,
-		    node_name
-		)));
-	    }
-	}
-	
-        // TODO: Add all the nodes
-        let ordered_nodes = orderer.get_ordered_nodes();
-        for onode in &ordered_nodes {
-            // TODO: Do something with them
-            let node_name = &onode.node_name;
-            let node_variable_name =
-                self.new_identifier(&camel_case(&format!("{} node", node_name)));
-            // e.g. sg2100::ValueNode<float,rack::engine::PORT_MAX_CHANNELS,2> gateNode;
-            node_instance_vars.push(TRef::new(CPPVariableDeclaration {
-                variable_name: node_variable_name.clone(),
-                variable_type: templated_type(
-                    named_type("sg2100::ValueNode"),
-                    vec![
-                        type_expression(named_type("float")),
-                        cpp_src("rack::engine::PORT_MAX_CHANNELS /* TODO: only if needed */"),
-                        TRef::new(IntLiteral {
-                            literal_value: onode.max_delay_samples as i64,
-                        }),
-                    ],
-                ),
-            }));
-
-            process_statements.push(cpp_comment(&format!(
-                "TODO: generate value for '{}' node",
-                node_name
-            )));
-        }
-
-	for (name, _output) in &vcvmod.outputs {
-	    process_statements.push(cpp_comment(&format!(
-                "TODO: populate '{}' output",
-                name
-            )));
-	}
-	for (name, _light) in &vcvmod.lights {
-	    process_statements.push(cpp_comment(&format!(
-                "TODO: populate '{}' light brightness",
-                name
-            )));
-	}
-
-	
-        // TODO: Use a node orderey thing to order nodes,
-        // and then based on their expressions,
-        // build up process_statements.
-
-        let process_function_def = CPPFunctionDefinition {
-            function_name: "process".to_string(),
-            return_type: VOID_TYPE.clone(),
-            is_override: true,
-            parameters: vec![CPPVariableDeclaration {
-                variable_name: "args".to_string(),
-                variable_type: PROCESSARGS_CONST_REF_TYPE.clone(),
-            }],
-            statements: process_statements,
-            ..Default::default()
-        };
-
         let mut input_enum_names: Vec<String> = vec![];
         let mut output_enum_names: Vec<String> = vec![];
         let mut param_enum_names: Vec<String> = vec![];
         let mut light_enum_names: Vec<String> = vec![];
 
-        let mut component_number_names: HashMap<String, String> = HashMap::new();
+        let mut component_number_names = HashMap::<String, String>::new();
+        let mut inputishes = HashMap::<String, VCVInputish>::new();
 
         for (name, _param) in &vcvmod.params {
             let number_name = self.new_identifier(&format!("PARAM_{}", name.to_uppercase()));
             component_number_names.insert(name.clone(), number_name.clone());
-            param_enum_names.push(number_name);
+            param_enum_names.push(number_name.clone());
+            inputishes.insert(
+                component_attribute_node_name(name, "value"),
+                VCVInputish::Param {
+                    number_name: number_name,
+                },
+            );
         }
         for (name, _input) in &vcvmod.inputs {
             let number_name = self.new_identifier(&format!("IN_{}", name.to_uppercase()));
             component_number_names.insert(name.clone(), number_name.clone());
-            input_enum_names.push(number_name);
+            input_enum_names.push(number_name.clone());
+            inputishes.insert(
+                component_attribute_node_name(name, "value"),
+                VCVInputish::Input {
+                    number_name: number_name,
+                },
+            );
         }
         for (name, _ouput) in &vcvmod.outputs {
             let number_name = self.new_identifier(&format!("OUT_{}", name.to_uppercase()));
@@ -1138,6 +1052,118 @@ impl VCVPluginGenerator {
             enum_name: "LightIDs".to_string(),
             value_names: light_enum_names,
         });
+
+        //// The complicated stuff
+
+        let mut node_instance_vars: Vec<TRef<dyn CPPStatement>> = vec![];
+        let mut process_statements: Vec<TRef<dyn CPPStatement>> = vec![];
+
+        let mut orderer = ValueNodeOrderer::new();
+
+        let mut param_node_names = HashMap::<String, String>::new();
+        let mut input_node_names = HashMap::<String, String>::new();
+        let mut output_node_names = HashMap::<String, String>::new();
+        let mut light_node_names = HashMap::<String, String>::new();
+        let mut root_node_names = HashSet::<String>::new();
+
+        for (name, output) in &vcvmod.outputs {
+            let node_name = component_attribute_node_name(name, "value");
+            output_node_names.insert(name.clone(), node_name.clone());
+            root_node_names.insert(node_name);
+        }
+        for (name, output) in &vcvmod.lights {
+            let node_name = component_attribute_node_name(name, "brightness");
+            light_node_names.insert(name.clone(), node_name.clone());
+            root_node_names.insert(node_name);
+        }
+
+        for (name, node) in &vcvmod.value_nodes {
+            orderer.add_node(&name, &node, root_node_names.contains(name));
+        }
+
+        // TODO: Add all the nodes
+        let ordered_nodes = orderer.get_ordered_nodes();
+        let mut node_variable_names = HashMap::<String, String>::new();
+        for onode in &ordered_nodes {
+            // TODO: Do something with them
+            let node_name = &onode.node_name;
+            let node_variable_name =
+                self.new_identifier(&camel_case(&format!("{} node", node_name)));
+            // e.g. sg2100::ValueNode<float,rack::engine::PORT_MAX_CHANNELS,2> gateNode;
+            node_variable_names.insert(node_name.clone(), node_variable_name.clone());
+            node_instance_vars.push(TRef::new(CPPVariableDeclaration {
+                variable_name: node_variable_name.clone(),
+                variable_type: templated_type(
+                    named_type("sg2100::ValueNode"),
+                    vec![
+                        type_expression(named_type("float")),
+                        cpp_src("rack::engine::PORT_MAX_CHANNELS /* TODO: only if needed */"),
+                        TRef::new(IntLiteral {
+                            literal_value: onode.max_delay_samples as i64,
+                        }),
+                    ],
+                ),
+            }));
+
+            process_statements.push(cpp_comment(&format!(
+                "TODO: generate value for '{}' node",
+                node_name
+            )));
+
+	    /*
+            let (channel_count_cpp_expr, new_value_cpp_expr) = match onode.value_node {
+                ValueNode::Generated {
+                    channel_count_expression,
+                    new_value_expression,
+                } => (
+                    TRef::new(TOGVMCPPExpression {
+                        expression: &**onode.value_node.channel_count_expression,
+                        functions: &togvm_function_cppables,
+                        variables: &togvm_variable_cpp_expressions,
+                    }),
+                    TRef::new(TOGVMCPPExpression {
+                        expression: &**onode.value_node.channel_count_expression,
+                        functions: &togvm_function_cppables,
+                        variables: &togvm_variable_cpp_expressions,
+                    }),
+                ),
+                _ => (
+                    // TODO: Use inputishes to determine expressions
+                    cpp_src("/* TODO get channel count froim input */"),
+                    cpp_src("/* TODO get new value from input */"),
+                ),
+            };
+	    */
+            // TODO: Use those
+        }
+
+        for (name, _output) in &vcvmod.outputs {
+            process_statements.push(cpp_comment(&format!("TODO: populate '{}' output", name)));
+        }
+        for (name, _light) in &vcvmod.lights {
+            process_statements.push(cpp_comment(&format!(
+                "TODO: populate '{}' light brightness",
+                name
+            )));
+        }
+
+        // TODO: Use a node orderey thing to order nodes,
+        // and then based on their expressions,
+        // build up process_statements.
+
+        let process_function_def = CPPFunctionDefinition {
+            function_name: "process".to_string(),
+            return_type: VOID_TYPE.clone(),
+            is_override: true,
+            parameters: vec![CPPVariableDeclaration {
+                variable_name: "args".to_string(),
+                variable_type: PROCESSARGS_CONST_REF_TYPE.clone(),
+            }],
+            statements: process_statements,
+            ..Default::default()
+        };
+
+        //// End complicated stuff
 
         let class_def = CPPClassDefinition {
             metaclass_name: "class".to_string(),

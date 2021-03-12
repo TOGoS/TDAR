@@ -1344,15 +1344,9 @@ impl VCVPluginGenerator {
                 "TODO: generate value for '{}' node (all {} channels)",
                 node_name, channel_count_varname
             )));
-            calculation_statements.push(TRef::new(CPPStatementGroup {
-                statements: node_calculation_statements,
-                spacing: 0,
-            }));
+            calculation_statements.push(cpp_stmt_group(node_calculation_statements, 0));
         }
-        process_statement_groups.push(TRef::new(CPPStatementGroup {
-            statements: calculation_statements,
-            spacing: 1,
-        }));
+        process_statement_groups.push(cpp_stmt_group(calculation_statements, 1));
 
         //// Set output and lights
 
@@ -1380,10 +1374,7 @@ impl VCVPluginGenerator {
                 variable_name: "args".to_string(),
                 variable_type: PROCESSARGS_CONST_REF_TYPE.clone(),
             }],
-            statements: vec![TRef::new(CPPStatementGroup {
-                statements: process_statement_groups,
-                spacing: 1,
-            })],
+            statements: vec![cpp_stmt_group(process_statement_groups, 1)],
             ..Default::default()
         };
 
@@ -1408,10 +1399,7 @@ impl VCVPluginGenerator {
                     parents: vec![],
                     members: vec![],
                 }),
-                TRef::new(CPPStatementGroup {
-                    statements: node_instance_vars,
-                    spacing: 0,
-                }),
+                cpp_stmt_group(node_instance_vars, 0),
                 TRef::new(CPPConstructorDefinition {
                     class_name: "MyModule".to_string(),
                     parameters: vec![CPPVariableDeclaration {
@@ -1542,18 +1530,12 @@ impl VCVPluginGenerator {
         };
 
         let mut statements: Vec<TRef<dyn CPPStatement>> = vec![];
-        statements.push(TRef::new(CPPStatementGroup {
-            statements: includes,
-            spacing: 0,
-        }));
+        statements.push(cpp_stmt_group(includes, 0));
         statements.append(&mut classes);
         statements.push(TRef::new(plugin_instance_global));
         statements.push(TRef::new(plugin_init_function));
 
-        Ok(TRef::new(CPPStatementGroup {
-            statements: statements,
-            spacing: 1,
-        }))
+        Ok(cpp_stmt_group(statements, 1))
     }
 
     fn new() -> Self {

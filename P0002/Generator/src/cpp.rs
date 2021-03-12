@@ -722,7 +722,7 @@ fn named_type(name: &str) -> TRef<dyn Type> {
 }
 fn templated_type(target: TRef<dyn Type>, targs: Vec<TRef<dyn CPPExpression>>) -> TRef<dyn Type> {
     TRef::new(CPPTemplatedType {
-        target_type: named_type("sg2100::ValueNode"),
+        target_type: target,
         template_argument_expressions: targs,
     })
 }

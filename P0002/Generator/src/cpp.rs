@@ -77,6 +77,11 @@ struct CPPVariableDeclaration {
     variable_name: String,
     variable_type: TRef<dyn Type>,
 }
+struct CPPVariableDeclarationWithSet {
+    variable_name: String,
+    variable_type: TRef<dyn Type>,
+    value_expression: TRef<dyn CPPExpression>,
+}
 
 struct CPPClassParent {
     is_public: bool,
@@ -294,6 +299,25 @@ impl CPPExpression for CPPVariableDeclaration {
     }
 }
 impl CPPStatement for CPPVariableDeclaration {
+    fn emit_cpp_stmt(&self, stream: &mut dyn CPPWriter) -> io::Result<()> {
+        stream.begin_line()?;
+        self.emit_cpp_expr(stream)?;
+        stream.write(b";")?;
+        stream.end_line()?;
+        Ok(())
+    }
+}
+impl CPPExpression for CPPVariableDeclarationWithSet {
+    fn emit_cpp_expr(&self, stream: &mut dyn CPPWriter) -> io::Result<()> {
+        self.variable_type.emit_cpp_expr(stream)?;
+        stream.write(b" ")?;
+        stream.write(self.variable_name.as_bytes())?;
+        stream.write(b" = ")?;
+        self.value_expression.emit_cpp_expr(stream)?;
+        Ok(())
+    }
+}
+impl CPPStatement for CPPVariableDeclarationWithSet {
     fn emit_cpp_stmt(&self, stream: &mut dyn CPPWriter) -> io::Result<()> {
         stream.begin_line()?;
         self.emit_cpp_expr(stream)?;
@@ -594,9 +618,8 @@ impl CPPStatement for CPPFunctionCall {
     }
 }
 
-impl CPPExpression for CPPInfixExpression {
-    fn emit_cpp_expr(&self, stream: &mut dyn CPPWriter) -> io::Result<()> {
-        stream.write(b"(")?;
+impl CPPInfixExpression {
+    fn emit_cpp_expr2(&self, stream: &mut dyn CPPWriter) -> io::Result<()> {
         let mut first = true;
         for arg in &self.argument_expressions {
             if first {
@@ -608,7 +631,23 @@ impl CPPExpression for CPPInfixExpression {
             }
             stream.write_expr(&**arg)?;
         }
+        Ok(())
+    }
+}
+impl CPPExpression for CPPInfixExpression {
+    fn emit_cpp_expr(&self, stream: &mut dyn CPPWriter) -> io::Result<()> {
+        stream.write(b"(")?;
+        self.emit_cpp_expr2(stream)?;
         stream.write(b")")?;
+        Ok(())
+    }
+}
+impl CPPStatement for CPPInfixExpression {
+    fn emit_cpp_stmt(&self, stream: &mut dyn CPPWriter) -> io::Result<()> {
+        stream.begin_line()?;
+        self.emit_cpp_expr2(stream)?;
+        stream.write(b";")?;
+        stream.end_line()?;
         Ok(())
     }
 }
@@ -625,7 +664,12 @@ fn cpp_int(value: i64) -> TRef<dyn CPPExpression> {
         literal_value: value,
     })
 }
-
+fn cpp_setvar(varname: &str, value: TRef<dyn CPPExpression>) -> TRef<dyn CPPStatement> {
+    TRef::new(CPPInfixExpression {
+        symbol: "=".to_string(),
+        argument_expressions: vec![cpp_src(varname), value],
+    })
+}
 fn cpp_src(source_text: &str) -> TRef<dyn CPPExpression> {
     TRef::new(CPPSourceExpression {
         source_text: source_text.to_string(),
@@ -690,14 +734,16 @@ fn type_expression(target: TRef<dyn Type>) -> TRef<dyn CPPExpression> {
 
 struct TOGVMCPPExpressionContext<'a> {
     variables: &'a HashMap<String, TRef<dyn CPPExpression>>,
-    functions: &'a HashMap<String, TRef<CPPableFunction>>,
-    component_value_cppifier: &'a ComponentValueCPPifier,
+    functions: &'a HashMap<String, TRef<CPPableFunction<'a>>>,
+    component_value_cppifier: &'a ComponentValueCPPifier<'a>,
 }
 
-type ComponentValueCPPifier =
-    fn(&TOGVMCPPExpressionContext, &Expression) -> io::Result<TRef<dyn CPPExpression>>;
-type CPPableFunction =
-    fn(&TOGVMCPPExpressionContext, &Vec<TRef<Expression>>) -> io::Result<TRef<dyn CPPExpression>>;
+type ComponentValueCPPifier<'a> =
+    &'a dyn Fn(&TOGVMCPPExpressionContext, &Expression) -> io::Result<TRef<dyn CPPExpression>>;
+type CPPableFunction<'a> = &'a dyn Fn(
+    &TOGVMCPPExpressionContext,
+    &Vec<TRef<Expression>>,
+) -> io::Result<TRef<dyn CPPExpression>>;
 
 impl TOGVMCPPExpressionContext<'_> {
     fn togvm_funcall_to_cpp(
@@ -803,6 +849,11 @@ struct Range {
     min: f64,
     max: f64,
 }
+impl Range {
+    fn is_zero(&self) -> bool {
+        self.min == 0.0 && self.max == 0.0
+    }
+}
 
 #[derive(Eq, PartialEq)]
 enum MemoizationState {
@@ -840,6 +891,17 @@ impl PartialOrd for OrderedValueNode<'_> {
 impl Ord for OrderedValueNode<'_> {
     fn cmp(&self, other: &Self) -> Ordering {
         self.dependee_count.cmp(&other.dependee_count)
+    }
+}
+
+fn expression_value_range(expr: &TRef<Expression>) -> Range {
+    match &**expr {
+        Expression::LiteralFloat { literal_value } => Range {
+            min: *literal_value,
+            max: *literal_value,
+        },
+        // TODO: support http://ns.nuke24.net/TOGVM/Functions/Clamp( ... )
+        _ => panic!("Can't determine range for {} expression", expr.type_name()),
     }
 }
 
@@ -884,17 +946,6 @@ impl<'a> ValueNodeOrderer<'a> {
         }
     }
 
-    fn expression_value_range(&mut self, expr: &TRef<Expression>) -> Range {
-        match &**expr {
-            Expression::LiteralFloat { literal_value } => Range {
-                min: *literal_value,
-                max: *literal_value,
-            },
-            // TODO: support http://ns.nuke24.net/TOGVM/Functions/Clamp( ... )
-            _ => panic!("Can't determine range for {} expression", expr.type_name()),
-        }
-    }
-
     fn count_expression_dependees(&mut self, expr: &TRef<Expression>) -> u32 {
         match &**expr {
             Expression::LiteralFloat { .. } => 0,
@@ -915,7 +966,7 @@ impl<'a> ValueNodeOrderer<'a> {
                 delay_samples_expression,
             } => {
                 let node_name = format!("{}.{}", component_name, attribute_name);
-                let range = self.expression_value_range(&delay_samples_expression);
+                let range = expression_value_range(&delay_samples_expression);
                 self.indicate_node_max_delay_samples(&node_name, range.max);
                 if range.min < 1.0 {
                     self.calculate_node_order(&node_name)
@@ -1079,56 +1130,114 @@ impl VCVPluginGenerator {
             value_names: light_enum_names,
         });
 
+        // Node name => various info
+        let mut channel_count_varnames = HashMap::<String, String>::new();
+        let mut node_varnames = HashMap::<String, String>::new();
+        // Map e.g. someparam.value to 'someparam.value'
+        //let mut param_node_names = HashMap::<String, String>::new();
+        //let mut input_node_names = HashMap::<String, String>::new();
+        //let mut output_node_names = HashMap::<String, String>::new();
+        //let mut light_node_names = HashMap::<String, String>::new();
+        let mut root_node_names = HashSet::<String>::new();
+
+        for (name, output) in &vcvmod.outputs {
+            let node_name = component_attribute_node_name(name, "value");
+            //output_node_names.insert(name.clone(), node_name.clone());
+            root_node_names.insert(node_name);
+        }
+        for (name, output) in &vcvmod.lights {
+            let node_name = component_attribute_node_name(name, "brightness");
+            //light_node_names.insert(name.clone(), node_name.clone());
+            root_node_names.insert(node_name);
+        }
+
+        for (name, _node) in &vcvmod.value_nodes {
+            channel_count_varnames.insert(
+                name.clone(),
+                self.new_identifier(&camel_case(&format!("{} channel count", &name))),
+            );
+            node_varnames.insert(
+                name.clone(),
+                self.new_identifier(&camel_case(&format!("{} node", &name))),
+            );
+        }
+
         //// The complicated stuff
 
         let mut node_instance_vars: Vec<TRef<dyn CPPStatement>> = vec![];
         let mut process_statements: Vec<TRef<dyn CPPStatement>> = vec![];
 
         let mut orderer = ValueNodeOrderer::new();
-
-        let mut param_node_names = HashMap::<String, String>::new();
-        let mut input_node_names = HashMap::<String, String>::new();
-        let mut output_node_names = HashMap::<String, String>::new();
-        let mut light_node_names = HashMap::<String, String>::new();
-        let mut root_node_names = HashSet::<String>::new();
-
-        for (name, output) in &vcvmod.outputs {
-            let node_name = component_attribute_node_name(name, "value");
-            output_node_names.insert(name.clone(), node_name.clone());
-            root_node_names.insert(node_name);
-        }
-        for (name, output) in &vcvmod.lights {
-            let node_name = component_attribute_node_name(name, "brightness");
-            light_node_names.insert(name.clone(), node_name.clone());
-            root_node_names.insert(node_name);
-        }
-
         for (name, node) in &vcvmod.value_nodes {
             orderer.add_node(&name, &node, root_node_names.contains(name));
         }
+        let ordered_nodes = orderer.get_ordered_nodes();
 
         let togvm_variable_cpp_expressions = HashMap::<String, TRef<dyn CPPExpression>>::new();
         let togvm_function_cppables = HashMap::<String, TRef<CPPableFunction>>::new();
-        let component_value_cppifier: ComponentValueCPPifier =
-            |ctx, expr| compile_error("component value cppification not yet implemented!");
+        let component_value_cppifier: ComponentValueCPPifier = &|ctx, expr| match expr {
+            Expression::ComponentValue {
+                component_name,
+                attribute_name,
+                channel: ChannelCount,
+                delay_samples_expression,
+            } => {
+                // Uh, don't we want to always reference the buffers
+                // when querying other nodes?
+                // We only care about 'input' ones for populating them
+                let target_node_name = format!("{}.{}", component_name, attribute_name);
+                let delay_range = expression_value_range(&delay_samples_expression);
+                if !delay_range.is_zero() {
+                    return compile_error2(
+                        "Can't use delay when referencing channel count for '{}'",
+                        &target_node_name,
+                    );
+                }
+                match channel_count_varnames.get(&target_node_name) {
+                    None => compile_error2(
+                        "No channel count variable for '{}' when needed",
+                        &target_node_name,
+                    ),
+                    Some(varname) => Ok(cpp_src(varname)),
+                }
+            }
+            Expression::ComponentValue {
+                component_name,
+                attribute_name,
+                channel,
+                delay_samples_expression,
+            } => {
+                let target_node_name = format!("{}.{}", component_name, attribute_name);
+                let channel_expression = cpp_src("channel /* TODO */");
+                match node_varnames.get(&target_node_name) {
+                    None => compile_error2(
+                        "No ValueNode variable for '{}' when needed",
+                        &target_node_name,
+                    ),
+                    Some(varname) => Ok(TRef::new(CPPFunctionCall {
+                        function_expression: cpp_src(&format!("{}.getValue", varname)),
+                        argument_expressions: vec![
+                            channel_expression,
+                            ctx.togvm_expression_to_cpp(delay_samples_expression)?,
+                        ],
+                        ..Default::default()
+                    })),
+                }
+            }
+            _ => compile_error("Non-ComponentValue expression passed to component value CPPifier"),
+        };
         let togvm_cpp_expression_context = TOGVMCPPExpressionContext {
             variables: &togvm_variable_cpp_expressions,
             functions: &togvm_function_cppables,
             component_value_cppifier: &component_value_cppifier,
         };
 
-        // TODO: Add all the nodes
-        let ordered_nodes = orderer.get_ordered_nodes();
-        let mut node_variable_names = HashMap::<String, String>::new();
         for onode in &ordered_nodes {
-            // TODO: Do something with them
             let node_name = &onode.node_name;
-            let node_variable_name =
-                self.new_identifier(&camel_case(&format!("{} node", node_name)));
-            // e.g. sg2100::ValueNode<float,rack::engine::PORT_MAX_CHANNELS,2> gateNode;
-            node_variable_names.insert(node_name.clone(), node_variable_name.clone());
+            let channel_count_varname = channel_count_varnames.get(node_name).unwrap();
+            let node_varname = node_varnames.get(node_name).unwrap();
             node_instance_vars.push(TRef::new(CPPVariableDeclaration {
-                variable_name: node_variable_name.clone(),
+                variable_name: node_varname.clone(),
                 variable_type: templated_type(
                     named_type("sg2100::ValueNode"),
                     vec![
@@ -1141,24 +1250,27 @@ impl VCVPluginGenerator {
                 ),
             }));
 
-            let channel_count_cpp_expr = match onode.value_node {
-                ValueNode::Generated {
-                    channel_count_expression,
-                    ..
-                } => togvm_cpp_expression_context
-                    .togvm_expression_to_cpp(channel_count_expression)?,
-                ValueNode::Input { .. } => match inputishes.get(node_name) {
-                    None => panic!("No inputish for {}", &node_name),
-                    Some(VCVInputish::Input { number_name }) => {
-                        cpp_src(&format!("inputs[{}].getChannels()", &number_name))
-                    }
-                    Some(VCVInputish::Param { number_name }) => cpp_int(1),
+            process_statements.push(TRef::new(CPPVariableDeclarationWithSet {
+                variable_name: channel_count_varname.to_string(),
+                variable_type: named_type("size_t"),
+                value_expression: match onode.value_node {
+                    ValueNode::Generated {
+                        channel_count_expression,
+                        ..
+                    } => togvm_cpp_expression_context
+                        .togvm_expression_to_cpp(channel_count_expression)?,
+                    ValueNode::Input { .. } => match inputishes.get(node_name) {
+                        None => panic!("No inputish for {}", &node_name),
+                        Some(VCVInputish::Input { number_name }) => {
+                            cpp_src(&format!("inputs[{}].getChannels()", &number_name))
+                        }
+                        Some(VCVInputish::Param { number_name }) => cpp_int(1),
+                    },
                 },
-            };
+            }));
             process_statements.push(cpp_comment(&format!(
                 "TODO: generate value for '{}' node (all {} channels)",
-                node_name,
-                channel_count_cpp_expr.to_string()
+                node_name, channel_count_varname
             )));
 
             // TODO: Write loop based on channel count to calculate values

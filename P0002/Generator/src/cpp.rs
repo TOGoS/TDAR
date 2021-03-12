@@ -389,8 +389,9 @@ impl CPPStatement for CPPConstructorDefinition {
         stream.begin_line()?;
         stream.write(self.class_name.as_bytes())?;
         emit_function_params(&self.parameters, stream)?;
-        // TODO
-        //emit_initializers(&...)
+        if self.initializers.len() > 0 {
+            return compile_error("Oops, initializers not yet implemented");
+        }
         stream.write(b" ")?;
         emit_function_body(&self.statements, stream)?;
         Ok(())
@@ -639,7 +640,7 @@ impl CPPStatement for CPPFunctionCall {
 impl CPPExpression for CPPMethodCall {
     fn emit_cpp_expr(&self, stream: &mut dyn CPPWriter) -> io::Result<()> {
         stream.write_expr(&*self.object_expression)?;
-        stream.write(b".");
+        stream.write(b".")?;
         stream.write(self.method_name.as_bytes())?;
         write_template_arguments(&self.template_argument_expressions, stream)?;
         write_function_arguments(&self.argument_expressions, stream)?;
@@ -699,12 +700,6 @@ fn cpp_float(value: f64) -> TRef<dyn CPPExpression> {
 fn cpp_int(value: i64) -> TRef<dyn CPPExpression> {
     TRef::new(IntLiteral {
         literal_value: value,
-    })
-}
-fn cpp_setvar(varname: &str, value: TRef<dyn CPPExpression>) -> TRef<dyn CPPStatement> {
-    TRef::new(CPPInfixExpression {
-        symbol: "=".to_string(),
-        argument_expressions: vec![cpp_src(varname), value],
     })
 }
 fn cpp_src(source_text: &str) -> TRef<dyn CPPExpression> {

@@ -1362,10 +1362,6 @@ impl VCVPluginGenerator {
         }
         process_statement_groups.push(cpp_stmt_group(output_statements, 0));
 
-        // TODO: Use a node orderey thing to order nodes,
-        // and then based on their expressions,
-        // build up process_statements.
-
         let process_function_def = CPPFunctionDefinition {
             function_name: "process".to_string(),
             return_type: VOID_TYPE.clone(),

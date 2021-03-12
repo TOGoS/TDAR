@@ -30,6 +30,10 @@ pub struct CPPFunctionCall {
     pub template_argument_expressions: Vec<TRef<dyn CPPExpression>>,
     pub argument_expressions: Vec<TRef<dyn CPPExpression>>,
 }
+pub struct CPPInfixExpression {
+    pub symbol: String,
+    pub argument_expressions: Vec<TRef<dyn CPPExpression>>,
+}
 impl Default for CPPFunctionCall {
     fn default() -> Self {
         Self {
@@ -44,8 +48,21 @@ impl Default for CPPFunctionCall {
 
 use std::io;
 
+use std::io::{Cursor, Read, Seek, SeekFrom};
+
 pub trait CPPExpression: Send + Sync {
     fn emit_cpp_expr(&self, stream: &mut dyn CPPWriter) -> io::Result<()>;
+    fn to_string(&self) -> String {
+        let mut c = Cursor::new(Vec::new());
+        let mut writer = BasicCPPWriter {
+            writer: &mut c,
+            current_indent: 0,
+        };
+        self.emit_cpp_expr(&mut writer).unwrap();
+        c.seek(SeekFrom::Start(0)).unwrap();
+        let mut out = Vec::new();
+        c.read_to_end(&mut out).unwrap().to_string()
+    }
 }
 pub trait CPPStatement: Send + Sync {
     fn emit_cpp_stmt(&self, stream: &mut dyn CPPWriter) -> io::Result<()>;
@@ -156,16 +173,13 @@ struct CPPTemplatedType {
     template_argument_expressions: Vec<TRef<dyn CPPExpression>>,
 }
 
-enum CPPableFunction {
-    Infix { symbol: String },
-    Prefix { name: String },
+struct TOGVMCPPExpressionContext<'a> {
+    variables: &'a HashMap<String, TRef<dyn CPPExpression>>,
+    functions: &'a HashMap<String, TRef<CPPableFunction>>,
 }
 
-struct TOGVMCPPExpression<'a> {
-    expression: &'a Expression,
-    variables: &'a HashMap<String, TRef<dyn CPPExpression>>,
-    functions: &'a HashMap<String, CPPableFunction>,
-}
+type CPPableFunction =
+    fn(&TOGVMCPPExpressionContext, &Vec<TRef<Expression>>) -> io::Result<TRef<dyn CPPExpression>>;
 
 struct CPPStructInitializer {
     value_expressions: Vec<TRef<dyn CPPExpression>>,
@@ -498,7 +512,7 @@ impl CPPExpression for CPPTypeExpression {
     }
 }
 
-fn compile_error2(prefix: &str, param1: &str) -> io::Result<()> {
+fn compile_error2<T>(prefix: &str, param1: &str) -> io::Result<T> {
     Err(Error::new(
         ErrorKind::Other,
         format!("{}: {}", prefix, param1),
@@ -530,76 +544,41 @@ impl CPPExpression for CPPStructInitializer {
     }
 }
 
-impl TOGVMCPPExpression<'_> {
-    fn emit_cpp_funcall(
+impl TOGVMCPPExpressionContext<'_> {
+    fn togvm_funcall_to_cpp(
         &self,
-        stream: &mut dyn CPPWriter,
         function_name: &String,
         argument_expressions: &Vec<TRef<Expression>>,
-    ) -> io::Result<()> {
+    ) -> io::Result<TRef<dyn CPPExpression>> {
         match self.functions.get(function_name) {
-            Some(CPPableFunction::Infix { symbol }) => {
-                stream.write(b"(")?;
-                let mut first = true;
-                for arg in argument_expressions {
-                    if first {
-                        first = false;
-                    } else {
-                        stream.write(b" ")?;
-                        stream.write(symbol.as_bytes())?;
-                        stream.write(b" ")?;
-                    }
-                    self.emit_cpp_expr2(stream, &**arg)?;
-                }
-                stream.write(b")")?;
-                Ok(())
-            }
-            Some(CPPableFunction::Prefix { name }) => {
-                stream.write(name.as_bytes())?;
-                stream.write(b"(")?;
-                let mut first = true;
-                for arg in argument_expressions {
-                    if first {
-                        first = false;
-                    } else {
-                        stream.write(b", ")?;
-                    }
-                    self.emit_cpp_expr2(stream, &**arg)?;
-                }
-                stream.write(b")")?;
-                Ok(())
-            }
-            None => compile_error2("Undefined function", function_name),
+            Some(cppable_function) => cppable_function(self, argument_expressions),
+            None => compile_error2("togvm_funcall_to_cpp: Undefined function", function_name),
         }
     }
-    fn emit_cpp_expr2(&self, stream: &mut dyn CPPWriter, expr: &Expression) -> io::Result<()> {
+    fn togvm_expression_to_cpp(&self, expr: &Expression) -> io::Result<TRef<dyn CPPExpression>> {
         match expr {
-            Expression::LiteralFloat { literal_value } => {
-                stream.write(format_float(*literal_value).as_bytes())
-            }
+            Expression::LiteralFloat { literal_value } => Ok(cpp_float(*literal_value)),
             Expression::Variable { variable_name } => match self.variables.get(&**variable_name) {
-                Some(var_value_expr) => stream.write_expr(&**var_value_expr),
-                None => compile_error2("Undefined variable", variable_name),
+                Some(var_value_expr) => Ok(var_value_expr.clone()),
+                None => compile_error2("togvm_funcall_to_cpp: Undefined variable", variable_name),
             },
             Expression::FunctionApplication {
                 function_expression,
                 argument_expressions,
             } => match &**function_expression {
                 Expression::Variable { variable_name } => {
-                    self.emit_cpp_funcall(stream, &*variable_name, argument_expressions)
+                    self.togvm_funcall_to_cpp(&*variable_name, argument_expressions)
                 }
                 _ => compile_error2(
-                    "Unhandled function expression type (non-Variable)",
+                    "togvm_funcall_to_cpp: Unhandled function expression type (non-Variable)",
                     function_expression.type_name(),
                 ),
             },
-            _ => compile_error2("Unhandled expression type", expr.type_name()),
+            _ => compile_error2(
+                "togvm_funcall_to_cpp: Unhandled expression type",
+                expr.type_name(),
+            ),
         }
-    }
-}
-impl CPPExpression for TOGVMCPPExpression<'_> {
-    fn emit_cpp_expr(&self, stream: &mut dyn CPPWriter) -> io::Result<()> {
-        self.emit_cpp_expr2(stream, self.expression)
     }
 }
 
@@ -655,6 +634,36 @@ impl CPPStatement for CPPFunctionCall {
         stream.end_line()?;
         Ok(())
     }
+}
+
+impl CPPExpression for CPPInfixExpression {
+    fn emit_cpp_expr(&self, stream: &mut dyn CPPWriter) -> io::Result<()> {
+        stream.write(b"(")?;
+        let mut first = true;
+        for arg in &self.argument_expressions {
+            if first {
+                first = false;
+            } else {
+                stream.write(b" ")?;
+                stream.write(self.symbol.as_bytes())?;
+                stream.write(b" ")?;
+            }
+            stream.write_expr(&**arg)?;
+        }
+        stream.write(b")")?;
+        Ok(())
+    }
+}
+
+fn cpp_float(value: f64) -> TRef<dyn CPPExpression> {
+    TRef::new(FloatLiteral {
+        literal_value: value,
+    })
+}
+fn cpp_int(value: i64) -> TRef<dyn CPPExpression> {
+    TRef::new(IntLiteral {
+        literal_value: value,
+    })
 }
 
 fn cpp_src(source_text: &str) -> TRef<dyn CPPExpression> {
@@ -983,7 +992,10 @@ impl VCVPluginGenerator {
         how_about
     }
 
-    pub fn vcv_module_config_to_cpp(&mut self, vcvmod: &VCVModuleClass) -> CPPVCVModuleClass {
+    pub fn vcv_module_config_to_cpp(
+        &mut self,
+        vcvmod: &VCVModuleClass,
+    ) -> io::Result<CPPVCVModuleClass> {
         let mut input_enum_names: Vec<String> = vec![];
         let mut output_enum_names: Vec<String> = vec![];
         let mut param_enum_names: Vec<String> = vec![];
@@ -1081,6 +1093,13 @@ impl VCVPluginGenerator {
             orderer.add_node(&name, &node, root_node_names.contains(name));
         }
 
+        let togvm_variable_cpp_expressions = HashMap::<String, TRef<dyn CPPExpression>>::new();
+        let togvm_function_cppables = HashMap::<String, TRef<CPPableFunction>>::new();
+        let togvm_cpp_expression_context = TOGVMCPPExpressionContext {
+            variables: &togvm_variable_cpp_expressions,
+            functions: &togvm_function_cppables,
+        };
+
         // TODO: Add all the nodes
         let ordered_nodes = orderer.get_ordered_nodes();
         let mut node_variable_names = HashMap::<String, String>::new();
@@ -1105,35 +1124,52 @@ impl VCVPluginGenerator {
                 ),
             }));
 
-            process_statements.push(cpp_comment(&format!(
-                "TODO: generate value for '{}' node",
-                node_name
-            )));
-
-	    /*
-            let (channel_count_cpp_expr, new_value_cpp_expr) = match onode.value_node {
+            let channel_count_cpp_expr = match onode.value_node {
                 ValueNode::Generated {
                     channel_count_expression,
-                    new_value_expression,
-                } => (
-                    TRef::new(TOGVMCPPExpression {
-                        expression: &**onode.value_node.channel_count_expression,
-                        functions: &togvm_function_cppables,
-                        variables: &togvm_variable_cpp_expressions,
-                    }),
-                    TRef::new(TOGVMCPPExpression {
-                        expression: &**onode.value_node.channel_count_expression,
-                        functions: &togvm_function_cppables,
-                        variables: &togvm_variable_cpp_expressions,
-                    }),
-                ),
-                _ => (
-                    // TODO: Use inputishes to determine expressions
-                    cpp_src("/* TODO get channel count froim input */"),
-                    cpp_src("/* TODO get new value from input */"),
-                ),
+                    ..
+                } => togvm_cpp_expression_context
+                    .togvm_expression_to_cpp(channel_count_expression)?,
+                ValueNode::Input { .. } => match inputishes.get(node_name) {
+                    None => panic!("No inputish for {}", &node_name),
+                    Some(VCVInputish::Input { number_name }) => {
+                        cpp_src(&format!("inputs[{}].getChannels()", &number_name))
+                    }
+                    Some(VCVInputish::Param { number_name }) => cpp_int(1),
+                },
             };
-	    */
+            process_statements.push(cpp_comment(&format!(
+                "TODO: generate value for '{}' node (all {} channels)",
+                node_name,
+                channel_count_cpp_expr.to_string()
+            )));
+
+            // TODO: Write loop based on channel count to calculate values
+
+            /*
+                let (channel_count_cpp_expr, new_value_cpp_expr) = match onode.value_node {
+                    ValueNode::Generated {
+                        channel_count_expression,
+                        new_value_expression,
+                    } => (
+                        TRef::new(TOGVMCPPExpression {
+                            expression: &**onode.value_node.channel_count_expression,
+                            functions: &togvm_function_cppables,
+                            variables: &togvm_variable_cpp_expressions,
+                        }),
+                        TRef::new(TOGVMCPPExpression {
+                            expression: &**onode.value_node.channel_count_expression,
+                            functions: &togvm_function_cppables,
+                            variables: &togvm_variable_cpp_expressions,
+                        }),
+                    ),
+                    _ => (
+                        // TODO: Use inputishes to determine expressions
+                        cpp_src("/* TODO get channel count froim input */"),
+                        cpp_src("/* TODO get new value from input */"),
+                    ),
+                };
+            */
             // TODO: Use those
         }
 
@@ -1213,13 +1249,13 @@ impl VCVPluginGenerator {
             ],
         };
 
-        CPPVCVModuleClass {
+        Ok(CPPVCVModuleClass {
             component_number_names: component_number_names,
             class_definition: class_def,
-        }
+        })
     }
 
-    pub fn generate_plugin_cpp(&mut self) -> TRef<dyn CPPStatement> {
+    pub fn generate_plugin_cpp(&mut self) -> io::Result<TRef<dyn CPPStatement>> {
         let modconfig = crate::vcvtestmodule::make_test_module();
 
         let includes: Vec<TRef<dyn CPPStatement>> = vec![
@@ -1230,7 +1266,7 @@ impl VCVPluginGenerator {
 
         let mut classes: Vec<TRef<dyn CPPStatement>> = vec![];
 
-        let module_compiled = self.vcv_module_config_to_cpp(&modconfig);
+        let module_compiled = self.vcv_module_config_to_cpp(&modconfig)?;
         classes.push(TRef::new(module_compiled.class_definition));
 
         classes.push(TRef::new(CPPClassDefinition {
@@ -1326,10 +1362,10 @@ impl VCVPluginGenerator {
         statements.push(TRef::new(plugin_instance_global));
         statements.push(TRef::new(plugin_init_function));
 
-        TRef::new(CPPStatementGroup {
+        Ok(TRef::new(CPPStatementGroup {
             statements: statements,
             spacing: 1,
-        })
+        }))
     }
 
     fn new() -> Self {
@@ -1347,5 +1383,5 @@ pub fn generate_plugin_cpp() -> io::Result<()> {
         current_indent: 0,
     };
 
-    cpp_writer.write_stmt(&*VCVPluginGenerator::new().generate_plugin_cpp())
+    cpp_writer.write_stmt(&*VCVPluginGenerator::new().generate_plugin_cpp()?)
 }

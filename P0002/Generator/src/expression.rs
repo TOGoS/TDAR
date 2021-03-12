@@ -27,6 +27,9 @@ pub enum Expression {
     LiteralFloat {
         literal_value: f64,
     },
+    LiteralString {
+        literal_value: String,
+    },
     // Temporary:
     Variable {
         variable_name: TRef<String>,
@@ -46,6 +49,7 @@ impl Expression {
     pub fn type_name(&self) -> &str {
         match self {
             Expression::LiteralFloat { .. } => "LiteralFloat",
+            Expression::LiteralString { .. } => "LiteralString",
             Expression::Variable { .. } => "Variable",
             Expression::FunctionApplication { .. } => "FunctionApplication",
             Expression::ComponentValue { .. } => "ComponentValue",
@@ -68,7 +72,7 @@ impl fmt::Display for Expression {
     }
 }
 
-pub const FN_COMPONENT_VALUE: &str = "http://ns.nuke24.net/SynthGen2100/Functions/ComponentValue"; // (component -- value)
+pub const FN_COMPONENT_VALUE: &str = "http://ns.nuke24.net/SynthGen2100/Functions/ComponentValue"; // (componentName attributeName  -- value)
 
 use regex::Regex;
 

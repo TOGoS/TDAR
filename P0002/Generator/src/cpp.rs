@@ -30,6 +30,12 @@ pub struct CPPFunctionCall {
     pub template_argument_expressions: Vec<TRef<dyn CPPExpression>>,
     pub argument_expressions: Vec<TRef<dyn CPPExpression>>,
 }
+pub struct CPPMethodCall {
+    pub object_expression: TRef<dyn CPPExpression>,
+    pub method_name: String,
+    pub template_argument_expressions: Vec<TRef<dyn CPPExpression>>,
+    pub argument_expressions: Vec<TRef<dyn CPPExpression>>,
+}
 pub struct CPPInfixExpression {
     pub symbol: String,
     pub argument_expressions: Vec<TRef<dyn CPPExpression>>,
@@ -208,6 +214,14 @@ fn write_statements(
     Ok(())
 }
 
+fn write_expr_as_stmt(expr: &dyn CPPExpression, stream: &mut dyn CPPWriter) -> io::Result<()> {
+    stream.begin_line()?;
+    stream.write_expr(expr)?;
+    stream.write(b";")?;
+    stream.end_line()?;
+    Ok(())
+}
+
 impl CPPStatement for CPPStatementGroup {
     fn emit_cpp_stmt(&self, stream: &mut dyn CPPWriter) -> io::Result<()> {
         write_statements(&self.statements, self.spacing, stream)
@@ -300,11 +314,7 @@ impl CPPExpression for CPPVariableDeclaration {
 }
 impl CPPStatement for CPPVariableDeclaration {
     fn emit_cpp_stmt(&self, stream: &mut dyn CPPWriter) -> io::Result<()> {
-        stream.begin_line()?;
-        self.emit_cpp_expr(stream)?;
-        stream.write(b";")?;
-        stream.end_line()?;
-        Ok(())
+        write_expr_as_stmt(self, stream)
     }
 }
 impl CPPExpression for CPPVariableDeclarationWithSet {
@@ -319,11 +329,7 @@ impl CPPExpression for CPPVariableDeclarationWithSet {
 }
 impl CPPStatement for CPPVariableDeclarationWithSet {
     fn emit_cpp_stmt(&self, stream: &mut dyn CPPWriter) -> io::Result<()> {
-        stream.begin_line()?;
-        self.emit_cpp_expr(stream)?;
-        stream.write(b";")?;
-        stream.end_line()?;
-        Ok(())
+        write_expr_as_stmt(self, stream)
     }
 }
 
@@ -578,43 +584,74 @@ impl CPPStatement for CPPSourceExpression {
         Ok(())
     }
 }
-impl CPPExpression for CPPFunctionCall {
-    fn emit_cpp_expr(&self, stream: &mut dyn CPPWriter) -> io::Result<()> {
-        stream.write_expr(&(*self.function_expression))?;
-        if self.template_argument_expressions.len() > 0 {
-            stream.write(b"<")?;
-            let mut first_ta = true;
-            for ta in &self.template_argument_expressions {
-                if first_ta {
-                    first_ta = false;
-                } else {
-                    stream.write(b", ")?;
-                }
-                stream.write_expr(&**ta)?;
-            }
-            stream.write(b">")?;
-        }
-        stream.write(b"(")?;
-        let mut is_first_arg = true;
-        for arg in &self.argument_expressions {
-            if is_first_arg {
-                is_first_arg = false;
+
+fn write_template_arguments(
+    args: &Vec<TRef<dyn CPPExpression>>,
+    stream: &mut dyn CPPWriter,
+) -> io::Result<()> {
+    if args.len() > 0 {
+        stream.write(b"<")?;
+        let mut first_ta = true;
+        for ta in args {
+            if first_ta {
+                first_ta = false;
             } else {
                 stream.write(b", ")?;
             }
-            stream.write_expr(&**arg)?;
+            stream.write_expr(&**ta)?;
         }
-        stream.write(b")")?;
+        stream.write(b">")?;
+    }
+    Ok(())
+}
+fn write_function_arguments(
+    args: &Vec<TRef<dyn CPPExpression>>,
+    stream: &mut dyn CPPWriter,
+) -> io::Result<()> {
+    stream.write(b"(")?;
+    let mut is_first_arg = true;
+    for arg in args {
+        if is_first_arg {
+            is_first_arg = false;
+        } else {
+            stream.write(b", ")?;
+        }
+        stream.write_expr(&**arg)?;
+    }
+    stream.write(b")")?;
+    Ok(())
+}
+
+impl CPPExpression for CPPFunctionCall {
+    fn emit_cpp_expr(&self, stream: &mut dyn CPPWriter) -> io::Result<()> {
+        stream.write_expr(&(*self.function_expression))?;
+        write_template_arguments(&self.template_argument_expressions, stream)?;
+        write_function_arguments(&self.argument_expressions, stream)?;
         Ok(())
     }
 }
 impl CPPStatement for CPPFunctionCall {
     fn emit_cpp_stmt(&self, stream: &mut dyn CPPWriter) -> io::Result<()> {
-        stream.begin_line()?;
-        stream.write_expr(self)?;
-        stream.write(b";")?;
-        stream.end_line()?;
+        write_expr_as_stmt(self, stream)
+    }
+}
+
+impl CPPExpression for CPPMethodCall {
+    fn emit_cpp_expr(&self, stream: &mut dyn CPPWriter) -> io::Result<()> {
+        stream.write_expr(&*self.object_expression)?;
+        stream.write(b".");
+        stream.write(self.method_name.as_bytes())?;
+        write_template_arguments(&self.template_argument_expressions, stream)?;
+        write_function_arguments(&self.argument_expressions, stream)?;
         Ok(())
+    }
+}
+impl CPPStatement for CPPMethodCall {
+    // TODO: Can we have this be the default implementation of CPPStatement for
+    // any given CPP expression?
+
+    fn emit_cpp_stmt(&self, stream: &mut dyn CPPWriter) -> io::Result<()> {
+        write_expr_as_stmt(self, stream)
     }
 }
 
@@ -728,6 +765,12 @@ fn templated_type(target: TRef<dyn Type>, targs: Vec<TRef<dyn CPPExpression>>) -
 }
 fn type_expression(target: TRef<dyn Type>) -> TRef<dyn CPPExpression> {
     TRef::new(CPPTypeExpression { the_type: target })
+}
+fn cpp_stmt_group(statements: Vec<TRef<dyn CPPStatement>>, spacing: u32) -> TRef<dyn CPPStatement> {
+    TRef::new(CPPStatementGroup {
+        statements: statements,
+        spacing: spacing,
+    })
 }
 
 //// Expression compilation
@@ -1165,7 +1208,7 @@ impl VCVPluginGenerator {
         //// The complicated stuff
 
         let mut node_instance_vars: Vec<TRef<dyn CPPStatement>> = vec![];
-        let mut process_statements: Vec<TRef<dyn CPPStatement>> = vec![];
+        let mut process_statement_groups: Vec<TRef<dyn CPPStatement>> = vec![];
 
         let mut orderer = ValueNodeOrderer::new();
         for (name, node) in &vcvmod.value_nodes {
@@ -1242,6 +1285,24 @@ impl VCVPluginGenerator {
             component_value_cppifier: &component_value_cppifier,
         };
 
+        process_statement_groups.push(TRef::new(CPPStatementGroup {
+            statements: ordered_nodes
+                .iter()
+                .map(|onode| {
+                    let node_name = &onode.node_name;
+                    let node_varname = node_varnames.get(node_name).unwrap();
+                    TRef::new(CPPMethodCall {
+                        object_expression: cpp_ident(node_varname),
+                        method_name: "step".to_string(),
+                        template_argument_expressions: vec![],
+                        argument_expressions: vec![],
+                    }) as TRef<dyn CPPStatement>
+                })
+                .collect(),
+            spacing: 0,
+        }));
+
+        let mut calculation_statements: Vec<TRef<dyn CPPStatement>> = vec![];
         for onode in &ordered_nodes {
             let node_name = &onode.node_name;
             let channel_count_varname = channel_count_varnames.get(node_name).unwrap();
@@ -1260,7 +1321,8 @@ impl VCVPluginGenerator {
                 ),
             }));
 
-            process_statements.push(TRef::new(CPPVariableDeclarationWithSet {
+            let mut node_calculation_statements: Vec<TRef<dyn CPPStatement>> = vec![];
+            node_calculation_statements.push(TRef::new(CPPVariableDeclarationWithSet {
                 variable_name: channel_count_varname.to_string(),
                 variable_type: named_type("size_t"),
                 value_expression: match onode.value_node {
@@ -1274,53 +1336,37 @@ impl VCVPluginGenerator {
                         Some(VCVInputish::Input { number_name }) => {
                             cpp_src(&format!("inputs[{}].getChannels()", &number_name))
                         }
-                        Some(VCVInputish::Param { number_name }) => cpp_int(1),
+                        Some(VCVInputish::Param { .. }) => cpp_int(1),
                     },
                 },
             }));
-            process_statements.push(cpp_comment(&format!(
+            node_calculation_statements.push(cpp_comment(&format!(
                 "TODO: generate value for '{}' node (all {} channels)",
                 node_name, channel_count_varname
             )));
-
-            // TODO: Write loop based on channel count to calculate values
-
-            /*
-                let (channel_count_cpp_expr, new_value_cpp_expr) = match onode.value_node {
-                    ValueNode::Generated {
-                        channel_count_expression,
-                        new_value_expression,
-                    } => (
-                        TRef::new(TOGVMCPPExpression {
-                            expression: &**onode.value_node.channel_count_expression,
-                            functions: &togvm_function_cppables,
-                            variables: &togvm_variable_cpp_expressions,
-                        }),
-                        TRef::new(TOGVMCPPExpression {
-                            expression: &**onode.value_node.channel_count_expression,
-                            functions: &togvm_function_cppables,
-                            variables: &togvm_variable_cpp_expressions,
-                        }),
-                    ),
-                    _ => (
-                        // TODO: Use inputishes to determine expressions
-                        cpp_src("/* TODO get channel count froim input */"),
-                        cpp_src("/* TODO get new value from input */"),
-                    ),
-                };
-            */
-            // TODO: Use those
+            calculation_statements.push(TRef::new(CPPStatementGroup {
+                statements: node_calculation_statements,
+                spacing: 0,
+            }));
         }
+        process_statement_groups.push(TRef::new(CPPStatementGroup {
+            statements: calculation_statements,
+            spacing: 1,
+        }));
 
+        //// Set output and lights
+
+        let mut output_statements: Vec<TRef<dyn CPPStatement>> = vec![];
         for (name, _output) in &vcvmod.outputs {
-            process_statements.push(cpp_comment(&format!("TODO: populate '{}' output", name)));
+            output_statements.push(cpp_comment(&format!("TODO: populate '{}' output", name)));
         }
         for (name, _light) in &vcvmod.lights {
-            process_statements.push(cpp_comment(&format!(
+            output_statements.push(cpp_comment(&format!(
                 "TODO: populate '{}' light brightness",
                 name
             )));
         }
+        process_statement_groups.push(cpp_stmt_group(output_statements, 0));
 
         // TODO: Use a node orderey thing to order nodes,
         // and then based on their expressions,
@@ -1334,7 +1380,10 @@ impl VCVPluginGenerator {
                 variable_name: "args".to_string(),
                 variable_type: PROCESSARGS_CONST_REF_TYPE.clone(),
             }],
-            statements: process_statements,
+            statements: vec![TRef::new(CPPStatementGroup {
+                statements: process_statement_groups,
+                spacing: 1,
+            })],
             ..Default::default()
         };
 

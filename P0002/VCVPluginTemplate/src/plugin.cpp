@@ -47,11 +47,6 @@ struct MyModule : Module {
 	float subsampleOffsets[3] = {-0.33, 0, 0.33};
 	
 	void process(const ProcessArgs& args) override {
-		int gateChannelCount = inputs[GATE].getChannels();
-		int triggerChannelCount = gateChannelCount;
-		int noteclockChannelCount = triggerChannelCount;
-		int out0ChannelCount = noteclockChannelCount;
-
 		// Step all nodes forward one sample
 		gateNode.step();
 		triggerNode.step();
@@ -59,9 +54,13 @@ struct MyModule : Module {
 
 		// Update node values.
 		// Different nodes may have different channel counts, so they each get their own loop
+		int gateChannelCount = inputs[GATE].getChannels();
 		FOREACH_CHANNEL(channel,gateChannelCount) gateNode.setCurrentValue(channel, inputs[GATE].getVoltage(channel));
+		int triggerChannelCount = gateChannelCount;
 		FOREACH_CHANNEL(channel,triggerChannelCount) triggerNode.setCurrentValue(channel, gateNode.getValue(channel, 0) > 0 && gateNode.getValue(channel, 1) <= 0 ? 1 : 0);
+		int noteclockChannelCount = triggerChannelCount;
 		FOREACH_CHANNEL(channel,noteclockChannelCount) noteclockNode.setCurrentValue(channel, triggerNode.getValue(channel, 0) > 0 ? 0 : noteclockNode.getValue(channel, 1) + 1);
+		int out0ChannelCount = noteclockChannelCount;
 		FOREACH_CHANNEL(channel,out0ChannelCount) out0Node.setCurrentValue(channel, sg2100::Oversampler::average(subsampleOffsets, 3, [this,channel,args](float subsampleOffset) {
 			float phase = (noteclockNode.getValue(channel, 0) + subsampleOffset) * 440.f / args.sampleRate;
 			return std::sin(phase * two_pi) * gateNode.getValue(channel, 0);

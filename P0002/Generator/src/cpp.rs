@@ -1136,18 +1136,18 @@ impl VCVPluginGenerator {
         // Map e.g. someparam.value to 'someparam.value'
         //let mut param_node_names = HashMap::<String, String>::new();
         //let mut input_node_names = HashMap::<String, String>::new();
-        //let mut output_node_names = HashMap::<String, String>::new();
-        //let mut light_node_names = HashMap::<String, String>::new();
+        let mut output_node_names = HashMap::<String, String>::new();
+        let mut light_node_names = HashMap::<String, String>::new();
         let mut root_node_names = HashSet::<String>::new();
 
-        for (name, output) in &vcvmod.outputs {
+        for (name, _output) in &vcvmod.outputs {
             let node_name = component_attribute_node_name(name, "value");
-            //output_node_names.insert(name.clone(), node_name.clone());
+            output_node_names.insert(name.clone(), node_name.clone());
             root_node_names.insert(node_name);
         }
-        for (name, output) in &vcvmod.lights {
+        for (name, _output) in &vcvmod.lights {
             let node_name = component_attribute_node_name(name, "brightness");
-            //light_node_names.insert(name.clone(), node_name.clone());
+            light_node_names.insert(name.clone(), node_name.clone());
             root_node_names.insert(node_name);
         }
 
@@ -1205,7 +1205,20 @@ impl VCVPluginGenerator {
                 delay_samples_expression,
             } => {
                 let target_node_name = format!("{}.{}", component_name, attribute_name);
-                let channel_expression = cpp_src("channel /* TODO */");
+                let channel_expression = match channel {
+                    ComponentValueChannel::Specific { channel_number } => {
+                        cpp_int(*channel_number as i64)
+                    }
+                    ComponentValueChannel::Corresponding => {
+                        cpp_ident("channel") // TODO Stick this in a channel variable expression Rust variable
+                    }
+                    /* Makes no sense in this context lol
+                    ComponentValueChannel::ChannelCount => {
+                    cpp_ident(channel_count_varnames.get(target_node_name).unwrap())
+                    }
+                    */
+                    _ => compile_error("Unsupported component value channel")?,
+                };
                 match node_varnames.get(&target_node_name) {
                     None => compile_error2(
                         "No ValueNode variable for '{}' when needed",

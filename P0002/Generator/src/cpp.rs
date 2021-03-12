@@ -173,14 +173,6 @@ struct CPPTemplatedType {
     template_argument_expressions: Vec<TRef<dyn CPPExpression>>,
 }
 
-struct TOGVMCPPExpressionContext<'a> {
-    variables: &'a HashMap<String, TRef<dyn CPPExpression>>,
-    functions: &'a HashMap<String, TRef<CPPableFunction>>,
-}
-
-type CPPableFunction =
-    fn(&TOGVMCPPExpressionContext, &Vec<TRef<Expression>>) -> io::Result<TRef<dyn CPPExpression>>;
-
 struct CPPStructInitializer {
     value_expressions: Vec<TRef<dyn CPPExpression>>,
 }
@@ -512,6 +504,10 @@ impl CPPExpression for CPPTypeExpression {
     }
 }
 
+fn compile_error<T>(message: &str) -> io::Result<T> {
+    Err(Error::new(ErrorKind::Other, message))
+}
+
 fn compile_error2<T>(prefix: &str, param1: &str) -> io::Result<T> {
     Err(Error::new(
         ErrorKind::Other,
@@ -541,44 +537,6 @@ impl CPPExpression for CPPStructInitializer {
         }
         stream.write(b"}")?;
         Ok(())
-    }
-}
-
-impl TOGVMCPPExpressionContext<'_> {
-    fn togvm_funcall_to_cpp(
-        &self,
-        function_name: &String,
-        argument_expressions: &Vec<TRef<Expression>>,
-    ) -> io::Result<TRef<dyn CPPExpression>> {
-        match self.functions.get(function_name) {
-            Some(cppable_function) => cppable_function(self, argument_expressions),
-            None => compile_error2("togvm_funcall_to_cpp: Undefined function", function_name),
-        }
-    }
-    fn togvm_expression_to_cpp(&self, expr: &Expression) -> io::Result<TRef<dyn CPPExpression>> {
-        match expr {
-            Expression::LiteralFloat { literal_value } => Ok(cpp_float(*literal_value)),
-            Expression::Variable { variable_name } => match self.variables.get(&**variable_name) {
-                Some(var_value_expr) => Ok(var_value_expr.clone()),
-                None => compile_error2("togvm_funcall_to_cpp: Undefined variable", variable_name),
-            },
-            Expression::FunctionApplication {
-                function_expression,
-                argument_expressions,
-            } => match &**function_expression {
-                Expression::Variable { variable_name } => {
-                    self.togvm_funcall_to_cpp(&*variable_name, argument_expressions)
-                }
-                _ => compile_error2(
-                    "togvm_funcall_to_cpp: Unhandled function expression type (non-Variable)",
-                    function_expression.type_name(),
-                ),
-            },
-            _ => compile_error2(
-                "togvm_funcall_to_cpp: Unhandled expression type",
-                expr.type_name(),
-            ),
-        }
     }
 }
 
@@ -655,6 +613,8 @@ impl CPPExpression for CPPInfixExpression {
     }
 }
 
+//// Helper functions
+
 fn cpp_float(value: f64) -> TRef<dyn CPPExpression> {
     TRef::new(FloatLiteral {
         literal_value: value,
@@ -725,6 +685,60 @@ fn templated_type(target: TRef<dyn Type>, targs: Vec<TRef<dyn CPPExpression>>) -
 fn type_expression(target: TRef<dyn Type>) -> TRef<dyn CPPExpression> {
     TRef::new(CPPTypeExpression { the_type: target })
 }
+
+//// Expression compilation
+
+struct TOGVMCPPExpressionContext<'a> {
+    variables: &'a HashMap<String, TRef<dyn CPPExpression>>,
+    functions: &'a HashMap<String, TRef<CPPableFunction>>,
+    component_value_cppifier: &'a ComponentValueCPPifier,
+}
+
+type ComponentValueCPPifier =
+    fn(&TOGVMCPPExpressionContext, &Expression) -> io::Result<TRef<dyn CPPExpression>>;
+type CPPableFunction =
+    fn(&TOGVMCPPExpressionContext, &Vec<TRef<Expression>>) -> io::Result<TRef<dyn CPPExpression>>;
+
+impl TOGVMCPPExpressionContext<'_> {
+    fn togvm_funcall_to_cpp(
+        &self,
+        function_name: &str,
+        argument_expressions: &Vec<TRef<Expression>>,
+    ) -> io::Result<TRef<dyn CPPExpression>> {
+        match self.functions.get(function_name) {
+            Some(cppable_function) => cppable_function(self, argument_expressions),
+            None => compile_error2("togvm_funcall_to_cpp: Undefined function", function_name),
+        }
+    }
+    fn togvm_expression_to_cpp(&self, expr: &Expression) -> io::Result<TRef<dyn CPPExpression>> {
+        match expr {
+            Expression::LiteralFloat { literal_value } => Ok(cpp_float(*literal_value)),
+            Expression::Variable { variable_name } => match self.variables.get(&**variable_name) {
+                Some(var_value_expr) => Ok(var_value_expr.clone()),
+                None => compile_error2("togvm_funcall_to_cpp: Undefined variable", variable_name),
+            },
+            Expression::FunctionApplication {
+                function_expression,
+                argument_expressions,
+            } => match &**function_expression {
+                Expression::Variable { variable_name } => {
+                    self.togvm_funcall_to_cpp(&*variable_name, argument_expressions)
+                }
+                _ => compile_error2(
+                    "togvm_funcall_to_cpp: Unhandled function expression type (non-Variable)",
+                    function_expression.type_name(),
+                ),
+            },
+            Expression::ComponentValue { .. } => (self.component_value_cppifier)(self, expr),
+            _ => compile_error2(
+                "togvm_funcall_to_cpp: Unhandled expression type",
+                expr.type_name(),
+            ),
+        }
+    }
+}
+
+////
 
 /*
 #[derive(Copy, Clone, Debug, PartialEq)]
@@ -1095,9 +1109,12 @@ impl VCVPluginGenerator {
 
         let togvm_variable_cpp_expressions = HashMap::<String, TRef<dyn CPPExpression>>::new();
         let togvm_function_cppables = HashMap::<String, TRef<CPPableFunction>>::new();
+        let component_value_cppifier: ComponentValueCPPifier =
+            |ctx, expr| compile_error("component value cppification not yet implemented!");
         let togvm_cpp_expression_context = TOGVMCPPExpressionContext {
             variables: &togvm_variable_cpp_expressions,
             functions: &togvm_function_cppables,
+            component_value_cppifier: &component_value_cppifier,
         };
 
         // TODO: Add all the nodes

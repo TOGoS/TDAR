@@ -10,6 +10,9 @@ struct ValueNode {
 	inline void setCurrentValue(size_t channel, Value val) {
 		buffer[channel][currentSample] = val;
 	}
+	inline float getCurrentValue(size_t channel) {
+		return buffer[channel][currentSample];
+	}
 	/** Offset = how many samples back into the past? */
 	inline Value getValue(size_t channel, size_t offset) const {
 		return buffer[channel][(currentSample + offset) % BUFSIZE];

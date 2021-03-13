@@ -790,6 +790,30 @@ fn cpp_subscript(
         key_expression: key,
     })
 }
+fn cpp_methcall(
+    object: TRef<dyn CPPExpression>,
+    methname: &str,
+    args: Vec<TRef<dyn CPPExpression>>,
+) -> TRef<dyn CPPExpression> {
+    TRef::new(CPPMethodCall {
+        object_expression: object,
+        method_name: methname.to_string(),
+        template_argument_expressions: vec![],
+        argument_expressions: args,
+    })
+}
+fn cpp_methcall_stmt(
+    object: TRef<dyn CPPExpression>,
+    methname: &str,
+    args: Vec<TRef<dyn CPPExpression>>,
+) -> TRef<dyn CPPStatement> {
+    TRef::new(CPPMethodCall {
+        object_expression: object,
+        method_name: methname.to_string(),
+        template_argument_expressions: vec![],
+        argument_expressions: args,
+    })
+}
 fn cpp_str(value: &str) -> TRef<dyn CPPExpression> {
     let mut src: String = "".to_string();
     src.push('"');
@@ -1156,7 +1180,7 @@ impl<'a> ValueNodeOrderer<'a> {
     }
 }
 
-use crate::wordutil::camel_case;
+use crate::wordutil::{camel_case, const_case};
 
 /** Used while compiling the module class.
  * Maps a value node name (e.g. 'gate.value')
@@ -1189,6 +1213,10 @@ fn comparison_cppable(name: &str, cppsym: &str) -> Box<CPPableFunction> {
     })
 }
 
+fn const_name(prefix:&str, rest:&str) -> String {
+    const_case(&format!("{} {}", prefix, rest))
+}
+
 struct VCVPluginGenerator {
     used_identifiers: HashSet<String>,
 }
@@ -1202,6 +1230,10 @@ impl VCVPluginGenerator {
         }
         self.used_identifiers.insert(how_about.clone());
         how_about
+    }
+
+    fn new_const_name(&mut self, prefix:&str, postfix:&str) -> String {
+	self.new_identifier(&const_name(prefix, postfix))
     }
 
     pub fn vcv_module_config_to_cpp(
@@ -1220,7 +1252,7 @@ impl VCVPluginGenerator {
         let vcv_params_expr = cpp_ident("params");
 
         for (name, _param) in &vcvmod.params {
-            let number_name = self.new_identifier(&format!("PARAM_{}", name.to_uppercase()));
+            let number_name = self.new_const_name("PARAM", &name);
             component_number_names.insert(name.clone(), number_name.clone());
             param_enum_names.push(number_name.clone());
             inputishes.insert(
@@ -1231,7 +1263,7 @@ impl VCVPluginGenerator {
             );
         }
         for (name, _input) in &vcvmod.inputs {
-            let number_name = self.new_identifier(&format!("IN_{}", name.to_uppercase()));
+            let number_name = self.new_const_name("IN", &name);
             component_number_names.insert(name.clone(), number_name.clone());
             input_enum_names.push(number_name.clone());
             inputishes.insert(
@@ -1242,12 +1274,12 @@ impl VCVPluginGenerator {
             );
         }
         for (name, _ouput) in &vcvmod.outputs {
-            let number_name = self.new_identifier(&format!("OUT_{}", name.to_uppercase()));
+            let number_name = self.new_const_name("OUT", &name);
             component_number_names.insert(name.clone(), number_name.clone());
             output_enum_names.push(number_name);
         }
         for (name, _light) in &vcvmod.lights {
-            let number_name = self.new_identifier(&format!("LIGHT_{}", name.to_uppercase()));
+            let number_name = self.new_const_name("LIGHT", &name);
             component_number_names.insert(name.clone(), number_name.clone());
             light_enum_names.push(number_name);
         }
@@ -1286,19 +1318,19 @@ impl VCVPluginGenerator {
         // Map e.g. someparam.value to 'someparam.value'
         //let mut param_node_names = HashMap::<String, String>::new();
         //let mut input_node_names = HashMap::<String, String>::new();
-        let mut output_node_names = HashMap::<String, String>::new();
-        let mut light_node_names = HashMap::<String, String>::new();
+        let mut output_value_node_names = HashMap::<String, String>::new();
+        let mut light_brightness_node_names = HashMap::<String, String>::new();
         let mut root_node_names = HashSet::<String>::new();
 
         for (name, _output) in &vcvmod.outputs {
-            let node_name = component_attribute_node_name(name, "value");
-            output_node_names.insert(name.clone(), node_name.clone());
-            root_node_names.insert(node_name);
+            let value_node_name = component_attribute_node_name(name, "value");
+            output_value_node_names.insert(name.clone(), value_node_name.clone());
+            root_node_names.insert(value_node_name);
         }
         for (name, _output) in &vcvmod.lights {
-            let node_name = component_attribute_node_name(name, "brightness");
-            light_node_names.insert(name.clone(), node_name.clone());
-            root_node_names.insert(node_name);
+            let brightness_node_name = component_attribute_node_name(name, "brightness");
+            light_brightness_node_names.insert(name.clone(), brightness_node_name.clone());
+            root_node_names.insert(brightness_node_name);
         }
 
         for (name, _node) in &vcvmod.value_nodes {
@@ -1389,6 +1421,7 @@ impl VCVPluginGenerator {
                         &target_node_name,
                     ),
                     Some(varname) => Ok(TRef::new(CPPFunctionCall {
+                        // TODO: Make it a method call
                         function_expression: cpp_src(&format!(
                             "{}.getValueLinearInterpolated",
                             varname
@@ -1510,13 +1543,56 @@ impl VCVPluginGenerator {
 
         let mut output_statements: Vec<TRef<dyn CPPStatement>> = vec![];
         for (name, _output) in &vcvmod.outputs {
-            output_statements.push(cpp_comment(&format!("TODO: populate '{}' output", name)));
+            let node_name: &str = &output_value_node_names.get(name).unwrap();
+            let channel_count_varname = channel_count_varnames.get(node_name).unwrap();
+            let node_varname: &str = &node_varnames.get(node_name).unwrap();
+            let output_var = cpp_subscript(
+                cpp_ident("outputs"),
+                cpp_ident(component_number_names.get(name).unwrap()),
+            );
+            let channel_count_var = cpp_ident(channel_count_varname);
+
+            output_statements.push(cpp_methcall_stmt(
+                output_var.clone(),
+                "setChannels",
+                vec![channel_count_var.clone()],
+            ));
+            output_statements.push(cpp_foreach_channel(
+                channel_count_var,
+                cpp_methcall_stmt(
+                    output_var,
+                    "setVoltage",
+                    vec![
+                        cpp_methcall(
+                            cpp_ident(node_varname),
+                            "getCurrentValue",
+                            vec![CHANNEL_LOOP_VAR.clone()],
+                        ),
+                        CHANNEL_LOOP_VAR.clone(),
+                    ],
+                ),
+            ));
         }
         for (name, _light) in &vcvmod.lights {
-            output_statements.push(cpp_comment(&format!(
-                "TODO: populate '{}' light brightness",
-                name
-            )));
+            // TODO: Probably warn if a light node
+            // has more than one channel.
+            let brightness_node_name: &str = &light_brightness_node_names.get(name).unwrap();
+
+            let brightness_node_varname: &str = &node_varnames.get(brightness_node_name).unwrap();
+            let brightness_node_var = cpp_ident(brightness_node_varname);
+            let light_var = cpp_subscript(
+                cpp_ident("lights"),
+                cpp_ident(component_number_names.get(name).unwrap()),
+            );
+            output_statements.push(cpp_methcall_stmt(
+                light_var,
+                "setBrightness",
+                vec![cpp_methcall(
+                    brightness_node_var,
+                    "getCurrentValue",
+                    vec![cpp_int(0)],
+                )],
+            ));
         }
         process_statement_groups.push(cpp_stmt_group(output_statements, 0));
 

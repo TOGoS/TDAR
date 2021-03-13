@@ -9,10 +9,30 @@ fn char_should_be_ignored(c :char) -> bool {
     !c.is_ascii_alphanumeric() && c != ' '
 }
 
+fn split_words(phrase:&str) -> Vec<String> {
+    phrase.replace(char_is_word_splitter, " ").replace(char_is_and, " and ").replace(char_should_be_ignored, "").split(' ').map(|str| str.to_string()).collect()
+}
+
+pub fn const_case(phrase: &str) -> String {
+    let mut first = true;
+    let mut result = String::new();
+    for word in split_words(phrase) {
+	if word.len() > 0 {
+	    if first {
+		first = false;
+	    } else {
+		result.push_str("_");
+	    }
+	    result.push_str(&word.to_uppercase());
+	}
+    }
+    result
+}
+
 pub fn camel_case(phrase: &str) -> String {
     let mut first = true;
     let mut result = String::new();
-    for word in phrase.replace(char_is_word_splitter, " ").replace(char_is_and, " and ").replace(char_should_be_ignored, "").split(' ') {
+    for word in split_words(phrase) {
 	if first {
 	    first = false;
 	    result.push_str(&word.to_lowercase());

@@ -1,5 +1,5 @@
 use crate::expression::Expression;
-use crate::vcv::{VCVModuleClass, VCVModuleInput, VCVModuleOutput, ValueNode};
+use crate::vcv::{VCVModuleClass, VCVModuleInput, VCVModuleLight, VCVModuleOutput, ValueNode};
 use std::collections::HashMap;
 
 // Expression construction helper functions
@@ -20,8 +20,7 @@ mod ex {
         static ref FN_GE: TRef<String> =
             name("http://ns.nuke24.net/TOGVM/Functions/IsGreaterThanOrEqualTo");
         static ref FN_GT: TRef<String> = name("http://ns.nuke24.net/TOGVM/Functions/IsGreaterThan");
-        static ref FN_AND: TRef<String> =
-            name("http://ns.nuke24.net/TOGVM/Functions/And");
+        static ref FN_AND: TRef<String> = name("http://ns.nuke24.net/TOGVM/Functions/And");
     }
 
     pub fn var(name: &TRef<String>) -> TRef<Expression> {
@@ -78,13 +77,15 @@ pub fn make_test_module() -> VCVModuleClass {
         lights: HashMap::new(),
         value_nodes: HashMap::new(),
     };
-    modconfig.inputs.insert("gate".to_string(), VCVModuleInput {});
+    modconfig
+        .inputs
+        .insert("gate".to_string(), VCVModuleInput {});
     modconfig
         .outputs
         .insert("out0".to_string(), VCVModuleOutput {});
     modconfig
-        .outputs
-        .insert("trigger".to_string(), VCVModuleOutput {});
+        .lights
+        .insert("trigger-light".to_string(), VCVModuleLight {});
     modconfig.value_nodes.insert(
         "gate.value".to_string(),
         ValueNode::Input {
@@ -114,6 +115,13 @@ pub fn make_test_module() -> VCVModuleClass {
                     ex::litfloat(0.0),
                 ),
             ),
+        },
+    );
+    modconfig.value_nodes.insert(
+        "trigger-light.brightness".to_string(),
+        ValueNode::Generated {
+            channel_count_expression: ex::litfloat(1.0),
+            new_value_expression: Expression::parse("component:trigger.value.first").unwrap(),
         },
     );
 

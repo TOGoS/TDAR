@@ -1330,7 +1330,7 @@ impl VCVPluginGenerator {
                         &target_node_name,
                     ),
                     Some(varname) => Ok(TRef::new(CPPFunctionCall {
-                        function_expression: cpp_src(&format!("{}.getValue", varname)),
+                        function_expression: cpp_src(&format!("{}.getValueLinearInterpolated", varname)),
                         argument_expressions: vec![
                             channel_expression,
                             ctx.togvm_expression_to_cpp(delay_samples_expression)?,

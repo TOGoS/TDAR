@@ -30,6 +30,10 @@ pub struct CPPFunctionCall {
     pub template_argument_expressions: Vec<TRef<dyn CPPExpression>>,
     pub argument_expressions: Vec<TRef<dyn CPPExpression>>,
 }
+pub struct CPPSubscriptExpression {
+    pub object_expression: TRef<dyn CPPExpression>,
+    pub key_expression: TRef<dyn CPPExpression>,
+}
 pub struct CPPMethodCall {
     pub object_expression: TRef<dyn CPPExpression>,
     pub method_name: String,
@@ -637,6 +641,16 @@ impl CPPStatement for CPPFunctionCall {
     }
 }
 
+impl CPPExpression for CPPSubscriptExpression {
+    fn emit_cpp_expr(&self, stream: &mut dyn CPPWriter) -> io::Result<()> {
+        stream.write_expr(&(*self.object_expression))?;
+        stream.write(b"[")?;
+        stream.write_expr(&(*self.key_expression))?;
+        stream.write(b"]")?;
+        Ok(())
+    }
+}
+
 impl CPPExpression for CPPMethodCall {
     fn emit_cpp_expr(&self, stream: &mut dyn CPPWriter) -> io::Result<()> {
         stream.write_expr(&*self.object_expression)?;
@@ -722,6 +736,15 @@ fn cpp_ident(identifier: &str) -> TRef<dyn CPPExpression> {
     // Same as cpp_src for now...
     TRef::new(CPPSourceExpression {
         source_text: identifier.to_string(),
+    })
+}
+fn cpp_subscript(
+    obj: TRef<dyn CPPExpression>,
+    key: TRef<dyn CPPExpression>,
+) -> TRef<dyn CPPExpression> {
+    TRef::new(CPPSubscriptExpression {
+        object_expression: obj,
+        key_expression: key,
     })
 }
 fn cpp_str(value: &str) -> TRef<dyn CPPExpression> {
@@ -1076,8 +1099,12 @@ use crate::wordutil::camel_case;
  * Maps a value node name (e.g. 'gate.value')
  * to the corresponding input or parameter */
 enum VCVInputish {
-    Param { number_name: String },
-    Input { number_name: String },
+    Param {
+        vcv_param_expr: TRef<dyn CPPExpression>,
+    },
+    Input {
+        vcv_input_expr: TRef<dyn CPPExpression>,
+    },
 }
 
 struct VCVPluginGenerator {
@@ -1107,6 +1134,9 @@ impl VCVPluginGenerator {
         let mut component_number_names = HashMap::<String, String>::new();
         let mut inputishes = HashMap::<String, VCVInputish>::new();
 
+        let vcv_inputs_expr = cpp_ident("params");
+        let vcv_params_expr = cpp_ident("params");
+
         for (name, _param) in &vcvmod.params {
             let number_name = self.new_identifier(&format!("PARAM_{}", name.to_uppercase()));
             component_number_names.insert(name.clone(), number_name.clone());
@@ -1114,7 +1144,7 @@ impl VCVPluginGenerator {
             inputishes.insert(
                 component_attribute_node_name(name, "value"),
                 VCVInputish::Param {
-                    number_name: number_name,
+                    vcv_param_expr: cpp_subscript(vcv_params_expr.clone(), cpp_ident(&number_name)),
                 },
             );
         }
@@ -1125,7 +1155,7 @@ impl VCVPluginGenerator {
             inputishes.insert(
                 component_attribute_node_name(name, "value"),
                 VCVInputish::Input {
-                    number_name: number_name,
+                    vcv_input_expr: cpp_subscript(vcv_inputs_expr.clone(), cpp_ident(&number_name)),
                 },
             );
         }
@@ -1212,7 +1242,13 @@ impl VCVPluginGenerator {
         let ordered_nodes = orderer.get_ordered_nodes();
 
         let togvm_variable_cpp_expressions = HashMap::<String, TRef<dyn CPPExpression>>::new();
+
+        let channel_identifier = cpp_ident("channel");
+
+        ////
+
         let togvm_function_cppables = HashMap::<String, TRef<CPPableFunction>>::new();
+
         let component_value_cppifier: ComponentValueCPPifier = &|ctx, expr| match expr {
             Expression::ComponentValue {
                 component_name,
@@ -1247,9 +1283,7 @@ impl VCVPluginGenerator {
                     ComponentValueChannel::Specific { channel_number } => {
                         cpp_int(*channel_number as i64)
                     }
-                    ComponentValueChannel::Corresponding => {
-                        cpp_ident("channel") // TODO Stick this in a channel variable expression Rust variable
-                    }
+                    ComponentValueChannel::Corresponding => channel_identifier.clone(),
                     /* Makes no sense in this context lol
                     ComponentValueChannel::ChannelCount => {
                     cpp_ident(channel_count_varnames.get(target_node_name).unwrap())
@@ -1302,6 +1336,7 @@ impl VCVPluginGenerator {
             let node_name = &onode.node_name;
             let channel_count_varname = channel_count_varnames.get(node_name).unwrap();
             let node_varname = node_varnames.get(node_name).unwrap();
+            let node_expr = cpp_ident(node_varname);
             node_instance_vars.push(TRef::new(CPPVariableDeclaration {
                 variable_name: node_varname.clone(),
                 variable_type: templated_type(
@@ -1328,17 +1363,44 @@ impl VCVPluginGenerator {
                         .togvm_expression_to_cpp(channel_count_expression)?,
                     ValueNode::Input { .. } => match inputishes.get(node_name) {
                         None => panic!("No inputish for {}", &node_name),
-                        Some(VCVInputish::Input { number_name }) => {
-                            cpp_src(&format!("inputs[{}].getChannels()", &number_name))
-                        }
+                        Some(VCVInputish::Input { vcv_input_expr }) => TRef::new(CPPMethodCall {
+                            object_expression: vcv_input_expr.clone(),
+                            method_name: "getChannels".to_string(),
+                            template_argument_expressions: vec![],
+                            argument_expressions: vec![],
+                        }),
                         Some(VCVInputish::Param { .. }) => cpp_int(1),
                     },
                 },
             }));
-            node_calculation_statements.push(cpp_comment(&format!(
-                "TODO: generate value for '{}' node (all {} channels)",
-                node_name, channel_count_varname
-            )));
+
+            let new_value_expr: TRef<dyn CPPExpression> = match onode.value_node {
+                ValueNode::Input {} => match inputishes.get(node_name) {
+                    None => panic!("No inputish for {}", &node_name),
+                    Some(VCVInputish::Input { vcv_input_expr }) => TRef::new(CPPMethodCall {
+                        object_expression: vcv_input_expr.clone(),
+                        method_name: "getVoltage".to_string(),
+                        template_argument_expressions: vec![],
+                        argument_expressions: vec![channel_identifier.clone()],
+                    }),
+                    Some(VCVInputish::Param { vcv_param_expr }) => TRef::new(CPPMethodCall {
+                        object_expression: vcv_param_expr.clone(),
+                        method_name: "getValue".to_string(),
+                        template_argument_expressions: vec![],
+                        argument_expressions: vec![],
+                    }),
+                },
+                ValueNode::Generated {
+                    new_value_expression,
+                    ..
+                } => togvm_cpp_expression_context.togvm_expression_to_cpp(new_value_expression)?,
+            };
+            node_calculation_statements.push(TRef::new(CPPMethodCall {
+                object_expression: node_expr,
+                method_name: "setCurrentValue".to_string(),
+                template_argument_expressions: vec![],
+                argument_expressions: vec![new_value_expr],
+            }));
             calculation_statements.push(cpp_stmt_group(node_calculation_statements, 0));
         }
         process_statement_groups.push(cpp_stmt_group(calculation_statements, 1));

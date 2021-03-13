@@ -1115,7 +1115,7 @@ impl<'a> ValueNodeOrderer<'a> {
         dependee_count
     }
     fn get_ordered_nodes(&mut self) -> Vec<&OrderedValueNode> {
-        let node_names: Vec<String> = self.nodes.keys().map(|k| k.clone()).collect();
+        let node_names: Vec<String> = self.nodes.iter().filter(|(_k,v)| v.is_root).map(|(k,_v)| k.clone()).collect();
         for name in &node_names {
             self.calculate_node_order(name);
         }

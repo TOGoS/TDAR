@@ -833,6 +833,20 @@ fn cpp_stmt_group(statements: Vec<TRef<dyn CPPStatement>>, spacing: u32) -> TRef
         spacing: spacing,
     })
 }
+fn cpp_foreach_channel(
+    channel_count_expr: TRef<dyn CPPExpression>,
+    stmt: TRef<dyn CPPStatement>,
+) -> TRef<dyn CPPStatement> {
+    TRef::new(CPPForLoop {
+        init_statement: cpp_src("size_t channel = 0"),
+        test_expression: TRef::new(CPPInfixExpression {
+            symbol: "<".to_string(),
+            argument_expressions: vec![CHANNEL_LOOP_VAR.clone(), channel_count_expr],
+        }),
+        update_statement: cpp_src("++channel"),
+        body: stmt,
+    })
+}
 
 //// Expression compilation
 
@@ -943,6 +957,7 @@ lazy_static! {
         ref_type(const_type(named_type("ProcessArgs")));
     static ref PLUGIN_POINTER_TYPE: TRef<dyn Type> = ptr_type(named_type("Plugin"));
     static ref PUBLIC_MARKER: TRef<dyn CPPStatement> = TRef::new(CPPMemberVisibility::Public);
+    static ref CHANNEL_LOOP_VAR: TRef<dyn CPPExpression> = cpp_ident("channel");
 }
 
 use crate::vcv::{component_attribute_node_name, VCVModuleClass, ValueNode};
@@ -1310,8 +1325,6 @@ impl VCVPluginGenerator {
 
         let togvm_variable_cpp_expressions = HashMap::<String, TRef<dyn CPPExpression>>::new();
 
-        let channel_loop_var = cpp_ident("channel");
-
         ////
 
         let mut togvm_function_cppables = HashMap::<String, Box<CPPableFunction>>::new();
@@ -1362,7 +1375,7 @@ impl VCVPluginGenerator {
                     ComponentValueChannel::Specific { channel_number } => {
                         cpp_int(*channel_number as i64)
                     }
-                    ComponentValueChannel::Corresponding => channel_loop_var.clone(),
+                    ComponentValueChannel::Corresponding => CHANNEL_LOOP_VAR.clone(),
                     /* Makes no sense in this context lol
                     ComponentValueChannel::ChannelCount => {
                     cpp_ident(channel_count_varnames.get(target_node_name).unwrap())
@@ -1463,7 +1476,7 @@ impl VCVPluginGenerator {
                         object_expression: vcv_input_expr.clone(),
                         method_name: "getVoltage".to_string(),
                         template_argument_expressions: vec![],
-                        argument_expressions: vec![channel_loop_var.clone()],
+                        argument_expressions: vec![CHANNEL_LOOP_VAR.clone()],
                     }),
                     Some(VCVInputish::Param { vcv_param_expr }) => TRef::new(CPPMethodCall {
                         object_expression: vcv_param_expr.clone(),
@@ -1480,23 +1493,15 @@ impl VCVPluginGenerator {
                     //cpp_src("0.0 /* TODO */")
                 }
             };
-            node_calculation_statements.push(TRef::new(CPPForLoop {
-                init_statement: cpp_src("size_t channel = 0"),
-                test_expression: TRef::new(CPPInfixExpression {
-                    symbol: "<".to_string(),
-                    argument_expressions: vec![
-                        channel_loop_var.clone(),
-                        cpp_ident(channel_count_varname),
-                    ],
-                }),
-                update_statement: cpp_src("++channel"),
-                body: TRef::new(CPPMethodCall {
+            node_calculation_statements.push(cpp_foreach_channel(
+                cpp_ident(channel_count_varname),
+                TRef::new(CPPMethodCall {
                     object_expression: node_expr,
                     method_name: "setCurrentValue".to_string(),
                     template_argument_expressions: vec![],
-                    argument_expressions: vec![channel_loop_var.clone(), new_value_expr],
+                    argument_expressions: vec![CHANNEL_LOOP_VAR.clone(), new_value_expr],
                 }),
-            }));
+            ));
             calculation_statements.push(cpp_stmt_group(node_calculation_statements, 0));
         }
         process_statement_groups.push(cpp_stmt_group(calculation_statements, 1));

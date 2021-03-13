@@ -55,6 +55,13 @@ impl Default for CPPFunctionCall {
         }
     }
 }
+pub struct CPPForLoop {
+    // Maybe those should be CPPInlineStatements or something idk
+    pub init_statement: TRef<dyn CPPExpression>,
+    pub test_expression: TRef<dyn CPPExpression>,
+    pub update_statement: TRef<dyn CPPExpression>,
+    pub body: TRef<dyn CPPStatement>,
+}
 
 use std::io;
 
@@ -484,6 +491,27 @@ impl CPPExpression for VariableGet {
     }
 }
 
+impl CPPStatement for CPPForLoop {
+    fn emit_cpp_stmt(&self, stream: &mut dyn CPPWriter) -> io::Result<()> {
+        stream.begin_line()?;
+        stream.write(b"for (")?;
+        stream.write_expr(&*self.init_statement)?;
+        stream.write(b"; ")?;
+        stream.write_expr(&*self.test_expression)?;
+        stream.write(b"; ")?;
+        stream.write_expr(&*self.update_statement)?;
+        stream.write(b") {")?;
+        stream.end_line()?;
+        stream.delta_indent(1);
+        stream.write_stmt(&*self.body)?;
+        stream.delta_indent(-1);
+        stream.begin_line()?;
+        stream.write(b"}")?;
+        stream.end_line()?;
+        Ok(())
+    }
+}
+
 //// Types
 
 impl Type for NamedType {}
@@ -717,6 +745,11 @@ fn cpp_int(value: i64) -> TRef<dyn CPPExpression> {
     })
 }
 fn cpp_src(source_text: &str) -> TRef<dyn CPPExpression> {
+    TRef::new(CPPSourceExpression {
+        source_text: source_text.to_string(),
+    })
+}
+fn cpp_src_stmt(source_text: &str) -> TRef<dyn CPPStatement> {
     TRef::new(CPPSourceExpression {
         source_text: source_text.to_string(),
     })
@@ -1134,7 +1167,7 @@ impl VCVPluginGenerator {
         let mut component_number_names = HashMap::<String, String>::new();
         let mut inputishes = HashMap::<String, VCVInputish>::new();
 
-        let vcv_inputs_expr = cpp_ident("params");
+        let vcv_inputs_expr = cpp_ident("inputs");
         let vcv_params_expr = cpp_ident("params");
 
         for (name, _param) in &vcvmod.params {
@@ -1243,7 +1276,7 @@ impl VCVPluginGenerator {
 
         let togvm_variable_cpp_expressions = HashMap::<String, TRef<dyn CPPExpression>>::new();
 
-        let channel_identifier = cpp_ident("channel");
+        let channel_loop_var = cpp_ident("channel");
 
         ////
 
@@ -1283,7 +1316,7 @@ impl VCVPluginGenerator {
                     ComponentValueChannel::Specific { channel_number } => {
                         cpp_int(*channel_number as i64)
                     }
-                    ComponentValueChannel::Corresponding => channel_identifier.clone(),
+                    ComponentValueChannel::Corresponding => channel_loop_var.clone(),
                     /* Makes no sense in this context lol
                     ComponentValueChannel::ChannelCount => {
                     cpp_ident(channel_count_varnames.get(target_node_name).unwrap())
@@ -1381,7 +1414,7 @@ impl VCVPluginGenerator {
                         object_expression: vcv_input_expr.clone(),
                         method_name: "getVoltage".to_string(),
                         template_argument_expressions: vec![],
-                        argument_expressions: vec![channel_identifier.clone()],
+                        argument_expressions: vec![channel_loop_var.clone()],
                     }),
                     Some(VCVInputish::Param { vcv_param_expr }) => TRef::new(CPPMethodCall {
                         object_expression: vcv_param_expr.clone(),
@@ -1393,13 +1426,27 @@ impl VCVPluginGenerator {
                 ValueNode::Generated {
                     new_value_expression,
                     ..
-                } => togvm_cpp_expression_context.togvm_expression_to_cpp(new_value_expression)?,
+                } => {
+                    //togvm_cpp_expression_context.togvm_expression_to_cpp(new_value_expression)?,
+                    cpp_src("0.0 /* TODO */")
+                }
             };
-            node_calculation_statements.push(TRef::new(CPPMethodCall {
-                object_expression: node_expr,
-                method_name: "setCurrentValue".to_string(),
-                template_argument_expressions: vec![],
-                argument_expressions: vec![new_value_expr],
+            node_calculation_statements.push(TRef::new(CPPForLoop {
+                init_statement: cpp_src("size_t channel = 0"),
+                test_expression: TRef::new(CPPInfixExpression {
+                    symbol: "<".to_string(),
+                    argument_expressions: vec![
+                        channel_loop_var.clone(),
+                        cpp_ident(channel_count_varname),
+                    ],
+                }),
+                update_statement: cpp_src("++channel"),
+                body: TRef::new(CPPMethodCall {
+                    object_expression: node_expr,
+                    method_name: "setCurrentValue".to_string(),
+                    template_argument_expressions: vec![],
+                    argument_expressions: vec![channel_loop_var.clone(), new_value_expr],
+                }),
             }));
             calculation_statements.push(cpp_stmt_group(node_calculation_statements, 0));
         }

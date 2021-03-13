@@ -21,7 +21,7 @@ mod ex {
             name("http://ns.nuke24.net/TOGVM/Functions/IsGreaterThanOrEqualTo");
         static ref FN_GT: TRef<String> = name("http://ns.nuke24.net/TOGVM/Functions/IsGreaterThan");
         static ref FN_AND: TRef<String> =
-            name("http://ns.nuke24.net/TOGVM/Functions/IsGreaterThan");
+            name("http://ns.nuke24.net/TOGVM/Functions/And");
     }
 
     pub fn var(name: &TRef<String>) -> TRef<Expression> {
@@ -82,6 +82,9 @@ pub fn make_test_module() -> VCVModuleClass {
     modconfig
         .outputs
         .insert("out0".to_string(), VCVModuleOutput {});
+    modconfig
+        .outputs
+        .insert("trigger".to_string(), VCVModuleOutput {});
     modconfig.value_nodes.insert(
         "gate.value".to_string(),
         ValueNode::Input {

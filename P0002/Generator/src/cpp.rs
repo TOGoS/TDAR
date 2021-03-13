@@ -771,6 +771,16 @@ fn cpp_ident(identifier: &str) -> TRef<dyn CPPExpression> {
         source_text: identifier.to_string(),
     })
 }
+fn cpp_infix(
+    a: TRef<dyn CPPExpression>,
+    sym: &str,
+    b: TRef<dyn CPPExpression>,
+) -> TRef<dyn CPPExpression> {
+    TRef::new(CPPInfixExpression {
+        symbol: sym.to_string(),
+        argument_expressions: vec![a, b],
+    })
+}
 fn cpp_subscript(
     obj: TRef<dyn CPPExpression>,
     key: TRef<dyn CPPExpression>,
@@ -828,13 +838,13 @@ fn cpp_stmt_group(statements: Vec<TRef<dyn CPPStatement>>, spacing: u32) -> TRef
 
 struct TOGVMCPPExpressionContext<'a> {
     variables: &'a HashMap<String, TRef<dyn CPPExpression>>,
-    functions: &'a HashMap<String, TRef<CPPableFunction<'a>>>,
-    component_value_cppifier: &'a ComponentValueCPPifier<'a>,
+    functions: &'a HashMap<String, Box<CPPableFunction>>,
+    component_value_cppifier: ComponentValueCPPifierPtr<'a>,
 }
 
-type ComponentValueCPPifier<'a> =
+type ComponentValueCPPifierPtr<'a> =
     &'a dyn Fn(&TOGVMCPPExpressionContext, &Expression) -> io::Result<TRef<dyn CPPExpression>>;
-type CPPableFunction<'a> = &'a dyn Fn(
+type CPPableFunction = dyn Fn(
     &TOGVMCPPExpressionContext,
     &Vec<TRef<Expression>>,
 ) -> io::Result<TRef<dyn CPPExpression>>;
@@ -1115,7 +1125,12 @@ impl<'a> ValueNodeOrderer<'a> {
         dependee_count
     }
     fn get_ordered_nodes(&mut self) -> Vec<&OrderedValueNode> {
-        let node_names: Vec<String> = self.nodes.iter().filter(|(_k,v)| v.is_root).map(|(k,_v)| k.clone()).collect();
+        let node_names: Vec<String> = self
+            .nodes
+            .iter()
+            .filter(|(_k, v)| v.is_root)
+            .map(|(k, _v)| k.clone())
+            .collect();
         for name in &node_names {
             self.calculate_node_order(name);
         }
@@ -1138,6 +1153,25 @@ enum VCVInputish {
     Input {
         vcv_input_expr: TRef<dyn CPPExpression>,
     },
+}
+
+fn comparison_cppable(name: &str, cppsym: &str) -> Box<CPPableFunction> {
+    let stored_name = name.to_string();
+    let stored_sym = cppsym.to_string();
+    Box::new(move |ctx, args| {
+        if args.len() != 2 {
+            return compile_error(&format!(
+                "{} takes 2 arguments, {} given",
+                &stored_name,
+                args.len()
+            ));
+        }
+        Ok(cpp_infix(
+            ctx.togvm_expression_to_cpp(args.get(0).unwrap())?,
+            &stored_sym,
+            ctx.togvm_expression_to_cpp(args.get(1).unwrap())?,
+        ))
+    })
 }
 
 struct VCVPluginGenerator {
@@ -1280,9 +1314,21 @@ impl VCVPluginGenerator {
 
         ////
 
-        let togvm_function_cppables = HashMap::<String, TRef<CPPableFunction>>::new();
+        let mut togvm_function_cppables = HashMap::<String, Box<CPPableFunction>>::new();
+        togvm_function_cppables.insert(
+            "http://ns.nuke24.net/TOGVM/Functions/IsGreaterThan".to_string(),
+            comparison_cppable("IsGreaterThan", ">"),
+        );
+        togvm_function_cppables.insert(
+            "http://ns.nuke24.net/TOGVM/Functions/IsLesserThanOrEqualTo".to_string(),
+            comparison_cppable("IsLesserThanOrEqualTo", "<="),
+        );
+        togvm_function_cppables.insert(
+            "http://ns.nuke24.net/TOGVM/Functions/And".to_string(),
+            comparison_cppable("IsLesserThanOrEqualTo", "&&"),
+        );
 
-        let component_value_cppifier: ComponentValueCPPifier = &|ctx, expr| match expr {
+        let component_value_cppifier: ComponentValueCPPifierPtr = &|ctx, expr| match expr {
             Expression::ComponentValue {
                 component_name,
                 attribute_name,
@@ -1330,7 +1376,10 @@ impl VCVPluginGenerator {
                         &target_node_name,
                     ),
                     Some(varname) => Ok(TRef::new(CPPFunctionCall {
-                        function_expression: cpp_src(&format!("{}.getValueLinearInterpolated", varname)),
+                        function_expression: cpp_src(&format!(
+                            "{}.getValueLinearInterpolated",
+                            varname
+                        )),
                         argument_expressions: vec![
                             channel_expression,
                             ctx.togvm_expression_to_cpp(delay_samples_expression)?,
@@ -1344,7 +1393,7 @@ impl VCVPluginGenerator {
         let togvm_cpp_expression_context = TOGVMCPPExpressionContext {
             variables: &togvm_variable_cpp_expressions,
             functions: &togvm_function_cppables,
-            component_value_cppifier: &component_value_cppifier,
+            component_value_cppifier: component_value_cppifier,
         };
 
         process_statement_groups.push(TRef::new(CPPStatementGroup {
@@ -1427,8 +1476,8 @@ impl VCVPluginGenerator {
                     new_value_expression,
                     ..
                 } => {
-                    //togvm_cpp_expression_context.togvm_expression_to_cpp(new_value_expression)?
-                    cpp_src("0.0 /* TODO */")
+                    togvm_cpp_expression_context.togvm_expression_to_cpp(new_value_expression)?
+                    //cpp_src("0.0 /* TODO */")
                 }
             };
             node_calculation_statements.push(TRef::new(CPPForLoop {

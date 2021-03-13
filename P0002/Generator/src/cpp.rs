@@ -1427,7 +1427,7 @@ impl VCVPluginGenerator {
                     new_value_expression,
                     ..
                 } => {
-                    //togvm_cpp_expression_context.togvm_expression_to_cpp(new_value_expression)?,
+                    //togvm_cpp_expression_context.togvm_expression_to_cpp(new_value_expression)?
                     cpp_src("0.0 /* TODO */")
                 }
             };

@@ -790,6 +790,31 @@ fn cpp_subscript(
         key_expression: key,
     })
 }
+fn cpp_template_funcall(
+    funcname: &str,
+    template_args: Vec<TRef<dyn CPPExpression>>,
+    args: Vec<TRef<dyn CPPExpression>>,
+) -> TRef<dyn CPPExpression> {
+    TRef::new(CPPFunctionCall {
+        function_expression: cpp_ident(funcname),
+        template_argument_expressions: template_args,
+        argument_expressions: args,
+    })
+}
+fn cpp_funcall(funcname: &str, args: Vec<TRef<dyn CPPExpression>>) -> TRef<dyn CPPExpression> {
+    TRef::new(CPPFunctionCall {
+        function_expression: cpp_ident(funcname),
+        template_argument_expressions: vec![],
+        argument_expressions: args,
+    })
+}
+fn cpp_funcall_stmt(funcname: &str, args: Vec<TRef<dyn CPPExpression>>) -> TRef<dyn CPPStatement> {
+    TRef::new(CPPFunctionCall {
+        function_expression: cpp_ident(funcname),
+        template_argument_expressions: vec![],
+        argument_expressions: args,
+    })
+}
 fn cpp_methcall(
     object: TRef<dyn CPPExpression>,
     methname: &str,
@@ -1661,13 +1686,27 @@ impl VCVPluginGenerator {
         })
     }
 
-    /*
-    fn collect_widget_init(pos: &vcv::WidgetPosition, widget: &vcv::Widget, into: &mut Vec<TRef<dyn CPPStatement>>) {
-    match widget {
-        Widget::
+    fn collect_widget_init_statements(
+        &self,
+        pos: &vcv::WidgetPosition,
+        widget: &vcv::Widget,
+        into: &mut Vec<TRef<dyn CPPStatement>>,
+    ) {
+        match widget {
+            vcv::Widget::Screw {} => into.push(cpp_funcall_stmt(
+                "addChild",
+                vec![cpp_template_funcall(
+                    "createWidgetCentered",
+                    vec![cpp_ident("ScrewSilver")],
+                    vec![cpp_funcall(
+                        "Vec",
+                        vec![cpp_float(pos.x as f64), cpp_float(pos.y as f64)],
+                    )],
+                )],
+            )),
+            _ => { /* ignore for now */ }
+        }
     }
-    }
-     */
 
     pub fn vcv_widget_to_cpp(
         &mut self,
@@ -1681,12 +1720,18 @@ impl VCVPluginGenerator {
         let module_class_name = &module_class.class_definition.class_name;
 
         let mut init_statements: Vec<TRef<dyn CPPStatement>> = vec![];
-        init_statements.push(TRef::new(CPPFunctionCall {
-            function_expression: cpp_src("setModule"),
-            template_argument_expressions: vec![],
-            argument_expressions: vec![cpp_src("module")],
-        }));
-        //collect_widget_init(&vcv_widget.panel_widget, &mut init_statements);
+        init_statements.push(cpp_src_stmt(&format!(
+	    // TODO Make a proper CPPLiteralString class
+            "setPanel(APP->window->loadSvg(asset::plugin(pluginInstance, \"{}\")));",
+            &vcv_widget.panel_svg_path
+        )));
+
+        //init_statements.push(cpp_funcall("setPanel"
+        //init_statements.
+        init_statements.push(cpp_funcall_stmt("setModule", vec![cpp_ident("module")]));
+        for pw in &vcv_widget.widgets {
+            self.collect_widget_init_statements(&pw.position, &pw.widget, &mut init_statements);
+        }
 
         Ok(CPPClassDefinition {
             metaclass_name: "class".to_string(),
@@ -1728,6 +1773,7 @@ impl VCVPluginGenerator {
     pub fn generate_plugin_cpp(&mut self) -> io::Result<TRef<dyn CPPStatement>> {
         let modconfig = crate::vcvtestmodule::make_test_module();
         let widgetconfig = crate::vcvtestmodule::make_test_module_widget();
+        let model_name = "SG2100TPModel1";
 
         let includes: Vec<TRef<dyn CPPStatement>> = vec![
             cpp_quoted_include("plugin.hpp"),
@@ -1762,7 +1808,7 @@ impl VCVPluginGenerator {
                 function_expression: cpp_src("sg2100::createVcvModel"),
                 template_argument_expressions: vec![cpp_src("MyModule"), cpp_src("MyModuleWidget")],
                 argument_expressions: vec![
-                    cpp_str("SG2100Model1"),
+                    cpp_str(model_name),
                     TRef::new(CPPStructInitializer {
                         value_expressions: vec![],
                     }),

@@ -227,6 +227,8 @@ fn pixpos(x: f32, y: f32) -> WidgetPosition {
 const CG_X: f32 = 35.0;
 const CG_Y: f32 = 45.0;
 const CG_X0: f32 = 17.0;
+const TOPSCREW_Y: f32 = 7.5;
+const BOTTOIMSCREW_Y: f32 = 380.0 - 7.5;
 const CG_Y0: f32 = 15.0 + 28.0;
 
 fn widgat(pos: WidgetPosition, widg: TRef<Widget>) -> PlacedWidget {
@@ -242,29 +244,28 @@ pub fn make_test_module_widget() -> ModuleWidgetClass {
     let output_y = 332.0;
 
     ModuleWidgetClass {
-        panel_widget: TRef::new(Widget::Panel {
-            size: pixpos(45.0, 380.0),
-            svg_path: "".to_string(), // Can we get by with no panel?
-            children: vec![
-                widgat(
-                    pixpos(center_x, 0.0 * CG_Y + CG_Y0),
-                    TRef::new(Widget::Input {
-                        name: "gate".to_string(),
-                    }),
-                ),
-                widgat(
-                    pixpos(center_x, 1.0 * CG_Y + CG_Y0),
-                    TRef::new(Widget::Light {
-                        name: "trigger-light".to_string(),
-                    }),
-                ),
-                widgat(
-                    pixpos(center_x, 0.0 * CG_Y + CG_Y0),
-                    TRef::new(Widget::Output {
-                        name: "out0".to_string(),
-                    }),
-                ),
-            ],
-        }),
+        size: pixpos(45.0, 380.0),
+        panel_svg_path: "res/3GridBlank.svg".to_string(), // Can we get by with no panel?
+        widgets: vec![
+            widgat(pixpos(center_x, TOPSCREW_Y), TRef::new(Widget::Screw {})),
+            widgat(
+                pixpos(center_x, 0.0 * CG_Y + CG_Y0),
+                TRef::new(Widget::Input {
+                    name: "gate".to_string(),
+                }),
+            ),
+            widgat(
+                pixpos(center_x, 1.0 * CG_Y + CG_Y0),
+                TRef::new(Widget::Light {
+                    name: "trigger-light".to_string(),
+                }),
+            ),
+            widgat(
+                pixpos(center_x, 0.0 * CG_Y + CG_Y0),
+                TRef::new(Widget::Output {
+                    name: "out0".to_string(),
+                }),
+            ),
+        ],
     }
 }

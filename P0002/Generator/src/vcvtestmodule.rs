@@ -127,3 +127,91 @@ pub fn make_test_module() -> VCVModuleClass {
 
     modconfig
 }
+
+use crate::vcv::{ModuleWidgetClass, PlacedWidget, Widget, WidgetPosition};
+
+/*
+
+From Rack-SDK/include/app/common.hpp:
+
+    // A 1HPx3U module should be 15x380 pixels. Thus the width of a module should be a factor of 15.
+    static const float RACK_GRID_WIDTH = 15;
+    static const float RACK_GRID_HEIGHT = 380;
+
+    static const float SVG_DPI = 75.f;
+    static const float MM_PER_IN = 25.4f;
+
+    /** Converts millimeter measurements to pixels */
+    inline float mm2px(float mm) {
+        return mm * (SVG_DPI / MM_PER_IN);
+    }
+
+What do these mean?
+
+  px = mm * (SVG_DPI / (MM_PER_IN mm/in));
+  px = mm * (SVG_DPI / (mm/in))
+  px = mm * SVG_DPI * in / mm
+  px = SVG_DPI * in
+  px/in = SVG_DPI
+
+So SVG_DPI is pixels per inch.
+
+Oh duh.
+
+    inline float in2px(float in) {
+        return in * SVG_DPI;
+    }
+
+Anyway,
+15px = 0.2 in, which checks out.
+380 px = (/ 380 75.0) = 5.067in.
+A bit under 3U, which would be 5.25in (* 5.25 75)
+
+  1 in = 75 px
+  1 mm = 2.95 px
+
+(defun vcv-px-to-in (px) (/ px 75.0))
+(defun vcv-px-to-mm (px) (* 25.4 (/ px 75.0)))
+
+https://community.vcvrack.com/t/question-about-module-height-and-hp/8035/2 says
+
+> Module front panels are all 3U high (1U = 1.75 inch = 1.75" = 44.45mm, 3U = 133.4 mm).
+> The final height of the front panels is a bit less than 133.4 mm
+> as the rim of the mounting rails has to taken into considerattion.
+> Consequently the final height is 128.5 mm for all A-100 front panels.
+
+I guess that rim they're talking about is what's circled in this pic:
+https://www.muffwiggler.com/forum/userpix/6763_rail_1.jpg
+
+Indeed, (* 128.5 (/ 1 25.4)) = 5.059.  Pretty close.
+
+Anyway, a grid width of 0.2in = 5.08mm = 15px is fine.
+
+I/O ports appear to need about 2/5in at a minimum.
+
+VCV's standard modules put output ports centered at 332px from the top,
+34px between (a little under 1/2")
+
+The height might be trickier. 380 / 15 is not an integer.
+But 380 / 5 is.  15ths of inches.  Yuck!  Though not so weird
+when we're using 5ths of inches in the other direction.
+And if we stick to that we get integer pixel coordinates.
+
+To get the center of the bottom row of outputs to line up
+with the standard ones, we can offset the Y grid 2 pixels down
+from the top of the module.
+
+Proposed grid:
+- x = 0 + 5 xg
+- y = 2 + 5 yg
+
+What do we call these units?  SGVCVs?
+
+*/
+
+fn gridpos(x: f32, y: f32) -> WidgetPosition {
+    WidgetPosition {
+        x: x * 5.0,
+        y: y * 5.0 + 2.0,
+    }
+}

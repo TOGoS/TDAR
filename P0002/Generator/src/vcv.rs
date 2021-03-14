@@ -36,6 +36,42 @@ pub struct VCVModuleClass {
     pub value_nodes: HashMap<String, ValueNode>,
 }
 
-pub fn component_attribute_node_name(cn:&str, an:&str) -> String {
+pub fn component_attribute_node_name(cn: &str, an: &str) -> String {
     format!("{}.{}", cn, an)
+}
+
+//// Widget stuff
+
+pub struct WidgetPosition {
+    pub x: f32,
+    pub y: f32,
+}
+pub struct PlacedWidget {
+    pub position: WidgetPosition,
+    pub widget: TRef<Widget>,
+}
+
+/** Keep things simple for starters! */
+pub enum Widget {
+    Screw {},
+    Input {
+        name: String,
+    },
+    Output {
+        name: String,
+    },
+    Param {
+        name: String,
+    },
+    Light {
+        name: String,
+    },
+    Panel {
+        svg_path: String,
+        children: Vec<PlacedWidget>,
+    },
+}
+
+pub struct ModuleWidgetClass {
+    panel_widget: TRef<Widget>,
 }

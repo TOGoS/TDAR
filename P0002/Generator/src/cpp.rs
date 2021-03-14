@@ -984,7 +984,7 @@ lazy_static! {
     static ref CHANNEL_LOOP_VAR: TRef<dyn CPPExpression> = cpp_ident("channel");
 }
 
-use crate::vcv::{component_attribute_node_name, VCVModuleClass, ValueNode};
+use crate::vcv::{self, component_attribute_node_name, VCVModuleClass, ValueNode};
 
 use core::cmp::Ordering;
 
@@ -1213,7 +1213,7 @@ fn comparison_cppable(name: &str, cppsym: &str) -> Box<CPPableFunction> {
     })
 }
 
-fn const_name(prefix:&str, rest:&str) -> String {
+fn const_name(prefix: &str, rest: &str) -> String {
     const_case(&format!("{} {}", prefix, rest))
 }
 
@@ -1232,8 +1232,8 @@ impl VCVPluginGenerator {
         how_about
     }
 
-    fn new_const_name(&mut self, prefix:&str, postfix:&str) -> String {
-	self.new_identifier(&const_name(prefix, postfix))
+    fn new_const_name(&mut self, prefix: &str, postfix: &str) -> String {
+        self.new_identifier(&const_name(prefix, postfix))
     }
 
     pub fn vcv_module_config_to_cpp(
@@ -1661,21 +1661,34 @@ impl VCVPluginGenerator {
         })
     }
 
-    pub fn generate_plugin_cpp(&mut self) -> io::Result<TRef<dyn CPPStatement>> {
-        let modconfig = crate::vcvtestmodule::make_test_module();
+    /*
+    fn collect_widget_init(pos: &vcv::WidgetPosition, widget: &vcv::Widget, into: &mut Vec<TRef<dyn CPPStatement>>) {
+    match widget {
+        Widget::
+    }
+    }
+     */
 
-        let includes: Vec<TRef<dyn CPPStatement>> = vec![
-            cpp_quoted_include("plugin.hpp"),
-            cpp_quoted_include("sg2100/createvcvmodel.hpp"),
-            cpp_quoted_include("sg2100/ValueNode.hpp"),
-        ];
+    pub fn vcv_widget_to_cpp(
+        &mut self,
+        vcv_widget: &vcv::ModuleWidgetClass,
+        // Idea for future: We cooooould maybe pass component name => numbers
+        // in a std::map<string, size_t> in the parameters!
+        // When we wouldn't need module_class, here.
+        module_class: &CPPVCVModuleClass,
+    ) -> io::Result<CPPClassDefinition> {
+        let component_number_names = &module_class.component_number_names;
+        let module_class_name = &module_class.class_definition.class_name;
 
-        let mut classes: Vec<TRef<dyn CPPStatement>> = vec![];
+        let mut init_statements: Vec<TRef<dyn CPPStatement>> = vec![];
+        init_statements.push(TRef::new(CPPFunctionCall {
+            function_expression: cpp_src("setModule"),
+            template_argument_expressions: vec![],
+            argument_expressions: vec![cpp_src("module")],
+        }));
+        //collect_widget_init(&vcv_widget.panel_widget, &mut init_statements);
 
-        let module_compiled = self.vcv_module_config_to_cpp(&modconfig)?;
-        classes.push(TRef::new(module_compiled.class_definition));
-
-        classes.push(TRef::new(CPPClassDefinition {
+        Ok(CPPClassDefinition {
             metaclass_name: "class".to_string(),
             class_name: "MyModuleWidget".to_string(),
             parents: vec![CPPClassParent {
@@ -1706,16 +1719,29 @@ impl VCVPluginGenerator {
                         },
                     ],
                     initializers: vec![],
-                    statements: vec![
-                        TRef::new(CPPFunctionCall {
-                            function_expression: cpp_src("setModule"),
-                            template_argument_expressions: vec![],
-                            argument_expressions: vec![cpp_src("module")],
-                        }), // TODO initialize inputs, outputs, etc
-                    ],
+                    statements: init_statements,
                 }),
             ],
-        }));
+        })
+    }
+
+    pub fn generate_plugin_cpp(&mut self) -> io::Result<TRef<dyn CPPStatement>> {
+        let modconfig = crate::vcvtestmodule::make_test_module();
+        let widgetconfig = crate::vcvtestmodule::make_test_module_widget();
+
+        let includes: Vec<TRef<dyn CPPStatement>> = vec![
+            cpp_quoted_include("plugin.hpp"),
+            cpp_quoted_include("sg2100/createvcvmodel.hpp"),
+            cpp_quoted_include("sg2100/ValueNode.hpp"),
+        ];
+
+        let mut classes: Vec<TRef<dyn CPPStatement>> = vec![];
+
+        let module_compiled = self.vcv_module_config_to_cpp(&modconfig)?;
+        let widget_compiled = self.vcv_widget_to_cpp(&widgetconfig, &module_compiled)?;
+
+        classes.push(TRef::new(module_compiled.class_definition));
+        classes.push(TRef::new(widget_compiled));
 
         let plugin_instance_global = CPPVariableDeclaration {
             variable_name: "pluginInstance".to_string(),

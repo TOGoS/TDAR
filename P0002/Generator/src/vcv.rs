@@ -67,11 +67,13 @@ pub enum Widget {
         name: String,
     },
     Panel {
+        // i.e. location of bottom-right corner
+        size: WidgetPosition,
         svg_path: String,
         children: Vec<PlacedWidget>,
     },
 }
 
 pub struct ModuleWidgetClass {
-    panel_widget: TRef<Widget>,
+    pub panel_widget: TRef<Widget>,
 }

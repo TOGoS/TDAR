@@ -121,6 +121,9 @@ pub fn make_test_module() -> VCVModuleClass {
         "trigger-light.brightness".to_string(),
         ValueNode::Generated {
             channel_count_expression: ex::litfloat(1.0),
+            // TODO: max(trigger.value, trigger-light.value.previous * 0.95 or so)
+            // And really, that 0.95 or so should be based on time since previous update,
+            // so I'll need an exponential operator and a sample length variable
             new_value_expression: Expression::parse("component:trigger.value.first").unwrap(),
         },
     );
@@ -128,6 +131,7 @@ pub fn make_test_module() -> VCVModuleClass {
     modconfig
 }
 
+use crate::util::TRef;
 use crate::vcv::{ModuleWidgetClass, PlacedWidget, Widget, WidgetPosition};
 
 /*
@@ -213,5 +217,54 @@ fn gridpos(x: f32, y: f32) -> WidgetPosition {
     WidgetPosition {
         x: x * 5.0,
         y: y * 5.0 + 2.0,
+    }
+}
+
+fn pixpos(x: f32, y: f32) -> WidgetPosition {
+    WidgetPosition { x: x, y: y }
+}
+
+const CG_X: f32 = 35.0;
+const CG_Y: f32 = 45.0;
+const CG_X0: f32 = 17.0;
+const CG_Y0: f32 = 15.0 + 28.0;
+
+fn widgat(pos: WidgetPosition, widg: TRef<Widget>) -> PlacedWidget {
+    PlacedWidget {
+        position: pos,
+        widget: widg,
+    }
+}
+
+pub fn make_test_module_widget() -> ModuleWidgetClass {
+    let width = 45.0;
+    let center_x = width / 2.0;
+    let output_y = 332.0;
+
+    ModuleWidgetClass {
+        panel_widget: TRef::new(Widget::Panel {
+            size: pixpos(45.0, 380.0),
+            svg_path: "".to_string(), // Can we get by with no panel?
+            children: vec![
+                widgat(
+                    pixpos(center_x, 0.0 * CG_Y + CG_Y0),
+                    TRef::new(Widget::Input {
+                        name: "gate".to_string(),
+                    }),
+                ),
+                widgat(
+                    pixpos(center_x, 1.0 * CG_Y + CG_Y0),
+                    TRef::new(Widget::Light {
+                        name: "trigger-light".to_string(),
+                    }),
+                ),
+                widgat(
+                    pixpos(center_x, 0.0 * CG_Y + CG_Y0),
+                    TRef::new(Widget::Output {
+                        name: "out0".to_string(),
+                    }),
+                ),
+            ],
+        }),
     }
 }

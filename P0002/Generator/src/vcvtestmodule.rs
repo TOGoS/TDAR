@@ -228,8 +228,9 @@ const CG_X: f32 = 35.0;
 const CG_Y: f32 = 45.0;
 const CG_X0: f32 = 17.0;
 const TOPSCREW_Y: f32 = 7.5;
-const BOTTOIMSCREW_Y: f32 = 380.0 - 7.5;
+const BOTTOMSCREW_Y: f32 = 380.0 - 7.5;
 const CG_Y0: f32 = 15.0 + 28.0;
+const BOTTOM_ROW_Y: f32 = 332.0;
 
 fn widgat(pos: WidgetPosition, widg: TRef<Widget>) -> PlacedWidget {
     PlacedWidget {
@@ -241,13 +242,13 @@ fn widgat(pos: WidgetPosition, widg: TRef<Widget>) -> PlacedWidget {
 pub fn make_test_module_widget() -> ModuleWidgetClass {
     let width = 45.0;
     let center_x = width / 2.0;
-    let output_y = 332.0;
 
     ModuleWidgetClass {
         size: pixpos(45.0, 380.0),
         panel_svg_path: "res/3GridBlank.svg".to_string(), // Can we get by with no panel?
         widgets: vec![
             widgat(pixpos(center_x, TOPSCREW_Y), TRef::new(Widget::Screw {})),
+            widgat(pixpos(center_x, BOTTOMSCREW_Y), TRef::new(Widget::Screw {})),
             widgat(
                 pixpos(center_x, 0.0 * CG_Y + CG_Y0),
                 TRef::new(Widget::Input {
@@ -261,7 +262,7 @@ pub fn make_test_module_widget() -> ModuleWidgetClass {
                 }),
             ),
             widgat(
-                pixpos(center_x, 0.0 * CG_Y + CG_Y0),
+                pixpos(center_x, BOTTOM_ROW_Y),
                 TRef::new(Widget::Output {
                     name: "out0".to_string(),
                 }),

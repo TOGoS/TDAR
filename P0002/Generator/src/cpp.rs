@@ -1690,6 +1690,7 @@ impl VCVPluginGenerator {
         &self,
         pos: &vcv::WidgetPosition,
         widget: &vcv::Widget,
+        component_ids: &HashMap<String, TRef<dyn CPPExpression>>,
         into: &mut Vec<TRef<dyn CPPStatement>>,
     ) {
         match widget {
@@ -1704,6 +1705,52 @@ impl VCVPluginGenerator {
                     )],
                 )],
             )),
+	    // TODO: Params
+            vcv::Widget::Input { name } => into.push(cpp_funcall_stmt(
+                "addChild",
+                vec![cpp_template_funcall(
+                    "createInputCentered",
+                    vec![cpp_ident("PJ301MPort")],
+                    vec![
+                        cpp_funcall(
+                            "Vec",
+                            vec![cpp_float(pos.x as f64), cpp_float(pos.y as f64)],
+                        ),
+                        cpp_ident("module"),
+                        component_ids.get(name).unwrap().clone(),
+                    ],
+                )],
+            )),
+            vcv::Widget::Output { name } => into.push(cpp_funcall_stmt(
+                "addChild",
+                vec![cpp_template_funcall(
+                    "createOutputCentered",
+                    vec![cpp_ident("PJ301MPort")],
+                    vec![
+                        cpp_funcall(
+                            "Vec",
+                            vec![cpp_float(pos.x as f64), cpp_float(pos.y as f64)],
+                        ),
+                        cpp_ident("module"),
+                        component_ids.get(name).unwrap().clone(),
+                    ],
+                )],
+            )),
+            vcv::Widget::Light { name } => into.push(cpp_funcall_stmt(
+                "addChild",
+                vec![cpp_template_funcall(
+                    "createLightCentered",
+                    vec![cpp_ident("MediumLight<RedLight>")],
+                    vec![
+                        cpp_funcall(
+                            "Vec",
+                            vec![cpp_float(pos.x as f64), cpp_float(pos.y as f64)],
+                        ),
+                        cpp_ident("module"),
+                        component_ids.get(name).unwrap().clone(),
+                    ],
+                )],
+            )),
             _ => { /* ignore for now */ }
         }
     }
@@ -1716,8 +1763,15 @@ impl VCVPluginGenerator {
         // When we wouldn't need module_class, here.
         module_class: &CPPVCVModuleClass,
     ) -> io::Result<CPPClassDefinition> {
-        let component_number_names = &module_class.component_number_names;
         let module_class_name = &module_class.class_definition.class_name;
+
+        let mut component_ids = HashMap::<String, TRef<dyn CPPExpression>>::new();
+        for (name, number_name) in &module_class.component_number_names {
+            component_ids.insert(
+                name.clone(),
+                cpp_ident(&format!("{}::{}", module_class_name, number_name)),
+            );
+        }
 
         let mut init_statements: Vec<TRef<dyn CPPStatement>> = vec![];
         init_statements.push(cpp_src_stmt(&format!(
@@ -1730,7 +1784,12 @@ impl VCVPluginGenerator {
         //init_statements.
         init_statements.push(cpp_funcall_stmt("setModule", vec![cpp_ident("module")]));
         for pw in &vcv_widget.widgets {
-            self.collect_widget_init_statements(&pw.position, &pw.widget, &mut init_statements);
+            self.collect_widget_init_statements(
+                &pw.position,
+                &pw.widget,
+                &component_ids,
+                &mut init_statements,
+            );
         }
 
         Ok(CPPClassDefinition {

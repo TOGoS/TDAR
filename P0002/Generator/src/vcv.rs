@@ -7,11 +7,11 @@ use std::collections::HashMap;
 
 pub enum ValueNode {
     Input {
-	// Value and channel count come directly from
-	// an input or parameter component
-	// Name is implied based on the node name!
-        //component_name: String,
-        //attribute_name: String,
+        // Value and channel count come directly from
+    // an input or parameter component
+    // Name is implied based on the node name!
+    //component_name: String,
+    //attribute_name: String,
     },
     Generated {
         channel_count_expression: TRef<Expression>,
@@ -20,14 +20,8 @@ pub enum ValueNode {
 }
 pub struct VCVModuleParam {}
 pub struct VCVModuleInput {}
-pub struct VCVModuleOutput {
-    // Node name is implied!
-    //pub value_node_name: String
-}
-pub struct VCVModuleLight {
-    // Node name is implied!
-    //pub value_node_name: String
-}
+pub struct VCVModuleOutput {}
+pub struct VCVModuleLight {}
 /** Input to our plugin generator */
 pub struct VCVModuleClass {
     // For namespacing purposes, inputs, outputs, etc

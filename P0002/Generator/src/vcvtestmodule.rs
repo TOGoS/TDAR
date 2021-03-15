@@ -4,7 +4,7 @@ use std::collections::HashMap;
 
 // Expression construction helper functions
 mod ex {
-    use crate::expression::{ComponentValueChannel, Expression};
+    use crate::expression::{ComponentValueChannel, ConditionalExpression, Expression};
     use crate::util::TRef;
 
     fn name(name: &str) -> TRef<String> {
@@ -21,6 +21,9 @@ mod ex {
             name("http://ns.nuke24.net/TOGVM/Functions/IsGreaterThanOrEqualTo");
         static ref FN_GT: TRef<String> = name("http://ns.nuke24.net/TOGVM/Functions/IsGreaterThan");
         static ref FN_AND: TRef<String> = name("http://ns.nuke24.net/TOGVM/Functions/And");
+        static ref FN_MULT: TRef<String> = name("http://ns.nuke24.net/TOGVM/Functions/Multiply");
+        static ref FN_EXPO: TRef<String> =
+            name("http://ns.nuke24.net/TOGVM/Functions/Exponentiate");
     }
 
     pub fn var(name: &TRef<String>) -> TRef<Expression> {
@@ -67,6 +70,42 @@ mod ex {
             literal_value: value,
         })
     }
+    pub fn multiply_list(values: Vec<TRef<Expression>>) -> TRef<Expression> {
+        TRef::new(Expression::FunctionApplication {
+            function_expression: var(&FN_MULT.clone()),
+            argument_expressions: values,
+        })
+    }
+    pub fn multiply(a: TRef<Expression>, b: TRef<Expression>) -> TRef<Expression> {
+        multiply_list(vec![a, b])
+    }
+    pub fn exponentiate(a: TRef<Expression>, b: TRef<Expression>) -> TRef<Expression> {
+        TRef::new(Expression::FunctionApplication {
+            function_expression: var(&FN_EXPO.clone()),
+            argument_expressions: vec![a, b],
+        })
+    }
+    pub fn if_else_chain(mut args: Vec<TRef<Expression>>) -> TRef<Expression> {
+        if args.len() % 2 != 1 {
+            panic!(
+                "Argument list given to if_else_chain must have odd length, but was {}",
+                args.len()
+            )
+        }
+        let mut conditionals = vec![];
+        while args.len() >= 2 {
+            let cond = args.remove(0);
+            let val = args.remove(0);
+            conditionals.push(ConditionalExpression {
+                condition_expression: cond,
+                value_expression: val,
+            });
+        }
+        TRef::new(Expression::IfElseChain {
+            conditionals: conditionals,
+            default_value_expression: args.remove(0),
+        })
+    }
 }
 
 pub fn make_test_module() -> VCVModuleClass {
@@ -84,21 +123,22 @@ pub fn make_test_module() -> VCVModuleClass {
         .outputs
         .insert("out0".to_string(), VCVModuleOutput {});
     modconfig
+        .outputs
+        .insert("trigger".to_string(), VCVModuleOutput {});
+    modconfig
+        .lights
+        .insert("gate-light".to_string(), VCVModuleLight {});
+    modconfig
         .lights
         .insert("trigger-light".to_string(), VCVModuleLight {});
+    modconfig
+        .lights
+        .insert("always-on-light".to_string(), VCVModuleLight {});
     modconfig.value_nodes.insert(
         "gate.value".to_string(),
         ValueNode::Input {
             //component_name: "gate".to_string(),
             //attribute_name: "value".to_string(),
-        },
-    );
-    modconfig.value_nodes.insert(
-        "out0.value".to_string(),
-        ValueNode::Generated {
-            // Beh just pass gate through for now lol
-            channel_count_expression: Expression::parse("component:gate.value.nchannels").unwrap(),
-            new_value_expression: Expression::parse("component:gate.value").unwrap(),
         },
     );
     modconfig.value_nodes.insert(
@@ -118,13 +158,50 @@ pub fn make_test_module() -> VCVModuleClass {
         },
     );
     modconfig.value_nodes.insert(
+        "out0.value".to_string(),
+        ValueNode::Generated {
+            // Beh just pass gate through for now lol
+            channel_count_expression: Expression::parse("component:gate.value.nchannels").unwrap(),
+            new_value_expression: Expression::parse("component:gate.value").unwrap(),
+        },
+    );
+    modconfig.value_nodes.insert(
         "trigger-light.brightness".to_string(),
         ValueNode::Generated {
             channel_count_expression: ex::litfloat(1.0),
             // TODO: max(trigger.value, trigger-light.value.previous * 0.95 or so)
             // And really, that 0.95 or so should be based on time since previous update,
             // so I'll need an exponential operator and a sample length variable
-            new_value_expression: Expression::parse("component:trigger.value.first").unwrap(),
+            new_value_expression: ex::if_else_chain(vec![
+                // TODO: Just use max here lol.
+                // After I fix if else chain.
+                Expression::parse("component:trigger.value.first").unwrap(),
+                ex::litfloat(1.0),
+                ex::multiply(
+                    Expression::parse("component:trigger-light.brightness.previous").unwrap(),
+                    ex::litfloat(0.9998),
+                ),
+            ]),
+        },
+    );
+    modconfig.value_nodes.insert(
+        "gate-light.brightness".to_string(),
+        ValueNode::Generated {
+            channel_count_expression: ex::litfloat(1.0),
+            // TODO: max(trigger.value, trigger-light.value.previous * 0.95 or so)
+            // And really, that 0.95 or so should be based on time since previous update,
+            // so I'll need an exponential operator and a sample length variable
+            new_value_expression: Expression::parse("component:gate.value.first").unwrap(),
+        },
+    );
+    modconfig.value_nodes.insert(
+        "always-on-light.brightness".to_string(),
+        ValueNode::Generated {
+            channel_count_expression: ex::litfloat(1.0),
+            // TODO: max(trigger.value, trigger-light.value.previous * 0.95 or so)
+            // And really, that 0.95 or so should be based on time since previous update,
+            // so I'll need an exponential operator and a sample length variable
+            new_value_expression: ex::litfloat(1.0),
         },
     );
 
@@ -259,6 +336,24 @@ pub fn make_test_module_widget() -> ModuleWidgetClass {
                 pixpos(center_x, 1.0 * CG_Y + CG_Y0),
                 TRef::new(Widget::Light {
                     name: "trigger-light".to_string(),
+                }),
+            ),
+            widgat(
+                pixpos(center_x, 1.5 * CG_Y + CG_Y0),
+                TRef::new(Widget::Light {
+                    name: "gate-light".to_string(),
+                }),
+            ),
+            widgat(
+                pixpos(center_x, 2.0 * CG_Y + CG_Y0),
+                TRef::new(Widget::Light {
+                    name: "always-on-light".to_string(),
+                }),
+            ),
+            widgat(
+                pixpos(center_x, BOTTOM_ROW_Y - 1.0 * CG_Y),
+                TRef::new(Widget::Output {
+                    name: "trigger".to_string(),
                 }),
             ),
             widgat(

@@ -559,3 +559,8 @@ So we don't need special cases for previous values,
 or special delay buffer components.
 We just need to keep track of the maximum delay at which
 each node will be queried so that we can size the buffers.
+** [2021-03-15]
+
+Goal for today is to generate a module that generates sound.
+
+Maybe the next one should be to load RDF.

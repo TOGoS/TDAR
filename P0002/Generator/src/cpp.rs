@@ -44,6 +44,11 @@ pub struct CPPInfixExpression {
     pub symbol: String,
     pub argument_expressions: Vec<TRef<dyn CPPExpression>>,
 }
+pub struct CPPIfElseExpression {
+    pub condition_expression: TRef<dyn CPPExpression>,
+    pub when_true_expression: TRef<dyn CPPExpression>,
+    pub when_false_expression: TRef<dyn CPPExpression>,
+}
 impl Default for CPPFunctionCall {
     fn default() -> Self {
         Self {
@@ -732,6 +737,19 @@ impl CPPStatement for CPPInfixExpression {
     }
 }
 
+impl CPPExpression for CPPIfElseExpression {
+    fn emit_cpp_expr(&self, stream: &mut dyn CPPWriter) -> io::Result<()> {
+        stream.write(b"(")?;
+        self.condition_expression.emit_cpp_expr(stream)?;
+        stream.write(b" ? ")?;
+        self.when_true_expression.emit_cpp_expr(stream)?;
+        stream.write(b" : ")?;
+        self.when_false_expression.emit_cpp_expr(stream)?;
+        stream.write(b")")?;
+        Ok(())
+    }
+}
+
 //// Helper functions
 
 fn cpp_float(value: f64) -> TRef<dyn CPPExpression> {
@@ -923,12 +941,15 @@ impl TOGVMCPPExpressionContext<'_> {
             None => compile_error2("togvm_funcall_to_cpp: Undefined function", function_name),
         }
     }
+
     fn togvm_expression_to_cpp(&self, expr: &Expression) -> io::Result<TRef<dyn CPPExpression>> {
         match expr {
             Expression::LiteralFloat { literal_value } => Ok(cpp_float(*literal_value)),
             Expression::Variable { variable_name } => match self.variables.get(&**variable_name) {
                 Some(var_value_expr) => Ok(var_value_expr.clone()),
-                None => compile_error2("togvm_funcall_to_cpp: Undefined variable", variable_name),
+                None => {
+                    compile_error2("togvm_expression_to_cpp: Undefined variable", variable_name)
+                }
             },
             Expression::FunctionApplication {
                 function_expression,
@@ -938,13 +959,32 @@ impl TOGVMCPPExpressionContext<'_> {
                     self.togvm_funcall_to_cpp(&*variable_name, argument_expressions)
                 }
                 _ => compile_error2(
-                    "togvm_funcall_to_cpp: Unhandled function expression type (non-Variable)",
+                    "togvm_expression_to_cpp: Unhandled function expression type (non-Variable)",
                     function_expression.type_name(),
                 ),
             },
             Expression::ComponentValue { .. } => (self.component_value_cppifier)(self, expr),
+            Expression::IfElseChain {
+                conditionals,
+                default_value_expression,
+            } => {
+                let mut cpp_expr = self.togvm_expression_to_cpp(default_value_expression)?;
+                let mut i = conditionals.len();
+                while i > 0 {
+                    i = i - 1;
+                    let cond = conditionals.get(i).unwrap();
+                    cpp_expr = TRef::new(CPPIfElseExpression {
+                        condition_expression: self
+                            .togvm_expression_to_cpp(&*cond.condition_expression)?,
+                        when_true_expression: self
+                            .togvm_expression_to_cpp(&*cond.value_expression)?,
+                        when_false_expression: cpp_expr,
+                    });
+                }
+                Ok(cpp_expr)
+            }
             _ => compile_error2(
-                "togvm_funcall_to_cpp: Unhandled expression type",
+                "togvm_expression_to_cpp: Unhandled expression type",
                 expr.type_name(),
             ),
         }
@@ -1143,6 +1183,17 @@ impl<'a> ValueNodeOrderer<'a> {
                 }
             }
             Expression::Variable { .. } => 0, // Function references, etc.
+            Expression::IfElseChain {
+                conditionals,
+                default_value_expression,
+            } => {
+                let mut count = self.count_expression_dependees(&default_value_expression);
+                for c in conditionals {
+                    count += self.count_expression_dependees(&c.condition_expression);
+                    count += self.count_expression_dependees(&c.value_expression);
+                }
+                count
+            }
             _ => {
                 panic!(
                     "count_expression_dependees no supporty {}",
@@ -1219,7 +1270,7 @@ enum VCVInputish {
     },
 }
 
-fn comparison_cppable(name: &str, cppsym: &str) -> Box<CPPableFunction> {
+fn infix_cppable(name: &str, cppsym: &str) -> Box<CPPableFunction> {
     let stored_name = name.to_string();
     let stored_sym = cppsym.to_string();
     Box::new(move |ctx, args| {
@@ -1236,6 +1287,9 @@ fn comparison_cppable(name: &str, cppsym: &str) -> Box<CPPableFunction> {
             ctx.togvm_expression_to_cpp(args.get(1).unwrap())?,
         ))
     })
+}
+fn comparison_cppable(name: &str, cppsym: &str) -> Box<CPPableFunction> {
+    infix_cppable(name, cppsym)
 }
 
 fn const_name(prefix: &str, rest: &str) -> String {
@@ -1396,6 +1450,10 @@ impl VCVPluginGenerator {
         togvm_function_cppables.insert(
             "http://ns.nuke24.net/TOGVM/Functions/And".to_string(),
             comparison_cppable("IsLesserThanOrEqualTo", "&&"),
+        );
+        togvm_function_cppables.insert(
+            "http://ns.nuke24.net/TOGVM/Functions/Multiply".to_string(),
+            infix_cppable("Multiply", "*"),
         );
 
         let component_value_cppifier: ComponentValueCPPifierPtr = &|ctx, expr| match expr {
@@ -1705,7 +1763,7 @@ impl VCVPluginGenerator {
                     )],
                 )],
             )),
-	    // TODO: Params
+            // TODO: Params
             vcv::Widget::Input { name } => into.push(cpp_funcall_stmt(
                 "addChild",
                 vec![cpp_template_funcall(

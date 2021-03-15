@@ -23,6 +23,12 @@ impl ComponentValueChannel {
 }
 
 #[derive(Debug, Clone, PartialEq)]
+pub struct ConditionalExpression {
+    pub condition_expression: TRef<Expression>,
+    pub value_expression: TRef<Expression>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
 pub enum Expression {
     LiteralFloat {
         literal_value: f64,
@@ -38,6 +44,10 @@ pub enum Expression {
         function_expression: TRef<Expression>,
         argument_expressions: Vec<TRef<Expression>>,
     },
+    IfElseChain {
+        conditionals: Vec<ConditionalExpression>,
+        default_value_expression: TRef<Expression>,
+    },
     ComponentValue {
         component_name: String,
         attribute_name: String,
@@ -48,11 +58,12 @@ pub enum Expression {
 impl Expression {
     pub fn type_name(&self) -> &str {
         match self {
+            Expression::ComponentValue { .. } => "ComponentValue",
+            Expression::FunctionApplication { .. } => "FunctionApplication",
+            Expression::IfElseChain { .. } => "IfElseChain",
             Expression::LiteralFloat { .. } => "LiteralFloat",
             Expression::LiteralString { .. } => "LiteralString",
             Expression::Variable { .. } => "Variable",
-            Expression::FunctionApplication { .. } => "FunctionApplication",
-            Expression::ComponentValue { .. } => "ComponentValue",
         }
     }
     pub fn litfloat(value: f64) -> TRef<Expression> {

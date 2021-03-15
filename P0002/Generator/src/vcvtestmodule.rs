@@ -21,9 +21,12 @@ mod ex {
             name("http://ns.nuke24.net/TOGVM/Functions/IsGreaterThanOrEqualTo");
         static ref FN_GT: TRef<String> = name("http://ns.nuke24.net/TOGVM/Functions/IsGreaterThan");
         static ref FN_AND: TRef<String> = name("http://ns.nuke24.net/TOGVM/Functions/And");
-        static ref FN_MULT: TRef<String> = name("http://ns.nuke24.net/TOGVM/Functions/Multiply");
+	static ref FN_ADD: TRef<String> = name("http://ns.nuke24.net/TOGVM/Functions/Add");
+        static ref FN_MULTIPLY: TRef<String> = name("http://ns.nuke24.net/TOGVM/Functions/Multiply");
         static ref FN_EXPO: TRef<String> =
             name("http://ns.nuke24.net/TOGVM/Functions/Exponentiate");
+        static ref FN_SINE: TRef<String> =
+            name("http://ns.nuke24.net/SynthGen2100/Functions/Sine");
     }
 
     pub fn var(name: &TRef<String>) -> TRef<Expression> {
@@ -70,9 +73,18 @@ mod ex {
             literal_value: value,
         })
     }
+    pub fn add_list(values: Vec<TRef<Expression>>) -> TRef<Expression> {
+        TRef::new(Expression::FunctionApplication {
+            function_expression: var(&FN_ADD.clone()),
+            argument_expressions: values,
+        })
+    }
+    pub fn add(a: TRef<Expression>, b: TRef<Expression>) -> TRef<Expression> {
+        add_list(vec![a, b])
+    }
     pub fn multiply_list(values: Vec<TRef<Expression>>) -> TRef<Expression> {
         TRef::new(Expression::FunctionApplication {
-            function_expression: var(&FN_MULT.clone()),
+            function_expression: var(&FN_MULTIPLY.clone()),
             argument_expressions: values,
         })
     }
@@ -105,6 +117,15 @@ mod ex {
             conditionals: conditionals,
             default_value_expression: args.remove(0),
         })
+    }
+    pub fn sine(a: TRef<Expression>) -> TRef<Expression> {
+        TRef::new(Expression::FunctionApplication {
+            function_expression: var(&FN_SINE.clone()),
+            argument_expressions: vec![a],
+        })
+    }
+    pub fn parse(src:&str) -> TRef<Expression> {
+	Expression::parse(src).unwrap()
     }
 }
 
@@ -158,11 +179,33 @@ pub fn make_test_module() -> VCVModuleClass {
         },
     );
     modconfig.value_nodes.insert(
+        "noteclock.value".to_string(),
+        ValueNode::Generated {
+            channel_count_expression: Expression::parse("component:gate.value.nchannels").unwrap(),
+            new_value_expression: ex::if_else_chain(vec![
+		Expression::parse("component:trigger.value").unwrap(),
+		ex::litfloat(0.0),
+                ex::add(
+                    Expression::parse("component:noteclock.value.previous").unwrap(),
+                    ex::litfloat(1.0),
+                ),
+            ]),
+        },
+    );
+    modconfig.value_nodes.insert(
         "out0.value".to_string(),
         ValueNode::Generated {
             // Beh just pass gate through for now lol
             channel_count_expression: Expression::parse("component:gate.value.nchannels").unwrap(),
-            new_value_expression: Expression::parse("component:gate.value").unwrap(),
+            new_value_expression: ex::multiply(
+		ex::sine(
+		    ex::multiply(
+			ex::parse("component:noteclock.value"),
+			ex::litfloat(220.0 / 44100.0) // TODO: Use sample rate variable
+		    ),
+		),
+		Expression::parse("component:gate.value").unwrap() // TODO: Smooth
+	    ),
         },
     );
     modconfig.value_nodes.insert(

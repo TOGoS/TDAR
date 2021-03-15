@@ -1274,22 +1274,35 @@ fn infix_cppable(name: &str, cppsym: &str) -> Box<CPPableFunction> {
     let stored_name = name.to_string();
     let stored_sym = cppsym.to_string();
     Box::new(move |ctx, args| {
-        if args.len() != 2 {
-            return compile_error(&format!(
-                "{} takes 2 arguments, {} given",
-                &stored_name,
-                args.len()
-            ));
-        }
-        Ok(cpp_infix(
-            ctx.togvm_expression_to_cpp(args.get(0).unwrap())?,
-            &stored_sym,
-            ctx.togvm_expression_to_cpp(args.get(1).unwrap())?,
-        ))
+	let mut cpp_args = vec![];
+	for arg in args {
+	    cpp_args.push(ctx.togvm_expression_to_cpp(arg)?);
+	}
+	Ok(TRef::new(CPPInfixExpression {
+	    symbol: stored_sym.clone(),
+	    argument_expressions: cpp_args
+	}))
     })
 }
+// Anything number, number -> bool
 fn comparison_cppable(name: &str, cppsym: &str) -> Box<CPPableFunction> {
     infix_cppable(name, cppsym)
+}
+fn prefix_cppable(_name: &str, funcname: &str) -> Box<CPPableFunction> {
+    // For now, just assume the right number of arguments has been passed in
+    //let stored_name = name.to_string();
+    let stored_funcexp = cpp_ident(funcname);
+    Box::new(move |ctx, args| {
+	let mut cpp_args = vec![];
+	for arg in args {
+	    cpp_args.push(ctx.togvm_expression_to_cpp(arg)?);
+	}
+	Ok(TRef::new(CPPFunctionCall {
+	    function_expression: stored_funcexp.clone(),
+	    template_argument_expressions: vec![],
+	    argument_expressions: cpp_args
+	}))
+    })
 }
 
 fn const_name(prefix: &str, rest: &str) -> String {
@@ -1452,8 +1465,20 @@ impl VCVPluginGenerator {
             comparison_cppable("IsLesserThanOrEqualTo", "&&"),
         );
         togvm_function_cppables.insert(
+            "http://ns.nuke24.net/TOGVM/Functions/Add".to_string(),
+            infix_cppable("Multiply", "+"),
+        );
+        togvm_function_cppables.insert(
             "http://ns.nuke24.net/TOGVM/Functions/Multiply".to_string(),
             infix_cppable("Multiply", "*"),
+        );
+        togvm_function_cppables.insert(
+            "http://ns.nuke24.net/TOGVM/Functions/Divide".to_string(),
+            infix_cppable("Divide", "/"),
+        );
+        togvm_function_cppables.insert(
+            "http://ns.nuke24.net/SynthGen2100/Functions/Sine".to_string(),
+            prefix_cppable("Sine", "std::sin"),
         );
 
         let component_value_cppifier: ComponentValueCPPifierPtr = &|ctx, expr| match expr {

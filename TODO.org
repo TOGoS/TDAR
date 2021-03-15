@@ -17,9 +17,11 @@
 
 - [X] Assemble an example instrument file that does something very simple, like emit a sawtooth wave
 
-** TODO Generate Some Code
+** TODO Generate VCV Rack module
 
-- [ ] Generate VCV Rack module
-  - [ ] Function generator
-  - [ ] Surrounding code...
-  - [ ] plugin.json
+- [X] Function generator
+- [X] Lights
+- [X] Multiple channels
+- [ ] Multiple modules
+- [ ] Generate plugin.json
+- [ ] Load plugin definition from RDF

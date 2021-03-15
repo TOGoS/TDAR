@@ -561,6 +561,5 @@ We just need to keep track of the maximum delay at which
 each node will be queried so that we can size the buffers.
 ** [2021-03-15]
 
-Goal for today is to generate a module that generates sound.
-
-Maybe the next one should be to load RDF.
+- [X] Get trigger light to work
+- [X] Emit sound

@@ -1274,14 +1274,14 @@ fn infix_cppable(name: &str, cppsym: &str) -> Box<CPPableFunction> {
     let stored_name = name.to_string();
     let stored_sym = cppsym.to_string();
     Box::new(move |ctx, args| {
-	let mut cpp_args = vec![];
-	for arg in args {
-	    cpp_args.push(ctx.togvm_expression_to_cpp(arg)?);
-	}
-	Ok(TRef::new(CPPInfixExpression {
-	    symbol: stored_sym.clone(),
-	    argument_expressions: cpp_args
-	}))
+        let mut cpp_args = vec![];
+        for arg in args {
+            cpp_args.push(ctx.togvm_expression_to_cpp(arg)?);
+        }
+        Ok(TRef::new(CPPInfixExpression {
+            symbol: stored_sym.clone(),
+            argument_expressions: cpp_args,
+        }))
     })
 }
 // Anything number, number -> bool
@@ -1293,15 +1293,15 @@ fn prefix_cppable(_name: &str, funcname: &str) -> Box<CPPableFunction> {
     //let stored_name = name.to_string();
     let stored_funcexp = cpp_ident(funcname);
     Box::new(move |ctx, args| {
-	let mut cpp_args = vec![];
-	for arg in args {
-	    cpp_args.push(ctx.togvm_expression_to_cpp(arg)?);
-	}
-	Ok(TRef::new(CPPFunctionCall {
-	    function_expression: stored_funcexp.clone(),
-	    template_argument_expressions: vec![],
-	    argument_expressions: cpp_args
-	}))
+        let mut cpp_args = vec![];
+        for arg in args {
+            cpp_args.push(ctx.togvm_expression_to_cpp(arg)?);
+        }
+        Ok(TRef::new(CPPFunctionCall {
+            function_expression: stored_funcexp.clone(),
+            template_argument_expressions: vec![],
+            argument_expressions: cpp_args,
+        }))
     })
 }
 

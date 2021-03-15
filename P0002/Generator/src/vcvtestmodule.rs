@@ -21,12 +21,12 @@ mod ex {
             name("http://ns.nuke24.net/TOGVM/Functions/IsGreaterThanOrEqualTo");
         static ref FN_GT: TRef<String> = name("http://ns.nuke24.net/TOGVM/Functions/IsGreaterThan");
         static ref FN_AND: TRef<String> = name("http://ns.nuke24.net/TOGVM/Functions/And");
-	static ref FN_ADD: TRef<String> = name("http://ns.nuke24.net/TOGVM/Functions/Add");
-        static ref FN_MULTIPLY: TRef<String> = name("http://ns.nuke24.net/TOGVM/Functions/Multiply");
+        static ref FN_ADD: TRef<String> = name("http://ns.nuke24.net/TOGVM/Functions/Add");
+        static ref FN_MULTIPLY: TRef<String> =
+            name("http://ns.nuke24.net/TOGVM/Functions/Multiply");
         static ref FN_EXPO: TRef<String> =
             name("http://ns.nuke24.net/TOGVM/Functions/Exponentiate");
-        static ref FN_SINE: TRef<String> =
-            name("http://ns.nuke24.net/SynthGen2100/Functions/Sine");
+        static ref FN_SINE: TRef<String> = name("http://ns.nuke24.net/SynthGen2100/Functions/Sine");
     }
 
     pub fn var(name: &TRef<String>) -> TRef<Expression> {
@@ -124,8 +124,8 @@ mod ex {
             argument_expressions: vec![a],
         })
     }
-    pub fn parse(src:&str) -> TRef<Expression> {
-	Expression::parse(src).unwrap()
+    pub fn parse(src: &str) -> TRef<Expression> {
+        Expression::parse(src).unwrap()
     }
 }
 
@@ -183,8 +183,8 @@ pub fn make_test_module() -> VCVModuleClass {
         ValueNode::Generated {
             channel_count_expression: Expression::parse("component:gate.value.nchannels").unwrap(),
             new_value_expression: ex::if_else_chain(vec![
-		Expression::parse("component:trigger.value").unwrap(),
-		ex::litfloat(0.0),
+                Expression::parse("component:trigger.value").unwrap(),
+                ex::litfloat(0.0),
                 ex::add(
                     Expression::parse("component:noteclock.value.previous").unwrap(),
                     ex::litfloat(1.0),
@@ -198,14 +198,12 @@ pub fn make_test_module() -> VCVModuleClass {
             // Beh just pass gate through for now lol
             channel_count_expression: Expression::parse("component:gate.value.nchannels").unwrap(),
             new_value_expression: ex::multiply(
-		ex::sine(
-		    ex::multiply(
-			ex::parse("component:noteclock.value"),
-			ex::litfloat(220.0 / 44100.0) // TODO: Use sample rate variable
-		    ),
-		),
-		Expression::parse("component:gate.value").unwrap() // TODO: Smooth
-	    ),
+                ex::sine(ex::multiply(
+                    ex::parse("component:noteclock.value"),
+                    ex::litfloat(220.0 / 44100.0), // TODO: Use sample rate variable
+                )),
+                Expression::parse("component:gate.value").unwrap(), // TODO: Smooth
+            ),
         },
     );
     modconfig.value_nodes.insert(

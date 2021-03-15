@@ -5,6 +5,8 @@ use core::fmt;
 pub enum ComponentValueChannel {
     ChannelCount,
     Corresponding,
+    Min,
+    Max,
     Specific { channel_number: u32 },
     Sum,
     Average,
@@ -17,6 +19,8 @@ impl ComponentValueChannel {
             "first" => ComponentValueChannel::Specific { channel_number: 0 },
             "sum" => ComponentValueChannel::Sum,
             "average" => ComponentValueChannel::Average,
+            "min" => ComponentValueChannel::Min,
+            "max" => ComponentValueChannel::Max,
             _ => panic!("Unrecognized component value channel {}", name),
         }
     }
@@ -90,7 +94,7 @@ use regex::Regex;
 impl Expression {
     pub fn parse(varname: &str) -> Option<TRef<Expression>> {
         lazy_static! {
-            static ref CV_REGEX: Regex = Regex::new(r"(?x) ^component : ([0-9a-zA-Z+-]+) \. ([0-9a-zA-Z+-]+?) (?:\. (nchannels|corresponding|first|sum|average))? (?:\. (current|previous))? $").unwrap();
+            static ref CV_REGEX: Regex = Regex::new(r"(?x) ^component : ([0-9a-zA-Z+-]+) \. ([0-9a-zA-Z+-]+?) (?:\. (nchannels|corresponding|first|min|max|sum|average))? (?:\. (current|previous))? $").unwrap();
         }
         return match CV_REGEX.captures(varname) {
             None => None,

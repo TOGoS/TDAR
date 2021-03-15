@@ -1,3 +1,5 @@
+#include <limits>
+
 namespace sg2100 {
 
 template <typename Value, size_t CHANNELS, size_t BUFSIZE>
@@ -17,7 +19,7 @@ struct ValueNode {
 	inline Value getValue(size_t channel, size_t offset) const {
 		return buffer[channel][(currentSample + offset) % BUFSIZE];
 	}
-	inline Value getValueLinearInterpolated(size_t channel, float offset) const {
+	inline Value getInterpolatedValue(size_t channel, float offset) const {
 		if( offset < 0 ) offset = 0;
 		float off0 = std::floor(offset);
 		float off1 = std::ceil(offset);
@@ -25,6 +27,27 @@ struct ValueNode {
 		float v0 = buffer[channel][(currentSample + (size_t)off0) % BUFSIZE];
 		float v1 = buffer[channel][(currentSample + (size_t)off1) % BUFSIZE];
 		return v0 * (1-dist) + v1 * dist;
+	}
+	inline Value getInterpolatedSum(size_t channelCount, float offset) const {
+		float sum = 0;
+		for( size_t c=0; c<channelCount; ++c ) {
+			sum += getInterpolatedValue(c, offset);
+		}
+		return sum;
+	}
+	inline Value getInterpolatedMin(size_t channelCount, float offset) const {
+		float min = -std::numeric_limits<float>::infinity();
+		for( size_t c=0; c<channelCount; ++c ) {
+			min = std::min(min, getInterpolatedValue(c, offset));
+		}
+		return min;
+	}
+	inline Value getInterpolatedMax(size_t channelCount, float offset) const {
+		float max = -std::numeric_limits<float>::infinity();
+		for( size_t c=0; c<channelCount; ++c ) {
+			max = std::max(max, getInterpolatedValue(c, offset));
+		}
+		return max;
 	}
 };
 

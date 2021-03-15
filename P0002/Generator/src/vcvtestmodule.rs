@@ -137,24 +137,28 @@ pub fn make_test_module() -> VCVModuleClass {
         lights: HashMap::new(),
         value_nodes: HashMap::new(),
     };
+
     modconfig
         .inputs
         .insert("gate".to_string(), VCVModuleInput {});
+    modconfig
+        .inputs
+        .insert("voct".to_string(), VCVModuleInput {});
+
     modconfig
         .outputs
         .insert("out0".to_string(), VCVModuleOutput {});
     modconfig
         .outputs
         .insert("trigger".to_string(), VCVModuleOutput {});
+
     modconfig
         .lights
         .insert("gate-light".to_string(), VCVModuleLight {});
     modconfig
         .lights
         .insert("trigger-light".to_string(), VCVModuleLight {});
-    modconfig
-        .lights
-        .insert("always-on-light".to_string(), VCVModuleLight {});
+
     modconfig.value_nodes.insert(
         "gate.value".to_string(),
         ValueNode::Input {
@@ -216,7 +220,7 @@ pub fn make_test_module() -> VCVModuleClass {
             new_value_expression: ex::if_else_chain(vec![
                 // TODO: Just use max here lol.
                 // After I fix if else chain.
-                Expression::parse("component:trigger.value.first").unwrap(),
+                Expression::parse("component:trigger.value.max").unwrap(),
                 ex::litfloat(1.0),
                 ex::multiply(
                     Expression::parse("component:trigger-light.brightness.previous").unwrap(),
@@ -232,17 +236,7 @@ pub fn make_test_module() -> VCVModuleClass {
             // TODO: max(trigger.value, trigger-light.value.previous * 0.95 or so)
             // And really, that 0.95 or so should be based on time since previous update,
             // so I'll need an exponential operator and a sample length variable
-            new_value_expression: Expression::parse("component:gate.value.first").unwrap(),
-        },
-    );
-    modconfig.value_nodes.insert(
-        "always-on-light.brightness".to_string(),
-        ValueNode::Generated {
-            channel_count_expression: ex::litfloat(1.0),
-            // TODO: max(trigger.value, trigger-light.value.previous * 0.95 or so)
-            // And really, that 0.95 or so should be based on time since previous update,
-            // so I'll need an exponential operator and a sample length variable
-            new_value_expression: ex::litfloat(1.0),
+            new_value_expression: Expression::parse("component:gate.value.max").unwrap(),
         },
     );
 
@@ -375,20 +369,20 @@ pub fn make_test_module_widget() -> ModuleWidgetClass {
             ),
             widgat(
                 pixpos(center_x, 1.0 * CG_Y + CG_Y0),
-                TRef::new(Widget::Light {
-                    name: "trigger-light".to_string(),
-                }),
-            ),
-            widgat(
-                pixpos(center_x, 1.5 * CG_Y + CG_Y0),
-                TRef::new(Widget::Light {
-                    name: "gate-light".to_string(),
+                TRef::new(Widget::Input {
+                    name: "gate".to_string(),
                 }),
             ),
             widgat(
                 pixpos(center_x, 2.0 * CG_Y + CG_Y0),
                 TRef::new(Widget::Light {
-                    name: "always-on-light".to_string(),
+                    name: "trigger-light".to_string(),
+                }),
+            ),
+            widgat(
+                pixpos(center_x, 2.5 * CG_Y + CG_Y0),
+                TRef::new(Widget::Light {
+                    name: "gate-light".to_string(),
                 }),
             ),
             widgat(

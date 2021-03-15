@@ -1406,7 +1406,9 @@ impl VCVPluginGenerator {
 
         // Node name => various info
         let mut channel_count_varnames = HashMap::<String, String>::new();
+        let mut channel_count_vars = HashMap::<String, TRef<dyn CPPExpression>>::new();
         let mut node_varnames = HashMap::<String, String>::new();
+        let mut node_vars = HashMap::<String, TRef<dyn CPPExpression>>::new();
         // Map e.g. someparam.value to 'someparam.value'
         //let mut param_node_names = HashMap::<String, String>::new();
         //let mut input_node_names = HashMap::<String, String>::new();
@@ -1426,14 +1428,14 @@ impl VCVPluginGenerator {
         }
 
         for (name, _node) in &vcvmod.value_nodes {
-            channel_count_varnames.insert(
-                name.clone(),
-                self.new_identifier(&camel_case(&format!("{} channel count", &name))),
-            );
-            node_varnames.insert(
-                name.clone(),
-                self.new_identifier(&camel_case(&format!("{} node", &name))),
-            );
+            let channel_count_varname =
+                self.new_identifier(&camel_case(&format!("{} channel count", &name)));
+            channel_count_varnames.insert(name.clone(), channel_count_varname.clone());
+            channel_count_vars.insert(name.clone(), cpp_ident(&channel_count_varname));
+
+            let node_varname = self.new_identifier(&camel_case(&format!("{} node", &name)));
+            node_varnames.insert(name.clone(), node_varname.clone());
+            node_vars.insert(name.clone(), cpp_ident(&node_varname));
         }
 
         //// The complicated stuff
@@ -1496,12 +1498,12 @@ impl VCVPluginGenerator {
                         &target_node_name,
                     );
                 }
-                match channel_count_varnames.get(&target_node_name) {
+                match channel_count_vars.get(&target_node_name) {
                     None => compile_error2(
                         "No channel count variable for '{}' when needed",
                         &target_node_name,
                     ),
-                    Some(varname) => Ok(cpp_src(varname)),
+                    Some(var) => Ok(var.clone()),
                 }
             }
             Expression::ComponentValue {
@@ -1509,37 +1511,60 @@ impl VCVPluginGenerator {
                 attribute_name,
                 channel,
                 delay_samples_expression,
-            } => {
+            } if match channel {
+                ComponentValueChannel::Min => true,
+                ComponentValueChannel::Max => true,
+                ComponentValueChannel::Sum => true,
+                ComponentValueChannel::Specific { .. } => true,
+                ComponentValueChannel::Corresponding => true,
+                _ => false,
+            } =>
+            {
+                // Anything that can be got by a method call on ValueNode
                 let target_node_name = format!("{}.{}", component_name, attribute_name);
-                let channel_expression = match channel {
+                let (methinfix, channel_expression) = match channel {
+                    ComponentValueChannel::Min => (
+                        "Min",
+                        channel_count_vars.get(&target_node_name).unwrap().clone(),
+                    ),
+                    ComponentValueChannel::Max => (
+                        "Max",
+                        channel_count_vars.get(&target_node_name).unwrap().clone(),
+                    ),
+                    ComponentValueChannel::Sum => (
+                        "Sum",
+                        channel_count_vars.get(&target_node_name).unwrap().clone(),
+                    ),
                     ComponentValueChannel::Specific { channel_number } => {
-                        cpp_int(*channel_number as i64)
+                        ("Value", cpp_int(*channel_number as i64))
                     }
-                    ComponentValueChannel::Corresponding => CHANNEL_LOOP_VAR.clone(),
+                    ComponentValueChannel::Corresponding => ("Value", CHANNEL_LOOP_VAR.clone()),
+
                     /* Makes no sense in this context lol
                     ComponentValueChannel::ChannelCount => {
                     cpp_ident(channel_count_varnames.get(target_node_name).unwrap())
                     }
                     */
-                    _ => compile_error("Unsupported component value channel")?,
+                    _ => compile_error2(
+                        "Unsupported component value channel",
+                        &format!("{:?}", channel),
+                    )?,
                 };
-                match node_varnames.get(&target_node_name) {
+                match node_vars.get(&target_node_name) {
                     None => compile_error2(
                         "No ValueNode variable for '{}' when needed",
                         &target_node_name,
                     ),
-                    Some(varname) => Ok(TRef::new(CPPFunctionCall {
-                        // TODO: Make it a method call
-                        function_expression: cpp_src(&format!(
-                            "{}.getValueLinearInterpolated",
-                            varname
-                        )),
-                        argument_expressions: vec![
+                    // TODO: Separate methods when integer offset
+                    // TODO: Separate methods when zero offset
+                    Some(node_var) => Ok(cpp_methcall(
+                        node_var.clone(),
+                        &format!("getInterpolated{}", methinfix),
+                        vec![
                             channel_expression,
                             ctx.togvm_expression_to_cpp(delay_samples_expression)?,
                         ],
-                        ..Default::default()
-                    })),
+                    )),
                 }
             }
             _ => compile_error("Non-ComponentValue expression passed to component value CPPifier"),
@@ -1686,8 +1711,13 @@ impl VCVPluginGenerator {
             // has more than one channel.
             let brightness_node_name: &str = &light_brightness_node_names.get(name).unwrap();
 
-            let brightness_node_varname: &str = &node_varnames.get(brightness_node_name).unwrap();
-            let brightness_node_var = cpp_ident(brightness_node_varname);
+            let brightness_node_var = match node_vars.get(brightness_node_name) {
+                None => compile_error2(
+                    "Hmm, no brightness node registered for ",
+                    &brightness_node_name,
+                ),
+                Some(var) => Ok(var),
+            }?;
             let light_var = cpp_subscript(
                 cpp_ident("lights"),
                 cpp_ident(component_number_names.get(name).unwrap()),
@@ -1696,7 +1726,7 @@ impl VCVPluginGenerator {
                 light_var,
                 "setBrightness",
                 vec![cpp_methcall(
-                    brightness_node_var,
+                    brightness_node_var.clone(),
                     "getCurrentValue",
                     vec![cpp_int(0)],
                 )],

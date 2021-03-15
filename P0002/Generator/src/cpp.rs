@@ -284,7 +284,7 @@ impl<'a> CPPWriter for BasicCPPWriter<'a> {
 }
 
 fn format_float(v: f64) -> String {
-    format!("{:.6}", v)
+    format!("{:.?}", v)
 }
 
 impl CPPExpression for FloatLiteral {

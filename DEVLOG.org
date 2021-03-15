@@ -563,3 +563,29 @@ each node will be queried so that we can size the buffers.
 
 - [X] Get trigger light to work
 - [X] Emit sound
+
+*** Moving average filter
+
+Parameter is half time.
+I.e. if we go from 1 to 0, how long does it take for our output to reach 1/2.
+
+Internally, we just say for each sample, out1 = M * out0 + (1-M) * in1,
+where in1 is the current input, and out0 is the previous output value, and
+M is a multiplier calculated as:
+
+We can calculate M from half time H (in samples): M = (1/2) ** (1/H)
+
+e.g. for H = 1/2, M = (expt (/ 1.0 2.0) (/ 1.0 4.0)) = 0.8409
+And indeed, (expt 0.8409 4) = 0.5.
+
+Since sample rate doesn't change much, we can store M
+and not have to do all those roots.
+VCV Rack provides this method we can override:
+
+#+BEGIN_EXAMPLE
+	/** Called when the engine sample rate is changed. */
+	virtual void onSampleRateChange() {}
+#+END_EXAMPLE
+
+...which can recalculate any expressions
+based solely on parameters and sample rate.

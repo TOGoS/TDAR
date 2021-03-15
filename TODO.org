@@ -22,6 +22,9 @@
 - [X] Function generator
 - [X] Lights
 - [X] Multiple channels
+- [ ] Configure parameters (Module::configParam in VCV Rack)
+- [ ] Generate labels
+- [ ] Generate rectangles around outputs
 - [ ] Multiple modules
 - [ ] Generate plugin.json
 - [ ] Load plugin definition from RDF

@@ -599,4 +599,7 @@ Maybe I'm missing some calls to configure my ports or something.
     - SG2100P0003M1
     - SG2100P0003P1
 - [X] Save a vcv file where that and my SG2100-generated plugin are both wired up
-  - vcvsg2100ab
+  - vcvsg2100ab uses f9e567a35eef4e92f12796e6d9ae7b0d3355dbd1 versions
+- [X] Reopen that file and note result
+  - Result is that SG2100-generated module loses its cords,
+    but the P0003 module keeps its!

@@ -18,18 +18,18 @@ pub enum ValueNode {
         new_value_expression: TRef<Expression>,
     },
 }
-pub struct VCVModuleParam {}
-pub struct VCVModuleInput {}
-pub struct VCVModuleOutput {}
-pub struct VCVModuleLight {}
+pub struct ModuleParam {}
+pub struct ModuleInput {}
+pub struct ModuleOutput {}
+pub struct ModuleLight {}
 /** Input to our plugin generator */
-pub struct VCVModuleClass {
+pub struct ModuleClass {
     // For namespacing purposes, inputs, outputs, etc
     // are considered components.
-    pub params: HashMap<String, VCVModuleParam>,
-    pub inputs: HashMap<String, VCVModuleInput>,
-    pub outputs: HashMap<String, VCVModuleOutput>,
-    pub lights: HashMap<String, VCVModuleLight>,
+    pub params: HashMap<String, ModuleParam>,
+    pub inputs: HashMap<String, ModuleInput>,
+    pub outputs: HashMap<String, ModuleOutput>,
+    pub lights: HashMap<String, ModuleLight>,
     // All value nodes, including those representing inputs and outputs
     // Names should be of the form component_name "." attribute_name,
     // e.g. "out0.value" or "someparam.value"

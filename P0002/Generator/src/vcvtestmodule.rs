@@ -1,5 +1,5 @@
 use crate::expression::Expression;
-use crate::vcv::{VCVModuleClass, VCVModuleInput, VCVModuleLight, VCVModuleOutput, ValueNode};
+use crate::vcv::{ModuleClass, ModuleInput, ModuleLight, ModuleOutput, ValueNode};
 use std::collections::HashMap;
 
 // Expression construction helper functions
@@ -136,8 +136,8 @@ mod ex {
     }
 }
 
-pub fn make_test_module() -> VCVModuleClass {
-    let mut modconfig: VCVModuleClass = VCVModuleClass {
+pub fn make_test_module() -> ModuleClass {
+    let mut modconfig: ModuleClass = ModuleClass {
         params: HashMap::new(),
         inputs: HashMap::new(),
         outputs: HashMap::new(),
@@ -147,24 +147,24 @@ pub fn make_test_module() -> VCVModuleClass {
 
     modconfig
         .inputs
-        .insert("gate".to_string(), VCVModuleInput {});
+        .insert("gate".to_string(), ModuleInput {});
     modconfig
         .inputs
-        .insert("voct".to_string(), VCVModuleInput {});
+        .insert("voct".to_string(), ModuleInput {});
 
     modconfig
         .outputs
-        .insert("out0".to_string(), VCVModuleOutput {});
+        .insert("out0".to_string(), ModuleOutput {});
     modconfig
         .outputs
-        .insert("trigger".to_string(), VCVModuleOutput {});
+        .insert("trigger".to_string(), ModuleOutput {});
 
     modconfig
         .lights
-        .insert("gate-light".to_string(), VCVModuleLight {});
+        .insert("gate-light".to_string(), ModuleLight {});
     modconfig
         .lights
-        .insert("trigger-light".to_string(), VCVModuleLight {});
+        .insert("trigger-light".to_string(), ModuleLight {});
 
     // Input nodes
 

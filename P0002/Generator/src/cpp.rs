@@ -1049,7 +1049,7 @@ lazy_static! {
     static ref CHANNEL_LOOP_VAR: TRef<dyn CPPExpression> = cpp_ident("channel");
 }
 
-use crate::vcv::{self, component_attribute_node_name, VCVModuleClass, ValueNode};
+use crate::vcv::{self, component_attribute_node_name, ValueNode};
 
 use core::cmp::Ordering;
 
@@ -1330,7 +1330,7 @@ impl VCVPluginGenerator {
 
     pub fn vcv_module_config_to_cpp(
         &mut self,
-        vcvmod: &VCVModuleClass,
+        vcvmod: &vcv::ModuleClass,
     ) -> io::Result<CPPVCVModuleClass> {
         let mut input_enum_names: Vec<String> = vec![];
         let mut output_enum_names: Vec<String> = vec![];

@@ -1,5 +1,5 @@
 use crate::expression::Expression;
-use crate::vcv::{ModuleClass, ModuleInput, ModuleLight, ModuleOutput, ValueNode};
+use crate::vcv::{self, ModuleClass, ModuleInput, ModuleLight, ModuleOutput, ValueNode};
 use std::collections::HashMap;
 
 // Expression construction helper functions
@@ -145,12 +145,8 @@ pub fn make_test_module() -> ModuleClass {
         value_nodes: HashMap::new(),
     };
 
-    modconfig
-        .inputs
-        .insert("gate".to_string(), ModuleInput {});
-    modconfig
-        .inputs
-        .insert("voct".to_string(), ModuleInput {});
+    modconfig.inputs.insert("gate".to_string(), ModuleInput {});
+    modconfig.inputs.insert("voct".to_string(), ModuleInput {});
 
     modconfig
         .outputs
@@ -414,5 +410,29 @@ pub fn make_test_module_widget() -> ModuleWidgetClass {
                 }),
             ),
         ],
+    }
+}
+
+pub fn make_test_plugin() -> vcv::Plugin {
+    let mut module_classes = HashMap::<String, vcv::ModuleClass>::new();
+    module_classes.insert("some module".to_string(), make_test_module());
+
+    let mut module_widget_classes = HashMap::<String, vcv::ModuleWidgetClass>::new();
+    module_widget_classes.insert("some widget".to_string(), make_test_module_widget());
+
+    let mut models = HashMap::<String, vcv::Model>::new();
+    models.insert(
+        "SG2100TPModel1".to_string(),
+        vcv::Model {
+            module_class_key: "some module".to_string(),
+            widget_class_key: "some widget".to_string(),
+        },
+    );
+
+    vcv::Plugin {
+        slug: "SG2100TP".to_string(),
+        module_classes: module_classes,
+        module_widget_classes: module_widget_classes,
+        models: models,
     }
 }

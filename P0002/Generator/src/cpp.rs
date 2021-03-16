@@ -1271,7 +1271,7 @@ enum VCVInputish {
 }
 
 fn infix_cppable(name: &str, cppsym: &str) -> Box<CPPableFunction> {
-    let stored_name = name.to_string();
+    let _stored_name = name.to_string();
     let stored_sym = cppsym.to_string();
     Box::new(move |ctx, args| {
         let mut cpp_args = vec![];
@@ -1884,19 +1884,9 @@ impl VCVPluginGenerator {
         // Idea for future: We cooooould maybe pass component name => numbers
         // in a std::map<string, size_t> in the parameters!
         // When we wouldn't need module_class, here.
-        module_class: &CPPVCVModuleClass,
+        component_ids: &HashMap<String, TRef<dyn CPPExpression>>,
         class_name_suggestion: &str,
     ) -> io::Result<CPPClassDefinition> {
-        let module_class_name = &module_class.class_definition.class_name;
-
-        let mut component_ids = HashMap::<String, TRef<dyn CPPExpression>>::new();
-        for (name, number_name) in &module_class.component_number_names {
-            component_ids.insert(
-                name.clone(),
-                cpp_ident(&format!("{}::{}", module_class_name, number_name)),
-            );
-        }
-
         let mut init_statements: Vec<TRef<dyn CPPStatement>> = vec![];
         init_statements.push(cpp_funcall_stmt("setModule", vec![cpp_ident("module")]));
         init_statements.push(cpp_src_stmt(&format!(
@@ -1954,27 +1944,21 @@ impl VCVPluginGenerator {
         })
     }
 
-    pub fn generate_plugin_cpp(&mut self) -> io::Result<TRef<dyn CPPStatement>> {
-        let modconfig = crate::vcvtestmodule::make_test_module();
-        let widgetconfig = crate::vcvtestmodule::make_test_module_widget();
-        let model_name = "SG2100TPModel1";
+    pub fn generate_plugin_cpp(
+        &mut self,
+        plugin: &vcv::Plugin,
+    ) -> io::Result<TRef<dyn CPPStatement>> {
+        let mut module_class_names = HashMap::<String, String>::new();
+        let mut module_component_ids =
+            HashMap::<String, HashMap<String, TRef<dyn CPPExpression>>>::new();
+
+        let mut classes: Vec<TRef<dyn CPPStatement>> = vec![];
 
         let includes: Vec<TRef<dyn CPPStatement>> = vec![
             cpp_quoted_include("plugin.hpp"),
             cpp_quoted_include("sg2100/createvcvmodel.hpp"),
             cpp_quoted_include("sg2100/ValueNode.hpp"),
         ];
-
-        let mut classes: Vec<TRef<dyn CPPStatement>> = vec![];
-
-        let module_compiled = self.vcv_module_config_to_cpp(&modconfig, "some module")?;
-        let widget_compiled =
-            self.vcv_widget_to_cpp(&widgetconfig, &module_compiled, "some widget")?;
-
-        let plugin_instance_global = CPPVariableDeclaration {
-            variable_name: "pluginInstance".to_string(),
-            variable_type: PLUGIN_POINTER_TYPE.clone(),
-        };
 
         let mut plugin_init_statements: Vec<TRef<dyn CPPStatement>> =
             vec![TRef::new(VariableSet {
@@ -1984,26 +1968,68 @@ impl VCVPluginGenerator {
                 }),
             })];
 
-        plugin_init_statements.push(TRef::new(CPPFunctionCall {
-            function_expression: cpp_src("p->addModel"),
-            argument_expressions: vec![TRef::new(CPPFunctionCall {
-                function_expression: cpp_src("sg2100::createVcvModel"),
-                template_argument_expressions: vec![
-                    cpp_ident(&module_compiled.class_definition.class_name),
-                    cpp_ident(&widget_compiled.class_name),
-                ],
-                argument_expressions: vec![
-                    cpp_str(model_name),
-                    TRef::new(CPPStructInitializer {
-                        value_expressions: vec![],
-                    }),
-                    TRef::new(CPPStructInitializer {
-                        value_expressions: vec![],
-                    }),
-                ],
-            })],
-            ..Default::default()
-        }));
+        for (k, modc) in &plugin.module_classes {
+            let module_compiled = self.vcv_module_config_to_cpp(&modc, &k)?;
+            let module_class_name = module_compiled.class_definition.class_name.clone();
+
+            let mut component_ids = HashMap::<String, TRef<dyn CPPExpression>>::new();
+            for (name, number_name) in &module_compiled.component_number_names {
+                component_ids.insert(
+                    name.clone(),
+                    cpp_ident(&format!("{}::{}", &module_class_name, number_name)),
+                );
+            }
+
+            module_class_names.insert(k.clone(), module_class_name);
+            classes.push(TRef::new(module_compiled.class_definition));
+            module_component_ids.insert(k.clone(), component_ids);
+        }
+
+        // Could create 1-1 widget to widget class
+        // and parameterize them, but who cares.
+        // Easier to just generate one per model for now.
+
+        for (model_slug, mode) in &plugin.models {
+            // TODO: Proper handling of missing keys and
+            // return an Err instead of panicing
+            let widget_class = plugin
+                .module_widget_classes
+                .get(&mode.widget_class_key)
+                .unwrap();
+            let module_class_name = module_class_names.get(&mode.module_class_key).unwrap();
+            let module_component_ids = module_component_ids.get(&mode.module_class_key).unwrap();
+
+            let widget_compiled =
+                self.vcv_widget_to_cpp(&widget_class, &module_component_ids, "some widget")?;
+
+            plugin_init_statements.push(TRef::new(CPPFunctionCall {
+                function_expression: cpp_src("p->addModel"),
+                argument_expressions: vec![TRef::new(CPPFunctionCall {
+                    function_expression: cpp_src("sg2100::createVcvModel"),
+                    template_argument_expressions: vec![
+                        cpp_ident(&module_class_name),
+                        cpp_ident(&widget_compiled.class_name),
+                    ],
+                    argument_expressions: vec![
+                        cpp_str(&model_slug),
+                        TRef::new(CPPStructInitializer {
+                            value_expressions: vec![],
+                        }),
+                        TRef::new(CPPStructInitializer {
+                            value_expressions: vec![],
+                        }),
+                    ],
+                })],
+                ..Default::default()
+            }));
+
+            classes.push(TRef::new(widget_compiled));
+        }
+
+        let plugin_instance_global = CPPVariableDeclaration {
+            variable_name: "pluginInstance".to_string(),
+            variable_type: PLUGIN_POINTER_TYPE.clone(),
+        };
 
         let plugin_init_function = CPPFunctionDefinition {
             function_name: "init".to_string(),
@@ -2015,9 +2041,6 @@ impl VCVPluginGenerator {
             statements: plugin_init_statements,
             ..Default::default()
         };
-
-        classes.push(TRef::new(module_compiled.class_definition));
-        classes.push(TRef::new(widget_compiled));
 
         let mut statements: Vec<TRef<dyn CPPStatement>> = vec![];
         statements.push(cpp_stmt_group(includes, 0));
@@ -2043,5 +2066,8 @@ pub fn generate_plugin_cpp() -> io::Result<()> {
         current_indent: 0,
     };
 
-    cpp_writer.write_stmt(&*VCVPluginGenerator::new().generate_plugin_cpp()?)
+    cpp_writer.write_stmt(
+        &*VCVPluginGenerator::new()
+            .generate_plugin_cpp(&crate::vcvtestmodule::make_test_plugin())?,
+    )
 }

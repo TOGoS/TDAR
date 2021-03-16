@@ -24,7 +24,8 @@ mod ex {
         static ref FN_ADD: TRef<String> = name("http://ns.nuke24.net/TOGVM/Functions/Add");
         static ref FN_MULTIPLY: TRef<String> =
             name("http://ns.nuke24.net/TOGVM/Functions/Multiply");
-        static ref FN_EXPO: TRef<String> =
+        static ref FN_DIVIDE: TRef<String> = name("http://ns.nuke24.net/TOGVM/Functions/Divide");
+        static ref FN_EXPONENTIATE: TRef<String> =
             name("http://ns.nuke24.net/TOGVM/Functions/Exponentiate");
         static ref FN_SINE: TRef<String> = name("http://ns.nuke24.net/SynthGen2100/Functions/Sine");
     }
@@ -91,9 +92,15 @@ mod ex {
     pub fn multiply(a: TRef<Expression>, b: TRef<Expression>) -> TRef<Expression> {
         multiply_list(vec![a, b])
     }
+    pub fn divide(a: TRef<Expression>, b: TRef<Expression>) -> TRef<Expression> {
+        TRef::new(Expression::FunctionApplication {
+            function_expression: var(&FN_DIVIDE.clone()),
+            argument_expressions: vec![a, b],
+        })
+    }
     pub fn exponentiate(a: TRef<Expression>, b: TRef<Expression>) -> TRef<Expression> {
         TRef::new(Expression::FunctionApplication {
-            function_expression: var(&FN_EXPO.clone()),
+            function_expression: var(&FN_EXPONENTIATE.clone()),
             argument_expressions: vec![a, b],
         })
     }
@@ -159,13 +166,15 @@ pub fn make_test_module() -> VCVModuleClass {
         .lights
         .insert("trigger-light".to_string(), VCVModuleLight {});
 
-    modconfig.value_nodes.insert(
-        "gate.value".to_string(),
-        ValueNode::Input {
-            //component_name: "gate".to_string(),
-            //attribute_name: "value".to_string(),
-        },
-    );
+    // Input nodes
+
+    modconfig
+        .value_nodes
+        .insert("gate.value".to_string(), ValueNode::Input {});
+    modconfig
+        .value_nodes
+        .insert("voct.value".to_string(), ValueNode::Input {});
+
     modconfig.value_nodes.insert(
         "trigger.value".to_string(),
         ValueNode::Generated {
@@ -204,9 +213,16 @@ pub fn make_test_module() -> VCVModuleClass {
             new_value_expression: ex::multiply(
                 ex::sine(ex::multiply(
                     ex::parse("component:noteclock.value"),
-                    ex::litfloat(220.0 / 44100.0), // TODO: Use sample rate variable
+                    ex::divide(
+                        ex::multiply_list(vec![
+                            ex::litfloat(261.6256), // TODO: Variable for FREQ_C4
+                            ex::litfloat(6.2831),   // TODO: Variable (constant) for Pi
+                            ex::exponentiate(ex::litfloat(2.0), ex::parse("component:voct.value")),
+                        ]),
+                        ex::litfloat(44100.0), // TODO: Use sample rate variable
+                    ),
                 )),
-                Expression::parse("component:gate.value").unwrap(), // TODO: Smooth
+                ex::parse("component:gate.value"), // TODO: Smooth
             ),
         },
     );
@@ -370,7 +386,7 @@ pub fn make_test_module_widget() -> ModuleWidgetClass {
             widgat(
                 pixpos(center_x, 1.0 * CG_Y + CG_Y0),
                 TRef::new(Widget::Input {
-                    name: "gate".to_string(),
+                    name: "voct".to_string(),
                 }),
             ),
             widgat(

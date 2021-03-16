@@ -1468,7 +1468,11 @@ impl VCVPluginGenerator {
         );
         togvm_function_cppables.insert(
             "http://ns.nuke24.net/TOGVM/Functions/Add".to_string(),
-            infix_cppable("Multiply", "+"),
+            infix_cppable("Add", "+"),
+        );
+        togvm_function_cppables.insert(
+            "http://ns.nuke24.net/TOGVM/Functions/Subtract".to_string(),
+            infix_cppable("Subtract", "+"),
         );
         togvm_function_cppables.insert(
             "http://ns.nuke24.net/TOGVM/Functions/Multiply".to_string(),
@@ -1477,6 +1481,10 @@ impl VCVPluginGenerator {
         togvm_function_cppables.insert(
             "http://ns.nuke24.net/TOGVM/Functions/Divide".to_string(),
             infix_cppable("Divide", "/"),
+        );
+        togvm_function_cppables.insert(
+            "http://ns.nuke24.net/TOGVM/Functions/Exponentiate".to_string(),
+            prefix_cppable("Exponentiate", "std::pow"),
         );
         togvm_function_cppables.insert(
             "http://ns.nuke24.net/SynthGen2100/Functions/Sine".to_string(),

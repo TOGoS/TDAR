@@ -1828,7 +1828,7 @@ impl VCVPluginGenerator {
             )),
             // TODO: Params
             vcv::Widget::Input { name } => into.push(cpp_funcall_stmt(
-                "addChild",
+                "addInput",
                 vec![cpp_template_funcall(
                     "createInputCentered",
                     vec![cpp_ident("PJ301MPort")],
@@ -1843,7 +1843,7 @@ impl VCVPluginGenerator {
                 )],
             )),
             vcv::Widget::Output { name } => into.push(cpp_funcall_stmt(
-                "addChild",
+                "addOutput",
                 vec![cpp_template_funcall(
                     "createOutputCentered",
                     vec![cpp_ident("PJ301MPort")],

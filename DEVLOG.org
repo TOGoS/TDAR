@@ -603,3 +603,22 @@ Maybe I'm missing some calls to configure my ports or something.
 - [X] Reopen that file and note result
   - Result is that SG2100-generated module loses its cords,
     but the P0003 module keeps its!
+
+*** DONE Compare module source code
+
+- P0003 module has a pitch parameter
+- P0003 uses createModel<ModelClass, WidgetClass>(slug) to create the model
+- P0003 widget constructor calls ~setModule(module)~ first, before ~setPanel(...)~
+
+- [X] Try putting ~setModule~ before ~setPanel~ in P0002-generated widget
+  - Didn't fix it!
+
+- Hints here: https://community.vcvrack.com/t/ports-added-to-child-component-disappear-when-rack-restarts/7878/2
+
+[2021-03-16T14:18:26-05:00] I bet this is it:
+
+- P0003 uses ~addInput~, whereas the P0002-generated one just uses ~addChild~ even for inputs!
+- [X] Fix that
+- [X] Reload ab, fix connections save as ad
+- [X] Load ad, see if connections are there
+  - it did! that fixed it!

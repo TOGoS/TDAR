@@ -23,7 +23,7 @@
 - [X] Lights
 - [X] Multiple channels
 - [ ] Configure parameters (Module::configParam in VCV Rack)
-- [ ] Set things so VCV doesn't lose my cables?
+- [X] Set things so VCV doesn't lose my cables?
 - [ ] Generate labels
 - [ ] Generate rectangles around outputs
 - [ ] Multiple modules

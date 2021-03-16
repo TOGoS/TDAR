@@ -26,6 +26,7 @@
 - [X] Set things so VCV doesn't lose my cables?
 - [ ] Generate labels
 - [ ] Generate rectangles around outputs
-- [ ] Multiple modules
+- [X] Multiple modules
 - [ ] Generate plugin.json
 - [ ] Load plugin definition from RDF
+- [ ] Sample rate variable

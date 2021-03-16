@@ -589,3 +589,12 @@ VCV Rack provides this method we can override:
 
 ...which can recalculate any expressions
 based solely on parameters and sample rate.
+
+** [2021-03-16] Why are my cables going missing?
+
+Maybe I'm missing some calls to configure my ports or something.
+
+- [ ] Create a new plugin using the SDK
+  - SG2100P0003
+    - SG2100P0003M1
+    - SG2100P0003P1

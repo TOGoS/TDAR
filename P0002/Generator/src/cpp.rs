@@ -1926,10 +1926,7 @@ impl VCVPluginGenerator {
                     metaclass_name: "struct".to_string(),
                     class_name: "ConstructionParams".to_string(),
                     parents: vec![],
-                    members: vec![TRef::new(CPPVariableDeclaration {
-                        variable_type: STD_STRING_TYPE.clone(),
-                        variable_name: "panelSvgPath".to_string(),
-                    })],
+                    members: vec![],
                 }),
                 TRef::new(CPPConstructorDefinition {
                     class_name: "MyModuleWidget".to_string(),
@@ -1993,7 +1990,7 @@ impl VCVPluginGenerator {
                         value_expressions: vec![],
                     }),
                     TRef::new(CPPStructInitializer {
-                        value_expressions: vec![cpp_str("res/MyModule.svg")],
+                        value_expressions: vec![],
                     }),
                 ],
             })],

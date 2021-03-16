@@ -1895,6 +1895,7 @@ impl VCVPluginGenerator {
         }
 
         let mut init_statements: Vec<TRef<dyn CPPStatement>> = vec![];
+        init_statements.push(cpp_funcall_stmt("setModule", vec![cpp_ident("module")]));
         init_statements.push(cpp_src_stmt(&format!(
 	    // TODO Make a proper CPPLiteralString class
             "setPanel(APP->window->loadSvg(asset::plugin(pluginInstance, \"{}\")));",
@@ -1903,7 +1904,6 @@ impl VCVPluginGenerator {
 
         //init_statements.push(cpp_funcall("setPanel"
         //init_statements.
-        init_statements.push(cpp_funcall_stmt("setModule", vec![cpp_ident("module")]));
         for pw in &vcv_widget.widgets {
             self.collect_widget_init_statements(
                 &pw.position,

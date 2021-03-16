@@ -12,5 +12,13 @@
   "sourceUrl": "",
   "donateUrl": "",
   "changelogUrl": "",
-  "modules": []
+  "modules": [
+    {
+      "slug": "SG2100P0003M1",
+      "name": "SG2100 P0003 Module 1",
+      "description": "\u001b[5~\u001b[6Demonstration VCV module",
+      "tags": []
+    }
+  ]
 }
+

@@ -594,7 +594,9 @@ based solely on parameters and sample rate.
 
 Maybe I'm missing some calls to configure my ports or something.
 
-- [ ] Create a new plugin using the SDK
+- [X] Create a new plugin using the SDK
   - SG2100P0003
     - SG2100P0003M1
     - SG2100P0003P1
+- [X] Save a vcv file where that and my SG2100-generated plugin are both wired up
+  - vcvsg2100ab

@@ -622,3 +622,36 @@ Maybe I'm missing some calls to configure my ports or something.
 - [X] Reload ab, fix connections save as ad
 - [X] Load ad, see if connections are there
   - it did! that fixed it!
+
+** [2021-03-16] Generate entire plugin
+
+[2021-03-16T16:05:18-05:00] Okay cool (e36540fd7a29c2eb1dc45c242800115e9eef06b3)
+but somehow now my inputs are switched around?
+
+Let's compare to previous version (9d826e67d99626eacfdc67540dcdfd52b27df14c).
+
+Previous version opens up correctly, except for sgvcv2100ad, in which the outputs are mixed up.
+
+Let's diff the generated cpp.
+
+Hmm!  Looks like IDs in the enums change order!  Not great!
+I guess I'm just passing those things in HashMaps.
+
+#+BEGIN_SRC rust
+pub struct ModuleClass {
+    // For namespacing purposes, inputs, outputs, etc
+    // are considered components.
+    pub params: HashMap<String, ModuleParam>,
+    pub inputs: HashMap<String, ModuleInput>,
+    pub outputs: HashMap<String, ModuleOutput>,
+    pub lights: HashMap<String, ModuleLight>,
+    // All value nodes, including those representing inputs and outputs
+    // Names should be of the form component_name "." attribute_name,
+    // e.g. "out0.value" or "someparam.value"
+    pub value_nodes: HashMap<String, ValueNode>,
+}
+#+END_SRC
+
+Mmh, yeah.
+I guess I should order components by name or include an 'order' in the component objects,
+or maybe just have a component_order (list of names) in the module.

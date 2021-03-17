@@ -656,3 +656,111 @@ Mmh, yeah.
 I guess I should order components by name or include an 'order' in the component objects,
 or maybe just have a component_order (list of names) in the module.
 ** [2021-03-17] Give components a definite order
+** [2021-03-17] Labels and boxes
+
+I want to programattically add labels and the dark boxes around outputs.
+I *don't* want to have to generate SVG for all that stuff!
+
+How is it done...
+
+Someone provided example of using a font in https://community.vcvrack.com/t/advanced-nanovg-custom-label/6769
+
+#+BEGIN_SRC c++
+struct TextDisplay : TransparentWidget {
+  std::shared_ptr<Font> font;
+
+  TextDisplay ( ) {
+    font = APP->window->loadFont(asset::plugin(pluginInstance, "res/MyFont.ttf"));
+  }
+
+  void draw (const DrawArgs &args) override {
+    nvgFontSize(args.vg, 16);
+    nvgFontFaceId(args.vg, font->handle);
+    nvgTextLetterSpacing(args.vg, 1);
+
+    nvgBeginPath(args.vg);
+    nvgFillColor(args.vg, nvgRGBA(0xa8, 0x81, 0x09, 0xff));
+
+    nvgText(args.vg, 0, 0, "My Text", NULL);
+  }
+};
+#+END_SRC
+
+(and I think VCVRack comes with some included font that maybe I can use?)
+
+*** TODO Is there a built-in font I can use?
+*** DONE What widget classes are built-in?
+
+*does some grepping*
+
+Ah, let's check in ~$RACK_SDK_DIR/include/componentlibrary.hpp~.
+
+That mentions https://en.wikipedia.org/wiki/Curiously_recurring_template_pattern, so I guess I gotta read that.
+
+Oh okay got it.
+
+Anyway, looks like they got ports, lights, switches, screws, and...SegmentDisplay, which I guess is a bunch of lights together.
+Nothing about gray panels.
+
+I'll have to make my own.
+
+*** DONE GUI library?
+
+The ones in VCV Rack are about 29x40,
+with the center of the output jack at 14+1/2, 24+1/2 from the top left
+(the rectangle has a 1px antialias around it, hence the 1/2s).
+
+What are the draw calls I can make?  How does any of this work?
+
+Looks like the UI library is this separate thing: https://fake-nanogui.readthedocs.io/en/custom_fonts/index.html.
+Hey maybe I should use that for my VST plugins, too!
+
+Oh wait, NanoGUI uses [[https://github.com/memononen/NanoVG][NanoVG]]
+
+#+BEGIN_QUOTE
+This project is not actively maintained.
+#+END_QUOTE
+
+Boo!
+
+#+BEGIN_QUOTE
+It has lean API modeled after HTML5 canvas
+#+END_QUOTE
+
+Cool, maybe this will make it easy to generate panels that display on the web, too.
+
+#+BEGIN_QUOTE
+Drawing a simple shape using NanoVG consists of four steps: 1) begin a new shape, 2) define the path to draw, 3) set fill or stroke, 4) and finally fill or stroke the path.
+
+#+BEGIN_SRC C++
+nvgBeginPath(vg);
+nvgRect(vg, 100,100, 120,30);
+nvgFillColor(vg, nvgRGBA(255,192,0,255));
+nvgFill(vg);
+#+END_SRC
+#+END_QUOTE
+
+Straightforward enough!
+
+And I successfully made a rectangle.
+But...
+
+*** TODO Center widget
+
+But not on the center!
+I want my output panel's (15,25) to correspond to the center of the output.
+Is there any good way to do this without the code doing the placement
+having to know that?
+
+Looks like I can't use ~widget.box.pos~ to convey that information,
+since it's changed when you place the widget:
+
+#+BEGIN_SRC C++
+template <class TWidget>
+TWidget* createWidget(math::Vec pos) {
+    TWidget* o = new TWidget;
+    o->box.pos = pos;
+    return o;
+}
+#+END_SRC
+(https://vcvrack.com/docs/helpers_8hpp_source)

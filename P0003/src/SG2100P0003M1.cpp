@@ -28,6 +28,23 @@ struct SG2100P0003Module1 : Module {
 	}
 };
 
+struct OutputPortSubPanel : TransparentWidget {
+  std::shared_ptr<Font> font;
+
+  OutputPortSubPanel() {
+    // It seems our box.pos is actually the position (within its parent?),
+    // so it doesn't make sense / has no effect to set it here:
+    //this->box.pos = Vec(-15,-25);
+    this->box.size = Vec(30, 40);
+  }
+
+  void draw(const DrawArgs &args) override {
+    nvgBeginPath(args.vg);
+    nvgRect(args.vg, 0, 0, 30, 40);
+    nvgFillColor(args.vg, nvgRGBA(0x17, 0x17, 0x17, 0xff));
+    nvgFill(args.vg);
+  }
+};
 
 struct SG2100P0003Module1Widget : ModuleWidget {
 	SG2100P0003Module1Widget(SG2100P0003Module1* module) {
@@ -43,8 +60,11 @@ struct SG2100P0003Module1Widget : ModuleWidget {
 
 		addInput(createInputCentered<PJ301MPort>(mm2px(Vec(15.24, 77.478)), module, SG2100P0003Module1::PITCH_INPUT));
 
+		// Maybe this will work?
+		addChild(createWidgetCentered<OutputPortSubPanel>(mm2px(Vec(15.24, 108.713))));
 		addOutput(createOutputCentered<PJ301MPort>(mm2px(Vec(15.24, 108.713)), module, SG2100P0003Module1::SINE_OUTPUT));
 
+		
 		addChild(createLightCentered<MediumLight<RedLight>>(mm2px(Vec(15.24, 25.81)), module, SG2100P0003Module1::BLINK_LIGHT));
 	}
 };

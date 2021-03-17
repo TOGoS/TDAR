@@ -655,3 +655,4 @@ pub struct ModuleClass {
 Mmh, yeah.
 I guess I should order components by name or include an 'order' in the component objects,
 or maybe just have a component_order (list of names) in the module.
+** [2021-03-17] Give components a definite order

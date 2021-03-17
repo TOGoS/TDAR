@@ -24,6 +24,8 @@
 - [X] Multiple channels
 - [ ] Configure parameters (Module::configParam in VCV Rack)
 - [X] Set things so VCV doesn't lose my cables?
+- [X] Set things so cables don't get mixed up between versions
+  - By processing components in order
 - [ ] Generate labels
 - [ ] Generate rectangles around outputs
 - [X] Multiple modules

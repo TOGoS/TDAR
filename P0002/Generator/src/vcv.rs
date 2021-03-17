@@ -18,18 +18,17 @@ pub enum ValueNode {
         new_value_expression: TRef<Expression>,
     },
 }
-pub struct ModuleParam {}
-pub struct ModuleInput {}
-pub struct ModuleOutput {}
-pub struct ModuleLight {}
+
+pub enum ModuleComponent {
+    Param { name: String },
+    Input { name: String },
+    Output { name: String },
+    Light { name: String },
+}
+
 /** Input to our plugin generator */
 pub struct ModuleClass {
-    // For namespacing purposes, inputs, outputs, etc
-    // are considered components.
-    pub params: HashMap<String, ModuleParam>,
-    pub inputs: HashMap<String, ModuleInput>,
-    pub outputs: HashMap<String, ModuleOutput>,
-    pub lights: HashMap<String, ModuleLight>,
+    pub components: Vec<ModuleComponent>,
     // All value nodes, including those representing inputs and outputs
     // Names should be of the form component_name "." attribute_name,
     // e.g. "out0.value" or "someparam.value"

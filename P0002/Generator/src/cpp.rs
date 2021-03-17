@@ -1049,7 +1049,7 @@ lazy_static! {
     static ref CHANNEL_LOOP_VAR: TRef<dyn CPPExpression> = cpp_ident("channel");
 }
 
-use crate::vcv::{self, component_attribute_node_name, ValueNode};
+use crate::vcv::{self, component_attribute_node_name, ModuleComponent, ValueNode};
 
 use core::cmp::Ordering;
 
@@ -1338,45 +1338,71 @@ impl VCVPluginGenerator {
         let mut param_enum_names: Vec<String> = vec![];
         let mut light_enum_names: Vec<String> = vec![];
 
+        //// Pre-process components
+
         let mut component_number_names = HashMap::<String, String>::new();
+        // Map "componentX.attributeY" => VCVInputtish
         let mut inputishes = HashMap::<String, VCVInputish>::new();
+        // Map "outputX" to "outputX.value"
+        let mut output_value_node_names = HashMap::<String, String>::new();
+        let mut light_brightness_node_names = HashMap::<String, String>::new();
+        let mut root_node_names = HashSet::<String>::new();
 
         let vcv_inputs_expr = cpp_ident("inputs");
         let vcv_params_expr = cpp_ident("params");
 
-        for (name, _param) in &vcvmod.params {
-            let number_name = self.new_const_name("PARAM", &name);
-            component_number_names.insert(name.clone(), number_name.clone());
-            param_enum_names.push(number_name.clone());
-            inputishes.insert(
-                component_attribute_node_name(name, "value"),
-                VCVInputish::Param {
-                    vcv_param_expr: cpp_subscript(vcv_params_expr.clone(), cpp_ident(&number_name)),
-                },
-            );
+        for component in &vcvmod.components {
+            match component {
+                ModuleComponent::Param { name } => {
+                    let number_name = self.new_const_name("PARAM", &name);
+                    component_number_names.insert(name.clone(), number_name.clone());
+                    param_enum_names.push(number_name.clone());
+                    inputishes.insert(
+                        component_attribute_node_name(name, "value"),
+                        VCVInputish::Param {
+                            vcv_param_expr: cpp_subscript(
+                                vcv_params_expr.clone(),
+                                cpp_ident(&number_name),
+                            ),
+                        },
+                    );
+                }
+                ModuleComponent::Input { name } => {
+                    let number_name = self.new_const_name("IN", &name);
+                    component_number_names.insert(name.clone(), number_name.clone());
+                    input_enum_names.push(number_name.clone());
+                    inputishes.insert(
+                        component_attribute_node_name(name, "value"),
+                        VCVInputish::Input {
+                            vcv_input_expr: cpp_subscript(
+                                vcv_inputs_expr.clone(),
+                                cpp_ident(&number_name),
+                            ),
+                        },
+                    );
+                }
+                ModuleComponent::Output { name } => {
+                    let number_name = self.new_const_name("OUT", &name);
+                    component_number_names.insert(name.clone(), number_name.clone());
+                    output_enum_names.push(number_name);
+
+                    let value_node_name = component_attribute_node_name(name, "value");
+                    output_value_node_names.insert(name.clone(), value_node_name.clone());
+                    root_node_names.insert(value_node_name);
+                }
+                ModuleComponent::Light { name } => {
+                    let number_name = self.new_const_name("LIGHT", &name);
+                    component_number_names.insert(name.clone(), number_name.clone());
+                    light_enum_names.push(number_name);
+
+                    let brightness_node_name = component_attribute_node_name(name, "brightness");
+                    light_brightness_node_names.insert(name.clone(), brightness_node_name.clone());
+                    root_node_names.insert(brightness_node_name);
+                }
+            }
         }
-        for (name, _input) in &vcvmod.inputs {
-            let number_name = self.new_const_name("IN", &name);
-            component_number_names.insert(name.clone(), number_name.clone());
-            input_enum_names.push(number_name.clone());
-            inputishes.insert(
-                component_attribute_node_name(name, "value"),
-                VCVInputish::Input {
-                    vcv_input_expr: cpp_subscript(vcv_inputs_expr.clone(), cpp_ident(&number_name)),
-                },
-            );
-        }
-        for (name, _ouput) in &vcvmod.outputs {
-            let number_name = self.new_const_name("OUT", &name);
-            component_number_names.insert(name.clone(), number_name.clone());
-            output_enum_names.push(number_name);
-        }
-        for (name, _light) in &vcvmod.lights {
-            let number_name = self.new_const_name("LIGHT", &name);
-            component_number_names.insert(name.clone(), number_name.clone());
-            light_enum_names.push(number_name);
-        }
-        // TODO: Similar for other components
+
+        //// Generate component enums
 
         let num_params_name = self.new_identifier("NUM_PARAMS");
         let num_inputs_name = self.new_identifier("NUM_INPUTS");
@@ -1405,28 +1431,13 @@ impl VCVPluginGenerator {
             value_names: light_enum_names,
         });
 
+        //// Pre-process value nodes
+
         // Node name => various info
         let mut channel_count_varnames = HashMap::<String, String>::new();
         let mut channel_count_vars = HashMap::<String, TRef<dyn CPPExpression>>::new();
         let mut node_varnames = HashMap::<String, String>::new();
         let mut node_vars = HashMap::<String, TRef<dyn CPPExpression>>::new();
-        // Map e.g. someparam.value to 'someparam.value'
-        //let mut param_node_names = HashMap::<String, String>::new();
-        //let mut input_node_names = HashMap::<String, String>::new();
-        let mut output_value_node_names = HashMap::<String, String>::new();
-        let mut light_brightness_node_names = HashMap::<String, String>::new();
-        let mut root_node_names = HashSet::<String>::new();
-
-        for (name, _output) in &vcvmod.outputs {
-            let value_node_name = component_attribute_node_name(name, "value");
-            output_value_node_names.insert(name.clone(), value_node_name.clone());
-            root_node_names.insert(value_node_name);
-        }
-        for (name, _output) in &vcvmod.lights {
-            let brightness_node_name = component_attribute_node_name(name, "brightness");
-            light_brightness_node_names.insert(name.clone(), brightness_node_name.clone());
-            root_node_names.insert(brightness_node_name);
-        }
 
         for (name, _node) in &vcvmod.value_nodes {
             let channel_count_varname =
@@ -1684,62 +1695,68 @@ impl VCVPluginGenerator {
         //// Set output and lights
 
         let mut output_statements: Vec<TRef<dyn CPPStatement>> = vec![];
-        for (name, _output) in &vcvmod.outputs {
-            let node_name: &str = &output_value_node_names.get(name).unwrap();
-            let channel_count_varname = channel_count_varnames.get(node_name).unwrap();
-            let node_varname: &str = &node_varnames.get(node_name).unwrap();
-            let output_var = cpp_subscript(
-                cpp_ident("outputs"),
-                cpp_ident(component_number_names.get(name).unwrap()),
-            );
-            let channel_count_var = cpp_ident(channel_count_varname);
+        for component in &vcvmod.components {
+            match component {
+                ModuleComponent::Output { name } => {
+                    let node_name: &str = &output_value_node_names.get(name).unwrap();
+                    let channel_count_varname = channel_count_varnames.get(node_name).unwrap();
+                    let node_varname: &str = &node_varnames.get(node_name).unwrap();
+                    let output_var = cpp_subscript(
+                        cpp_ident("outputs"),
+                        cpp_ident(component_number_names.get(name).unwrap()),
+                    );
+                    let channel_count_var = cpp_ident(channel_count_varname);
 
-            output_statements.push(cpp_methcall_stmt(
-                output_var.clone(),
-                "setChannels",
-                vec![channel_count_var.clone()],
-            ));
-            output_statements.push(cpp_foreach_channel(
-                channel_count_var,
-                cpp_methcall_stmt(
-                    output_var,
-                    "setVoltage",
-                    vec![
-                        cpp_methcall(
-                            cpp_ident(node_varname),
-                            "getCurrentValue",
-                            vec![CHANNEL_LOOP_VAR.clone()],
+                    output_statements.push(cpp_methcall_stmt(
+                        output_var.clone(),
+                        "setChannels",
+                        vec![channel_count_var.clone()],
+                    ));
+                    output_statements.push(cpp_foreach_channel(
+                        channel_count_var,
+                        cpp_methcall_stmt(
+                            output_var,
+                            "setVoltage",
+                            vec![
+                                cpp_methcall(
+                                    cpp_ident(node_varname),
+                                    "getCurrentValue",
+                                    vec![CHANNEL_LOOP_VAR.clone()],
+                                ),
+                                CHANNEL_LOOP_VAR.clone(),
+                            ],
                         ),
-                        CHANNEL_LOOP_VAR.clone(),
-                    ],
-                ),
-            ));
-        }
-        for (name, _light) in &vcvmod.lights {
-            // TODO: Probably warn if a light node
-            // has more than one channel.
-            let brightness_node_name: &str = &light_brightness_node_names.get(name).unwrap();
+                    ));
+                }
+                ModuleComponent::Light { name } => {
+                    // TODO: Probably warn if a light node
+                    // has more than one channel.
+                    let brightness_node_name: &str =
+                        &light_brightness_node_names.get(name).unwrap();
 
-            let brightness_node_var = match node_vars.get(brightness_node_name) {
-                None => compile_error2(
-                    "Hmm, no brightness node registered for ",
-                    &brightness_node_name,
-                ),
-                Some(var) => Ok(var),
-            }?;
-            let light_var = cpp_subscript(
-                cpp_ident("lights"),
-                cpp_ident(component_number_names.get(name).unwrap()),
-            );
-            output_statements.push(cpp_methcall_stmt(
-                light_var,
-                "setBrightness",
-                vec![cpp_methcall(
-                    brightness_node_var.clone(),
-                    "getCurrentValue",
-                    vec![cpp_int(0)],
-                )],
-            ));
+                    let brightness_node_var = match node_vars.get(brightness_node_name) {
+                        None => compile_error2(
+                            "Hmm, no brightness node registered for ",
+                            &brightness_node_name,
+                        ),
+                        Some(var) => Ok(var),
+                    }?;
+                    let light_var = cpp_subscript(
+                        cpp_ident("lights"),
+                        cpp_ident(component_number_names.get(name).unwrap()),
+                    );
+                    output_statements.push(cpp_methcall_stmt(
+                        light_var,
+                        "setBrightness",
+                        vec![cpp_methcall(
+                            brightness_node_var.clone(),
+                            "getCurrentValue",
+                            vec![cpp_int(0)],
+                        )],
+                    ));
+                }
+                _ => { /* Don't care about inputs or params at this point */ }
+            }
         }
         process_statement_groups.push(cpp_stmt_group(output_statements, 0));
 

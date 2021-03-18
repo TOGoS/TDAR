@@ -839,3 +839,26 @@ Yes.  Use ~asset::system("relative/path")~ to generate the filename to pass to ~
 
 NVG lets me do ~nvgTextAlign(args.vg, NVG_ALIGN_CENTER|NVG_ALIGN_MIDDLE);~,
 and that works great.
+** [2021-03-18] RDF
+
+Has to happen sooner or later.
+
+*** DONE Do I care if it natively reads RDF/XML?
+
+I think so, because I think I want that to be the native format
+for packagess, and it would make it easier to make sure
+e.g. source locations make sense.
+
+Looks like ~rio_xml~ at least doesn't pass on source location info though.
+
+Oh well, maybe it doesn't matter.
+TOGVM indicates source location attributes anyway.
+
+*** DONE What RDF libraries are there for Rust?
+
+Well, to load XML, there's [[https://docs.rs/rio_xml/0.5.3/rio_xml/][rio_xml]].
+Others are available if you don't care about XML.
+
+*** DONE Demo app
+
+[[./P0004][P0004]].

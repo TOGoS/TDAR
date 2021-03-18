@@ -29,22 +29,39 @@ struct SG2100P0003Module1 : Module {
 };
 
 struct OutputPortSubPanel : TransparentWidget {
-  std::shared_ptr<Font> font;
+	std::shared_ptr<Font> font;
+	
+	OutputPortSubPanel() {
+		// It seems our box.pos is actually the position (within its parent?),
+		// so it doesn't make sense / has no effect to set it here:
+		//this->box.pos = Vec(-15,-25);
+		this->box.size = Vec(30, 50);
 
-  OutputPortSubPanel() {
-    // It seems our box.pos is actually the position (within its parent?),
-    // so it doesn't make sense / has no effect to set it here:
-    //this->box.pos = Vec(-15,-25);
-    this->box.size = Vec(30, 50);
-  }
+		// Built-in fonts:
+		// res/fonts/DejaVuSans.ttf
+		// res/fonts/ShareTechMono-Regular.ttf
 
-  void draw(const DrawArgs &args) override {
-    nvgBeginPath(args.vg);
-    //nvgRect(args.vg, 0, 0, 30, 40);
-    nvgRoundedRect(args.vg, 0.5, 0.5, 29, 40, 3); // Attempt to match Grayscale components
-    nvgFillColor(args.vg, nvgRGBA(0x21, 0x21, 0x21, 0xff));
-    nvgFill(args.vg);
-  }
+		//font = APP->window->loadFont(asset::plugin(pluginInstance, "res/fonts/ShareTechMono-Regular.ttf"));
+		//font = APP->window->loadFont(asset::system("res/fonts/ShareTechMono-Regular.ttf"));
+		font = APP->window->loadFont(asset::system("res/fonts/DejaVuSans.ttf"));
+	}
+
+	void draw(const DrawArgs &args) override {
+		nvgBeginPath(args.vg);
+		nvgRoundedRect(args.vg, 0.5, 0.5, 29, 40, 3); // Attempt to match Grayscale components
+		nvgFillColor(args.vg, nvgRGBA(0x21, 0x21, 0x21, 0xff));
+		nvgFill(args.vg);
+
+		nvgFontSize(args.vg, 8);
+		nvgFontFaceId(args.vg, font->handle);
+		nvgTextLetterSpacing(args.vg, 1);
+
+		nvgBeginPath(args.vg);
+		nvgTextAlign(args.vg, NVG_ALIGN_CENTER|NVG_ALIGN_MIDDLE);
+		nvgFillColor(args.vg, nvgRGBA(0xe6, 0xe6, 0x6e, 0xff));
+
+		nvgText(args.vg, 15, 7, "Out0", nullptr);
+	}
 };
 
 struct SG2100P0003Module1Widget : ModuleWidget {

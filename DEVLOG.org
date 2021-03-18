@@ -821,4 +821,21 @@ Anyway.  Is it time to try to parse some RDF?
 Or add labels to my controls?
 Yeah, I wanted to do labels.
 
-*** TODO Is there a built-in font I can use?
+*** DONE Is there a built-in font I can use?
+
+For starters anyway.
+
+#+BEGIN_EXAMPLE
+>find "C:\Program Files\VCV\Rack" -name "*.ttf"
+C:\Program Files\VCV\Rack/res/fonts/DejaVuSans.ttf
+C:\Program Files\VCV\Rack/res/fonts/ShareTechMono-Regular.ttf
+#+END_EXAMPLE
+
+Mmhmm.
+
+Can I use those from my plugin?
+
+Yes.  Use ~asset::system("relative/path")~ to generate the filename to pass to ~loadFont~.
+
+NVG lets me do ~nvgTextAlign(args.vg, NVG_ALIGN_CENTER|NVG_ALIGN_MIDDLE);~,
+and that works great.

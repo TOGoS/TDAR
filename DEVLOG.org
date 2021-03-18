@@ -770,3 +770,13 @@ Options:
 2. Just define objects so their box center is where I need it
 
 Maybe I'll go with (2).
+
+*** DONE Rounded corner?
+
+#+BEGIN_SRC C++
+nvgRoundedRect(args.vg, 0.5, 0.5, 29, 40, 3)
+#+END_SRC
+
+Seems to do the job.
+
+*** TODO Does RDf have a way to specify units like it does language?

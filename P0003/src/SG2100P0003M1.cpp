@@ -40,8 +40,9 @@ struct OutputPortSubPanel : TransparentWidget {
 
   void draw(const DrawArgs &args) override {
     nvgBeginPath(args.vg);
-    nvgRect(args.vg, 0, 0, 30, 40);
-    nvgFillColor(args.vg, nvgRGBA(0x17, 0x17, 0x17, 0xff));
+    //nvgRect(args.vg, 0, 0, 30, 40);
+    nvgRoundedRect(args.vg, 0.5, 0.5, 29, 40, 3); // Attempt to match Grayscale components
+    nvgFillColor(args.vg, nvgRGBA(0x21, 0x21, 0x21, 0xff));
     nvgFill(args.vg);
   }
 };
@@ -61,8 +62,8 @@ struct SG2100P0003Module1Widget : ModuleWidget {
 		addInput(createInputCentered<PJ301MPort>(mm2px(Vec(15.24, 77.478)), module, SG2100P0003Module1::PITCH_INPUT));
 
 		// Maybe this will work?
-		addChild(createWidgetCentered<OutputPortSubPanel>(mm2px(Vec(15.24, 108.713))));
-		addOutput(createOutputCentered<PJ301MPort>(mm2px(Vec(15.24, 108.713)), module, SG2100P0003Module1::SINE_OUTPUT));
+		addChild(createWidgetCentered<OutputPortSubPanel>(Vec(45,332)));
+		addOutput(createOutputCentered<PJ301MPort>(Vec(45,332), module, SG2100P0003Module1::SINE_OUTPUT));
 
 		
 		addChild(createLightCentered<MediumLight<RedLight>>(mm2px(Vec(15.24, 25.81)), module, SG2100P0003Module1::BLINK_LIGHT));

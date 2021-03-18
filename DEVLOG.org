@@ -779,4 +779,25 @@ nvgRoundedRect(args.vg, 0.5, 0.5, 29, 40, 3)
 
 Seems to do the job.
 
-*** TODO Does RDf have a way to specify units like it does language?
+*** DONE Does RDf have a way to specify units like it does language?
+
+#+BEGIN_SRC xml
+<?xml version="1.0"?>
+<!DOCTYPE rdf:RDF [<!ENTITY xsd "http://www.w3.org/2001/XMLSchema#">]>
+<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+            xmlns:exterms="http://www.example.org/terms/">
+
+  <rdf:Description rdf:about="http://www.example.com/2002/04/products#item10245">
+     <exterms:weight rdf:parseType="Resource">
+       <rdf:value rdf:datatype="&xsd;decimal">2.4</rdf:value>
+       <exterms:units rdf:resource="http://www.example.org/units/kilograms"/>
+     </exterms:weight>
+  </rdf:Description>
+
+</rdf:RDF>
+#+END_SRC
+(https://www.w3.org/TR/rdf-primer/#rdfvalue)
+
+So, not super succinct, but they do provide a suggestion.
+Use ~rdf:value~ on a node to indicate its 'primary value'
+and then have another attribute to indicate unit.

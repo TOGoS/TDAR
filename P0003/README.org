@@ -1,0 +1,4 @@
+#+TITLE: SynthGen2100/P0004: Demonstration VCV Rack Plugin
+
+Because sometimes I just want to write C++
+without having to generate it using P0002.

@@ -22,9 +22,13 @@ mod ex {
         static ref FN_GT: TRef<String> = name("http://ns.nuke24.net/TOGVM/Functions/IsGreaterThan");
         static ref FN_AND: TRef<String> = name("http://ns.nuke24.net/TOGVM/Functions/And");
         static ref FN_ADD: TRef<String> = name("http://ns.nuke24.net/TOGVM/Functions/Add");
+        static ref FN_SUBTRACT: TRef<String> =
+            name("http://ns.nuke24.net/TOGVM/Functions/Subtract");
         static ref FN_MULTIPLY: TRef<String> =
             name("http://ns.nuke24.net/TOGVM/Functions/Multiply");
         static ref FN_DIVIDE: TRef<String> = name("http://ns.nuke24.net/TOGVM/Functions/Divide");
+        static ref FN_FDMOD: TRef<String> =
+            name("http://ns.nuke24.net/TOGVM/Functions/FlooredDivisionModulo");
         static ref FN_EXPONENTIATE: TRef<String> =
             name("http://ns.nuke24.net/TOGVM/Functions/Exponentiate");
         static ref FN_SINE: TRef<String> = name("http://ns.nuke24.net/SynthGen2100/Functions/Sine");
@@ -83,6 +87,12 @@ mod ex {
     pub fn add(a: TRef<Expression>, b: TRef<Expression>) -> TRef<Expression> {
         add_list(vec![a, b])
     }
+    pub fn subtract(minuend: TRef<Expression>, subtrahend: TRef<Expression>) -> TRef<Expression> {
+        TRef::new(Expression::FunctionApplication {
+            function_expression: var(&FN_SUBTRACT.clone()),
+            argument_expressions: vec![minuend, subtrahend],
+        })
+    }
     pub fn multiply_list(values: Vec<TRef<Expression>>) -> TRef<Expression> {
         TRef::new(Expression::FunctionApplication {
             function_expression: var(&FN_MULTIPLY.clone()),
@@ -92,10 +102,10 @@ mod ex {
     pub fn multiply(a: TRef<Expression>, b: TRef<Expression>) -> TRef<Expression> {
         multiply_list(vec![a, b])
     }
-    pub fn divide(a: TRef<Expression>, b: TRef<Expression>) -> TRef<Expression> {
+    pub fn divide(dividend: TRef<Expression>, divisor: TRef<Expression>) -> TRef<Expression> {
         TRef::new(Expression::FunctionApplication {
             function_expression: var(&FN_DIVIDE.clone()),
-            argument_expressions: vec![a, b],
+            argument_expressions: vec![dividend, divisor],
         })
     }
     pub fn exponentiate(a: TRef<Expression>, b: TRef<Expression>) -> TRef<Expression> {
@@ -131,6 +141,12 @@ mod ex {
             argument_expressions: vec![a],
         })
     }
+    pub fn fdmod(dividend: TRef<Expression>, divisor: TRef<Expression>) -> TRef<Expression> {
+        TRef::new(Expression::FunctionApplication {
+            function_expression: var(&FN_FDMOD.clone()),
+            argument_expressions: vec![dividend, divisor],
+        })
+    }
     pub fn parse(src: &str) -> TRef<Expression> {
         Expression::parse(src).unwrap()
     }
@@ -149,7 +165,7 @@ pub fn make_test_module() -> ModuleClass {
     });
 
     modconfig.components.push(ModuleComponent::Output {
-        name: "out0".to_string(),
+        name: "sinout".to_string(),
         // Beh just pass gate through for now lol
         channel_count_expression: Expression::parse("component:gate.value.nchannels").unwrap(),
         value_expression: ex::multiply(
@@ -164,6 +180,36 @@ pub fn make_test_module() -> ModuleClass {
                     ex::litfloat(44100.0), // TODO: Use sample rate variable
                 ),
             )),
+            ex::parse("component:gate.value"), // TODO: Smooth
+        ),
+    });
+    modconfig.components.push(ModuleComponent::Output {
+        name: "sawout".to_string(),
+        // Beh just pass gate through for now lol
+        channel_count_expression: Expression::parse("component:gate.value.nchannels").unwrap(),
+        value_expression: ex::multiply(
+            ex::subtract(
+                ex::litfloat(1.0),
+                ex::multiply_list(vec![
+                    ex::fdmod(
+                        ex::multiply_list(vec![
+                            ex::parse("component:noteclock.value"),
+                            ex::divide(
+                                ex::multiply_list(vec![
+                                    ex::litfloat(261.6256), // TODO: Variable for FREQ_C4
+                                    ex::exponentiate(
+                                        ex::litfloat(2.0),
+                                        ex::parse("component:voct.value"),
+                                    ),
+                                ]),
+                                ex::litfloat(44100.0), // TODO: Use sample rate variable
+                            ),
+                        ]),
+                        ex::litfloat(1.0),
+                    ),
+                    ex::litfloat(2.0),
+                ]),
+            ),
             ex::parse("component:gate.value"), // TODO: Smooth
         ),
     });
@@ -398,13 +444,13 @@ pub fn make_test_module_widget() -> ModuleWidgetClass {
                 pixpos(center_x, BOTTOM_ROW_Y - 1.0 * CG_Y),
                 TRef::new(Widget::Label {
                     class_name: WC_OUTPUT_FRAME.to_string(),
-                    text: "TRIG".to_string(),
+                    text: "SINE".to_string(),
                 }),
             ),
             widgat(
                 pixpos(center_x, BOTTOM_ROW_Y - 1.0 * CG_Y),
                 TRef::new(Widget::Output {
-                    name: "trigger".to_string(),
+                    name: "sinout".to_string(),
                     class_name: WC_PJ301MPORT.to_string(),
                 }),
             ),
@@ -412,13 +458,13 @@ pub fn make_test_module_widget() -> ModuleWidgetClass {
                 pixpos(center_x, BOTTOM_ROW_Y),
                 TRef::new(Widget::Label {
                     class_name: WC_OUTPUT_FRAME.to_string(),
-                    text: "OUT0".to_string(),
+                    text: "SAW".to_string(),
                 }),
             ),
             widgat(
                 pixpos(center_x, BOTTOM_ROW_Y),
                 TRef::new(Widget::Output {
-                    name: "out0".to_string(),
+                    name: "sawout".to_string(),
                     class_name: WC_PJ301MPORT.to_string(),
                 }),
             ),

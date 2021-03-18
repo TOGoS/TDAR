@@ -865,6 +865,13 @@ Others are available if you don't care about XML.
 
 *** DONE Move value generators to components in VCV classes
 
+*** DONE Output a sawtooth wave
+
+Notes:
+- Defined floored division modulo.
+- Compilation of subtract was broken, lol.  It was adding.
+- Made it have the same phase as sine (first sample is positive) so that they combine additively
+
 *** TODO Implement sampleRate variable
 
 *** TODO Anything else I want to think through before RDFifying?

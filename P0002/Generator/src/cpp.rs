@@ -1561,7 +1561,7 @@ impl VCVPluginGenerator {
         );
         togvm_function_cppables.insert(
             "http://ns.nuke24.net/TOGVM/Functions/Subtract".to_string(),
-            infix_cppable("Subtract", "+"),
+            infix_cppable("Subtract", "-"),
         );
         togvm_function_cppables.insert(
             "http://ns.nuke24.net/TOGVM/Functions/Multiply".to_string(),
@@ -1570,6 +1570,10 @@ impl VCVPluginGenerator {
         togvm_function_cppables.insert(
             "http://ns.nuke24.net/TOGVM/Functions/Divide".to_string(),
             infix_cppable("Divide", "/"),
+        );
+        togvm_function_cppables.insert(
+            "http://ns.nuke24.net/TOGVM/Functions/FlooredDivisionModulo".to_string(),
+            prefix_cppable("FlooredDivisionModulo", "sg2100::math::flooredDivisionModulo"),
         );
         togvm_function_cppables.insert(
             "http://ns.nuke24.net/TOGVM/Functions/Exponentiate".to_string(),
@@ -2066,6 +2070,7 @@ impl VCVPluginGenerator {
         let includes: Vec<TRef<dyn CPPStatement>> = vec![
             cpp_quoted_include("plugin.hpp"),
             cpp_quoted_include("sg2100/createvcvmodel.hpp"),
+            cpp_quoted_include("sg2100/math.hpp"),
             cpp_quoted_include("sg2100/ValueNode.hpp"),
             cpp_quoted_include("sg2100/vcv/PortFrame.hpp"),
             cpp_quoted_include("sg2100/vcv/helpers.hpp"),

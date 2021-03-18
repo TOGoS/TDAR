@@ -35,7 +35,7 @@ struct OutputPortSubPanel : TransparentWidget {
     // It seems our box.pos is actually the position (within its parent?),
     // so it doesn't make sense / has no effect to set it here:
     //this->box.pos = Vec(-15,-25);
-    this->box.size = Vec(30, 40);
+    this->box.size = Vec(30, 50);
   }
 
   void draw(const DrawArgs &args) override {

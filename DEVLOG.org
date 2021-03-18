@@ -745,7 +745,7 @@ Straightforward enough!
 And I successfully made a rectangle.
 But...
 
-*** TODO Center widget
+*** DONE Center widget
 
 But not on the center!
 I want my output panel's (15,25) to correspond to the center of the output.
@@ -764,3 +764,9 @@ TWidget* createWidget(math::Vec pos) {
 }
 #+END_SRC
 (https://vcvrack.com/docs/helpers_8hpp_source)
+
+Options:
+1. Make my own extension to widget classes
+2. Just define objects so their box center is where I need it
+
+Maybe I'll go with (2).

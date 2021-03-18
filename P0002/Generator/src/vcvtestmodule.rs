@@ -179,11 +179,11 @@ pub fn make_test_module() -> ModuleClass {
             new_value_expression: ex::and(
                 ex::le(
                     Expression::parse("component:gate.value.previous").unwrap(),
-                    ex::litfloat(0.0),
+                    ex::litfloat(0.3),
                 ),
                 ex::gt(
                     Expression::parse("component:gate.value.current").unwrap(),
-                    ex::litfloat(0.0),
+                    ex::litfloat(0.3),
                 ),
             ),
         },

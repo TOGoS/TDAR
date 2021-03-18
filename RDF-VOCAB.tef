@@ -27,6 +27,51 @@ Carries any number of binary signals
 
 
 
+=type http://ns.nuke24.net/SynthGen2100/AnalogValue
+
+An analog value.  Subtypes provide meaning and units
+so that values can be automatically converted depending
+on context.
+
+e.g. in VCV Rack, a Unit0dB value will need to be multiplied by 5V
+to match VCV Rack's standard of 5V = 0dB,
+and a UnitUnipolarCV will be multiplied by 10V.
+
+=type http://ns.nuke24.net/SynthGen2100/AnalogValue/Unitless
+
+The default.  No automatic conversion should be done.
+
+=type http://ns.nuke24.net/SynthGen2100/AnalogValue/UnitPerOctave
+
+=type http://ns.nuke24.net/SynthGen2100/AnalogValue/UnitUnipolarCV
+
+Unipolar CV signal, nominal range is 0 to 1.
+
+=type http://ns.nuke24.net/SynthGen2100/AnalogValue/UnitBipolarCV
+
+Bipolar CV signal, nominal range is -1 to +1.
+
+=type http://ns.nuke24.net/SynthGen2100/AnalogValue/HalfUnitBipolarCV
+
+Bipolar CV signal, nominal range is -0.5 to +0.5.
+
+
+=type http://ns.nuke24.net/SynthGen2100/AnalogValue/Decibels
+
+For audio levels.  Value is decibels.
+
+=type http://ns.nuke24.net/SynthGen2100/AnalogValue/Unit0dB
+
+For audio.  0 = -infinity dB, 1 = 0 db.
+
+=type http://ns.nuke24.net/SynthGen2100/AnalogValue/UnitBrightness
+
+For light brightness.  0 = completely off, 1 = fully on.
+Perhaps lights can be overdiven by higher values?
+
+
+
+
 =namespace http://ns.nuke24.net/SynthGen2100/Length/
 
 Different ways to specify distances.

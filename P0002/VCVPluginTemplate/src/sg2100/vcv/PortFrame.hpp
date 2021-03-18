@@ -49,4 +49,20 @@ struct PortFrame : TransparentWidget {
 	}
 };
 
+struct InputFrame : public PortFrame {
+	InputFrame(const std::string &text)
+		: PortFrame(PortFrame::defaultInBgColor(),
+						text,
+						PortFrame::defaultInTextColor())
+	{}
+};
+
+struct OutputFrame : public PortFrame {
+	OutputFrame(const std::string &text)
+		: PortFrame(PortFrame::defaultOutBgColor(),
+						text,
+						PortFrame::defaultOutTextColor())
+	{}
+};
+
 }}

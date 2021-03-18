@@ -159,3 +159,29 @@ May reference an external resource.
 =attribute http://purl.org/dc/terms/title
 
 Human-friendly title.
+
+
+
+=namespace http://ns.nuke24.net/SynthGen2100/Panel/Component/P0002/
+
+Our own component classes, whee.
+
+=type http://ns.nuke24.net/SynthGen2100/Panel/Component/P0002/InputFrame
+
+Frame that goes around a VCV input port, including a shortr label, if indicated.
+
+=type http://ns.nuke24.net/SynthGen2100/Panel/Component/P0002/OutputFrame
+
+Frame that goes around a VCV output port, including a shortr label, if indicated.
+
+
+=namespace http://ns.nuke24.net/SynthGen2100/Panel/Component/VCV/
+
+VCVRack built-in component classes.
+
+http://ns.nuke24.net/SynthGen2100/Panel/Component/VCV/ScrewSilver
+http://ns.nuke24.net/SynthGen2100/Panel/Component/VCV/ScrewBlack
+...
+http://ns.nuke24.net/SynthGen2100/Panel/Component/VCV/PJ301MPort
+
+etc (see $rack_sdk/include/componentlibrary.hpp)

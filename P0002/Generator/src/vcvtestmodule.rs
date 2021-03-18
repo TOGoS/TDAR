@@ -364,50 +364,96 @@ fn widgat(pos: WidgetPosition, widg: TRef<Widget>) -> PlacedWidget {
     }
 }
 
+const WC_SCREW_SILVER: &str = "http://ns.nuke24.net/SynthGen2100/Panel/Component/VCV/ScrewSilver";
+const WC_PJ301MPORT: &str = "http://ns.nuke24.net/SynthGen2100/Panel/Component/VCV/PJ301MPort";
+const WC_RED_LIGHT: &str = "http://ns.nuke24.net/SynthGen2100/Panel/Component/VCV/MediumRedLight";
+const WC_ROUND_BLACK_KNOB: &str =
+    "http://ns.nuke24.net/SynthGen2100/Panel/Component/VCV/RoundBlackKnob";
+const WC_INPUT_FRAME: &str = "http://ns.nuke24.net/SynthGen2100/Panel/Component/P0002/InputFrame";
+const WC_OUTPUT_FRAME: &str = "http://ns.nuke24.net/SynthGen2100/Panel/Component/P0002/OutputFrame";
+
 pub fn make_test_module_widget() -> ModuleWidgetClass {
     let width = 45.0;
     let center_x = width / 2.0;
+
+    let screw = TRef::new(Widget::Decoration {
+        class_name: WC_SCREW_SILVER.to_string(),
+    });
 
     ModuleWidgetClass {
         size: pixpos(45.0, 380.0),
         panel_svg_path: "res/3GridBlank.svg".to_string(), // Can we get by with no panel?
         widgets: vec![
-            widgat(pixpos(center_x, TOPSCREW_Y), TRef::new(Widget::Screw {})),
-            widgat(pixpos(center_x, BOTTOMSCREW_Y), TRef::new(Widget::Screw {})),
+            widgat(pixpos(center_x, TOPSCREW_Y), screw.clone()),
+            widgat(pixpos(center_x, BOTTOMSCREW_Y), screw.clone()),
+            widgat(
+                pixpos(center_x, 0.0 * CG_Y + CG_Y0),
+                TRef::new(Widget::Label {
+                    class_name: WC_INPUT_FRAME.to_string(),
+                    text: "GATE".to_string(),
+                }),
+            ),
             widgat(
                 pixpos(center_x, 0.0 * CG_Y + CG_Y0),
                 TRef::new(Widget::Input {
                     name: "gate".to_string(),
+                    class_name: WC_PJ301MPORT.to_string(),
+                }),
+            ),
+            widgat(
+                pixpos(center_x, 1.0 * CG_Y + CG_Y0),
+                TRef::new(Widget::Label {
+                    class_name: WC_INPUT_FRAME.to_string(),
+                    text: "VOCT".to_string(),
                 }),
             ),
             widgat(
                 pixpos(center_x, 1.0 * CG_Y + CG_Y0),
                 TRef::new(Widget::Input {
                     name: "voct".to_string(),
+                    class_name: WC_PJ301MPORT.to_string(),
                 }),
             ),
             widgat(
                 pixpos(center_x, 2.0 * CG_Y + CG_Y0),
                 TRef::new(Widget::Light {
                     name: "trigger-light".to_string(),
+                    class_name: WC_RED_LIGHT.to_string(),
                 }),
             ),
             widgat(
                 pixpos(center_x, 2.5 * CG_Y + CG_Y0),
                 TRef::new(Widget::Light {
                     name: "gate-light".to_string(),
+                    class_name: WC_RED_LIGHT.to_string(),
+                }),
+            ),
+            widgat(
+                pixpos(center_x, BOTTOM_ROW_Y - 1.0 * CG_Y),
+                TRef::new(Widget::Label {
+                    class_name: WC_OUTPUT_FRAME.to_string(),
+                    text: "TRIG".to_string(),
                 }),
             ),
             widgat(
                 pixpos(center_x, BOTTOM_ROW_Y - 1.0 * CG_Y),
                 TRef::new(Widget::Output {
                     name: "trigger".to_string(),
+                    class_name: WC_PJ301MPORT.to_string(),
+                }),
+            ),
+            widgat(
+                pixpos(center_x, BOTTOM_ROW_Y),
+                TRef::new(Widget::Label {
+                    class_name: WC_OUTPUT_FRAME.to_string(),
+                    text: "OUT0".to_string(),
                 }),
             ),
             widgat(
                 pixpos(center_x, BOTTOM_ROW_Y),
                 TRef::new(Widget::Output {
                     name: "out0".to_string(),
+                    class_name: WC_PJ301MPORT.to_string(),
                 }),
             ),
         ],

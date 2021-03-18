@@ -52,11 +52,12 @@ pub struct PlacedWidget {
 
 /** Keep things simple for starters! */
 pub enum Widget {
-    Screw {},
-    Input { name: String },
-    Output { name: String },
-    Param { name: String },
-    Light { name: String },
+    Label { class_name: String, text: String },
+    Decoration { class_name: String },
+    Input { name: String, class_name: String },
+    Output { name: String, class_name: String },
+    Param { name: String, class_name: String },
+    Light { name: String, class_name: String },
 }
 
 pub struct ModuleWidgetClass {

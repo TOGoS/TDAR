@@ -1309,6 +1309,25 @@ fn const_name(prefix: &str, rest: &str) -> String {
     const_case(&format!("{} {}", prefix, rest))
 }
 
+const VCV_COMPONENT_PREFIX: &str = "http://ns.nuke24.net/SynthGen2100/Panel/Component/VCV/";
+const P0002_COMPONENT_PREFIX: &str = "http://ns.nuke24.net/SynthGen2100/Panel/Component/P0002/";
+
+fn component_to_cpp_class_name(class_name: &str) -> Option<String> {
+    match class_name {
+        "http://ns.nuke24.net/SynthGen2100/Panel/Component/VCV/MediumRedLight" => {
+            Some("MediumLight<RedLight>".to_string())
+        }
+        _ if class_name.starts_with(VCV_COMPONENT_PREFIX) => {
+            Some(class_name[VCV_COMPONENT_PREFIX.len()..].to_string())
+        }
+        _ if class_name.starts_with(P0002_COMPONENT_PREFIX) => Some(format!(
+            "sg2100::vcv::{}",
+            &class_name[P0002_COMPONENT_PREFIX.len()..]
+        )),
+        _ => None,
+    }
+}
+
 struct VCVPluginGenerator {
     used_identifiers: HashSet<String>,
 }
@@ -1834,23 +1853,37 @@ impl VCVPluginGenerator {
         into: &mut Vec<TRef<dyn CPPStatement>>,
     ) {
         match widget {
-            vcv::Widget::Screw {} => into.push(cpp_funcall_stmt(
+            vcv::Widget::Decoration { class_name } => into.push(cpp_funcall_stmt(
                 "addChild",
                 vec![cpp_template_funcall(
                     "createWidgetCentered",
-                    vec![cpp_ident("ScrewSilver")],
+                    vec![cpp_ident(&component_to_cpp_class_name(class_name).unwrap())],
                     vec![cpp_funcall(
                         "Vec",
                         vec![cpp_float(pos.x as f64), cpp_float(pos.y as f64)],
                     )],
                 )],
             )),
+            vcv::Widget::Label { class_name, text } => into.push(cpp_funcall_stmt(
+                "addChild",
+                vec![cpp_template_funcall(
+                    "sg2100::vcv::createLabelCentered",
+                    vec![cpp_ident(&component_to_cpp_class_name(class_name).unwrap())],
+                    vec![
+                        cpp_funcall(
+                            "Vec",
+                            vec![cpp_float(pos.x as f64), cpp_float(pos.y as f64)],
+                        ),
+                        cpp_str(&text),
+                    ],
+                )],
+            )),
             // TODO: Params
-            vcv::Widget::Input { name } => into.push(cpp_funcall_stmt(
+            vcv::Widget::Input { name, class_name } => into.push(cpp_funcall_stmt(
                 "addInput",
                 vec![cpp_template_funcall(
                     "createInputCentered",
-                    vec![cpp_ident("PJ301MPort")],
+                    vec![cpp_ident(&component_to_cpp_class_name(class_name).unwrap())],
                     vec![
                         cpp_funcall(
                             "Vec",
@@ -1861,11 +1894,11 @@ impl VCVPluginGenerator {
                     ],
                 )],
             )),
-            vcv::Widget::Output { name } => into.push(cpp_funcall_stmt(
+            vcv::Widget::Output { name, class_name } => into.push(cpp_funcall_stmt(
                 "addOutput",
                 vec![cpp_template_funcall(
                     "createOutputCentered",
-                    vec![cpp_ident("PJ301MPort")],
+                    vec![cpp_ident(&component_to_cpp_class_name(class_name).unwrap())],
                     vec![
                         cpp_funcall(
                             "Vec",
@@ -1876,11 +1909,11 @@ impl VCVPluginGenerator {
                     ],
                 )],
             )),
-            vcv::Widget::Light { name } => into.push(cpp_funcall_stmt(
+            vcv::Widget::Light { name, class_name } => into.push(cpp_funcall_stmt(
                 "addChild",
                 vec![cpp_template_funcall(
                     "createLightCentered",
-                    vec![cpp_ident("MediumLight<RedLight>")],
+                    vec![cpp_ident(&component_to_cpp_class_name(class_name).unwrap())],
                     vec![
                         cpp_funcall(
                             "Vec",
@@ -1975,6 +2008,8 @@ impl VCVPluginGenerator {
             cpp_quoted_include("plugin.hpp"),
             cpp_quoted_include("sg2100/createvcvmodel.hpp"),
             cpp_quoted_include("sg2100/ValueNode.hpp"),
+            cpp_quoted_include("sg2100/vcv/PortFrame.hpp"),
+            cpp_quoted_include("sg2100/vcv/helpers.hpp"),
         ];
 
         let mut plugin_init_statements: Vec<TRef<dyn CPPStatement>> =

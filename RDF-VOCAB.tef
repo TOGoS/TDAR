@@ -109,6 +109,22 @@ A length, specified in mm.
 
 Component classes and attributes
 
+=type http://ns.nuke24.net/SynthGen2100/Component/Input
+=type http://ns.nuke24.net/SynthGen2100/Component/Output
+=type http://ns.nuke24.net/SynthGen2100/Component/Param
+
+Single-channel low-frequency input.
+
+=type http://ns.nuke24.net/SynthGen2100/Component/Light
+
+Single-channel low-frequency output.
+
+=type http://ns.nuke24.net/SynthGen2100/Component/InternalBuffer
+
+Pretty much an output, but not exposed to the world outside the device.
+Generated values can be used internally.
+
+
 =attribute http://ns.nuke24.net/SynthGen2100/Component/componentName
 
 Component 'slug', or identifier, unique within a device.

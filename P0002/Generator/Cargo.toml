@@ -1,5 +1,5 @@
 [package]
-name = "synthgen2100"
+name = "synthgen2100-p0002-generator"
 version = "0.1.0"
 authors = ["TOGoS"]
 edition = "2018"

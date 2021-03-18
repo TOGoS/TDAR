@@ -28,13 +28,8 @@ struct SG2100P0003Module1 : Module {
 	}
 };
 
+#include "../../P0002/VCVPluginTemplate/src/sg2100/vcv/helpers.hpp"
 #include "../../P0002/VCVPluginTemplate/src/sg2100/vcv/PortFrame.hpp"
-
-template <class TWidget>
-TWidget *centerWidget(const Vec &pos, TWidget *o) {
-	o->box.pos = pos.minus(o->box.size.div(2));
-	return o;
-}
 
 struct SG2100P0003Module1Widget : ModuleWidget {
 	SG2100P0003Module1Widget(SG2100P0003Module1* module) {
@@ -53,7 +48,7 @@ struct SG2100P0003Module1Widget : ModuleWidget {
 		using PortFrame = sg2100::vcv::PortFrame;
 		
 		// Maybe this will work?
-		addChild(centerWidget(Vec(45,332), new PortFrame(PortFrame::defaultOutBgColor(), "Outy", PortFrame::defaultOutTextColor())));
+		addChild(sg2100::vcv::centerWidget(Vec(45,332), new PortFrame(PortFrame::defaultOutBgColor(), "Outy", PortFrame::defaultOutTextColor())));
 		addOutput(createOutputCentered<PJ301MPort>(Vec(45,332), module, SG2100P0003Module1::SINE_OUTPUT));
 
 		

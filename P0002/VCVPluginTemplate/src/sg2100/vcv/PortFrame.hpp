@@ -1,0 +1,52 @@
+namespace sg2100 { namespace vcv {
+
+struct PortFrame : TransparentWidget {
+	NVGcolor bgColor;
+	std::string labelText;
+	NVGcolor labelTextColor;
+	std::shared_ptr<Font> font;
+
+	static NVGcolor defaultInBgColor() {
+		return nvgRGBA(0x00, 0x00, 0x00, 0x00);
+	}
+	static NVGcolor defaultInTextColor() {
+		return nvgRGBA(0x00, 0x00, 0x00, 0xff);
+	}
+	static NVGcolor defaultOutBgColor() {
+		return nvgRGBA(0x21, 0x21, 0x21, 0xff);
+	}
+	static NVGcolor defaultOutTextColor() {
+		return nvgRGBA(0xe6, 0xe6, 0xe6, 0xff);
+	}
+	
+	PortFrame(NVGcolor bgColor, const std::string &labelText, const NVGcolor labelTextColor)
+		: bgColor(bgColor)
+		, labelText(labelText), labelTextColor(labelTextColor)
+		, font(APP->window->loadFont(asset::system("res/fonts/DejaVuSans.ttf")))
+	{
+		this->box.size = Vec(30, 50);
+	}
+
+	void draw(const DrawArgs &args) override {
+		if( bgColor.a != 0 ) {
+			nvgBeginPath(args.vg);
+			nvgRoundedRect(args.vg, 0.5, 0.5, 29, 40, 3); // Attempt to match Grayscale components
+			nvgFillColor(args.vg, bgColor);
+			nvgFill(args.vg);
+		}
+
+		if( !labelText.empty() ) {
+			nvgFontSize(args.vg, 8);
+			nvgFontFaceId(args.vg, font->handle);
+			nvgTextLetterSpacing(args.vg, 1);
+			
+			nvgBeginPath(args.vg);
+			nvgTextAlign(args.vg, NVG_ALIGN_CENTER|NVG_ALIGN_MIDDLE);
+			nvgFillColor(args.vg, labelTextColor);
+			
+			nvgText(args.vg, 15, 7, labelText.c_str(), nullptr);
+		}
+	}
+};
+
+}}

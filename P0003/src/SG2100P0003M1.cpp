@@ -28,41 +28,13 @@ struct SG2100P0003Module1 : Module {
 	}
 };
 
-struct OutputPortSubPanel : TransparentWidget {
-	std::shared_ptr<Font> font;
-	
-	OutputPortSubPanel() {
-		// It seems our box.pos is actually the position (within its parent?),
-		// so it doesn't make sense / has no effect to set it here:
-		//this->box.pos = Vec(-15,-25);
-		this->box.size = Vec(30, 50);
+#include "../../P0002/VCVPluginTemplate/src/sg2100/vcv/PortFrame.hpp"
 
-		// Built-in fonts:
-		// res/fonts/DejaVuSans.ttf
-		// res/fonts/ShareTechMono-Regular.ttf
-
-		//font = APP->window->loadFont(asset::plugin(pluginInstance, "res/fonts/ShareTechMono-Regular.ttf"));
-		//font = APP->window->loadFont(asset::system("res/fonts/ShareTechMono-Regular.ttf"));
-		font = APP->window->loadFont(asset::system("res/fonts/DejaVuSans.ttf"));
-	}
-
-	void draw(const DrawArgs &args) override {
-		nvgBeginPath(args.vg);
-		nvgRoundedRect(args.vg, 0.5, 0.5, 29, 40, 3); // Attempt to match Grayscale components
-		nvgFillColor(args.vg, nvgRGBA(0x21, 0x21, 0x21, 0xff));
-		nvgFill(args.vg);
-
-		nvgFontSize(args.vg, 8);
-		nvgFontFaceId(args.vg, font->handle);
-		nvgTextLetterSpacing(args.vg, 1);
-
-		nvgBeginPath(args.vg);
-		nvgTextAlign(args.vg, NVG_ALIGN_CENTER|NVG_ALIGN_MIDDLE);
-		nvgFillColor(args.vg, nvgRGBA(0xe6, 0xe6, 0x6e, 0xff));
-
-		nvgText(args.vg, 15, 7, "Out0", nullptr);
-	}
-};
+template <class TWidget>
+TWidget *centerWidget(const Vec &pos, TWidget *o) {
+	o->box.pos = pos.minus(o->box.size.div(2));
+	return o;
+}
 
 struct SG2100P0003Module1Widget : ModuleWidget {
 	SG2100P0003Module1Widget(SG2100P0003Module1* module) {
@@ -78,8 +50,10 @@ struct SG2100P0003Module1Widget : ModuleWidget {
 
 		addInput(createInputCentered<PJ301MPort>(mm2px(Vec(15.24, 77.478)), module, SG2100P0003Module1::PITCH_INPUT));
 
+		using PortFrame = sg2100::vcv::PortFrame;
+		
 		// Maybe this will work?
-		addChild(createWidgetCentered<OutputPortSubPanel>(Vec(45,332)));
+		addChild(centerWidget(Vec(45,332), new PortFrame(PortFrame::defaultOutBgColor(), "Outy", PortFrame::defaultOutTextColor())));
 		addOutput(createOutputCentered<PJ301MPort>(Vec(45,332), module, SG2100P0003Module1::SINE_OUTPUT));
 
 		

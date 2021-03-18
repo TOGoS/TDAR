@@ -688,7 +688,6 @@ struct TextDisplay : TransparentWidget {
 
 (and I think VCVRack comes with some included font that maybe I can use?)
 
-*** TODO Is there a built-in font I can use?
 *** DONE What widget classes are built-in?
 
 *does some grepping*
@@ -801,3 +800,25 @@ Seems to do the job.
 So, not super succinct, but they do provide a suggestion.
 Use ~rdf:value~ on a node to indicate its 'primary value'
 and then have another attribute to indicate unit.
+
+Alternatively I could use datatype.
+
+#+BEGIN_QUOTE
+More specialized datatypes could also be used to include the units
+information mentioned at the end of Section 2.3, e.g., a datatype
+integerYears, although the Primer will not elaborate on this idea.)
+#+END_QUOTE
+
+e.g.
+
+#+BEGIN_SRC xml
+<ex:size rdf:datatype="http://www.w3.org/2001/XMLSchema#int">123</ex:size>
+#+END_SRC
+
+I added some length types in RDF-VOCAB.tef
+
+Anyway.  Is it time to try to parse some RDF?
+Or add labels to my controls?
+Yeah, I wanted to do labels.
+
+*** TODO Is there a built-in font I can use?

@@ -27,6 +27,35 @@ Carries any number of binary signals
 
 
 
+=namespace http://ns.nuke24.net/SynthGen2100/Length/
+
+Different ways to specify distances.
+May be useful in rdf:datatypes.
+Commas separate multiple values.
+Decimal points, '+' and '/' can be used.
+
+Complex example:
+
+  <size rdf:datatype="http://ns.nuke24.net/SynthGen2100/Length/Inches">1+1/2, 3.5</size>
+
+'size' is a vector containing 1.5 inches and 3.5 inches.
+
+
+
+=type http://ns.nuke24.net/SynthGen2100/Length/Inches
+
+A length, specified in inches.
+
+=type http://ns.nuke24.net/SynthGen2100/Length/Millimeters
+
+A length, specified in mm.
+
+=type http://ns.nuke24.net/SynthGen2100/Length/Millimeters
+
+A length, specified in mm.
+
+
+
 =type http://ns.nuke24.net/SynthGen2100/Device
 
 

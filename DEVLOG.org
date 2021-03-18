@@ -870,9 +870,30 @@ Others are available if you don't care about XML.
 *** TODO Anything else I want to think through before RDFifying?
 
 **** TODO How will phase-tracking work?
-**** TODO How will phase-tracking work with 
+
+With a phase[n] = phase[n-1] sampleLength / frequency
+
+**** TODO How will phase-tracking work with unisonned voices?
+
+I guess there will have to be multple phase variables?
+Or can we just have a single one and multiply it?  Hmm...
+
 **** TODO How will oversampling work?
-**** TODO How to automatically convert values to VCV voltage levels?
+
+Probably best to let the model define a function and then call it at different points.
+
+**** TODO How will one specify variable delay?
+
+Need to make delayed sampling of continuous buffers a function, too.
+Ah, maybe each component.value.channel can be treated as a function!
+
+  'component:COMPONENT.ATTRRIBUTE.CHANNEL'( SAMPLE_OFFSET )
+
+Component could be an input, internal buffer, output,
+or a function, which could be its own type of component.
+Or a wavetable or something (wavetablers would have multiple arguments)
+
+*** DONE How to automatically convert values to VCV voltage levels?
 
 Maybe include 'output unit' or 'role' or somesuch on outputs.
 Wait, didn't I already indicate 'signal role'?

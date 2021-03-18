@@ -862,3 +862,18 @@ Others are available if you don't care about XML.
 *** DONE Demo app
 
 [[./P0004][P0004]].
+
+*** DONE Move value generators to components in VCV classes
+
+*** TODO Implement sampleRate variable
+
+*** TODO Anything else I want to think through before RDFifying?
+
+**** TODO How will phase-tracking work?
+**** TODO How will phase-tracking work with 
+**** TODO How will oversampling work?
+**** TODO How to automatically convert values to VCV voltage levels?
+
+Maybe include 'output unit' or 'role' or somesuch on outputs.
+Wait, didn't I already indicate 'signal role'?
+Ah, check later.  I'm in the middle of refactoring.

@@ -46,7 +46,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b5eb417147ba9860a96cfe72a0b93bf88fee1744b5636ec99ab20c1aa9376581"
 
 [[package]]
-name = "synthgen2100"
+name = "synthgen2100-p0002-generator"
 version = "0.1.0"
 dependencies = [
  "lazy_static",

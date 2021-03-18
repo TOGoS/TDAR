@@ -1049,9 +1049,23 @@ lazy_static! {
     static ref CHANNEL_LOOP_VAR: TRef<dyn CPPExpression> = cpp_ident("channel");
 }
 
-use crate::vcv::{self, component_attribute_node_name, ModuleComponent, ValueNode};
+use crate::vcv::{self, component_attribute_node_name, ModuleComponent};
 
 use core::cmp::Ordering;
+
+pub enum ValueNode {
+    Input {
+        // Value and channel count come directly from
+    // an input or parameter component
+    // Name is implied based on the node name!
+    //component_name: String,
+    //attribute_name: String,
+    },
+    Generated {
+        channel_count_expression: TRef<Expression>,
+        value_expression: TRef<Expression>,
+    },
+}
 
 struct Range {
     min: f64,
@@ -1206,7 +1220,7 @@ impl<'a> ValueNodeOrderer<'a> {
     fn calculate_node_order(&mut self, node_name: &str) -> u32 {
         // Clone TRefs for expressions first
         // so Rust doesn't complain about multiple mutable references
-        let (channel_count_expression, new_value_expression) = match self.nodes.get_mut(node_name) {
+        let (channel_count_expression, value_expression) = match self.nodes.get_mut(node_name) {
             None => panic!("No such node as {}", node_name),
             Some(node) => match node.count_state {
                 MemoizationState::Complete => return node.dependee_count,
@@ -1220,11 +1234,8 @@ impl<'a> ValueNodeOrderer<'a> {
                         }
                         ValueNode::Generated {
                             channel_count_expression,
-                            new_value_expression,
-                        } => (
-                            channel_count_expression.clone(),
-                            new_value_expression.clone(),
-                        ),
+                            value_expression,
+                        } => (channel_count_expression.clone(), value_expression.clone()),
                     }
                 }
             },
@@ -1232,7 +1243,7 @@ impl<'a> ValueNodeOrderer<'a> {
 
         let dependee_count = 1
             + self.count_expression_dependees(&channel_count_expression)
-            + self.count_expression_dependees(&new_value_expression);
+            + self.count_expression_dependees(&value_expression);
 
         let mut node = self.nodes.get_mut(node_name).unwrap();
         node.count_state = MemoizationState::Complete;
@@ -1360,12 +1371,13 @@ impl VCVPluginGenerator {
         //// Pre-process components
 
         let mut component_number_names = HashMap::<String, String>::new();
-        // Map "componentX.attributeY" => VCVInputtish
+        // Map "componentX.attributeY" => VCVInputish
         let mut inputishes = HashMap::<String, VCVInputish>::new();
         // Map "outputX" to "outputX.value"
         let mut output_value_node_names = HashMap::<String, String>::new();
         let mut light_brightness_node_names = HashMap::<String, String>::new();
         let mut root_node_names = HashSet::<String>::new();
+        let mut value_nodes = HashMap::<String, ValueNode>::new();
 
         let vcv_inputs_expr = cpp_ident("inputs");
         let vcv_params_expr = cpp_ident("params");
@@ -1385,6 +1397,10 @@ impl VCVPluginGenerator {
                             ),
                         },
                     );
+                    value_nodes.insert(
+                        component_attribute_node_name(name, "value"),
+                        ValueNode::Input {},
+                    );
                 }
                 ModuleComponent::Input { name } => {
                     let number_name = self.new_const_name("IN", &name);
@@ -1399,8 +1415,29 @@ impl VCVPluginGenerator {
                             ),
                         },
                     );
+                    value_nodes.insert(
+                        component_attribute_node_name(name, "value"),
+                        ValueNode::Input {},
+                    );
                 }
-                ModuleComponent::Output { name } => {
+                ModuleComponent::InternalBuffer {
+                    name,
+                    channel_count_expression,
+                    value_expression,
+                } => {
+                    value_nodes.insert(
+                        component_attribute_node_name(name, "value"),
+                        ValueNode::Generated {
+                            channel_count_expression: channel_count_expression.clone(),
+                            value_expression: value_expression.clone(),
+                        },
+                    );
+                }
+                ModuleComponent::Output {
+                    name,
+                    channel_count_expression,
+                    value_expression,
+                } => {
                     let number_name = self.new_const_name("OUT", &name);
                     component_number_names.insert(name.clone(), number_name.clone());
                     output_enum_names.push(number_name);
@@ -1408,8 +1445,19 @@ impl VCVPluginGenerator {
                     let value_node_name = component_attribute_node_name(name, "value");
                     output_value_node_names.insert(name.clone(), value_node_name.clone());
                     root_node_names.insert(value_node_name);
+
+                    value_nodes.insert(
+                        component_attribute_node_name(name, "value"),
+                        ValueNode::Generated {
+                            channel_count_expression: channel_count_expression.clone(),
+                            value_expression: value_expression.clone(),
+                        },
+                    );
                 }
-                ModuleComponent::Light { name } => {
+                ModuleComponent::Light {
+                    name,
+                    brightness_expression,
+                } => {
                     let number_name = self.new_const_name("LIGHT", &name);
                     component_number_names.insert(name.clone(), number_name.clone());
                     light_enum_names.push(number_name);
@@ -1417,6 +1465,16 @@ impl VCVPluginGenerator {
                     let brightness_node_name = component_attribute_node_name(name, "brightness");
                     light_brightness_node_names.insert(name.clone(), brightness_node_name.clone());
                     root_node_names.insert(brightness_node_name);
+
+                    value_nodes.insert(
+                        component_attribute_node_name(name, "brightness"),
+                        ValueNode::Generated {
+                            channel_count_expression: TRef::new(Expression::LiteralFloat {
+                                literal_value: 1.0,
+                            }),
+                            value_expression: brightness_expression.clone(),
+                        },
+                    );
                 }
             }
         }
@@ -1458,7 +1516,7 @@ impl VCVPluginGenerator {
         let mut node_varnames = HashMap::<String, String>::new();
         let mut node_vars = HashMap::<String, TRef<dyn CPPExpression>>::new();
 
-        for (name, _node) in &vcvmod.value_nodes {
+        for (name, _node) in &value_nodes {
             let channel_count_varname =
                 self.new_identifier(&camel_case(&format!("{} channel count", &name)));
             channel_count_varnames.insert(name.clone(), channel_count_varname.clone());
@@ -1475,7 +1533,7 @@ impl VCVPluginGenerator {
         let mut process_statement_groups: Vec<TRef<dyn CPPStatement>> = vec![];
 
         let mut orderer = ValueNodeOrderer::new();
-        for (name, node) in &vcvmod.value_nodes {
+        for (name, node) in &value_nodes {
             orderer.add_node(&name, &node, root_node_names.contains(name));
         }
         let ordered_nodes = orderer.get_ordered_nodes();
@@ -1674,7 +1732,7 @@ impl VCVPluginGenerator {
                 },
             }));
 
-            let new_value_expr: TRef<dyn CPPExpression> = match onode.value_node {
+            let value_expr: TRef<dyn CPPExpression> = match onode.value_node {
                 ValueNode::Input {} => match inputishes.get(node_name) {
                     None => panic!("No inputish for {}", &node_name),
                     Some(VCVInputish::Input { vcv_input_expr }) => TRef::new(CPPMethodCall {
@@ -1691,10 +1749,9 @@ impl VCVPluginGenerator {
                     }),
                 },
                 ValueNode::Generated {
-                    new_value_expression,
-                    ..
+                    value_expression, ..
                 } => {
-                    togvm_cpp_expression_context.togvm_expression_to_cpp(new_value_expression)?
+                    togvm_cpp_expression_context.togvm_expression_to_cpp(value_expression)?
                     //cpp_src("0.0 /* TODO */")
                 }
             };
@@ -1704,7 +1761,7 @@ impl VCVPluginGenerator {
                     object_expression: node_expr,
                     method_name: "setCurrentValue".to_string(),
                     template_argument_expressions: vec![],
-                    argument_expressions: vec![CHANNEL_LOOP_VAR.clone(), new_value_expr],
+                    argument_expressions: vec![CHANNEL_LOOP_VAR.clone(), value_expr],
                 }),
             ));
             calculation_statements.push(cpp_stmt_group(node_calculation_statements, 0));
@@ -1716,7 +1773,7 @@ impl VCVPluginGenerator {
         let mut output_statements: Vec<TRef<dyn CPPStatement>> = vec![];
         for component in &vcvmod.components {
             match component {
-                ModuleComponent::Output { name } => {
+                ModuleComponent::Output { name, .. } => {
                     let node_name: &str = &output_value_node_names.get(name).unwrap();
                     let channel_count_varname = channel_count_varnames.get(node_name).unwrap();
                     let node_varname: &str = &node_varnames.get(node_name).unwrap();
@@ -1747,7 +1804,7 @@ impl VCVPluginGenerator {
                         ),
                     ));
                 }
-                ModuleComponent::Light { name } => {
+                ModuleComponent::Light { name, .. } => {
                     // TODO: Probably warn if a light node
                     // has more than one channel.
                     let brightness_node_name: &str =
@@ -1774,7 +1831,9 @@ impl VCVPluginGenerator {
                         )],
                     ));
                 }
-                _ => { /* Don't care about inputs or params at this point */ }
+                ModuleComponent::Input { .. } => {}
+                ModuleComponent::Param { .. } => {}
+                ModuleComponent::InternalBuffer { .. } => {}
             }
         }
         process_statement_groups.push(cpp_stmt_group(output_statements, 0));

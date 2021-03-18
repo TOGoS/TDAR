@@ -1,5 +1,5 @@
 use crate::expression::Expression;
-use crate::vcv::{self, ModuleClass, ModuleComponent, ValueNode};
+use crate::vcv::{self, ModuleClass, ModuleComponent};
 use std::collections::HashMap;
 
 // Expression construction helper functions
@@ -139,7 +139,6 @@ mod ex {
 pub fn make_test_module() -> ModuleClass {
     let mut modconfig: ModuleClass = ModuleClass {
         components: Vec::new(),
-        value_nodes: HashMap::new(),
     };
 
     modconfig.components.push(ModuleComponent::Input {
@@ -151,107 +150,74 @@ pub fn make_test_module() -> ModuleClass {
 
     modconfig.components.push(ModuleComponent::Output {
         name: "out0".to_string(),
+        // Beh just pass gate through for now lol
+        channel_count_expression: Expression::parse("component:gate.value.nchannels").unwrap(),
+        value_expression: ex::multiply(
+            ex::sine(ex::multiply(
+                ex::parse("component:noteclock.value"),
+                ex::divide(
+                    ex::multiply_list(vec![
+                        ex::litfloat(261.6256), // TODO: Variable for FREQ_C4
+                        ex::litfloat(6.2831),   // TODO: Variable (constant) for Pi
+                        ex::exponentiate(ex::litfloat(2.0), ex::parse("component:voct.value")),
+                    ]),
+                    ex::litfloat(44100.0), // TODO: Use sample rate variable
+                ),
+            )),
+            ex::parse("component:gate.value"), // TODO: Smooth
+        ),
     });
     modconfig.components.push(ModuleComponent::Output {
         name: "trigger".to_string(),
+        channel_count_expression: Expression::parse("component:gate.value.nchannels").unwrap(),
+        value_expression: ex::and(
+            ex::le(
+                Expression::parse("component:gate.value.previous").unwrap(),
+                ex::litfloat(0.3),
+            ),
+            ex::gt(
+                Expression::parse("component:gate.value.current").unwrap(),
+                ex::litfloat(0.3),
+            ),
+        ),
     });
 
     modconfig.components.push(ModuleComponent::Light {
         name: "gate-light".to_string(),
+        // TODO: max(trigger.value, trigger-light.value.previous * 0.95 or so)
+        // And really, that 0.95 or so should be based on time since previous update,
+        // so I'll need an exponential operator and a sample length variable
+        brightness_expression: Expression::parse("component:gate.value.max").unwrap(),
     });
     modconfig.components.push(ModuleComponent::Light {
         name: "trigger-light".to_string(),
+        // TODO: max(trigger.value, trigger-light.value.previous * 0.95 or so)
+        // And really, that 0.95 or so should be based on time since previous update,
+        // so I'll need an exponential operator and a sample length variable
+        brightness_expression: ex::if_else_chain(vec![
+            // TODO: Just use max here lol.
+            // After I fix if else chain.
+            Expression::parse("component:trigger.value.max").unwrap(),
+            ex::litfloat(1.0),
+            ex::multiply(
+                Expression::parse("component:trigger-light.brightness.previous").unwrap(),
+                ex::litfloat(0.9998),
+            ),
+        ]),
     });
 
-    // Input nodes
-
-    modconfig
-        .value_nodes
-        .insert("gate.value".to_string(), ValueNode::Input {});
-    modconfig
-        .value_nodes
-        .insert("voct.value".to_string(), ValueNode::Input {});
-
-    modconfig.value_nodes.insert(
-        "trigger.value".to_string(),
-        ValueNode::Generated {
-            channel_count_expression: Expression::parse("component:gate.value.nchannels").unwrap(),
-            new_value_expression: ex::and(
-                ex::le(
-                    Expression::parse("component:gate.value.previous").unwrap(),
-                    ex::litfloat(0.3),
-                ),
-                ex::gt(
-                    Expression::parse("component:gate.value.current").unwrap(),
-                    ex::litfloat(0.3),
-                ),
-            ),
-        },
-    );
-    modconfig.value_nodes.insert(
-        "noteclock.value".to_string(),
-        ValueNode::Generated {
-            channel_count_expression: Expression::parse("component:gate.value.nchannels").unwrap(),
-            new_value_expression: ex::if_else_chain(vec![
-                Expression::parse("component:trigger.value").unwrap(),
-                ex::litfloat(0.0),
-                ex::add(
-                    Expression::parse("component:noteclock.value.previous").unwrap(),
-                    ex::litfloat(1.0),
-                ),
-            ]),
-        },
-    );
-    modconfig.value_nodes.insert(
-        "out0.value".to_string(),
-        ValueNode::Generated {
-            // Beh just pass gate through for now lol
-            channel_count_expression: Expression::parse("component:gate.value.nchannels").unwrap(),
-            new_value_expression: ex::multiply(
-                ex::sine(ex::multiply(
-                    ex::parse("component:noteclock.value"),
-                    ex::divide(
-                        ex::multiply_list(vec![
-                            ex::litfloat(261.6256), // TODO: Variable for FREQ_C4
-                            ex::litfloat(6.2831),   // TODO: Variable (constant) for Pi
-                            ex::exponentiate(ex::litfloat(2.0), ex::parse("component:voct.value")),
-                        ]),
-                        ex::litfloat(44100.0), // TODO: Use sample rate variable
-                    ),
-                )),
-                ex::parse("component:gate.value"), // TODO: Smooth
-            ),
-        },
-    );
-    modconfig.value_nodes.insert(
-        "trigger-light.brightness".to_string(),
-        ValueNode::Generated {
-            channel_count_expression: ex::litfloat(1.0),
-            // TODO: max(trigger.value, trigger-light.value.previous * 0.95 or so)
-            // And really, that 0.95 or so should be based on time since previous update,
-            // so I'll need an exponential operator and a sample length variable
-            new_value_expression: ex::if_else_chain(vec![
-                // TODO: Just use max here lol.
-                // After I fix if else chain.
-                Expression::parse("component:trigger.value.max").unwrap(),
+    modconfig.components.push(ModuleComponent::InternalBuffer {
+        name: "noteclock".to_string(),
+        channel_count_expression: Expression::parse("component:gate.value.nchannels").unwrap(),
+        value_expression: ex::if_else_chain(vec![
+            Expression::parse("component:trigger.value").unwrap(),
+            ex::litfloat(0.0),
+            ex::add(
+                Expression::parse("component:noteclock.value.previous").unwrap(),
                 ex::litfloat(1.0),
-                ex::multiply(
-                    Expression::parse("component:trigger-light.brightness.previous").unwrap(),
-                    ex::litfloat(0.9998),
-                ),
-            ]),
-        },
-    );
-    modconfig.value_nodes.insert(
-        "gate-light.brightness".to_string(),
-        ValueNode::Generated {
-            channel_count_expression: ex::litfloat(1.0),
-            // TODO: max(trigger.value, trigger-light.value.previous * 0.95 or so)
-            // And really, that 0.95 or so should be based on time since previous update,
-            // so I'll need an exponential operator and a sample length variable
-            new_value_expression: Expression::parse("component:gate.value.max").unwrap(),
-        },
-    );
+            ),
+        ]),
+    });
 
     modconfig
 }

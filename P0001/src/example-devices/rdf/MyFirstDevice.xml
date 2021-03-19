@@ -1,11 +1,11 @@
-<sg:Device
+<rdf:RDF
 	xmlns:dc="http://purl.org/dc/terms/"
 	xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
 	xmlns:sg="http://ns.nuke24.net/SynthGen2100/"
 	xmlns:sgc="http://ns.nuke24.net/SynthGen2100/Component/"
 	xmlns:tvme="http://ns.nuke24.net/TOGVM/Expression/"
-	xmlns:tvmf="http://ns.nuke24.net/TOGVM/Functions/"
->
+	xmlns:tvmf="http://ns.nuke24.net/TOGVM/Functions/">
+<sg:Device rdf:ID="MyFirstDevice">
 	<dc:description>
 		My first RDF-defined device.
 		Will I ever be able to parse it?
@@ -16,18 +16,18 @@
 		<sgc:Input>
 			<sgc:signalRole rdf:resource="http://ns.nuke24.net/SynthGen2100/SignalRoles/Gate"/>
 			<sgc:signalType rdf:resource="http://ns.nuke24.net/SynthGen2100/Signal/Binary"/>
-			<sgc:componentName>gate</sgc:componentName>
-			<sgc:isPolyphonic>true</sgc:isPolyphonic>
+			<sgc:name>gate</sgc:name>
+			<sgc:isPolyphonic rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</sgc:isPolyphonic>
 		</sgc:Input>
 		<sgc:TimeKeeper>
-			<sgc:componentName>noteclock</sgc:componentName>
+			<sgc:name>noteclock</sgc:name>
 			<sgc:resetExpression>
 				<tvme:Variable rdf:about="component:clockreset.value"/>
 			</sgc:resetExpression>
 			<sgc:isPolyphonic>true</sgc:isPolyphonic>
 		</sgc:TimeKeeper>
 		<sgc:Output>
-			<sgc:componentName>out0</sgc:componentName>
+			<sgc:name>out0</sgc:name>
 			<sgc:valueExpression>
 				<tvme:FunctionApplication>
 					<tvme:function rdf:resource="http://ns.nuke24.net/SynthGen2100/Functions/Sine"/>
@@ -53,3 +53,4 @@
 		</sg:Binding>
 	</sg:internalBindings>
 </sg:Device>
+</rdf:RDF>

@@ -125,7 +125,7 @@ Pretty much an output, but not exposed to the world outside the device.
 Generated values can be used internally.
 
 
-=attribute http://ns.nuke24.net/SynthGen2100/Component/componentName
+=attribute http://ns.nuke24.net/SynthGen2100/Component/name
 
 Component 'slug', or identifier, unique within a device.
 

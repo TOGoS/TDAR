@@ -2,6 +2,7 @@
 	xmlns:dc="http://purl.org/dc/terms/"
 	xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
 	xmlns:sg="http://ns.nuke24.net/SynthGen2100/"
+	xmlns:sgd="http://ns.nuke24.net/SynthGen2100/Device/"
 	xmlns:sgc="http://ns.nuke24.net/SynthGen2100/Component/"
 	xmlns:tvme="http://ns.nuke24.net/TOGVM/Expression/"
 	xmlns:tvmf="http://ns.nuke24.net/TOGVM/Functions/">
@@ -12,7 +13,7 @@
 		Contains a single analog output, which produces a low frequency sine wave.
 		A single binary input resets the clock when transitioned from 0 to 1.
 	</dc:description>
-	<sg:components rdf:parseType="Collection">
+	<sgd:components rdf:parseType="Collection">
 		<sgc:Input>
 			<sgc:signalRole rdf:resource="http://ns.nuke24.net/SynthGen2100/SignalRoles/Gate"/>
 			<sgc:signalType rdf:resource="http://ns.nuke24.net/SynthGen2100/Signal/Binary"/>
@@ -41,7 +42,7 @@
 			<sgc:signalType rdf:resource="http://ns.nuke24.net/SynthGen2100/Signal/Binary"/>
 			<sgc:isPolyphonic>true</sgc:isPolyphonic>
 		</sgc:Output>
-	</sg:components>
+	</sgd:components>
 	<sg:internalBindings rdf:parseType="Collection">
 		<sg:Binding>
 			<sg:source rdf:resource="sg2100:devctx:components/clockreset.out"/>  <!-- Yea, inputs have an output on the inside of the device! -->

@@ -103,7 +103,18 @@ A length, specified in mm.
 
 =type http://ns.nuke24.net/SynthGen2100/Device
 
+A SynthGen2100 device.
 
+=attribute http://ns.nuke24.net/SynthGen2100/Device/components
+
+A list of a device's components.
+
+
+
+=type http://ns.nuke24.net/SynthGen2100/Component
+
+Abstract type for device components.
+Concrete types are http://ns.nuke24.net/SynthGen2100/Component/*
 
 =namespace http://ns.nuke24.net/SynthGen2100/Component/
 

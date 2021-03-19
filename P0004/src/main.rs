@@ -157,18 +157,9 @@ fn new_builder_for_type(type_ref: &str) -> io::Result<Box<dyn FromRdfBuilder>> {
     }
 }
 
-fn parse_error(message: &str) -> Result<(), RdfXmlError> {
-    Err(RdfXmlError::from(Error::new(ErrorKind::Other, message)))
-}
-
-fn parse_error2(prefix: &str, param1: &str) -> Result<(), RdfXmlError> {
-    parse_error(&format!("{}: {}", prefix, param1))
-}
-
 trait RdfProcessor<'a, R> {
-    //fn triple(triple: &rio_api::model::Triple);
     fn triple(&mut self, subject_name: &str, pred_iri: &str, object: &Term) -> io::Result<()>;
-    fn done(&mut self) -> io::Result<&'a HashMap<String, R>>;
+    fn done(&'a mut self) -> io::Result<R>;
 }
 
 struct AnRdfProcessor {
@@ -183,61 +174,37 @@ impl AnRdfProcessor {
         }
     }
 }
-impl<'a> RdfProcessor<'a, Rc<Building>> for AnRdfProcessor {
+impl<'a> RdfProcessor<'a, &'a HashMap<String, Rc<Building>>> for AnRdfProcessor {
     fn triple(&mut self, subject_name: &str, pred_iri: &str, object: &Term) -> io::Result<()> {
-        error("Boo".to_string())
-    }
-    fn done(&mut self) -> io::Result<&'a HashMap<String, Rc<Building>>> {
-        error("Boo".to_string())
-    }
-}
 
-fn main() -> io::Result<()> {
-    let mut builders = HashMap::<String, Box<dyn FromRdfBuilder>>::new();
-    let mut buildings = HashMap::<String, Rc<Building>>::new();
-    let mut processor = AnRdfProcessor::new();
+	// Current implementation assumes objects are fully-defined
+	// before being referenced by other objects,
+	// but this code could be adapted to put off construction
+	// until 'done()' and then construct in order of depenedee count.
+	// Still, no circular references can be allowed.
 
-    RdfXmlParser::new(
-        BufReader::new(File::open("EXAMPLE.xml")?),
-        Some(Iri::parse("file:./EXAMPLE.xml".to_string()).unwrap()),
-    )
-    .parse_all(&mut |t| -> Result<(), RdfXmlError> {
-        println!("# Processing triple: {}", t);
-
-	let subject_name_string: String;
-        let subject_name: &str = match t.subject {
-            NamedOrBlankNode::BlankNode(bn) => {
-		subject_name_string = bn.to_string();
-		&subject_name_string
-	    }
-            NamedOrBlankNode::NamedNode(NamedNode { iri }) => iri,
-        };
-        let pred_iri: &str = t.predicate.iri;
-
-        processor.triple(&subject_name, pred_iri, &t.object);
-
-        if buildings.contains_key(subject_name) {
-            return parse_error(&format!("Oh no, {} has already been built", &subject_name));
+        if self.buildings.contains_key(subject_name) {
+            return error(format!("Oh no, {} has already been built", &subject_name));
         }
 
         if pred_iri == TYPE_IRI {
-            if builders.contains_key(subject_name) {
-                return parse_error2(
-                    "Object already defined, but got a type for it",
+            if self.builders.contains_key(subject_name) {
+                return error(format!(
+                    "Object '{}' already defined, but got a type for it",
                     subject_name,
-                );
+                ));
             }
-            if let Term::NamedNode(NamedNode { iri: type_iri }) = t.object {
-                builders.insert(subject_name.to_string(), new_builder_for_type(type_iri)?);
+            if let Term::NamedNode(NamedNode { iri: type_iri }) = object {
+                self.builders.insert(subject_name.to_string(), new_builder_for_type(type_iri)?);
             } else {
-                return parse_error2("type object was not a NamedNode", &t.object.to_string());
+                return error(format!("Type object '{}' was not a NamedNode", &object.to_string()));
             }
         } else if pred_iri == FIRST_IRI {
-            builders.insert(subject_name.to_string(), Box::new(ListBuilder::new()));
+            self.builders.insert(subject_name.to_string(), Box::new(ListBuilder::new()));
             // It's a dang list
         }
 
-        let object_building = match t.object {
+        let object_building = match object {
             Term::Literal(Literal::Simple { value }) => Rc::new(Building::Literal {
                 value: value.to_string(),
                 language: "".to_string(),
@@ -263,40 +230,71 @@ fn main() -> io::Result<()> {
             }
             Term::BlankNode(bn) => {
                 let idish = bn.to_string();
-                if buildings.contains_key(&idish) {
-                    buildings.get(&idish).unwrap().clone()
-                } else if builders.contains_key(&idish) {
-                    let building = builders.get_mut(&idish).unwrap().to_object()?;
-                    buildings.insert(idish, building.clone());
+                if self.buildings.contains_key(&idish) {
+                    self.buildings.get(&idish).unwrap().clone()
+                } else if self.builders.contains_key(&idish) {
+                    let building = self.builders.get_mut(&idish).unwrap().to_object()?;
+                    self.buildings.insert(idish, building.clone());
                     building
                 } else {
-                    return parse_error(&format!("Object '{}' not defined before use", &idish));
+                    return error(format!("Object '{}' not defined before use", &idish));
                 }
             }
             _ => {
-                return parse_error(&format!("{} not handled as object", t.object.to_string()));
+                return error(format!("{} not handled as object", object.to_string()));
             }
         };
 
-        match builders.get_mut(subject_name) {
+        match self.builders.get_mut(subject_name) {
             Some(builder) => {
                 builder.set_attr(&pred_iri, &object_building);
             }
             None => {
-                return parse_error(&format!("Somehow there was no builder"));
+                return error(format!("Somehow there was no builder"));
             }
         }
 
-        Ok(()) as Result<(), RdfXmlError>
+	Ok(())
+    }
+    fn done(&'a mut self) -> io::Result<&'a HashMap<String, Rc<Building>>> {
+	for (k, builder) in &mut self.builders {
+            if !self.buildings.contains_key(k) {
+		self.buildings.insert(k.clone(), builder.to_object()?);
+            }
+	}
+	Ok(&self.buildings)
+    }
+}
+
+fn main() -> io::Result<()> {
+    let mut processor = AnRdfProcessor::new();
+
+    RdfXmlParser::new(
+        BufReader::new(File::open("EXAMPLE.xml")?),
+        Some(Iri::parse("file:./EXAMPLE.xml".to_string()).unwrap()),
+    )
+    .parse_all(&mut |t| -> Result<(), RdfXmlError> {
+        println!("# Processing triple: {}", t);
+
+	let subject_name_string: String;
+        let subject_name: &str = match t.subject {
+            NamedOrBlankNode::BlankNode(bn) => {
+		subject_name_string = bn.to_string();
+		&subject_name_string
+	    }
+            NamedOrBlankNode::NamedNode(NamedNode { iri }) => iri,
+        };
+        let pred_iri: &str = t.predicate.iri;
+
+        match processor.triple(&subject_name, pred_iri, &t.object) {
+	    Ok(()) => Ok(()),
+	    Err(err) => Err(RdfXmlError::from(err))
+	}
     })?;
 
-    for (k, builder) in &mut builders {
-        if !buildings.contains_key(k) {
-            buildings.insert(k.clone(), builder.to_object()?);
-        }
-    }
-
-    for (k, building) in &buildings {
+    let buildings = processor.done()?;
+    
+    for (k, building) in buildings {
         println!("# {} is {}", k, building);
     }
 

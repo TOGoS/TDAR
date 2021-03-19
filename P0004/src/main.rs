@@ -1,14 +1,14 @@
 use oxiri::Iri;
-use rio_api::model::{Literal, NamedNode, Term};
+use rio_api::model::{Literal, NamedNode, NamedOrBlankNode, Term};
 use rio_api::parser::TriplesParser;
 use rio_xml::{RdfXmlError, RdfXmlParser};
 use std::collections::HashMap;
+use std::fmt::{self, Display};
 use std::fs::File;
 use std::io;
 use std::io::BufReader;
 use std::io::{Error, ErrorKind};
 use std::rc::Rc;
-use std::fmt::{self, Display};
 
 const FIRST_IRI: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#first";
 const REST_IRI: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#rest";
@@ -59,45 +59,43 @@ trait FromRdfBuilder {
 }
 
 struct DeviceBuilder {
-    device: Device
+    device: Device,
 }
 impl DeviceBuilder {
     fn new() -> Self {
-	Self {
-	    device: Device {
-		description: "".to_string(),
-		components: Vec::new()
-	    }
-	}
+        Self {
+            device: Device {
+                description: "".to_string(),
+                components: Vec::new(),
+            },
+        }
     }
 }
 impl FromRdfBuilder for DeviceBuilder {
     fn set_attr(&mut self, predicate_iri: &str, object: &Rc<Building>) {
-	// TODO
+        // TODO
     }
     fn to_object(&mut self) -> io::Result<Rc<Building>> {
         Ok(Rc::new(Building::Device(Rc::new(Device {
-	    description: "A device".to_string(), // TODO: Parse it
-	    components: self.device.components.clone()
+            description: "A device".to_string(), // TODO: Parse it
+            components: self.device.components.clone(),
         }))))
     }
 }
 
 struct InputBuilder {
-    name: Option<String>
+    name: Option<String>,
 }
 impl InputBuilder {
     fn new() -> Self {
-	Self {
-	    name: None
-	}
+        Self { name: None }
     }
 }
 impl FromRdfBuilder for InputBuilder {
     fn set_attr(&mut self, predicate_iri: &str, object: &Rc<Building>) {
-	/*match predicate_iri {
-	    COMPONENT_NAME_IRI => self.name = Some()
-	}*/
+        /*match predicate_iri {
+            COMPONENT_NAME_IRI => self.name = Some()
+        }*/
     }
     fn to_object(&mut self) -> io::Result<Rc<Building>> {
         Ok(Rc::new(Building::Component(Rc::new(Component::Input {
@@ -167,9 +165,37 @@ fn parse_error2(prefix: &str, param1: &str) -> Result<(), RdfXmlError> {
     parse_error(&format!("{}: {}", prefix, param1))
 }
 
+trait RdfProcessor<'a, R> {
+    //fn triple(triple: &rio_api::model::Triple);
+    fn triple(&mut self, subject_name: &str, pred_iri: &str, object: &Term) -> io::Result<()>;
+    fn done(&mut self) -> io::Result<&'a HashMap<String, R>>;
+}
+
+struct AnRdfProcessor {
+    builders: HashMap<String, Box<dyn FromRdfBuilder>>,
+    buildings: HashMap<String, Rc<Building>>,
+}
+impl AnRdfProcessor {
+    fn new() -> Self {
+        Self {
+            builders: HashMap::new(),
+            buildings: HashMap::new(),
+        }
+    }
+}
+impl<'a> RdfProcessor<'a, Rc<Building>> for AnRdfProcessor {
+    fn triple(&mut self, subject_name: &str, pred_iri: &str, object: &Term) -> io::Result<()> {
+        error("Boo".to_string())
+    }
+    fn done(&mut self) -> io::Result<&'a HashMap<String, Rc<Building>>> {
+        error("Boo".to_string())
+    }
+}
+
 fn main() -> io::Result<()> {
     let mut builders = HashMap::<String, Box<dyn FromRdfBuilder>>::new();
     let mut buildings = HashMap::<String, Rc<Building>>::new();
+    let mut processor = AnRdfProcessor::new();
 
     RdfXmlParser::new(
         BufReader::new(File::open("EXAMPLE.xml")?),
@@ -178,27 +204,36 @@ fn main() -> io::Result<()> {
     .parse_all(&mut |t| -> Result<(), RdfXmlError> {
         println!("# Processing triple: {}", t);
 
-        let subject_name = t.subject.to_string();
-        let pred_iri = t.predicate.iri;
+	let subject_name_string: String;
+        let subject_name: &str = match t.subject {
+            NamedOrBlankNode::BlankNode(bn) => {
+		subject_name_string = bn.to_string();
+		&subject_name_string
+	    }
+            NamedOrBlankNode::NamedNode(NamedNode { iri }) => iri,
+        };
+        let pred_iri: &str = t.predicate.iri;
 
-        if buildings.contains_key(&subject_name) {
+        processor.triple(&subject_name, pred_iri, &t.object);
+
+        if buildings.contains_key(subject_name) {
             return parse_error(&format!("Oh no, {} has already been built", &subject_name));
         }
 
         if pred_iri == TYPE_IRI {
-            if builders.contains_key(&subject_name) {
+            if builders.contains_key(subject_name) {
                 return parse_error2(
                     "Object already defined, but got a type for it",
-                    &subject_name,
+                    subject_name,
                 );
             }
             if let Term::NamedNode(NamedNode { iri: type_iri }) = t.object {
-                builders.insert(subject_name.clone(), new_builder_for_type(type_iri)?);
+                builders.insert(subject_name.to_string(), new_builder_for_type(type_iri)?);
             } else {
-		return parse_error2("type object was not a NamedNode", &t.object.to_string());
-	    }
+                return parse_error2("type object was not a NamedNode", &t.object.to_string());
+            }
         } else if pred_iri == FIRST_IRI {
-            builders.insert(subject_name.clone(), Box::new(ListBuilder::new()));
+            builders.insert(subject_name.to_string(), Box::new(ListBuilder::new()));
             // It's a dang list
         }
 
@@ -243,7 +278,7 @@ fn main() -> io::Result<()> {
             }
         };
 
-        match builders.get_mut(&subject_name) {
+        match builders.get_mut(subject_name) {
             Some(builder) => {
                 builder.set_attr(&pred_iri, &object_building);
             }
@@ -256,11 +291,10 @@ fn main() -> io::Result<()> {
     })?;
 
     for (k, builder) in &mut builders {
-	if !buildings.contains_key(k) {
-	    buildings.insert(k.clone(), builder.to_object()?);
-	}
+        if !buildings.contains_key(k) {
+            buildings.insert(k.clone(), builder.to_object()?);
+        }
     }
-
 
     for (k, building) in &buildings {
         println!("# {} is {}", k, building);

@@ -32,6 +32,8 @@ mod ex {
         static ref FN_EXPONENTIATE: TRef<String> =
             name("http://ns.nuke24.net/TOGVM/Functions/Exponentiate");
         static ref FN_SINE: TRef<String> = name("http://ns.nuke24.net/SynthGen2100/Functions/Sine");
+        static ref VN_SAMPLE_RATE: TRef<String> =
+            name("http://ns.nuke24.net/SynthGen2100/Variables/SampleRate");
     }
 
     pub fn var(name: &TRef<String>) -> TRef<Expression> {
@@ -150,6 +152,14 @@ mod ex {
     pub fn parse(src: &str) -> TRef<Expression> {
         Expression::parse(src).unwrap()
     }
+
+    pub fn variable(name: TRef<String>) -> TRef<Expression> {
+        TRef::new(Expression::Variable { variable_name: name })
+    }
+
+    lazy_static! {
+        pub static ref VAR_SAMPLE_RATE: TRef<Expression> = variable(VN_SAMPLE_RATE.clone());
+    }
 }
 
 pub fn make_test_module() -> ModuleClass {
@@ -177,7 +187,7 @@ pub fn make_test_module() -> ModuleClass {
                         ex::litfloat(6.2831),   // TODO: Variable (constant) for Pi
                         ex::exponentiate(ex::litfloat(2.0), ex::parse("component:voct.value")),
                     ]),
-                    ex::litfloat(44100.0), // TODO: Use sample rate variable
+                    ex::VAR_SAMPLE_RATE.clone(),
                 ),
             )),
             ex::parse("component:gate.value"), // TODO: Smooth
@@ -202,7 +212,7 @@ pub fn make_test_module() -> ModuleClass {
                                         ex::parse("component:voct.value"),
                                     ),
                                 ]),
-                                ex::litfloat(44100.0), // TODO: Use sample rate variable
+				ex::VAR_SAMPLE_RATE.clone()
                             ),
                         ]),
                         ex::litfloat(1.0),

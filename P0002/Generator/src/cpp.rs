@@ -1538,7 +1538,11 @@ impl VCVPluginGenerator {
         }
         let ordered_nodes = orderer.get_ordered_nodes();
 
-        let togvm_variable_cpp_expressions = HashMap::<String, TRef<dyn CPPExpression>>::new();
+        let mut togvm_variable_cpp_expressions = HashMap::<String, TRef<dyn CPPExpression>>::new();
+	togvm_variable_cpp_expressions.insert(
+	    crate::names::SAMPLE_RATE.to_string(),
+	    cpp_ident("args.sampleRate")
+	);
 
         ////
 

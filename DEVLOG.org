@@ -872,7 +872,7 @@ Notes:
 - Compilation of subtract was broken, lol.  It was adding.
 - Made it have the same phase as sine (first sample is positive) so that they combine additively
 
-*** TODO Implement sampleRate variable
+*** DONE Implement sampleRate variable
 
 *** TODO Anything else I want to think through before RDFifying?
 

@@ -105,6 +105,22 @@ A length, specified in mm.
 
 A SynthGen2100 device.
 
+Thought on class/prototype vs instance:
+Should this really be, like, DevicePrototype?
+Because we're not talking about an actual device,
+but a blueprint that could be used to make many individual devices.
+'DeviceClass' sounds a bit higher-order than I want.
+
+But really a 'device prototype' could represent just a single device,
+it's just that we won't be specifying any information that would
+be specific to an individual instance.  But everything we say about
+the class applies to each instance.
+
+Maybe it doesn't matter, and 'Device' is fine,
+and if I ever want to describe specific instances,
+I'd just need to check for no inappropriate attributes at RDf-load time
+(a prototype shouldn't have info specific to a device, etc).
+
 =attribute http://ns.nuke24.net/SynthGen2100/Device/components
 
 A list of a device's components.

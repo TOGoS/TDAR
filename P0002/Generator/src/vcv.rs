@@ -27,7 +27,6 @@ pub enum Widget {
 
 pub struct ModuleWidgetClass {
     pub size: WidgetPosition,
-    pub panel_svg_path: String,
     pub widgets: Vec<PlacedWidget>,
 }
 

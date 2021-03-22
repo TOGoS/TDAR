@@ -247,7 +247,6 @@ pub fn make_test_module_widget() -> ModuleWidgetClass {
 
     ModuleWidgetClass {
         size: pixpos(45.0, 380.0),
-        panel_svg_path: "res/3GridBlank.svg".to_string(), // Can we get by with no panel?
         widgets: vec![
             widgat(pixpos(center_x, TOPSCREW_Y), screw.clone()),
             widgat(pixpos(center_x, BOTTOMSCREW_Y), screw.clone()),

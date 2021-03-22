@@ -2017,7 +2017,7 @@ impl VCVPluginGenerator {
         init_statements.push(cpp_src_stmt(&format!(
 	    // TODO Make a proper CPPLiteralString class
             "setPanel(APP->window->loadSvg(asset::plugin(pluginInstance, \"{}\")));",
-            &vcv_widget.panel_svg_path
+            "res/3GridBlank.svg" // TODO: Generate an SVG based on panel width
         )));
 
         //init_statements.push(cpp_funcall("setPanel"

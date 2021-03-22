@@ -1,5 +1,6 @@
 //use crate::device::{Component, Device, SignalRole};
 use crate::expression::{ComponentValueChannel, Expression};
+use crate::model::{DeviceClass, DeviceComponent};
 use crate::util::TRef;
 use std::collections::{HashMap, HashSet};
 use std::io::{Error, ErrorKind};
@@ -1049,7 +1050,7 @@ lazy_static! {
     static ref CHANNEL_LOOP_VAR: TRef<dyn CPPExpression> = cpp_ident("channel");
 }
 
-use crate::vcv::{self, component_attribute_node_name, ModuleComponent};
+use crate::vcv;
 
 use core::cmp::Ordering;
 
@@ -1065,6 +1066,10 @@ pub enum ValueNode {
         channel_count_expression: TRef<Expression>,
         value_expression: TRef<Expression>,
     },
+}
+
+fn component_attribute_node_name(cn: &str, an: &str) -> String {
+    format!("{}.{}", cn, an)
 }
 
 struct Range {
@@ -1360,7 +1365,7 @@ impl VCVPluginGenerator {
 
     pub fn vcv_module_config_to_cpp(
         &mut self,
-        vcvmod: &vcv::ModuleClass,
+        vcvmod: &DeviceClass,
         class_name_suggestion: &str,
     ) -> io::Result<CPPVCVModuleClass> {
         let mut input_enum_names: Vec<String> = vec![];
@@ -1384,7 +1389,7 @@ impl VCVPluginGenerator {
 
         for component in &vcvmod.components {
             match component {
-                ModuleComponent::Param { name } => {
+                DeviceComponent::Param { name } => {
                     let number_name = self.new_const_name("PARAM", &name);
                     component_number_names.insert(name.clone(), number_name.clone());
                     param_enum_names.push(number_name.clone());
@@ -1402,7 +1407,7 @@ impl VCVPluginGenerator {
                         ValueNode::Input {},
                     );
                 }
-                ModuleComponent::Input { name } => {
+                DeviceComponent::Input { name } => {
                     let number_name = self.new_const_name("IN", &name);
                     component_number_names.insert(name.clone(), number_name.clone());
                     input_enum_names.push(number_name.clone());
@@ -1420,7 +1425,7 @@ impl VCVPluginGenerator {
                         ValueNode::Input {},
                     );
                 }
-                ModuleComponent::InternalBuffer {
+                DeviceComponent::InternalBuffer {
                     name,
                     channel_count_expression,
                     value_expression,
@@ -1433,7 +1438,7 @@ impl VCVPluginGenerator {
                         },
                     );
                 }
-                ModuleComponent::Output {
+                DeviceComponent::Output {
                     name,
                     channel_count_expression,
                     value_expression,
@@ -1454,7 +1459,7 @@ impl VCVPluginGenerator {
                         },
                     );
                 }
-                ModuleComponent::Light {
+                DeviceComponent::Light {
                     name,
                     brightness_expression,
                 } => {
@@ -1539,10 +1544,10 @@ impl VCVPluginGenerator {
         let ordered_nodes = orderer.get_ordered_nodes();
 
         let mut togvm_variable_cpp_expressions = HashMap::<String, TRef<dyn CPPExpression>>::new();
-	togvm_variable_cpp_expressions.insert(
-	    crate::names::SAMPLE_RATE.to_string(),
-	    cpp_ident("args.sampleRate")
-	);
+        togvm_variable_cpp_expressions.insert(
+            crate::names::SAMPLE_RATE.to_string(),
+            cpp_ident("args.sampleRate"),
+        );
 
         ////
 
@@ -1577,7 +1582,10 @@ impl VCVPluginGenerator {
         );
         togvm_function_cppables.insert(
             "http://ns.nuke24.net/TOGVM/Functions/FlooredDivisionModulo".to_string(),
-            prefix_cppable("FlooredDivisionModulo", "sg2100::math::flooredDivisionModulo"),
+            prefix_cppable(
+                "FlooredDivisionModulo",
+                "sg2100::math::flooredDivisionModulo",
+            ),
         );
         togvm_function_cppables.insert(
             "http://ns.nuke24.net/TOGVM/Functions/Exponentiate".to_string(),
@@ -1781,7 +1789,7 @@ impl VCVPluginGenerator {
         let mut output_statements: Vec<TRef<dyn CPPStatement>> = vec![];
         for component in &vcvmod.components {
             match component {
-                ModuleComponent::Output { name, .. } => {
+                DeviceComponent::Output { name, .. } => {
                     let node_name: &str = &output_value_node_names.get(name).unwrap();
                     let channel_count_varname = channel_count_varnames.get(node_name).unwrap();
                     let node_varname: &str = &node_varnames.get(node_name).unwrap();
@@ -1812,7 +1820,7 @@ impl VCVPluginGenerator {
                         ),
                     ));
                 }
-                ModuleComponent::Light { name, .. } => {
+                DeviceComponent::Light { name, .. } => {
                     // TODO: Probably warn if a light node
                     // has more than one channel.
                     let brightness_node_name: &str =
@@ -1839,9 +1847,9 @@ impl VCVPluginGenerator {
                         )],
                     ));
                 }
-                ModuleComponent::Input { .. } => {}
-                ModuleComponent::Param { .. } => {}
-                ModuleComponent::InternalBuffer { .. } => {}
+                DeviceComponent::Input { .. } => {}
+                DeviceComponent::Param { .. } => {}
+                DeviceComponent::InternalBuffer { .. } => {}
             }
         }
         process_statement_groups.push(cpp_stmt_group(output_statements, 0));

@@ -1,4 +1,5 @@
-use crate::model::DeviceClass;
+use crate::model::device::DevicePrototype;
+use crate::model::widget::Widget;
 use crate::util::TRef;
 use std::collections::HashMap;
 
@@ -6,29 +7,6 @@ use std::collections::HashMap;
 
 // TODO: This widget/panel stuff is also not VCV-specific;
 // move it out into model::panel or something!
-
-pub struct WidgetPosition {
-    pub x: f32,
-    pub y: f32,
-}
-pub struct PlacedWidget {
-    pub position: WidgetPosition,
-    pub widget: TRef<Widget>,
-}
-
-pub enum Widget {
-    Label { class_name: String, text: String },
-    Decoration { class_name: String },
-    Input { name: String, class_name: String },
-    Output { name: String, class_name: String },
-    Param { name: String, class_name: String },
-    Light { name: String, class_name: String },
-}
-
-pub struct ModuleWidgetClass {
-    pub size: WidgetPosition,
-    pub widgets: Vec<PlacedWidget>,
-}
 
 pub struct Model {
     pub module_class_key: String,
@@ -38,8 +16,8 @@ pub struct Model {
 pub struct Plugin {
     pub slug: String,
     // Keys will be used as suggested class names
-    pub module_classes: HashMap<String, DeviceClass>,
-    pub module_widget_classes: HashMap<String, ModuleWidgetClass>,
+    pub devices: HashMap<String, TRef<DevicePrototype>>,
+    pub panels: HashMap<String, TRef<Widget>>,
     // Key is slug
     pub models: HashMap<String, Model>,
 }

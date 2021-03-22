@@ -1,23 +1,25 @@
 use crate::expression::Expression;
-use crate::model::{DeviceClass, DeviceComponent};
+use crate::model::device::{DeviceComponent, DevicePrototype};
+use crate::model::widget::{PlacedWidget, Widget, WidgetPosition};
+use crate::util::TRef;
 use crate::vcv;
 use std::collections::HashMap;
 
 use crate::expressions as ex;
 
-pub fn make_test_module() -> DeviceClass {
-    let mut modconfig: DeviceClass = DeviceClass {
+pub fn make_test_device() -> TRef<DevicePrototype> {
+    let mut device: DevicePrototype = DevicePrototype {
         components: Vec::new(),
     };
 
-    modconfig.components.push(DeviceComponent::Input {
+    device.components.push(DeviceComponent::Input {
         name: "gate".to_string(),
     });
-    modconfig.components.push(DeviceComponent::Input {
+    device.components.push(DeviceComponent::Input {
         name: "voct".to_string(),
     });
 
-    modconfig.components.push(DeviceComponent::Output {
+    device.components.push(DeviceComponent::Output {
         name: "sinout".to_string(),
         // Beh just pass gate through for now lol
         channel_count_expression: Expression::parse("component:gate.value.nchannels").unwrap(),
@@ -36,7 +38,7 @@ pub fn make_test_module() -> DeviceClass {
             ex::parse("component:gate.value"), // TODO: Smooth
         ),
     });
-    modconfig.components.push(DeviceComponent::Output {
+    device.components.push(DeviceComponent::Output {
         name: "sawout".to_string(),
         // Beh just pass gate through for now lol
         channel_count_expression: Expression::parse("component:gate.value.nchannels").unwrap(),
@@ -66,7 +68,7 @@ pub fn make_test_module() -> DeviceClass {
             ex::parse("component:gate.value"), // TODO: Smooth
         ),
     });
-    modconfig.components.push(DeviceComponent::Output {
+    device.components.push(DeviceComponent::Output {
         name: "trigger".to_string(),
         channel_count_expression: Expression::parse("component:gate.value.nchannels").unwrap(),
         value_expression: ex::and(
@@ -81,14 +83,14 @@ pub fn make_test_module() -> DeviceClass {
         ),
     });
 
-    modconfig.components.push(DeviceComponent::Light {
+    device.components.push(DeviceComponent::Light {
         name: "gate-light".to_string(),
         // TODO: max(trigger.value, trigger-light.value.previous * 0.95 or so)
         // And really, that 0.95 or so should be based on time since previous update,
         // so I'll need an exponential operator and a sample length variable
         brightness_expression: Expression::parse("component:gate.value.max").unwrap(),
     });
-    modconfig.components.push(DeviceComponent::Light {
+    device.components.push(DeviceComponent::Light {
         name: "trigger-light".to_string(),
         // TODO: max(trigger.value, trigger-light.value.previous * 0.95 or so)
         // And really, that 0.95 or so should be based on time since previous update,
@@ -105,7 +107,7 @@ pub fn make_test_module() -> DeviceClass {
         ]),
     });
 
-    modconfig.components.push(DeviceComponent::InternalBuffer {
+    device.components.push(DeviceComponent::InternalBuffer {
         name: "noteclock".to_string(),
         channel_count_expression: Expression::parse("component:gate.value.nchannels").unwrap(),
         value_expression: ex::if_else_chain(vec![
@@ -118,11 +120,8 @@ pub fn make_test_module() -> DeviceClass {
         ]),
     });
 
-    modconfig
+    TRef::new(device)
 }
-
-use crate::util::TRef;
-use crate::vcv::{ModuleWidgetClass, PlacedWidget, Widget, WidgetPosition};
 
 /*
 
@@ -237,7 +236,7 @@ const WC_ROUND_BLACK_KNOB: &str =
 const WC_INPUT_FRAME: &str = "http://ns.nuke24.net/SynthGen2100/Panel/Component/P0002/InputFrame";
 const WC_OUTPUT_FRAME: &str = "http://ns.nuke24.net/SynthGen2100/Panel/Component/P0002/OutputFrame";
 
-pub fn make_test_module_widget() -> ModuleWidgetClass {
+pub fn make_test_device_panel() -> TRef<Widget> {
     let width = 45.0;
     let center_x = width / 2.0;
 
@@ -245,7 +244,7 @@ pub fn make_test_module_widget() -> ModuleWidgetClass {
         class_name: WC_SCREW_SILVER.to_string(),
     });
 
-    ModuleWidgetClass {
+    TRef::new(Widget::Panel {
         size: pixpos(45.0, 380.0),
         widgets: vec![
             widgat(pixpos(center_x, TOPSCREW_Y), screw.clone()),
@@ -321,15 +320,18 @@ pub fn make_test_module_widget() -> ModuleWidgetClass {
                 }),
             ),
         ],
-    }
+    })
 }
 
-pub fn make_test_plugin() -> vcv::Plugin {
-    let mut module_classes = HashMap::<String, DeviceClass>::new();
-    module_classes.insert("some module".to_string(), make_test_module());
+// TODO: Split out platform-agnostic model generation
+// to its own module.
 
-    let mut module_widget_classes = HashMap::<String, vcv::ModuleWidgetClass>::new();
-    module_widget_classes.insert("some widget".to_string(), make_test_module_widget());
+pub fn make_test_plugin() -> vcv::Plugin {
+    let mut devices = HashMap::<String, TRef<DevicePrototype>>::new();
+    devices.insert("some module".to_string(), make_test_device());
+
+    let mut panels = HashMap::<String, TRef<Widget>>::new();
+    panels.insert("some widget".to_string(), make_test_device_panel());
 
     let mut models = HashMap::<String, vcv::Model>::new();
     models.insert(
@@ -342,8 +344,8 @@ pub fn make_test_plugin() -> vcv::Plugin {
 
     vcv::Plugin {
         slug: "SG2100TP".to_string(),
-        module_classes: module_classes,
-        module_widget_classes: module_widget_classes,
+        devices: devices,
+        panels: panels,
         models: models,
     }
 }

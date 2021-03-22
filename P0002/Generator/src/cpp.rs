@@ -1,6 +1,7 @@
 //use crate::device::{Component, Device, SignalRole};
 use crate::expression::{ComponentValueChannel, Expression};
-use crate::model::{DeviceClass, DeviceComponent};
+use crate::model::device::{DeviceComponent, DevicePrototype};
+use crate::model::widget::{Widget, WidgetPosition};
 use crate::util::TRef;
 use std::collections::{HashMap, HashSet};
 use std::io::{Error, ErrorKind};
@@ -1365,7 +1366,7 @@ impl VCVPluginGenerator {
 
     pub fn vcv_module_config_to_cpp(
         &mut self,
-        vcvmod: &DeviceClass,
+        vcvmod: &DevicePrototype,
         class_name_suggestion: &str,
     ) -> io::Result<CPPVCVModuleClass> {
         let mut input_enum_names: Vec<String> = vec![];
@@ -1922,13 +1923,13 @@ impl VCVPluginGenerator {
 
     fn collect_widget_init_statements(
         &self,
-        pos: &vcv::WidgetPosition,
-        widget: &vcv::Widget,
+        pos: &WidgetPosition,
+        widget: &Widget,
         component_ids: &HashMap<String, TRef<dyn CPPExpression>>,
         into: &mut Vec<TRef<dyn CPPStatement>>,
-    ) {
+    ) -> io::Result<()> {
         match widget {
-            vcv::Widget::Decoration { class_name } => into.push(cpp_funcall_stmt(
+            Widget::Decoration { class_name } => into.push(cpp_funcall_stmt(
                 "addChild",
                 vec![cpp_template_funcall(
                     "createWidgetCentered",
@@ -1939,7 +1940,7 @@ impl VCVPluginGenerator {
                     )],
                 )],
             )),
-            vcv::Widget::Label { class_name, text } => into.push(cpp_funcall_stmt(
+            Widget::Label { class_name, text } => into.push(cpp_funcall_stmt(
                 "addChild",
                 vec![cpp_template_funcall(
                     "sg2100::vcv::createLabelCentered",
@@ -1954,7 +1955,7 @@ impl VCVPluginGenerator {
                 )],
             )),
             // TODO: Params
-            vcv::Widget::Input { name, class_name } => into.push(cpp_funcall_stmt(
+            Widget::Input { name, class_name } => into.push(cpp_funcall_stmt(
                 "addInput",
                 vec![cpp_template_funcall(
                     "createInputCentered",
@@ -1969,7 +1970,7 @@ impl VCVPluginGenerator {
                     ],
                 )],
             )),
-            vcv::Widget::Output { name, class_name } => into.push(cpp_funcall_stmt(
+            Widget::Output { name, class_name } => into.push(cpp_funcall_stmt(
                 "addOutput",
                 vec![cpp_template_funcall(
                     "createOutputCentered",
@@ -1984,7 +1985,7 @@ impl VCVPluginGenerator {
                     ],
                 )],
             )),
-            vcv::Widget::Light { name, class_name } => into.push(cpp_funcall_stmt(
+            Widget::Light { name, class_name } => into.push(cpp_funcall_stmt(
                 "addChild",
                 vec![cpp_template_funcall(
                     "createLightCentered",
@@ -1999,13 +2000,29 @@ impl VCVPluginGenerator {
                     ],
                 )],
             )),
-            _ => { /* ignore for now */ }
+            Widget::Panel { widgets, .. } => {
+                for w in widgets {
+                    self.collect_widget_init_statements(
+                        &(pos + &w.position),
+                        &w.widget,
+                        component_ids,
+                        into,
+                    );
+                }
+            }
+            _ => {
+                return compile_error(&format!(
+                    "Don't know how to recurse into widget type '{}'",
+                    widget.type_name()
+                ));
+            }
         }
+        Ok(())
     }
 
-    pub fn vcv_widget_to_cpp(
+    pub fn widget_to_vcv_cpp(
         &mut self,
-        vcv_widget: &vcv::ModuleWidgetClass,
+        widget: &Widget,
         // Idea for future: We cooooould maybe pass component name => numbers
         // in a std::map<string, size_t> in the parameters!
         // When we wouldn't need module_class, here.
@@ -2015,21 +2032,17 @@ impl VCVPluginGenerator {
         let mut init_statements: Vec<TRef<dyn CPPStatement>> = vec![];
         init_statements.push(cpp_funcall_stmt("setModule", vec![cpp_ident("module")]));
         init_statements.push(cpp_src_stmt(&format!(
-	    // TODO Make a proper CPPLiteralString class
+            // TODO Make a proper CPPLiteralString class
             "setPanel(APP->window->loadSvg(asset::plugin(pluginInstance, \"{}\")));",
             "res/3GridBlank.svg" // TODO: Generate an SVG based on panel width
         )));
 
-        //init_statements.push(cpp_funcall("setPanel"
-        //init_statements.
-        for pw in &vcv_widget.widgets {
-            self.collect_widget_init_statements(
-                &pw.position,
-                &pw.widget,
-                &component_ids,
-                &mut init_statements,
-            );
-        }
+        self.collect_widget_init_statements(
+            &WidgetPosition { x: 0.0, y: 0.0 },
+            widget,
+            &component_ids,
+            &mut init_statements,
+        )?;
 
         let class_name = self
             .new_identifier(&upper_camel_case(class_name_suggestion))
@@ -2096,8 +2109,8 @@ impl VCVPluginGenerator {
                 }),
             })];
 
-        for (k, modc) in &plugin.module_classes {
-            let module_compiled = self.vcv_module_config_to_cpp(&modc, &k)?;
+        for (k, device) in &plugin.devices {
+            let module_compiled = self.vcv_module_config_to_cpp(device, &k)?;
             let module_class_name = module_compiled.class_definition.class_name.clone();
 
             let mut component_ids = HashMap::<String, TRef<dyn CPPExpression>>::new();
@@ -2120,15 +2133,12 @@ impl VCVPluginGenerator {
         for (model_slug, mode) in &plugin.models {
             // TODO: Proper handling of missing keys and
             // return an Err instead of panicing
-            let widget_class = plugin
-                .module_widget_classes
-                .get(&mode.widget_class_key)
-                .unwrap();
+            let widget_class = plugin.panels.get(&mode.widget_class_key).unwrap();
             let module_class_name = module_class_names.get(&mode.module_class_key).unwrap();
             let module_component_ids = module_component_ids.get(&mode.module_class_key).unwrap();
 
             let widget_compiled =
-                self.vcv_widget_to_cpp(&widget_class, &module_component_ids, "some widget")?;
+                self.widget_to_vcv_cpp(&widget_class, &module_component_ids, "some widget")?;
 
             plugin_init_statements.push(TRef::new(CPPFunctionCall {
                 function_expression: cpp_src("p->addModel"),

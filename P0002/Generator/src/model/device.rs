@@ -30,6 +30,6 @@ pub enum DeviceComponent {
 /// Defines the behavior of a processing machine.
 /// Operates in the world of signals.
 /// Has no physics or presence in the UI on its own.
-pub struct DeviceClass {
+pub struct DevicePrototype {
     pub components: Vec<DeviceComponent>,
 }

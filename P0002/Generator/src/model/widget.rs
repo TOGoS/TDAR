@@ -1,10 +1,37 @@
 use crate::util::TRef;
 
-#[derive(Clone,Copy)]
+#[derive(Clone, Copy)]
 pub struct WidgetPosition {
     pub x: f32,
     pub y: f32,
 }
+pub struct WidgetBounds {
+    pub x0: f32,
+    pub y0: f32,
+    pub x1: f32,
+    pub y1: f32,
+}
+impl WidgetBounds {
+    fn top_left(&self) -> WidgetPosition {
+        WidgetPosition {
+            x: self.x0,
+            y: self.y0,
+        }
+    }
+    fn bottom_right(&self) -> WidgetPosition {
+        WidgetPosition {
+            x: self.x1,
+            y: self.y1,
+        }
+    }
+    fn size(&self) -> WidgetPosition {
+        WidgetPosition {
+            x: self.x1 - self.x0,
+            y: self.y1 - self.y0,
+        }
+    }
+}
+
 impl std::ops::Add for &WidgetPosition {
     type Output = WidgetPosition;
 
@@ -50,7 +77,7 @@ pub enum Widget {
         // so that arbitrrary origin can be used
         // VCV likes 0,0 to be the top-left corner, but we don't
         // need to limit ourselves that way!
-        size: WidgetPosition,
+        bounds: WidgetBounds,
         widgets: Vec<PlacedWidget>,
     },
 }

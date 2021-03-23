@@ -1,6 +1,6 @@
 use crate::expression::Expression;
 use crate::model::device::{DeviceComponent, DevicePrototype};
-use crate::model::widget::{PlacedWidget, Widget, WidgetPosition};
+use crate::model::widget::{PlacedWidget, Widget, WidgetBounds, WidgetPosition};
 use crate::util::TRef;
 use crate::vcv;
 use std::collections::HashMap;
@@ -9,7 +9,7 @@ use crate::expressions as ex;
 
 pub fn make_test_device() -> TRef<DevicePrototype> {
     let mut device: DevicePrototype = DevicePrototype {
-	description: "P0002 make_test_device()-generated device".to_string(),
+        description: "P0002 make_test_device()-generated device".to_string(),
         components: Vec::new(),
     };
 
@@ -108,18 +108,20 @@ pub fn make_test_device() -> TRef<DevicePrototype> {
         ]),
     }));
 
-    device.components.push(TRef::new(DeviceComponent::InternalBuffer {
-        name: "noteclock".to_string(),
-        channel_count_expression: Expression::parse("component:gate.value.nchannels").unwrap(),
-        value_expression: ex::if_else_chain(vec![
-            Expression::parse("component:trigger.value").unwrap(),
-            ex::litfloat(0.0),
-            ex::add(
-                Expression::parse("component:noteclock.value.previous").unwrap(),
-                ex::litfloat(1.0),
-            ),
-        ]),
-    }));
+    device
+        .components
+        .push(TRef::new(DeviceComponent::InternalBuffer {
+            name: "noteclock".to_string(),
+            channel_count_expression: Expression::parse("component:gate.value.nchannels").unwrap(),
+            value_expression: ex::if_else_chain(vec![
+                Expression::parse("component:trigger.value").unwrap(),
+                ex::litfloat(0.0),
+                ex::add(
+                    Expression::parse("component:noteclock.value.previous").unwrap(),
+                    ex::litfloat(1.0),
+                ),
+            ]),
+        }));
 
     TRef::new(device)
 }
@@ -246,7 +248,12 @@ pub fn make_test_device_panel() -> TRef<Widget> {
     });
 
     TRef::new(Widget::Panel {
-        size: pixpos(45.0, 380.0),
+        bounds: WidgetBounds {
+            x0: 0.0,
+            y0: 0.0,
+            x1: 45.0,
+            y1: 380.0,
+        },
         widgets: vec![
             widgat(pixpos(center_x, TOPSCREW_Y), screw.clone()),
             widgat(pixpos(center_x, BOTTOMSCREW_Y), screw.clone()),

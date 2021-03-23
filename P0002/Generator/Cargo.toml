@@ -9,6 +9,13 @@ edition = "2018"
 [dependencies]
 regex = "1"
 lazy_static = "1"
+# RDF stuff
+rio_xml = "^0.5.3"
+rio_api = "^0.5.3"
+oxiri = "^0.1.1"
 
 [[bin]]
 name = "rsg-demo"
+
+[[bin]]
+name = "synthgenerate"

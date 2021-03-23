@@ -17,7 +17,7 @@
 
 - [X] Assemble an example instrument file that does something very simple, like emit a sawtooth wave
 
-** TODO Generate VCV Rack module
+** DONE Generate VCV Rack module (basic)
 
 - [X] Function generator
 - [X] Lights
@@ -29,8 +29,13 @@
 - [X] Generate rectangles around outputs
 - [X] Multiple modules
 - [X] Sample rate variable
-- [ ] Configure parameters (Module::configParam in VCV Rack)
-- [ ] Generate plugin.json
-- [ ] Load plugin definition from RDF
 
 ** TODO Parse RDF
+
+- [ ] Translate test module as RDF
+- [ ] Beef up synthgenerate.rs until it can do what rsg-demo does.
+
+*** TODO Extended VCV Rack module generation
+
+- [ ] Configure parameters (Module::configParam in VCV Rack)
+- [ ] Generate plugin.json

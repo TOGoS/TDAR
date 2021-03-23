@@ -6,6 +6,7 @@ pub mod expression;
 mod expressions;
 pub mod model;
 pub mod names;
+pub mod rdf;
 pub mod util;
 pub mod vcv;
 pub mod vcvtestmodule;

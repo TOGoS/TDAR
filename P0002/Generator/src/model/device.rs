@@ -1,6 +1,7 @@
 use crate::expression::Expression;
 use crate::util::TRef;
 
+#[derive(Debug)]
 pub enum DeviceComponent {
     /// Single-channel user-facing input
     Param { name: String },
@@ -30,6 +31,8 @@ pub enum DeviceComponent {
 /// Defines the behavior of a processing machine.
 /// Operates in the world of signals.
 /// Has no physics or presence in the UI on its own.
+#[derive(Debug)]
 pub struct DevicePrototype {
-    pub components: Vec<DeviceComponent>,
+    pub description: String,
+    pub components: Vec<TRef<DeviceComponent>>,
 }

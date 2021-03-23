@@ -1389,7 +1389,7 @@ impl VCVPluginGenerator {
         let vcv_params_expr = cpp_ident("params");
 
         for component in &vcvmod.components {
-            match component {
+            match &**component {
                 DeviceComponent::Param { name } => {
                     let number_name = self.new_const_name("PARAM", &name);
                     component_number_names.insert(name.clone(), number_name.clone());
@@ -1789,7 +1789,7 @@ impl VCVPluginGenerator {
 
         let mut output_statements: Vec<TRef<dyn CPPStatement>> = vec![];
         for component in &vcvmod.components {
-            match component {
+            match &**component {
                 DeviceComponent::Output { name, .. } => {
                     let node_name: &str = &output_value_node_names.get(name).unwrap();
                     let channel_count_varname = channel_count_varnames.get(node_name).unwrap();
@@ -2007,7 +2007,7 @@ impl VCVPluginGenerator {
                         &w.widget,
                         component_ids,
                         into,
-                    );
+                    )?;
                 }
             }
             _ => {

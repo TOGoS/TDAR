@@ -9,17 +9,18 @@ use crate::expressions as ex;
 
 pub fn make_test_device() -> TRef<DevicePrototype> {
     let mut device: DevicePrototype = DevicePrototype {
+	description: "P0002 make_test_device()-generated device".to_string(),
         components: Vec::new(),
     };
 
-    device.components.push(DeviceComponent::Input {
+    device.components.push(TRef::new(DeviceComponent::Input {
         name: "gate".to_string(),
-    });
-    device.components.push(DeviceComponent::Input {
+    }));
+    device.components.push(TRef::new(DeviceComponent::Input {
         name: "voct".to_string(),
-    });
+    }));
 
-    device.components.push(DeviceComponent::Output {
+    device.components.push(TRef::new(DeviceComponent::Output {
         name: "sinout".to_string(),
         // Beh just pass gate through for now lol
         channel_count_expression: Expression::parse("component:gate.value.nchannels").unwrap(),
@@ -37,8 +38,8 @@ pub fn make_test_device() -> TRef<DevicePrototype> {
             )),
             ex::parse("component:gate.value"), // TODO: Smooth
         ),
-    });
-    device.components.push(DeviceComponent::Output {
+    }));
+    device.components.push(TRef::new(DeviceComponent::Output {
         name: "sawout".to_string(),
         // Beh just pass gate through for now lol
         channel_count_expression: Expression::parse("component:gate.value.nchannels").unwrap(),
@@ -67,8 +68,8 @@ pub fn make_test_device() -> TRef<DevicePrototype> {
             ),
             ex::parse("component:gate.value"), // TODO: Smooth
         ),
-    });
-    device.components.push(DeviceComponent::Output {
+    }));
+    device.components.push(TRef::new(DeviceComponent::Output {
         name: "trigger".to_string(),
         channel_count_expression: Expression::parse("component:gate.value.nchannels").unwrap(),
         value_expression: ex::and(
@@ -81,16 +82,16 @@ pub fn make_test_device() -> TRef<DevicePrototype> {
                 ex::litfloat(0.3),
             ),
         ),
-    });
+    }));
 
-    device.components.push(DeviceComponent::Light {
+    device.components.push(TRef::new(DeviceComponent::Light {
         name: "gate-light".to_string(),
         // TODO: max(trigger.value, trigger-light.value.previous * 0.95 or so)
         // And really, that 0.95 or so should be based on time since previous update,
         // so I'll need an exponential operator and a sample length variable
         brightness_expression: Expression::parse("component:gate.value.max").unwrap(),
-    });
-    device.components.push(DeviceComponent::Light {
+    }));
+    device.components.push(TRef::new(DeviceComponent::Light {
         name: "trigger-light".to_string(),
         // TODO: max(trigger.value, trigger-light.value.previous * 0.95 or so)
         // And really, that 0.95 or so should be based on time since previous update,
@@ -105,9 +106,9 @@ pub fn make_test_device() -> TRef<DevicePrototype> {
                 ex::litfloat(0.9998),
             ),
         ]),
-    });
+    }));
 
-    device.components.push(DeviceComponent::InternalBuffer {
+    device.components.push(TRef::new(DeviceComponent::InternalBuffer {
         name: "noteclock".to_string(),
         channel_count_expression: Expression::parse("component:gate.value.nchannels").unwrap(),
         value_expression: ex::if_else_chain(vec![
@@ -118,7 +119,7 @@ pub fn make_test_device() -> TRef<DevicePrototype> {
                 ex::litfloat(1.0),
             ),
         ]),
-    });
+    }));
 
     TRef::new(device)
 }

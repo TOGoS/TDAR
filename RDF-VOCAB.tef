@@ -163,9 +163,19 @@ Think Linux device names.  "eth0" and such.
 "out0", "out1" for left, right output channels,
 "in0", "in1" for primary left, right inputs.
 
+=attribute http://ns.nuke24.net/SynthGen2100/Component/isPolyphonic
+
+Boolean.  Indicates for an input component that the input's channel count
+should be set to that of whatever is connected to it from outside.
+
+=attribute http://ns.nuke24.net/SynthGen2100/Component/channelCountExpression
+
+TOGVM expression that provides the number of channels for an internal or output component.
+This can reference the channel count of other components, e.g. inputs.
+
 =attribute http://ns.nuke24.net/SynthGen2100/Component/valueExpression
 
-TOGVM expression that provides a value for a component.
+TOGVM expression that provides a value for an internal or output component.
 
 
 

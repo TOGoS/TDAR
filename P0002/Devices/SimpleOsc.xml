@@ -1,0 +1,64 @@
+<rdf:RDF
+	xmlns:dc="http://purl.org/dc/terms/"
+	xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+	xmlns:sg="http://ns.nuke24.net/SynthGen2100/"
+	xmlns:sgd="http://ns.nuke24.net/SynthGen2100/Device/"
+	xmlns:sgc="http://ns.nuke24.net/SynthGen2100/Component/"
+	xmlns:tvme="http://ns.nuke24.net/TOGVM/Expression/"
+	xmlns:tvmf="http://ns.nuke24.net/TOGVM/Functions/">
+<sg:Device rdf:ID="MyFirstDevice">
+	<dc:description>
+		My first RDF-defined device.
+		Will I ever be able to parse it?
+		Contains a single analog output, which produces a low frequency sine wave.
+		A single binary input resets the clock when transitioned from 0 to 1.
+	</dc:description>
+	<sgd:components rdf:parseType="Collection">
+		<sgc:Input>
+			<sgc:valueType rdf:resource="http://ns.nuke24.net/SynthGen2100/AnalogValue/UnitUnipolarCV"/>
+			<sgc:name>gate</sgc:name>
+			<sgc:isPolyphonic rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</sgc:isPolyphonic>
+		</sgc:Input>
+		<sgc:Input>
+			<sgc:valueType rdf:resource="http://ns.nuke24.net/SynthGen2100/AnalogValue/UnitPerOctave"/>
+			<sgc:name>voct</sgc:name>
+			<sgc:isPolyphonic rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</sgc:isPolyphonic>
+		</sgc:Input>
+		<sgc:InternalBuffer>
+			<sgc:name>trigger</sgc:name>
+			<sgc:channelCountExpression>component:gate.value.count</sgc:channelCountExpression>
+			<!--
+				(progn
+					(setq component:gate.value.previous 1)
+					(setq component:gate.value.current 1))
+			-->
+			<sgc:valueExpression>
+				(sg:and
+					(sg:le component:gate.value.previous (/ 1.0 3))
+					(sg:gt component:gate.value.current (/ 1.0 3)))
+			</sgc:valueExpression>
+		</sgc:InternalBuffer>
+		<sgc:Output>
+			<sgc:name>sinout</sgc:name>
+			<sgc:valueType rdf:resource="http://ns.nuke24.net/SynthGen2100/AnalogValue/Unit0DB"/>
+			<sgc:channelCountExpression>component:gate.value.count</sgc:channelCountExpression>
+			<sgc:valueExpression>
+				(*
+					component:gate.value 
+					(sg:sine
+						(/
+							(*
+								sg:note:c4
+								2 sg:pi
+								component:noteclock.value
+								(sg:exponentiate 2 component:voct.value)
+							)
+							sg:sample-rate
+						)
+					)
+				)
+			</sgc:valueExpression>
+		</sgc:Output>
+	</sgd:components>
+</sg:Device>
+</rdf:RDF>

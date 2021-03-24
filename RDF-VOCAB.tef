@@ -33,7 +33,7 @@ An analog value.  Subtypes provide meaning and units
 so that values can be automatically converted depending
 on context.
 
-e.g. in VCV Rack, a Unit0dB value will need to be multiplied by 5V
+e.g. in VCV Rack, a Unit0DB value will need to be multiplied by 5V
 to match VCV Rack's standard of 5V = 0dB,
 and a UnitUnipolarCV will be multiplied by 10V.
 
@@ -60,7 +60,7 @@ Bipolar CV signal, nominal range is -0.5 to +0.5.
 
 For audio levels.  Value is decibels.
 
-=type http://ns.nuke24.net/SynthGen2100/AnalogValue/Unit0dB
+=type http://ns.nuke24.net/SynthGen2100/AnalogValue/Unit0DB
 
 For audio.  0 = -infinity dB, 1 = 0 db.
 

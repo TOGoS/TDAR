@@ -22,19 +22,16 @@ pub fn make_test_device() -> TRef<DevicePrototype> {
 
     device.components.push(TRef::new(DeviceComponent::Output {
         name: "sinout".to_string(),
-        // Beh just pass gate through for now lol
         channel_count_expression: Expression::parse("component:gate.value.nchannels").unwrap(),
         value_expression: ex::multiply(
-            ex::sine(ex::multiply(
-                ex::parse("component:noteclock.value"),
-                ex::divide(
-                    ex::multiply_list(vec![
-                        ex::litfloat(261.6256), // TODO: Variable for FREQ_C4
-                        ex::litfloat(6.2831),   // TODO: Variable (constant) for Pi
-                        ex::exponentiate(ex::litfloat(2.0), ex::parse("component:voct.value")),
-                    ]),
-                    ex::VAR_SAMPLE_RATE.clone(),
-                ),
+            ex::sine(ex::divide(
+		ex::multiply_list(vec![
+                    ex::parse("component:noteclock.value"),
+                    ex::litfloat(261.6256), // TODO: Variable for FREQ_C4
+                    ex::litfloat(6.2831),   // TODO: Variable (constant) for Pi
+                    ex::exponentiate(ex::litfloat(2.0), ex::parse("component:voct.value")),
+                ]),
+                ex::VAR_SAMPLE_RATE.clone(),
             )),
             ex::parse("component:gate.value"), // TODO: Smooth
         ),

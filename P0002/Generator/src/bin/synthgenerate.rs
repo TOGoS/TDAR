@@ -9,7 +9,7 @@ use std::io::{BufRead, BufReader};
 use synthgen2100_p0002_generator::rdf::loader::{RdfProcessor, SgRdfProcessor};
 
 fn main() -> io::Result<()> {
-    let mut processor = SgRdfProcessor::new();
+    let mut processor = Box::new(SgRdfProcessor::new());
 
     let mut input_files: Vec<String> = vec![];
 
@@ -64,7 +64,7 @@ fn main() -> io::Result<()> {
 
     let buildings = processor.done()?;
 
-    for (k, building) in buildings {
+    for (k, building) in *buildings {
         println!("{} = {:#?}", k, building);
     }
 

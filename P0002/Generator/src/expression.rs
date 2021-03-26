@@ -14,7 +14,7 @@ pub enum ComponentValueChannel {
 impl ComponentValueChannel {
     pub fn parse(name: &str) -> ComponentValueChannel {
         match name {
-            "nchannels" => ComponentValueChannel::ChannelCount,
+            "count" => ComponentValueChannel::ChannelCount,
             "corresponding" => ComponentValueChannel::Corresponding,
             "first" => ComponentValueChannel::Specific { channel_number: 0 },
             "sum" => ComponentValueChannel::Sum,
@@ -94,7 +94,7 @@ use regex::Regex;
 impl Expression {
     pub fn parse(varname: &str) -> Option<TRef<Expression>> {
         lazy_static! {
-            static ref CV_REGEX: Regex = Regex::new(r"(?x) ^component : ([0-9a-zA-Z+-]+) \. ([0-9a-zA-Z+-]+?) (?:\. (nchannels|corresponding|first|min|max|sum|average))? (?:\. (current|previous))? $").unwrap();
+            static ref CV_REGEX: Regex = Regex::new(r"(?x) ^component : ([0-9a-zA-Z+-]+) \. ([0-9a-zA-Z+-]+?) (?:\. (count|corresponding|first|min|max|sum|average))? (?:\. (current|previous))? $").unwrap();
         }
         return match CV_REGEX.captures(varname) {
             None => None,
@@ -195,7 +195,7 @@ mod test {
 
     #[test]
     fn test_parse_component_gate_value_count_current() {
-        let parsed_opt = Expression::parse("component:gate.value.nchannels");
+        let parsed_opt = Expression::parse("component:gate.value.count");
         assert!(parsed_opt.is_some());
         assert!(match &*parsed_opt.unwrap() {
             Expression::ComponentValue {

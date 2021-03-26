@@ -22,7 +22,7 @@ pub fn make_test_device() -> TRef<DevicePrototype> {
 
     device.components.push(TRef::new(DeviceComponent::Output {
         name: "sinout".to_string(),
-        channel_count_expression: Expression::parse("component:gate.value.nchannels").unwrap(),
+        channel_count_expression: Expression::parse("component:gate.value.count").unwrap(),
         value_expression: ex::multiply(
             ex::sine(ex::divide(
 		ex::multiply_list(vec![
@@ -39,7 +39,7 @@ pub fn make_test_device() -> TRef<DevicePrototype> {
     device.components.push(TRef::new(DeviceComponent::Output {
         name: "sawout".to_string(),
         // Beh just pass gate through for now lol
-        channel_count_expression: Expression::parse("component:gate.value.nchannels").unwrap(),
+        channel_count_expression: Expression::parse("component:gate.value.count").unwrap(),
         value_expression: ex::multiply(
             ex::subtract(
                 ex::litfloat(1.0),
@@ -68,7 +68,7 @@ pub fn make_test_device() -> TRef<DevicePrototype> {
     }));
     device.components.push(TRef::new(DeviceComponent::Output {
         name: "trigger".to_string(),
-        channel_count_expression: Expression::parse("component:gate.value.nchannels").unwrap(),
+        channel_count_expression: Expression::parse("component:gate.value.count").unwrap(),
         value_expression: ex::and(
             ex::le(
                 Expression::parse("component:gate.value.previous").unwrap(),
@@ -109,7 +109,7 @@ pub fn make_test_device() -> TRef<DevicePrototype> {
         .components
         .push(TRef::new(DeviceComponent::InternalBuffer {
             name: "noteclock".to_string(),
-            channel_count_expression: Expression::parse("component:gate.value.nchannels").unwrap(),
+            channel_count_expression: Expression::parse("component:gate.value.count").unwrap(),
             value_expression: ex::if_else_chain(vec![
                 Expression::parse("component:trigger.value").unwrap(),
                 ex::litfloat(0.0),

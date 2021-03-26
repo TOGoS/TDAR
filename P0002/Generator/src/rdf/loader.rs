@@ -1,3 +1,4 @@
+use crate::expression::Expression;
 use crate::model::device::{DeviceComponent, DevicePrototype};
 use crate::util::TRef;
 use rio_api::model::{Literal, NamedNode, Term};
@@ -6,13 +7,25 @@ use std::io;
 use std::io::{Error, ErrorKind};
 use std::rc::Rc;
 
+const BOOLEAN_TYPE_IRI: &str = "http://www.w3.org/2001/XMLSchema#boolean";
+const COMPONENT_NAME_IRI: &str = "http://ns.nuke24.net/SynthGen2100/Component/name";
+const CHANNEL_COUNT_EXPRESSION_IRI: &str =
+    "http://ns.nuke24.net/SynthGen2100/Component/channelCountExpression";
 const DC_DESCRIPTION_IRI: &str = "http://purl.org/dc/terms/description";
+const DEVICE_COMPONENTS_IRI: &str = "http://ns.nuke24.net/SynthGen2100/Device/components";
 const FIRST_IRI: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#first";
+const IS_POLYPHONIC_IRI: &str = "http://ns.nuke24.net/SynthGen2100/Component/isPolyphonic";
+const NIL_IRI: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#nil";
 const REST_IRI: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#rest";
 const TYPE_IRI: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type";
-const COMPONENT_NAME_IRI: &str = "http://ns.nuke24.net/SynthGen2100/Component/name";
-const NIL_IRI: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#nil";
-const DEVICE_COMPONENTS_IRI: &str = "http://ns.nuke24.net/SynthGen2100/Device/components";
+const VALUE_EXPRESSION_IRI: &str = "http://ns.nuke24.net/SynthGen2100/Component/valueExpression";
+
+#[derive(Debug)]
+enum OutputType {
+    InternalBuffer,
+    Output,
+    Light,
+}
 
 #[derive(Debug)]
 pub enum SgBuilding {
@@ -41,11 +54,48 @@ impl SgBuilding {
             SgBuilding::ListNode { .. } => "ListNode",
         }
     }
-    fn as_literal_string(&self) -> io::Result<String> {
+    fn value_as_string(&self) -> io::Result<String> {
         match self {
             SgBuilding::Literal { value, .. } => Ok(value.clone()),
             _ => error(format!(
                 "Can't get literal string from a {}",
+                self.type_name()
+            )),
+        }
+    }
+    fn value_as_bool(&self) -> io::Result<bool> {
+        match self {
+            SgBuilding::Literal { value, .. } => {
+                if value == "true" || value == "1" {
+                    return Ok(true);
+                }
+                if value == "false" || value == "0" {
+                    return Ok(false);
+                }
+                error(format!(
+                    "Literal string \"{}\" cannot be interpreted as a boolean",
+                    value
+                ))
+            }
+            _ => error(format!(
+                "{} cannot be interpreted as a boolean",
+                self.type_name()
+            )),
+        }
+    }
+    fn as_expression(&self) -> io::Result<TRef<Expression>> {
+        match self {
+            SgBuilding::Literal { value, .. } => {
+                let exp = Expression::parse(value);
+                // TODO: Should probably have an expression parsing function that
+                // returns io::Results
+                match exp {
+                    Some(expression) => Ok(expression),
+                    None => error(format!("Failed to parse expression: {}", value)),
+                }
+            }
+            _ => error(format!(
+                "{} cannot be interpreted as an expression",
                 self.type_name()
             )),
         }
@@ -73,7 +123,7 @@ impl SgBuilding {
 
 trait FromRdfBuilder {
     fn set_attr(&mut self, predicate_iri: &str, obj: &Rc<SgBuilding>) -> io::Result<()>;
-    fn to_object(&mut self) -> io::Result<Rc<SgBuilding>>;
+    fn to_object(self: Box<Self>) -> io::Result<Rc<SgBuilding>>;
 }
 
 struct DeviceBuilder {
@@ -91,7 +141,7 @@ impl DeviceBuilder {
 impl FromRdfBuilder for DeviceBuilder {
     fn set_attr(&mut self, predicate_iri: &str, object: &Rc<SgBuilding>) -> io::Result<()> {
         match predicate_iri {
-            DC_DESCRIPTION_IRI => self.description = object.as_literal_string()?,
+            DC_DESCRIPTION_IRI => self.description = object.value_as_string()?,
             DEVICE_COMPONENTS_IRI => {
                 self.components = object.as_vec(|buildingrc| match &**buildingrc {
                     SgBuilding::Component(c) => Ok(c.clone()),
@@ -105,7 +155,7 @@ impl FromRdfBuilder for DeviceBuilder {
         }
         Ok(())
     }
-    fn to_object(&mut self) -> io::Result<Rc<SgBuilding>> {
+    fn to_object(self: Box<Self>) -> io::Result<Rc<SgBuilding>> {
         Ok(Rc::new(SgBuilding::Device(TRef::new(DevicePrototype {
             description: self.description.to_string(),
             components: self.components.clone(),
@@ -115,22 +165,26 @@ impl FromRdfBuilder for DeviceBuilder {
 
 struct InputBuilder {
     name: Option<String>,
+    is_polyphonic: bool,
 }
 impl InputBuilder {
     fn new() -> Self {
-        Self { name: None }
+        Self {
+            name: None,
+            is_polyphonic: false,
+        }
     }
 }
-
 impl FromRdfBuilder for InputBuilder {
     fn set_attr(&mut self, predicate_iri: &str, object: &Rc<SgBuilding>) -> io::Result<()> {
         match predicate_iri {
-            COMPONENT_NAME_IRI => self.name = Some(object.as_literal_string()?),
+            COMPONENT_NAME_IRI => self.name = Some(object.value_as_string()?),
+            IS_POLYPHONIC_IRI => self.is_polyphonic = object.value_as_bool()?,
             _ => { /* Don't care */ }
         }
         Ok(())
     }
-    fn to_object(&mut self) -> io::Result<Rc<SgBuilding>> {
+    fn to_object(self: Box<Self>) -> io::Result<Rc<SgBuilding>> {
         Ok(Rc::new(SgBuilding::Component(TRef::new(
             DeviceComponent::Input {
                 name: match &self.name {
@@ -138,6 +192,64 @@ impl FromRdfBuilder for InputBuilder {
                     None => "",
                 }
                 .to_string(),
+            },
+        ))))
+    }
+}
+
+struct OutputBuilder {
+    component_type: OutputType,
+    name: String,
+    channel_count_expression: Option<TRef<Expression>>,
+    value_expression: Option<TRef<Expression>>,
+}
+impl OutputBuilder {
+    fn new(component_type: OutputType) -> Self {
+        Self {
+            component_type: component_type,
+            name: "".to_string(),
+            channel_count_expression: None,
+            value_expression: None,
+        }
+    }
+}
+impl FromRdfBuilder for OutputBuilder {
+    fn set_attr(&mut self, predicate_iri: &str, object: &Rc<SgBuilding>) -> io::Result<()> {
+        match predicate_iri {
+            COMPONENT_NAME_IRI => self.name = object.value_as_string()?,
+            IS_POLYPHONIC_IRI => error(format!("isPolyphonic does not make sense for a {:?} component; set channelCountExpression, instead", self.component_type))?,
+            CHANNEL_COUNT_EXPRESSION_IRI => {
+                match self.component_type {
+                    OutputType::Output | OutputType::InternalBuffer => {
+                        self.channel_count_expression = Some(object.as_expression()?);
+                    }
+                    OutputType::Light => {
+                        return error(format!("channelCountExpression does not make sense for a {:?} component", self.component_type));
+                    }
+                }
+            }
+            VALUE_EXPRESSION_IRI => self.value_expression = Some(object.as_expression()?),
+            _ => { eprintln!("Warning: unrecognizeed attribute for {:?}: {}", self.component_type, predicate_iri); }
+        }
+        Ok(())
+    }
+    fn to_object(self: Box<Self>) -> io::Result<Rc<SgBuilding>> {
+        Ok(Rc::new(SgBuilding::Component(TRef::new(
+            match self.component_type {
+                OutputType::Output => DeviceComponent::Output {
+                    name: self.name,
+                    channel_count_expression: self.channel_count_expression.unwrap(),
+                    value_expression: self.value_expression.unwrap(),
+                },
+                OutputType::InternalBuffer => DeviceComponent::InternalBuffer {
+                    name: self.name,
+                    channel_count_expression: self.channel_count_expression.unwrap(),
+                    value_expression: self.value_expression.unwrap(),
+                },
+                OutputType::Light => DeviceComponent::Light {
+                    name: self.name,
+                    brightness_expression: self.value_expression.unwrap(),
+                },
             },
         ))))
     }
@@ -164,7 +276,7 @@ impl FromRdfBuilder for ListBuilder {
         }
         Ok(())
     }
-    fn to_object(&mut self) -> io::Result<Rc<SgBuilding>> {
+    fn to_object(self: Box<Self>) -> io::Result<Rc<SgBuilding>> {
         Ok(Rc::new(SgBuilding::ListNode {
             first: match &self.first {
                 Some(r) => r.clone(),
@@ -190,6 +302,15 @@ fn new_builder_for_type(type_ref: &str) -> io::Result<Box<dyn FromRdfBuilder>> {
     match type_ref {
         "http://ns.nuke24.net/SynthGen2100/Device" => Ok(Box::new(DeviceBuilder::new())),
         "http://ns.nuke24.net/SynthGen2100/Component/Input" => Ok(Box::new(InputBuilder::new())),
+        "http://ns.nuke24.net/SynthGen2100/Component/InternalBuffer" => {
+            Ok(Box::new(OutputBuilder::new(OutputType::InternalBuffer)))
+        }
+        "http://ns.nuke24.net/SynthGen2100/Component/Output" => {
+            Ok(Box::new(OutputBuilder::new(OutputType::Output)))
+        }
+        "http://ns.nuke24.net/SynthGen2100/Component/Light" => {
+            Ok(Box::new(OutputBuilder::new(OutputType::Light)))
+        }
         _ => error(format!(
             "Don't know how to create builder for type: {}",
             type_ref
@@ -197,24 +318,24 @@ fn new_builder_for_type(type_ref: &str) -> io::Result<Box<dyn FromRdfBuilder>> {
     }
 }
 
-pub trait RdfProcessor<'a, R> {
+pub trait RdfProcessor<R> {
     fn triple(&mut self, subject_name: &str, pred_iri: &str, object: &Term) -> io::Result<()>;
-    fn done(&'a mut self) -> io::Result<R>;
+    fn done(self: Box<Self>) -> io::Result<R>;
 }
 
 pub struct SgRdfProcessor {
     builders: HashMap<String, Box<dyn FromRdfBuilder>>,
-    buildings: HashMap<String, Rc<SgBuilding>>,
+    buildings: Box<HashMap<String, Rc<SgBuilding>>>,
 }
 impl SgRdfProcessor {
     pub fn new() -> Self {
         Self {
             builders: HashMap::new(),
-            buildings: HashMap::new(),
+            buildings: Box::new(HashMap::new()),
         }
     }
 }
-impl<'a> RdfProcessor<'a, &'a HashMap<String, Rc<SgBuilding>>> for SgRdfProcessor {
+impl RdfProcessor<Box<HashMap<String, Rc<SgBuilding>>>> for SgRdfProcessor {
     fn triple(&mut self, subject_name: &str, pred_iri: &str, object: &Term) -> io::Result<()> {
         // Current implementation assumes objects are fully-defined
         // before being referenced by other objects,
@@ -277,7 +398,8 @@ impl<'a> RdfProcessor<'a, &'a HashMap<String, Rc<SgBuilding>>> for SgRdfProcesso
                 if self.buildings.contains_key(&idish) {
                     self.buildings.get(&idish).unwrap().clone()
                 } else if self.builders.contains_key(&idish) {
-                    let building = self.builders.get_mut(&idish).unwrap().to_object()?;
+                    let builder: Box<dyn FromRdfBuilder> = self.builders.remove(&idish).unwrap();
+                    let building = builder.to_object()?;
                     self.buildings.insert(idish, building.clone());
                     building
                 } else {
@@ -291,12 +413,11 @@ impl<'a> RdfProcessor<'a, &'a HashMap<String, Rc<SgBuilding>>> for SgRdfProcesso
             None => error(format!("Somehow there was no builder")),
         }
     }
-    fn done(&'a mut self) -> io::Result<&'a HashMap<String, Rc<SgBuilding>>> {
-        for (k, builder) in &mut self.builders {
-            if !self.buildings.contains_key(k) {
-                self.buildings.insert(k.clone(), builder.to_object()?);
-            }
+    fn done(mut self: Box<Self>) -> io::Result<Box<HashMap<String, Rc<SgBuilding>>>> {
+        for (k, builder) in self.builders.into_iter() {
+            assert!(!self.buildings.contains_key(&k));
+            self.buildings.insert(k.clone(), builder.to_object()?);
         }
-        Ok(&self.buildings)
+        Ok(self.buildings)
     }
 }

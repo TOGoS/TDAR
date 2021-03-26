@@ -1,0 +1,295 @@
+use crate::util::TRef;
+
+#[derive(Debug, Eq, PartialEq)]
+enum SExpression {
+    Symbol {
+        text: String,
+    },
+    String {
+        text: String,
+    },
+    Nil,
+    Tree {
+        left: TRef<SExpression>,
+        right: TRef<SExpression>,
+    },
+}
+
+lazy_static! {
+    static ref THE_NIL: TRef<SExpression> = TRef::new(SExpression::Nil);
+}
+
+#[derive(Debug)]
+enum ParseError {
+    Generic { text: String },
+}
+
+type ParseResult<V> = Result<V, Box<ParseError>>;
+
+fn parse_error<V>(text: String) -> ParseResult<V> {
+    Result::Err(Box::new(ParseError::Generic { text: text }))
+}
+
+macro_rules! parse_error {
+    ($string:expr) => (parse_error($string.to_string()));
+    ($format:expr, $($y:expr),+) => (parse_error(format!($format, $($y),+)));
+}
+
+fn mktree(left: TRef<SExpression>, right: TRef<SExpression>) -> TRef<SExpression> {
+    TRef::new(SExpression::Tree {
+        left: left,
+        right: right,
+    })
+}
+
+fn list_to_tree(
+    mut list: Vec<TRef<SExpression>>,
+    terminal: TRef<SExpression>,
+) -> TRef<SExpression> {
+    let mut res = terminal;
+    while let Some(item) = list.pop() {
+        res = TRef::new(SExpression::Tree {
+            left: item,
+            right: res,
+        })
+    }
+    res
+}
+
+fn is_whitespace(c: char) -> bool {
+    match c {
+        ' ' | '\t' | '\r' | '\n' => true,
+        _ => false,
+    }
+}
+
+struct SExpressionParser<It: Iterator<Item = char>> {
+    source_text: It,
+    unshift_stack: Vec<char>,
+}
+impl<It: Iterator<Item = char>> SExpressionParser<It> {
+    fn shift_char(&mut self) -> Option<char> {
+        self.unshift_stack.pop().or_else(|| self.source_text.next())
+    }
+    fn unshift_char(&mut self, c: char) {
+        self.unshift_stack.push(c);
+    }
+    fn skip_line(&mut self) -> ParseResult<()> {
+        parse_error!("skip_line unimplemented")
+    }
+    fn skip_whitespace_and_comments(&mut self) -> ParseResult<()> {
+        loop {
+            match self.shift_char() {
+                None => {
+                    return parse_error!(
+                        "End of stream encountered while attempting to read s-expression"
+                    );
+                }
+                Some(c) => match c {
+                    c if is_whitespace(c) => continue,
+                    '#' => self.skip_line()?,
+                    _ => {
+                        self.unshift_char(c);
+                        return Ok(());
+                    }
+                },
+            };
+        }
+    }
+    // Call after '(' has been read.
+    fn read_parens_rest(&mut self) -> ParseResult<TRef<SExpression>> {
+        let mut list: Vec<TRef<SExpression>> = Vec::new();
+        let mut terminal = None;
+        self.skip_whitespace_and_comments()?;
+        // TODO: loop to read the entire list
+        loop {
+            match self.shift_char() {
+                None => {
+                    return parse_error!(
+                        "End of stream encountered while attempting to read s-expression"
+                    );
+                }
+                Some(c) => match c {
+                    ')' => {
+                        return Ok(list_to_tree(
+                            list,
+                            terminal.unwrap_or_else(|| THE_NIL.clone()),
+                        ))
+                    }
+                    _ if terminal.is_some() => {
+                        return parse_error!("Read more than one expression after '.'");
+                    }
+                    _ => {
+                        self.unshift_char(c);
+                        let next = self.read_sexp()?;
+                        match &*next {
+                            SExpression::Symbol { text } if text == "." => {
+                                terminal = Some(self.read_sexp()?);
+                            }
+                            _ => list.push(next),
+                        }
+                    }
+                },
+            }
+        }
+    }
+    /// Read the rest (after the initial '\') of a backslash escape sequence
+    fn read_escape_sequence_rest(&mut self) -> ParseResult<String> {
+        parse_error!("Backslash escape sequences not yet supported")
+    }
+    fn read_bareword(&mut self) -> ParseResult<String> {
+        let mut string: String = String::new();
+        loop {
+            if let Some(c) = self.shift_char() {
+                // Don't need to bother pushing whitespace back?
+                if is_whitespace(c) {
+                    return Ok(string);
+                }
+                match c {
+                    // Any allowed delimiters
+                    ')' => {
+                        self.unshift_char(c);
+                        return Ok(string);
+                    }
+                    '\\' => string.push_str(&self.read_escape_sequence_rest()?),
+                    '(' | '"' | '\'' => {
+                        return parse_error!(
+                            "Unexpected special character '{}' in middle of bareword",
+                            c
+                        );
+                    }
+                    c => string.push(c),
+                }
+            } else {
+                return Ok(string);
+            }
+        }
+    }
+    fn read_quoted_string_rest(&mut self) -> ParseResult<String> {
+        let mut string: String = String::new();
+        loop {
+            if let Some(c) = self.shift_char() {
+                match c {
+                    '\\' => string.push_str(&self.read_escape_sequence_rest()?),
+                    '"' => return Ok(string),
+                    c => string.push(c),
+                }
+            } else {
+                return parse_error!("End of stream encountered while reading literal string");
+            }
+        }
+    }
+    fn read_sexp(&mut self) -> ParseResult<TRef<SExpression>> {
+        loop {
+            self.skip_whitespace_and_comments()?;
+            match self.shift_char() {
+                None => {
+                    return parse_error!(
+                        "End of stream encountered while attempting to read s-expression"
+                    );
+                }
+                Some(cha) => match cha {
+                    '(' => return self.read_parens_rest(),
+                    '"' => {
+                        return Ok(TRef::new(SExpression::String {
+                            text: self.read_quoted_string_rest()?,
+                        }))
+                    }
+                    _ => {
+                        self.unshift_char(cha);
+                        return Ok(TRef::new(SExpression::Symbol {
+                            text: self.read_bareword()?,
+                        }));
+                    }
+                },
+            };
+        }
+    }
+
+    fn new(source_text: It) -> Self {
+        Self {
+            source_text: source_text,
+            unshift_stack: Vec::new(),
+        }
+    }
+}
+fn parse_string(text: &str) -> ParseResult<TRef<SExpression>> {
+    SExpressionParser::new(text.chars()).read_sexp()
+}
+
+#[cfg(test)]
+mod test {
+    use super::*;
+
+    // Literal strings
+
+    #[test]
+    fn test_parse_abc_string() {
+        assert_eq!(
+            SExpression::String {
+                text: "abc".to_string()
+            },
+            *parse_string("\"abc\"").unwrap()
+        );
+    }
+
+    // Symbols
+
+    #[test]
+    fn test_parse_dot_symbol() {
+        assert_eq!(
+            SExpression::Symbol {
+                text: ".".to_string()
+            },
+            *parse_string(".").unwrap()
+        );
+    }
+
+    #[test]
+    fn test_parse_uri_symbol() {
+        assert_eq!(
+            SExpression::Symbol {
+                text: "http://ns.nuke24.net/SynthGen2100/".to_string()
+            },
+            *parse_string("http://ns.nuke24.net/SynthGen2100/").unwrap()
+        );
+    }
+
+    // Basic list syntax
+
+    #[test]
+    fn test_parse_nil() {
+        assert_eq!(*THE_NIL, parse_string("()").unwrap());
+    }
+
+    #[test]
+    fn test_parse_nil_nil() {
+        assert_eq!(
+            mktree(THE_NIL.clone(), THE_NIL.clone()),
+            parse_string("(())").unwrap()
+        );
+    }
+
+    #[test]
+    fn test_parse_nil_nil_nil() {
+        assert_eq!(
+            mktree(THE_NIL.clone(), mktree(THE_NIL.clone(), THE_NIL.clone())),
+            parse_string("(() ())").unwrap()
+        );
+    }
+
+    // Using (..... . whatever) syntax
+
+    #[test]
+    fn test_parse_dot_nil() {
+        assert_eq!(*THE_NIL, parse_string("(. ())").unwrap());
+    }
+
+    #[test]
+    fn test_parse_nil_dot_nil() {
+        assert_eq!(
+            mktree(THE_NIL.clone(), THE_NIL.clone()),
+            parse_string("(() . ())").unwrap()
+        );
+    }
+}

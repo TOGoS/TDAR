@@ -25,7 +25,7 @@ pub fn make_test_device() -> TRef<DevicePrototype> {
         channel_count_expression: Expression::parse("component:gate.value.count").unwrap(),
         value_expression: ex::multiply(
             ex::sine(ex::divide(
-		ex::multiply_list(vec![
+                ex::multiply_list(vec![
                     ex::parse("component:noteclock.value"),
                     ex::litfloat(261.6256), // TODO: Variable for FREQ_C4
                     ex::litfloat(6.2831),   // TODO: Variable (constant) for Pi

@@ -30,12 +30,21 @@
 - [X] Multiple modules
 - [X] Sample rate variable
 
-** TODO Parse RDF
+** TODO Parse RDF [1/3]
 
-- [ ] Translate test module as RDF
+- [X] Translate test module as RDF
+  - A minimal subset of it, anyway
+- [ ] Add support for S-expressions
+  - Because I used them in my test module because all those
+    expressions as RDF+XML would have been a nightmare to write, and
+    it will be handy to have a much more human-friendly format for
+    authoring these things,anyway.
 - [ ] Beef up synthgenerate.rs until it can do what rsg-demo does.
 
 *** TODO Extended VCV Rack module generation
 
 - [ ] Configure parameters (Module::configParam in VCV Rack)
 - [ ] Generate plugin.json
+** TODO Export standalone executables
+** TODO Export Reason rack devices?
+** TODO Export VST plugins

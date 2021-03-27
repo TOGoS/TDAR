@@ -1,11 +1,11 @@
 use crate::expression::Expression;
 use crate::expressionparse::parse_expr;
 use crate::model::device::{DeviceComponent, DevicePrototype};
-use crate::util::TRef;
+use crate::util::{GenericResult, TRef};
 use rio_api::model::{Literal, NamedNode, Term};
 use std::collections::HashMap;
 use std::io;
-use std::io::{Error, ErrorKind};
+use std::io::ErrorKind;
 use std::rc::Rc;
 
 const BOOLEAN_TYPE_IRI: &str = "http://www.w3.org/2001/XMLSchema#boolean";
@@ -26,6 +26,10 @@ enum OutputType {
     InternalBuffer,
     Output,
     Light,
+}
+
+fn error<T>(msg: String) -> GenericResult<T> {
+    Err(Box::new(io::Error::new(ErrorKind::Other, msg)))
 }
 
 #[derive(Debug)]
@@ -55,7 +59,7 @@ impl SgBuilding {
             SgBuilding::ListNode { .. } => "ListNode",
         }
     }
-    fn value_as_string(&self) -> io::Result<String> {
+    fn value_as_string(&self) -> GenericResult<String> {
         match self {
             SgBuilding::Literal { value, .. } => Ok(value.clone()),
             _ => error(format!(
@@ -64,7 +68,7 @@ impl SgBuilding {
             )),
         }
     }
-    fn value_as_bool(&self) -> io::Result<bool> {
+    fn value_as_bool(&self) -> GenericResult<bool> {
         match self {
             SgBuilding::Literal { value, .. } => {
                 if value == "true" || value == "1" {
@@ -84,24 +88,16 @@ impl SgBuilding {
             )),
         }
     }
-    fn as_expression(&self) -> io::Result<TRef<Expression>> {
+    fn as_expression(&self) -> GenericResult<TRef<Expression>> {
         match self {
-            SgBuilding::Literal { value, .. } => {
-                let exp = parse_expr(value);
-                // TODO: Should probably have an expression parsing function that
-                // returns io::Results
-                match exp {
-                    Some(expression) => Ok(expression),
-                    None => error(format!("Failed to parse expression: {}", value)),
-                }
-            }
+            SgBuilding::Literal { value, .. } => parse_expr(value),
             _ => error(format!(
                 "{} cannot be interpreted as an expression",
                 self.type_name()
             )),
         }
     }
-    fn as_vec<T>(&self, map: fn(&Rc<SgBuilding>) -> io::Result<T>) -> io::Result<Vec<T>> {
+    fn as_vec<T>(&self, map: fn(&Rc<SgBuilding>) -> GenericResult<T>) -> GenericResult<Vec<T>> {
         let mut result: Vec<T> = vec![];
         let mut building = self;
         while match building {
@@ -123,8 +119,8 @@ impl SgBuilding {
 }
 
 trait FromRdfBuilder {
-    fn set_attr(&mut self, predicate_iri: &str, obj: &Rc<SgBuilding>) -> io::Result<()>;
-    fn to_object(self: Box<Self>) -> io::Result<Rc<SgBuilding>>;
+    fn set_attr(&mut self, predicate_iri: &str, obj: &Rc<SgBuilding>) -> GenericResult<()>;
+    fn to_object(self: Box<Self>) -> GenericResult<Rc<SgBuilding>>;
 }
 
 struct DeviceBuilder {
@@ -140,7 +136,7 @@ impl DeviceBuilder {
     }
 }
 impl FromRdfBuilder for DeviceBuilder {
-    fn set_attr(&mut self, predicate_iri: &str, object: &Rc<SgBuilding>) -> io::Result<()> {
+    fn set_attr(&mut self, predicate_iri: &str, object: &Rc<SgBuilding>) -> GenericResult<()> {
         match predicate_iri {
             DC_DESCRIPTION_IRI => self.description = object.value_as_string()?,
             DEVICE_COMPONENTS_IRI => {
@@ -156,7 +152,7 @@ impl FromRdfBuilder for DeviceBuilder {
         }
         Ok(())
     }
-    fn to_object(self: Box<Self>) -> io::Result<Rc<SgBuilding>> {
+    fn to_object(self: Box<Self>) -> GenericResult<Rc<SgBuilding>> {
         Ok(Rc::new(SgBuilding::Device(TRef::new(DevicePrototype {
             description: self.description.to_string(),
             components: self.components.clone(),
@@ -177,7 +173,7 @@ impl InputBuilder {
     }
 }
 impl FromRdfBuilder for InputBuilder {
-    fn set_attr(&mut self, predicate_iri: &str, object: &Rc<SgBuilding>) -> io::Result<()> {
+    fn set_attr(&mut self, predicate_iri: &str, object: &Rc<SgBuilding>) -> GenericResult<()> {
         match predicate_iri {
             COMPONENT_NAME_IRI => self.name = Some(object.value_as_string()?),
             IS_POLYPHONIC_IRI => self.is_polyphonic = object.value_as_bool()?,
@@ -185,7 +181,7 @@ impl FromRdfBuilder for InputBuilder {
         }
         Ok(())
     }
-    fn to_object(self: Box<Self>) -> io::Result<Rc<SgBuilding>> {
+    fn to_object(self: Box<Self>) -> GenericResult<Rc<SgBuilding>> {
         Ok(Rc::new(SgBuilding::Component(TRef::new(
             DeviceComponent::Input {
                 name: match &self.name {
@@ -215,7 +211,7 @@ impl OutputBuilder {
     }
 }
 impl FromRdfBuilder for OutputBuilder {
-    fn set_attr(&mut self, predicate_iri: &str, object: &Rc<SgBuilding>) -> io::Result<()> {
+    fn set_attr(&mut self, predicate_iri: &str, object: &Rc<SgBuilding>) -> GenericResult<()> {
         match predicate_iri {
             COMPONENT_NAME_IRI => self.name = object.value_as_string()?,
             IS_POLYPHONIC_IRI => error(format!("isPolyphonic does not make sense for a {:?} component; set channelCountExpression, instead", self.component_type))?,
@@ -234,7 +230,7 @@ impl FromRdfBuilder for OutputBuilder {
         }
         Ok(())
     }
-    fn to_object(self: Box<Self>) -> io::Result<Rc<SgBuilding>> {
+    fn to_object(self: Box<Self>) -> GenericResult<Rc<SgBuilding>> {
         Ok(Rc::new(SgBuilding::Component(TRef::new(
             match self.component_type {
                 OutputType::Output => DeviceComponent::Output {
@@ -269,7 +265,7 @@ impl ListBuilder {
     }
 }
 impl FromRdfBuilder for ListBuilder {
-    fn set_attr(&mut self, predicate_iri: &str, object: &Rc<SgBuilding>) -> io::Result<()> {
+    fn set_attr(&mut self, predicate_iri: &str, object: &Rc<SgBuilding>) -> GenericResult<()> {
         match predicate_iri {
             FIRST_IRI => self.first = Some(object.clone()),
             REST_IRI => self.rest = Some(object.clone()),
@@ -277,7 +273,7 @@ impl FromRdfBuilder for ListBuilder {
         }
         Ok(())
     }
-    fn to_object(self: Box<Self>) -> io::Result<Rc<SgBuilding>> {
+    fn to_object(self: Box<Self>) -> GenericResult<Rc<SgBuilding>> {
         Ok(Rc::new(SgBuilding::ListNode {
             first: match &self.first {
                 Some(r) => r.clone(),
@@ -295,11 +291,7 @@ impl FromRdfBuilder for ListBuilder {
     }
 }
 
-fn error<T>(msg: String) -> io::Result<T> {
-    Err(Error::new(ErrorKind::Other, msg))
-}
-
-fn new_builder_for_type(type_ref: &str) -> io::Result<Box<dyn FromRdfBuilder>> {
+fn new_builder_for_type(type_ref: &str) -> GenericResult<Box<dyn FromRdfBuilder>> {
     match type_ref {
         "http://ns.nuke24.net/SynthGen2100/Device" => Ok(Box::new(DeviceBuilder::new())),
         "http://ns.nuke24.net/SynthGen2100/Component/Input" => Ok(Box::new(InputBuilder::new())),
@@ -320,8 +312,8 @@ fn new_builder_for_type(type_ref: &str) -> io::Result<Box<dyn FromRdfBuilder>> {
 }
 
 pub trait RdfProcessor<R> {
-    fn triple(&mut self, subject_name: &str, pred_iri: &str, object: &Term) -> io::Result<()>;
-    fn done(self: Box<Self>) -> io::Result<R>;
+    fn triple(&mut self, subject_name: &str, pred_iri: &str, object: &Term) -> GenericResult<()>;
+    fn done(self: Box<Self>) -> GenericResult<R>;
 }
 
 pub struct SgRdfProcessor {
@@ -337,7 +329,7 @@ impl SgRdfProcessor {
     }
 }
 impl RdfProcessor<Box<HashMap<String, Rc<SgBuilding>>>> for SgRdfProcessor {
-    fn triple(&mut self, subject_name: &str, pred_iri: &str, object: &Term) -> io::Result<()> {
+    fn triple(&mut self, subject_name: &str, pred_iri: &str, object: &Term) -> GenericResult<()> {
         // Current implementation assumes objects are fully-defined
         // before being referenced by other objects,
         // but this code could be adapted to put off construction
@@ -414,7 +406,7 @@ impl RdfProcessor<Box<HashMap<String, Rc<SgBuilding>>>> for SgRdfProcessor {
             None => error(format!("Somehow there was no builder")),
         }
     }
-    fn done(mut self: Box<Self>) -> io::Result<Box<HashMap<String, Rc<SgBuilding>>>> {
+    fn done(mut self: Box<Self>) -> GenericResult<Box<HashMap<String, Rc<SgBuilding>>>> {
         for (k, builder) in self.builders.into_iter() {
             assert!(!self.buildings.contains_key(&k));
             self.buildings.insert(k.clone(), builder.to_object()?);

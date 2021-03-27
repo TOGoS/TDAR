@@ -3,19 +3,28 @@ use rio_api::model::{NamedNode, NamedOrBlankNode};
 use rio_api::parser::TriplesParser;
 use rio_xml::{RdfXmlError, RdfXmlParser};
 use std::env;
+use std::error::Error;
 use std::fs::File;
-use std::io;
-use std::io::{BufRead, BufReader};
+use std::io::{self, BufRead, BufReader};
 use synthgen2100_p0002_generator::rdf::loader::{RdfProcessor, SgRdfProcessor};
 
-fn main() -> io::Result<()> {
+fn io_result<V>(r: Result<V, Box<dyn Error>>) -> io::Result<V> {
+    match r {
+        Ok(v) => Ok(v),
+        Err(e) => Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            format!("{}", e),
+        )),
+    }
+}
+
+fn main() -> Result<(), io::Error> {
     let mut processor = Box::new(SgRdfProcessor::new());
 
     let mut input_files: Vec<String> = vec![];
 
     let mut exe_path = None;
     for arg in env::args() {
-        println!("Arg: {}", arg);
         if exe_path.is_none() {
             exe_path = Some(arg)
         } else {
@@ -26,16 +35,7 @@ fn main() -> io::Result<()> {
     for file in &input_files {
         let stream: Box<dyn BufRead> = match file.as_str() {
             "-" => Box::new(BufReader::new(std::io::stdin())),
-            filename => {
-                let file_res = File::open(filename);
-                match file_res {
-                    Ok(file) => Box::new(BufReader::new(file)),
-                    Err(e) => {
-                        eprintln!("Failed to open {}", filename);
-                        return Err(e);
-                    }
-                }
-            }
+            filename => Box::new(BufReader::new(File::open(filename)?)),
         };
 
         RdfXmlParser::new(
@@ -55,14 +55,15 @@ fn main() -> io::Result<()> {
             };
             let pred_iri: &str = t.predicate.iri;
 
-            match processor.triple(&subject_name, pred_iri, &t.object) {
-                Ok(()) => Ok(()),
-                Err(err) => Err(RdfXmlError::from(err)),
-            }
+            Ok(io_result(processor.triple(
+                &subject_name,
+                pred_iri,
+                &t.object,
+            ))?)
         })?;
     }
 
-    let buildings = processor.done()?;
+    let buildings = io_result(processor.done())?;
 
     for (k, building) in *buildings {
         println!("{} = {:#?}", k, building);

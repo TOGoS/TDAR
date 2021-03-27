@@ -1,14 +1,47 @@
-use crate::expression::{Expression, ComponentValueChannel};
-use crate::util::TRef;
+use crate::expression::{ComponentValueChannel, Expression};
+use crate::util::{GenericResult, TRef};
 use regex::Regex;
+use std::error::Error;
+use std::fmt;
 
-pub fn parse_expr(varname: &str) -> Option<TRef<Expression>> {
+#[derive(Debug, Clone)]
+pub enum ParseError {
+    SyntaxError { source: crate::sexp::ParseError },
+    Generic { text: String },
+}
+impl fmt::Display for ParseError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            ParseError::SyntaxError { source } => write!(f, "Syntax error: {}", source),
+            ParseError::Generic { text } => write!(f, "{}", text),
+        }
+    }
+}
+impl Error for ParseError {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            ParseError::SyntaxError { source } => Some(source),
+            ParseError::Generic { .. } => None,
+        }
+    }
+}
+
+fn generic_parse_error<V>(text: String) -> GenericResult<V> {
+    Err(Box::new(ParseError::Generic { text: text }))
+}
+
+macro_rules! parse_error {
+    ($string:expr) => (generic_parse_error($string.to_string()));
+    ($format:expr, $($y:expr),+) => (generic_parse_error(format!($format, $($y),+)));
+}
+
+pub fn parse_expr(varname: &str) -> GenericResult<TRef<Expression>> {
     lazy_static! {
         static ref CV_REGEX: Regex = Regex::new(r"(?x) ^component : ([0-9a-zA-Z+-]+) \. ([0-9a-zA-Z+-]+?) (?:\. (count|corresponding|first|min|max|sum|average))? (?:\. (current|previous))? $").unwrap();
     }
     return match CV_REGEX.captures(varname) {
-        None => None,
-        Some(cap) => Some(TRef::new(Expression::ComponentValue {
+        None => parse_error!("Unrecognized expression syntax: {}", varname),
+        Some(cap) => Ok(TRef::new(Expression::ComponentValue {
             component_name: cap.get(1).unwrap().as_str().to_string(),
             attribute_name: cap.get(2).unwrap().as_str().to_string(),
             channel: cap

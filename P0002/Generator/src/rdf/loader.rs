@@ -1,4 +1,5 @@
 use crate::expression::Expression;
+use crate::expressionparse::parse_expr;
 use crate::model::device::{DeviceComponent, DevicePrototype};
 use crate::util::TRef;
 use rio_api::model::{Literal, NamedNode, Term};
@@ -86,7 +87,7 @@ impl SgBuilding {
     fn as_expression(&self) -> io::Result<TRef<Expression>> {
         match self {
             SgBuilding::Literal { value, .. } => {
-                let exp = Expression::parse(value);
+                let exp = parse_expr(value);
                 // TODO: Should probably have an expression parsing function that
                 // returns io::Results
                 match exp {

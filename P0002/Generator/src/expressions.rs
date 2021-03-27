@@ -1,3 +1,4 @@
+use crate::expressionparse::parse_expr;
 use crate::expression::{ComponentValueChannel, ConditionalExpression, Expression};
 use crate::util::TRef;
 
@@ -24,6 +25,8 @@ lazy_static! {
     static ref FN_EXPONENTIATE: TRef<String> =
         name("http://ns.nuke24.net/TOGVM/Functions/Exponentiate");
     static ref FN_SINE: TRef<String> = name("http://ns.nuke24.net/SynthGen2100/Functions/Sine");
+    static ref FN_COMPONENT_VALUE: TRef<String> = name("http://ns.nuke24.net/SynthGen2100/Functions/ComponentValue"); // (componentName attributeName [channel] [delay] -- value)
+
     static ref VN_SAMPLE_RATE: TRef<String> =
         name("http://ns.nuke24.net/SynthGen2100/Variables/SampleRate");
 }
@@ -142,7 +145,7 @@ pub fn fdmod(dividend: TRef<Expression>, divisor: TRef<Expression>) -> TRef<Expr
     })
 }
 pub fn parse(src: &str) -> TRef<Expression> {
-    Expression::parse(src).unwrap()
+    parse_expr(src).unwrap()
 }
 
 pub fn variable(name: TRef<String>) -> TRef<Expression> {

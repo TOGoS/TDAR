@@ -69,13 +69,13 @@ mod test {
     #[test]
     fn test_parse_komponent_gate_value() {
         let parsed_opt = parse_expr("komponent:gate.value");
-        assert!(parsed_opt.is_none());
+        assert!(parsed_opt.is_err());
     }
 
     #[test]
     fn test_parse_component_gate_value() {
         let parsed_opt = parse_expr("component:gate.value");
-        assert!(parsed_opt.is_some());
+        assert!(parsed_opt.is_ok());
         assert!(match &*parsed_opt.unwrap() {
             Expression::ComponentValue {
                 component_name,
@@ -96,7 +96,7 @@ mod test {
     #[test]
     fn test_parse_component_gate_value_previous() {
         let parsed_opt = parse_expr("component:gate.value.corresponding.previous");
-        assert!(parsed_opt.is_some());
+        assert!(parsed_opt.is_ok());
         assert!(match &*parsed_opt.unwrap() {
             Expression::ComponentValue {
                 component_name,
@@ -117,7 +117,7 @@ mod test {
     #[test]
     fn test_parse_component_gate_value_sum_current() {
         let parsed_opt = parse_expr("component:gate.value.sum.current");
-        assert!(parsed_opt.is_some());
+        assert!(parsed_opt.is_ok());
         assert!(match &*parsed_opt.unwrap() {
             Expression::ComponentValue {
                 component_name,
@@ -138,7 +138,7 @@ mod test {
     #[test]
     fn test_parse_component_gate_value_count_current() {
         let parsed_opt = parse_expr("component:gate.value.count");
-        assert!(parsed_opt.is_some());
+        assert!(parsed_opt.is_ok());
         assert!(match &*parsed_opt.unwrap() {
             Expression::ComponentValue {
                 component_name,

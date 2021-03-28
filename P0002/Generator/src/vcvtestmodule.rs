@@ -1,4 +1,3 @@
-use crate::expressionparse::parse_expr;
 use crate::model::device::{DeviceComponent, DevicePrototype};
 use crate::model::widget::{PlacedWidget, Widget, WidgetBounds, WidgetPosition};
 use crate::util::TRef;
@@ -22,7 +21,7 @@ pub fn make_test_device() -> TRef<DevicePrototype> {
 
     device.components.push(TRef::new(DeviceComponent::Output {
         name: "sinout".to_string(),
-        channel_count_expression: parse_expr("component:gate.value.count").unwrap(),
+        channel_count_expression: ex::parse("component:gate.value.count"),
         value_expression: ex::multiply(
             ex::sine(ex::divide(
                 ex::multiply_list(vec![
@@ -39,7 +38,7 @@ pub fn make_test_device() -> TRef<DevicePrototype> {
     device.components.push(TRef::new(DeviceComponent::Output {
         name: "sawout".to_string(),
         // Beh just pass gate through for now lol
-        channel_count_expression: parse_expr("component:gate.value.count").unwrap(),
+        channel_count_expression: ex::parse("component:gate.value.count"),
         value_expression: ex::multiply(
             ex::subtract(
                 ex::litfloat(1.0),
@@ -68,16 +67,13 @@ pub fn make_test_device() -> TRef<DevicePrototype> {
     }));
     device.components.push(TRef::new(DeviceComponent::Output {
         name: "trigger".to_string(),
-        channel_count_expression: parse_expr("component:gate.value.count").unwrap(),
+        channel_count_expression: ex::parse("component:gate.value.count"),
         value_expression: ex::and(
             ex::le(
-                parse_expr("component:gate.value.previous").unwrap(),
+                ex::parse("component:gate.value.previous"),
                 ex::litfloat(0.3),
             ),
-            ex::gt(
-                parse_expr("component:gate.value.current").unwrap(),
-                ex::litfloat(0.3),
-            ),
+            ex::gt(ex::parse("component:gate.value.current"), ex::litfloat(0.3)),
         ),
     }));
 
@@ -86,7 +82,7 @@ pub fn make_test_device() -> TRef<DevicePrototype> {
         // TODO: max(trigger.value, trigger-light.value.previous * 0.95 or so)
         // And really, that 0.95 or so should be based on time since previous update,
         // so I'll need an exponential operator and a sample length variable
-        brightness_expression: parse_expr("component:gate.value.max").unwrap(),
+        brightness_expression: ex::parse("component:gate.value.max"),
     }));
     device.components.push(TRef::new(DeviceComponent::Light {
         name: "trigger-light".to_string(),
@@ -96,10 +92,10 @@ pub fn make_test_device() -> TRef<DevicePrototype> {
         brightness_expression: ex::if_else_chain(vec![
             // TODO: Just use max here lol.
             // After I fix if else chain.
-            parse_expr("component:trigger.value.max").unwrap(),
+            ex::parse("component:trigger.value.max"),
             ex::litfloat(1.0),
             ex::multiply(
-                parse_expr("component:trigger-light.brightness.previous").unwrap(),
+                ex::parse("component:trigger-light.brightness.previous"),
                 ex::litfloat(0.9998),
             ),
         ]),
@@ -109,12 +105,12 @@ pub fn make_test_device() -> TRef<DevicePrototype> {
         .components
         .push(TRef::new(DeviceComponent::InternalBuffer {
             name: "noteclock".to_string(),
-            channel_count_expression: parse_expr("component:gate.value.count").unwrap(),
+            channel_count_expression: ex::parse("component:gate.value.count"),
             value_expression: ex::if_else_chain(vec![
-                parse_expr("component:trigger.value").unwrap(),
+                ex::parse("component:trigger.value"),
                 ex::litfloat(0.0),
                 ex::add(
-                    parse_expr("component:noteclock.value.previous").unwrap(),
+                    ex::parse("component:noteclock.value.previous"),
                     ex::litfloat(1.0),
                 ),
             ]),

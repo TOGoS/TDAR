@@ -1,5 +1,5 @@
 use crate::expression::Expression;
-use crate::expressionparse::parse_expr;
+use crate::expressionparse::parse_expression_from_string as parse_expr;
 use crate::model::device::{DeviceComponent, DevicePrototype};
 use crate::util::{GenericResult, TRef};
 use rio_api::model::{Literal, NamedNode, Term};

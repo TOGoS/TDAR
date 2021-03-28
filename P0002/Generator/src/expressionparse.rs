@@ -35,7 +35,7 @@ macro_rules! parse_error {
     ($format:expr, $($y:expr),+) => (generic_parse_error(format!($format, $($y),+)));
 }
 
-pub fn parse_expr(varname: &str) -> GenericResult<TRef<Expression>> {
+pub fn parse_expression_from_string(varname: &str) -> GenericResult<TRef<Expression>> {
     lazy_static! {
         static ref CV_REGEX: Regex = Regex::new(r"(?x) ^component : ([0-9a-zA-Z+-]+) \. ([0-9a-zA-Z+-]+?) (?:\. (count|corresponding|first|min|max|sum|average))? (?:\. (current|previous))? $").unwrap();
     }
@@ -64,6 +64,7 @@ pub fn parse_expr(varname: &str) -> GenericResult<TRef<Expression>> {
 
 #[cfg(test)]
 mod test {
+    use super::parse_expression_from_string as parse_expr;
     use super::*;
 
     #[test]

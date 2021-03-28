@@ -1,5 +1,5 @@
-use crate::expressionparse::parse_expr;
 use crate::expression::{ComponentValueChannel, ConditionalExpression, Expression};
+use crate::expressionparse::parse_expression_from_string;
 use crate::util::TRef;
 
 fn name(name: &str) -> TRef<String> {
@@ -145,7 +145,7 @@ pub fn fdmod(dividend: TRef<Expression>, divisor: TRef<Expression>) -> TRef<Expr
     })
 }
 pub fn parse(src: &str) -> TRef<Expression> {
-    parse_expr(src).unwrap()
+    parse_expression_from_string(src).unwrap()
 }
 
 pub fn variable(name: TRef<String>) -> TRef<Expression> {

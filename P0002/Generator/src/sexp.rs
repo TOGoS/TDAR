@@ -21,7 +21,7 @@ lazy_static! {
     static ref THE_NIL: TRef<SExpression> = TRef::new(SExpression::Nil);
 }
 
-#[derive(Debug,Clone)]
+#[derive(Debug, Clone)]
 pub enum ParseError {
     Generic { text: String },
 }
@@ -227,12 +227,14 @@ impl<It: Iterator<Item = char>> SExpressionParser<It> {
         }
     }
 }
-fn parse_string(text: &str) -> ParseResult<TRef<SExpression>> {
+
+fn parse_sexp_from_string(text: &str) -> ParseResult<TRef<SExpression>> {
     SExpressionParser::new(text.chars()).read_sexp()
 }
 
 #[cfg(test)]
 mod test {
+    use super::parse_sexp_from_string as parse;
     use super::*;
 
     // Literal strings
@@ -243,7 +245,7 @@ mod test {
             SExpression::String {
                 text: "abc".to_string()
             },
-            *parse_string("\"abc\"").unwrap()
+            *parse("\"abc\"").unwrap()
         );
     }
 
@@ -255,7 +257,7 @@ mod test {
             SExpression::Symbol {
                 text: ".".to_string()
             },
-            *parse_string(".").unwrap()
+            *parse(".").unwrap()
         );
     }
 
@@ -265,7 +267,7 @@ mod test {
             SExpression::Symbol {
                 text: "http://ns.nuke24.net/SynthGen2100/".to_string()
             },
-            *parse_string("http://ns.nuke24.net/SynthGen2100/").unwrap()
+            *parse("http://ns.nuke24.net/SynthGen2100/").unwrap()
         );
     }
 
@@ -273,14 +275,14 @@ mod test {
 
     #[test]
     fn test_parse_nil() {
-        assert_eq!(*THE_NIL, parse_string("()").unwrap());
+        assert_eq!(*THE_NIL, parse("()").unwrap());
     }
 
     #[test]
     fn test_parse_nil_nil() {
         assert_eq!(
             mktree(THE_NIL.clone(), THE_NIL.clone()),
-            parse_string("(())").unwrap()
+            parse("(())").unwrap()
         );
     }
 
@@ -288,7 +290,7 @@ mod test {
     fn test_parse_nil_nil_nil() {
         assert_eq!(
             mktree(THE_NIL.clone(), mktree(THE_NIL.clone(), THE_NIL.clone())),
-            parse_string("(() ())").unwrap()
+            parse("(() ())").unwrap()
         );
     }
 
@@ -296,14 +298,14 @@ mod test {
 
     #[test]
     fn test_parse_dot_nil() {
-        assert_eq!(*THE_NIL, parse_string("(. ())").unwrap());
+        assert_eq!(*THE_NIL, parse("(. ())").unwrap());
     }
 
     #[test]
     fn test_parse_nil_dot_nil() {
         assert_eq!(
             mktree(THE_NIL.clone(), THE_NIL.clone()),
-            parse_string("(() . ())").unwrap()
+            parse("(() . ())").unwrap()
         );
     }
 }

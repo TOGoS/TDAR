@@ -41,7 +41,7 @@ pub enum Expression {
         literal_value: f64,
     },
     LiteralString {
-        literal_value: String,
+        literal_value: TRef<String>,
     },
     // Temporary:
     Variable {

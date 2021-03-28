@@ -1,4 +1,5 @@
 use crate::expression::{ComponentValueChannel, Expression};
+use crate::expressions as ex;
 use crate::util::{GenericResult, TRef};
 use regex::Regex;
 use std::error::Error;
@@ -42,7 +43,7 @@ pub fn parse_symbol(varname: &str) -> GenericResult<TRef<Expression>> {
     }
     if let Some(_) = NUM_REGEX.captures(varname) {
         return Ok(TRef::new(Expression::LiteralFloat {
-            literal_value: varname.parse().unwrap()
+            literal_value: varname.parse().unwrap(),
         }));
     }
     if let Some(cap) = CV_REGEX.captures(varname) {
@@ -65,16 +66,65 @@ pub fn parse_symbol(varname: &str) -> GenericResult<TRef<Expression>> {
                 .unwrap_or(Expression::litfloat(0.0)),
         }));
     };
+    match varname {
+        "+" => return Ok(ex::VAR_ADD.clone()),
+        "-" => return Ok(ex::VAR_SUBTRACT.clone()),
+        "*" => return Ok(ex::VAR_MULTIPLY.clone()),
+        "/" => return Ok(ex::VAR_DIVIDE.clone()),
+        _ => {}
+    };
     parse_error!("Unrecognized expression syntax: {}", varname)
 }
 
+use crate::sexp::{self, SExpression};
+
+pub fn parse_expression_from_sexp(sexp: &SExpression) -> GenericResult<TRef<Expression>> {
+    use crate::sexp::SExpression::{Nil, String as SString, Symbol, Tree};
+    match sexp {
+        Symbol { text } => parse_symbol(text),
+        Nil => parse_error!("Nil is not a valid S-Expression to represent a TOGVM expression!"),
+        SString { text } => Ok(TRef::new(Expression::LiteralString {
+            literal_value: text.clone(),
+        })),
+        Tree { left, right } => {
+            let function_expression = parse_expression_from_sexp(left)?;
+            let mut args: Vec<TRef<Expression>> = vec![];
+            let mut arg_list = &**right;
+            loop {
+                match arg_list {
+                    Nil => {
+                        break;
+                    }
+                    Tree { left, right } => {
+                        args.push(parse_expression_from_sexp(left)?);
+                        arg_list = &**right;
+                    }
+                    _ => {
+                        return parse_error!(
+                            "Expected nil or tree as next element of argument list, but found {}",
+                            arg_list
+                        );
+                    }
+                }
+            }
+            // TODO: Not everything's a function application!
+            // There will be special things, like if/else chains, etc.
+            Ok(TRef::new(Expression::FunctionApplication {
+                function_expression: function_expression,
+                argument_expressions: args,
+            }))
+        }
+    }
+}
+
 pub fn parse_expression_from_string(source: &str) -> GenericResult<TRef<Expression>> {
-    parse_symbol(source)
+    parse_expression_from_sexp(&*sexp::parse_sexp_from_string(source)?)
 }
 
 #[cfg(test)]
 mod test {
     use super::parse_expression_from_string as parse_expr;
+    use super::Expression::{FunctionApplication, LiteralFloat, Variable};
     use super::*;
 
     #[test]
@@ -174,7 +224,7 @@ mod test {
         let parsed_opt = parse_expr("1");
         assert!(parsed_opt.is_ok());
         assert!(match &*parsed_opt.unwrap() {
-            Expression::LiteralFloat { literal_value } => {
+            LiteralFloat { literal_value } => {
                 *literal_value == 1f64
             }
             _ => false,
@@ -186,7 +236,7 @@ mod test {
         let parsed_opt = parse_expr("+1");
         assert!(parsed_opt.is_ok());
         assert!(match &*parsed_opt.unwrap() {
-            Expression::LiteralFloat { literal_value } => {
+            LiteralFloat { literal_value } => {
                 *literal_value == 1f64
             }
             _ => false,
@@ -198,7 +248,7 @@ mod test {
         let parsed_opt = parse_expr("-1");
         assert!(parsed_opt.is_ok());
         assert!(match &*parsed_opt.unwrap() {
-            Expression::LiteralFloat { literal_value } => {
+            LiteralFloat { literal_value } => {
                 *literal_value == -1f64
             }
             _ => false,
@@ -210,8 +260,30 @@ mod test {
         let parsed_opt = parse_expr("-1.5");
         assert!(parsed_opt.is_ok());
         assert!(match &*parsed_opt.unwrap() {
-            Expression::LiteralFloat { literal_value } => {
+            LiteralFloat { literal_value } => {
                 *literal_value == -1.5f64
+            }
+            _ => false,
+        });
+    }
+
+    // Compound expressions!
+
+    #[test]
+    fn test_parse_1_plus_2() {
+        let parsed = parse_expr("(+ 1 2)").unwrap();
+        assert!(match &*parsed {
+            FunctionApplication {
+                function_expression,
+                argument_expressions,
+            } => {
+                argument_expressions.len() == 2
+                    && match &**function_expression {
+                        Variable { variable_name } => {
+                            &**variable_name == "http://ns.nuke24.net/TOGVM/Functions/Add"
+                        }
+                        _ => false,
+                    }
             }
             _ => false,
         });

@@ -1,34 +1,46 @@
 use crate::expression::{ComponentValueChannel, ConditionalExpression, Expression};
 use crate::expressionparse::parse_expression_from_string;
+use crate::strintern::intern as strintern;
 use crate::util::TRef;
 
-fn name(name: &str) -> TRef<String> {
-    TRef::new(name.to_string())
+pub fn variable(name: TRef<String>) -> TRef<Expression> {
+    TRef::new(Expression::Variable {
+        variable_name: name,
+    })
 }
 
-// It is getting to the point where maybe I should be parsing some RDF, huh?
-
 lazy_static! {
-    static ref FN_LT: TRef<String> = name("http://ns.nuke24.net/TOGVM/Functions/IsLesserThan");
+    static ref FN_LT: TRef<String> = strintern("http://ns.nuke24.net/TOGVM/Functions/IsLesserThan");
     static ref FN_LE: TRef<String> =
-        name("http://ns.nuke24.net/TOGVM/Functions/IsLesserThanOrEqualTo");
+        strintern("http://ns.nuke24.net/TOGVM/Functions/IsLesserThanOrEqualTo");
     static ref FN_GE: TRef<String> =
-        name("http://ns.nuke24.net/TOGVM/Functions/IsGreaterThanOrEqualTo");
-    static ref FN_GT: TRef<String> = name("http://ns.nuke24.net/TOGVM/Functions/IsGreaterThan");
-    static ref FN_AND: TRef<String> = name("http://ns.nuke24.net/TOGVM/Functions/And");
-    static ref FN_ADD: TRef<String> = name("http://ns.nuke24.net/TOGVM/Functions/Add");
-    static ref FN_SUBTRACT: TRef<String> = name("http://ns.nuke24.net/TOGVM/Functions/Subtract");
-    static ref FN_MULTIPLY: TRef<String> = name("http://ns.nuke24.net/TOGVM/Functions/Multiply");
-    static ref FN_DIVIDE: TRef<String> = name("http://ns.nuke24.net/TOGVM/Functions/Divide");
+        strintern("http://ns.nuke24.net/TOGVM/Functions/IsGreaterThanOrEqualTo");
+    static ref FN_GT: TRef<String> = strintern("http://ns.nuke24.net/TOGVM/Functions/IsGreaterThan");
+    static ref FN_AND: TRef<String> = strintern("http://ns.nuke24.net/TOGVM/Functions/And");
+    static ref FN_ADD: TRef<String> = strintern("http://ns.nuke24.net/TOGVM/Functions/Add");
+    static ref FN_SUBTRACT: TRef<String> = strintern("http://ns.nuke24.net/TOGVM/Functions/Subtract");
+    static ref FN_MULTIPLY: TRef<String> = strintern("http://ns.nuke24.net/TOGVM/Functions/Multiply");
+    static ref FN_DIVIDE: TRef<String> = strintern("http://ns.nuke24.net/TOGVM/Functions/Divide");
     static ref FN_FDMOD: TRef<String> =
-        name("http://ns.nuke24.net/TOGVM/Functions/FlooredDivisionModulo");
+        strintern("http://ns.nuke24.net/TOGVM/Functions/FlooredDivisionModulo");
     static ref FN_EXPONENTIATE: TRef<String> =
-        name("http://ns.nuke24.net/TOGVM/Functions/Exponentiate");
-    static ref FN_SINE: TRef<String> = name("http://ns.nuke24.net/SynthGen2100/Functions/Sine");
-    static ref FN_COMPONENT_VALUE: TRef<String> = name("http://ns.nuke24.net/SynthGen2100/Functions/ComponentValue"); // (componentName attributeName [channel] [delay] -- value)
+        strintern("http://ns.nuke24.net/TOGVM/Functions/Exponentiate");
+    static ref FN_SINE: TRef<String> = strintern("http://ns.nuke24.net/SynthGen2100/Functions/Sine");
+    static ref FN_COMPONENT_VALUE: TRef<String> = strintern("http://ns.nuke24.net/SynthGen2100/Functions/ComponentValue"); // (componentName attributeName [channel] [delay] -- value)
+
+    // Variable names
 
     static ref VN_SAMPLE_RATE: TRef<String> =
-        name("http://ns.nuke24.net/SynthGen2100/Variables/SampleRate");
+        strintern("http://ns.nuke24.net/SynthGen2100/Variables/SampleRate");
+
+    // Variables
+
+    pub static ref VAR_SAMPLE_RATE: TRef<Expression> = variable(VN_SAMPLE_RATE.clone());
+    pub static ref VAR_ADD: TRef<Expression> = variable(FN_ADD.clone());
+    pub static ref VAR_SUBTRACT: TRef<Expression> = variable(FN_SUBTRACT.clone());
+    pub static ref VAR_MULTIPLY: TRef<Expression> = variable(FN_MULTIPLY.clone());
+    pub static ref VAR_DIVIDE: TRef<Expression> = variable(FN_DIVIDE.clone());
+    pub static ref VAR_EXPONENTIATE: TRef<Expression> = variable(FN_EXPONENTIATE.clone());
 }
 
 pub fn var(name: &TRef<String>) -> TRef<Expression> {
@@ -77,7 +89,7 @@ pub fn litfloat(value: f64) -> TRef<Expression> {
 }
 pub fn add_list(values: Vec<TRef<Expression>>) -> TRef<Expression> {
     TRef::new(Expression::FunctionApplication {
-        function_expression: var(&FN_ADD.clone()),
+        function_expression: VAR_ADD.clone(),
         argument_expressions: values,
     })
 }
@@ -86,13 +98,13 @@ pub fn add(a: TRef<Expression>, b: TRef<Expression>) -> TRef<Expression> {
 }
 pub fn subtract(minuend: TRef<Expression>, subtrahend: TRef<Expression>) -> TRef<Expression> {
     TRef::new(Expression::FunctionApplication {
-        function_expression: var(&FN_SUBTRACT.clone()),
+        function_expression: VAR_SUBTRACT.clone(),
         argument_expressions: vec![minuend, subtrahend],
     })
 }
 pub fn multiply_list(values: Vec<TRef<Expression>>) -> TRef<Expression> {
     TRef::new(Expression::FunctionApplication {
-        function_expression: var(&FN_MULTIPLY.clone()),
+        function_expression: VAR_MULTIPLY.clone(),
         argument_expressions: values,
     })
 }
@@ -101,13 +113,13 @@ pub fn multiply(a: TRef<Expression>, b: TRef<Expression>) -> TRef<Expression> {
 }
 pub fn divide(dividend: TRef<Expression>, divisor: TRef<Expression>) -> TRef<Expression> {
     TRef::new(Expression::FunctionApplication {
-        function_expression: var(&FN_DIVIDE.clone()),
+        function_expression: VAR_DIVIDE.clone(),
         argument_expressions: vec![dividend, divisor],
     })
 }
 pub fn exponentiate(a: TRef<Expression>, b: TRef<Expression>) -> TRef<Expression> {
     TRef::new(Expression::FunctionApplication {
-        function_expression: var(&FN_EXPONENTIATE.clone()),
+        function_expression: VAR_EXPONENTIATE.clone(),
         argument_expressions: vec![a, b],
     })
 }
@@ -134,26 +146,16 @@ pub fn if_else_chain(mut args: Vec<TRef<Expression>>) -> TRef<Expression> {
 }
 pub fn sine(a: TRef<Expression>) -> TRef<Expression> {
     TRef::new(Expression::FunctionApplication {
-        function_expression: var(&FN_SINE.clone()),
+        function_expression: variable(FN_SINE.clone()),
         argument_expressions: vec![a],
     })
 }
 pub fn fdmod(dividend: TRef<Expression>, divisor: TRef<Expression>) -> TRef<Expression> {
     TRef::new(Expression::FunctionApplication {
-        function_expression: var(&FN_FDMOD.clone()),
+        function_expression: variable(FN_FDMOD.clone()),
         argument_expressions: vec![dividend, divisor],
     })
 }
 pub fn parse(src: &str) -> TRef<Expression> {
     parse_expression_from_string(src).unwrap()
-}
-
-pub fn variable(name: TRef<String>) -> TRef<Expression> {
-    TRef::new(Expression::Variable {
-        variable_name: name,
-    })
-}
-
-lazy_static! {
-    pub static ref VAR_SAMPLE_RATE: TRef<Expression> = variable(VN_SAMPLE_RATE.clone());
 }

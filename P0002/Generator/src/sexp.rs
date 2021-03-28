@@ -1,3 +1,4 @@
+use crate::strintern::intern as strintern;
 use crate::util::TRef;
 use std::error::Error;
 use std::fmt;
@@ -5,10 +6,10 @@ use std::fmt;
 #[derive(Debug, Eq, PartialEq)]
 pub enum SExpression {
     Symbol {
-        text: String,
+        text: TRef<String>,
     },
     String {
-        text: String,
+        text: TRef<String>,
     },
     Nil,
     Tree {
@@ -92,13 +93,13 @@ fn mktree(left: TRef<SExpression>, right: TRef<SExpression>) -> TRef<SExpression
 
 fn mkstring(text: &str) -> TRef<SExpression> {
     TRef::new(SExpression::String {
-        text: text.to_string(),
+        text: strintern(text),
     })
 }
 
 fn mksymbol(text: &str) -> TRef<SExpression> {
     TRef::new(SExpression::Symbol {
-        text: text.to_string(),
+        text: strintern(text),
     })
 }
 
@@ -183,7 +184,7 @@ impl<It: Iterator<Item = char>> SExpressionParser<It> {
                         self.unshift_char(c);
                         let next = self.read_sexp()?;
                         match &*next {
-                            SExpression::Symbol { text } if text == "." => {
+                            SExpression::Symbol { text } if **text == "." => {
                                 terminal = Some(self.read_sexp()?);
                             }
                             _ => list.push(next),
@@ -252,13 +253,13 @@ impl<It: Iterator<Item = char>> SExpressionParser<It> {
                     '(' => return self.read_parens_rest(),
                     '"' => {
                         return Ok(TRef::new(SExpression::String {
-                            text: self.read_quoted_string_rest()?,
+                            text: strintern(self.read_quoted_string_rest()?),
                         }))
                     }
                     _ => {
                         self.unshift_char(cha);
                         return Ok(TRef::new(SExpression::Symbol {
-                            text: self.read_bareword()?,
+                            text: strintern(self.read_bareword()?),
                         }));
                     }
                 },
@@ -289,7 +290,7 @@ mod test {
     fn test_parse_abc_string() {
         assert_eq!(
             SExpression::String {
-                text: "abc".to_string()
+                text: strintern("abc")
             },
             *parse("\"abc\"").unwrap()
         );
@@ -301,7 +302,7 @@ mod test {
     fn test_parse_dot_symbol() {
         assert_eq!(
             SExpression::Symbol {
-                text: ".".to_string()
+                text: strintern(".")
             },
             *parse(".").unwrap()
         );
@@ -311,7 +312,7 @@ mod test {
     fn test_parse_uri_symbol() {
         assert_eq!(
             SExpression::Symbol {
-                text: "http://ns.nuke24.net/SynthGen2100/".to_string()
+                text: strintern("http://ns.nuke24.net/SynthGen2100/")
             },
             *parse("http://ns.nuke24.net/SynthGen2100/").unwrap()
         );

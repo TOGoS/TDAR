@@ -16,3 +16,4 @@ pub mod util;
 pub mod vcv;
 pub mod vcvtestmodule;
 mod wordutil;
+mod strintern;

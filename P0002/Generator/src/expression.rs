@@ -35,6 +35,7 @@ pub struct ConditionalExpression {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Expression {
     LiteralFloat {
+        // TODO: Replace with literal rational
         literal_value: f64,
     },
     LiteralString {

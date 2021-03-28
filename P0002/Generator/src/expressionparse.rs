@@ -35,13 +35,18 @@ macro_rules! parse_error {
     ($format:expr, $($y:expr),+) => (generic_parse_error(format!($format, $($y),+)));
 }
 
-pub fn parse_expression_from_string(varname: &str) -> GenericResult<TRef<Expression>> {
+pub fn parse_symbol(varname: &str) -> GenericResult<TRef<Expression>> {
     lazy_static! {
         static ref CV_REGEX: Regex = Regex::new(r"(?x) ^component : ([0-9a-zA-Z+-]+) \. ([0-9a-zA-Z+-]+?) (?:\. (count|corresponding|first|min|max|sum|average))? (?:\. (current|previous))? $").unwrap();
+        static ref NUM_REGEX: Regex = Regex::new(r"(?x) ^[+-]? (\d+) (?: \. \d+)? $").unwrap();
     }
-    return match CV_REGEX.captures(varname) {
-        None => parse_error!("Unrecognized expression syntax: {}", varname),
-        Some(cap) => Ok(TRef::new(Expression::ComponentValue {
+    if let Some(_) = NUM_REGEX.captures(varname) {
+        return Ok(TRef::new(Expression::LiteralFloat {
+            literal_value: varname.parse().unwrap()
+        }));
+    }
+    if let Some(cap) = CV_REGEX.captures(varname) {
+        return Ok(TRef::new(Expression::ComponentValue {
             component_name: cap.get(1).unwrap().as_str().to_string(),
             attribute_name: cap.get(2).unwrap().as_str().to_string(),
             channel: cap
@@ -58,8 +63,13 @@ pub fn parse_expression_from_string(varname: &str) -> GenericResult<TRef<Express
                     }
                 })
                 .unwrap_or(Expression::litfloat(0.0)),
-        })),
+        }));
     };
+    parse_error!("Unrecognized expression syntax: {}", varname)
+}
+
+pub fn parse_expression_from_string(source: &str) -> GenericResult<TRef<Expression>> {
+    parse_symbol(source)
 }
 
 #[cfg(test)]
@@ -152,6 +162,56 @@ mod test {
                 assert_eq!(channel, &ComponentValueChannel::ChannelCount);
                 assert_eq!(delay_samples_expression, &Expression::litfloat(0.0));
                 true
+            }
+            _ => false,
+        });
+    }
+
+    // Test parsing literal numbers
+
+    #[test]
+    fn test_parse_number_1() {
+        let parsed_opt = parse_expr("1");
+        assert!(parsed_opt.is_ok());
+        assert!(match &*parsed_opt.unwrap() {
+            Expression::LiteralFloat { literal_value } => {
+                *literal_value == 1f64
+            }
+            _ => false,
+        });
+    }
+
+    #[test]
+    fn test_parse_number_plus_1() {
+        let parsed_opt = parse_expr("+1");
+        assert!(parsed_opt.is_ok());
+        assert!(match &*parsed_opt.unwrap() {
+            Expression::LiteralFloat { literal_value } => {
+                *literal_value == 1f64
+            }
+            _ => false,
+        });
+    }
+
+    #[test]
+    fn test_parse_number_minus_1() {
+        let parsed_opt = parse_expr("-1");
+        assert!(parsed_opt.is_ok());
+        assert!(match &*parsed_opt.unwrap() {
+            Expression::LiteralFloat { literal_value } => {
+                *literal_value == -1f64
+            }
+            _ => false,
+        });
+    }
+
+    #[test]
+    fn test_parse_number_minus_1_point_5() {
+        let parsed_opt = parse_expr("-1.5");
+        assert!(parsed_opt.is_ok());
+        assert!(match &*parsed_opt.unwrap() {
+            Expression::LiteralFloat { literal_value } => {
+                *literal_value == -1.5f64
             }
             _ => false,
         });

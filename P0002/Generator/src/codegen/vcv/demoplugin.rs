@@ -1,7 +1,7 @@
 use crate::model::device::{DeviceComponent, DevicePrototype};
 use crate::model::widget::{PlacedWidget, Widget, WidgetBounds, WidgetPosition};
 use crate::util::TRef;
-use crate::vcv;
+use crate::codegen::vcv;
 use std::collections::HashMap;
 
 use crate::expressions as ex;

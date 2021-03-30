@@ -48,7 +48,7 @@
 					(sg:sine
 						(/
 							(*
-								sg:note:c4
+								sg:pitch:c4
 								2 sg:pi
 								component:noteclock.value
 								(sg:exponentiate 2 component:voct.value)

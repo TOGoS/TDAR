@@ -318,6 +318,39 @@ mod test {
         );
     }
 
+    #[test]
+    fn test_parse_symbols_and_whitespace() {
+        assert_eq!(
+            mktree(mksymbol("foo"), mktree(mksymbol("bar"), THE_NIL.clone())),
+            parse("(\n  foo\n  bar\n)").unwrap()
+        );
+    }
+
+    #[test]
+    fn test_parse_symbols_and_whitespace_again() {
+        assert_eq!(
+            mktree(
+                mksymbol("foo"),
+                mktree(
+                    mktree(mksymbol("bar"), THE_NIL.clone()),
+                    mktree(mksymbol("baz"), THE_NIL.clone())
+                )
+            ),
+            parse("(\n  foo\n  (bar)\n  baz\n)").unwrap()
+        );
+    }
+
+    #[test]
+    fn test_parse_symbols_and_whitespace_yetagain() {
+        assert_eq!(
+            mktree(
+                mksymbol("foo"),
+                mktree(mktree(mksymbol("bar"), THE_NIL.clone()), THE_NIL.clone())
+            ),
+            parse("(\n  foo\n  (bar)\n)").unwrap()
+        );
+    }
+
     // Basic list syntax
 
     #[test]

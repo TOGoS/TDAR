@@ -1,6 +1,7 @@
 use crate::expressions as ex;
 use crate::model::expression::{ComponentValueChannel, Expression};
 use crate::util::{GenericResult, TRef};
+use crate::pitches;
 use regex::Regex;
 use std::error::Error;
 use std::fmt;
@@ -37,9 +38,27 @@ macro_rules! parse_error {
 }
 
 pub fn parse_symbol(varname: &str) -> GenericResult<TRef<Expression>> {
+    match varname {
+        "+" => return Ok(ex::VAR_ADD.clone()),
+        "-" => return Ok(ex::VAR_SUBTRACT.clone()),
+        "*" => return Ok(ex::VAR_MULTIPLY.clone()),
+        "/" => return Ok(ex::VAR_DIVIDE.clone()),
+        "sg:and" => return Ok(ex::VAR_AND.clone()),
+        "sg:exponentiate" => return Ok(ex::VAR_EXPONENTIATE.clone()),
+        "sg:ge" => return Ok(ex::VAR_GE.clone()),
+        "sg:gt" => return Ok(ex::VAR_GT.clone()),
+        "sg:le" => return Ok(ex::VAR_LE.clone()),
+        "sg:lt" => return Ok(ex::VAR_LT.clone()),
+        "sg:or" => return Ok(ex::VAR_OR.clone()),
+        "sg:pi" => return Ok(ex::VAR_PI.clone()),
+        "sg:sample-rate" => return Ok(ex::VAR_SAMPLE_RATE.clone()),
+        "sg:sine" => return Ok(ex::VAR_SINE.clone()),
+        _ => {}
+    };
     lazy_static! {
         static ref CV_REGEX: Regex = Regex::new(r"(?x) ^component : ([0-9a-zA-Z+-]+) \. ([0-9a-zA-Z+-]+?) (?:\. (count|corresponding|first|min|max|sum|average))? (?:\. (current|previous))? $").unwrap();
         static ref NUM_REGEX: Regex = Regex::new(r"(?x) ^[+-]? (\d+) (?: \. \d+)? $").unwrap();
+        static ref NAMED_PITCH_REGEX: Regex = Regex::new(r"(?x) sg:pitch:(.*?) $").unwrap();
     }
     if let Some(_) = NUM_REGEX.captures(varname) {
         return Ok(TRef::new(Expression::LiteralFloat {
@@ -66,14 +85,22 @@ pub fn parse_symbol(varname: &str) -> GenericResult<TRef<Expression>> {
                 .unwrap_or(Expression::litfloat(0.0)),
         }));
     };
-    match varname {
-        "+" => return Ok(ex::VAR_ADD.clone()),
-        "-" => return Ok(ex::VAR_SUBTRACT.clone()),
-        "*" => return Ok(ex::VAR_MULTIPLY.clone()),
-        "/" => return Ok(ex::VAR_DIVIDE.clone()),
-        _ => {}
+    if let Some(cap) = NAMED_PITCH_REGEX.captures(varname) {
+        let note_name = cap.get(1).unwrap().as_str();
+        match note_name {
+            "c0" => return Ok(ex::VAR_C0_PITCH.clone()),
+            "a4" => return Ok(ex::VAR_A4_PITCH.clone()),
+            "c4" => return Ok(ex::VAR_C4_PITCH.clone()),
+            _ => {}
+        }
+        if let Some(pitch) = crate::pitches::parse_pitch(note_name) {
+            return Ok(ex::multiply(
+                ex::litfloat(pitch.relative_frequency(&*pitches::A4)),
+                ex::VAR_A4_PITCH.clone(),
+            ))
+        }
     };
-    parse_error!("Unrecognized expression syntax: {}", varname)
+    parse_error!("Unrecognized expression syntax: '{}'", varname)
 }
 
 use crate::sexp::{self, SExpression};
@@ -118,7 +145,9 @@ pub fn parse_expression_from_sexp(sexp: &SExpression) -> GenericResult<TRef<Expr
 }
 
 pub fn parse_expression_from_string(source: &str) -> GenericResult<TRef<Expression>> {
-    parse_expression_from_sexp(&*sexp::parse_sexp_from_string(source)?)
+    let sexp = &*sexp::parse_sexp_from_string(source)?;
+    eprintln!("Parsing sexp: {}", sexp);
+    parse_expression_from_sexp(sexp)
 }
 
 #[cfg(test)]

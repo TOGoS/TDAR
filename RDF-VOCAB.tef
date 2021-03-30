@@ -226,6 +226,18 @@ If there is feedback, how small do we need to make the buffers?
 # I'm defining the following for purposes
 # of getting something very basic working.
 
+=variable http://ns.nuke24.net/SynthGen2100/Variables/C0Pitch
+
+The pitch of C0, in Hz.  Probably 13.75, but may be altered by the host system.
+
+=variable http://ns.nuke24.net/SynthGen2100/Variables/A4Pitch
+
+The pitch of A4, in Hz.  Probably 440, but may be altered by the host system.
+
+=variable http://ns.nuke24.net/SynthGen2100/Variables/C4Pitch
+
+The pitch of C4, in Hz.  Probably 261.626, but may be altered by the host system.
+
 =variable http://ns.nuke24.net/SynthGen2100/Variables/SampleRate
 =variable http://ns.nuke24.net/SynthGen2100/Variables/AudioValueMultiplier
 

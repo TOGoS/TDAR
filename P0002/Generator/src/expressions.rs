@@ -1,5 +1,6 @@
 use crate::expressionparse::parse_expression_from_string;
 use crate::model::expression::{ComponentValueChannel, ConditionalExpression, Expression};
+use crate::names;
 use crate::strintern::intern as strintern;
 use crate::util::TRef;
 
@@ -18,9 +19,10 @@ lazy_static! {
     static ref FN_GT: TRef<String> = strintern("http://ns.nuke24.net/TOGVM/Functions/IsGreaterThan");
     static ref FN_AND: TRef<String> = strintern("http://ns.nuke24.net/TOGVM/Functions/And");
     static ref FN_ADD: TRef<String> = strintern("http://ns.nuke24.net/TOGVM/Functions/Add");
-    static ref FN_SUBTRACT: TRef<String> = strintern("http://ns.nuke24.net/TOGVM/Functions/Subtract");
-    static ref FN_MULTIPLY: TRef<String> = strintern("http://ns.nuke24.net/TOGVM/Functions/Multiply");
     static ref FN_DIVIDE: TRef<String> = strintern("http://ns.nuke24.net/TOGVM/Functions/Divide");
+    static ref FN_MULTIPLY: TRef<String> = strintern("http://ns.nuke24.net/TOGVM/Functions/Multiply");
+    static ref FN_OR: TRef<String> = strintern("http://ns.nuke24.net/TOGVM/Functions/Or");
+    static ref FN_SUBTRACT: TRef<String> = strintern("http://ns.nuke24.net/TOGVM/Functions/Subtract");
     static ref FN_FDMOD: TRef<String> =
         strintern("http://ns.nuke24.net/TOGVM/Functions/FlooredDivisionModulo");
     static ref FN_EXPONENTIATE: TRef<String> =
@@ -30,17 +32,39 @@ lazy_static! {
 
     // Variable names
 
+    static ref VN_C0_PITCH: TRef<String> =
+        strintern(names::C0_PITCH);
+    static ref VN_A4_PITCH: TRef<String> =
+        strintern(names::A4_PITCH);
+    static ref VN_C4_PITCH: TRef<String> =
+        strintern(names::C4_PITCH);
+    static ref VN_E: TRef<String> =
+        strintern(names::E);
+    static ref VN_PI: TRef<String> =
+        strintern(names::PI);
     static ref VN_SAMPLE_RATE: TRef<String> =
-        strintern("http://ns.nuke24.net/SynthGen2100/Variables/SampleRate");
+        strintern(names::SAMPLE_RATE);
 
     // Variables
 
-    pub static ref VAR_SAMPLE_RATE: TRef<Expression> = variable(VN_SAMPLE_RATE.clone());
+    pub static ref VAR_A4_PITCH: TRef<Expression> = variable(VN_A4_PITCH.clone());
     pub static ref VAR_ADD: TRef<Expression> = variable(FN_ADD.clone());
-    pub static ref VAR_SUBTRACT: TRef<Expression> = variable(FN_SUBTRACT.clone());
+    pub static ref VAR_AND: TRef<Expression> = variable(FN_AND.clone());
+    pub static ref VAR_C0_PITCH: TRef<Expression> = variable(VN_C0_PITCH.clone());
+    pub static ref VAR_C4_PITCH: TRef<Expression> = variable(VN_C4_PITCH.clone());
     pub static ref VAR_MULTIPLY: TRef<Expression> = variable(FN_MULTIPLY.clone());
     pub static ref VAR_DIVIDE: TRef<Expression> = variable(FN_DIVIDE.clone());
     pub static ref VAR_EXPONENTIATE: TRef<Expression> = variable(FN_EXPONENTIATE.clone());
+    pub static ref VAR_GE: TRef<Expression> = variable(FN_GE.clone());
+    pub static ref VAR_GT: TRef<Expression> = variable(FN_GT.clone());
+    pub static ref VAR_LE: TRef<Expression> = variable(FN_LE.clone());
+    pub static ref VAR_LT: TRef<Expression> = variable(FN_LT.clone());
+    pub static ref VAR_OR: TRef<Expression> = variable(FN_OR.clone());
+    pub static ref VAR_SAMPLE_RATE: TRef<Expression> = variable(VN_SAMPLE_RATE.clone());
+    pub static ref VAR_SINE: TRef<Expression> = variable(FN_SINE.clone());
+    pub static ref VAR_SUBTRACT: TRef<Expression> = variable(FN_SUBTRACT.clone());
+    pub static ref VAR_PI: TRef<Expression> = variable(VN_PI.clone());
+    pub static ref VAR_E: TRef<Expression> = variable(VN_E.clone());
 }
 
 pub fn var(name: &TRef<String>) -> TRef<Expression> {

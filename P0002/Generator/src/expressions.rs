@@ -1,5 +1,5 @@
-use crate::expression::{ComponentValueChannel, ConditionalExpression, Expression};
 use crate::expressionparse::parse_expression_from_string;
+use crate::model::expression::{ComponentValueChannel, ConditionalExpression, Expression};
 use crate::strintern::intern as strintern;
 use crate::util::TRef;
 

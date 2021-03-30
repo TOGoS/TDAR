@@ -1,6 +1,6 @@
-use crate::expression::Expression;
 use crate::expressionparse::parse_expression_from_string as parse_expr;
 use crate::model::device::{DeviceComponent, DevicePrototype};
+use crate::model::expression::Expression;
 use crate::util::{GenericResult, TRef};
 use rio_api::model::{Literal, NamedNode, Term};
 use std::collections::HashMap;

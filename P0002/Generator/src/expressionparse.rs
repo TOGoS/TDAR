@@ -1,5 +1,5 @@
-use crate::expression::{ComponentValueChannel, Expression};
 use crate::expressions as ex;
+use crate::model::expression::{ComponentValueChannel, Expression};
 use crate::util::{GenericResult, TRef};
 use regex::Regex;
 use std::error::Error;

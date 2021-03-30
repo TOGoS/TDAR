@@ -1,6 +1,6 @@
 //use crate::device::{Component, Device, SignalRole};
-use crate::expression::{ComponentValueChannel, Expression};
 use crate::model::device::{DeviceComponent, DevicePrototype};
+use crate::model::expression::{ComponentValueChannel, Expression};
 use crate::model::widget::{Widget, WidgetPosition};
 use crate::util::TRef;
 use std::collections::{HashMap, HashSet};

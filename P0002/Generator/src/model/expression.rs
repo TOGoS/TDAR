@@ -1,8 +1,6 @@
 use crate::util::TRef;
 use core::fmt;
 
-// TODO: Expressions are part of the public data model.  Put this in model::expression.
-
 #[derive(Debug, Copy, Clone, Eq, PartialEq)]
 pub enum ComponentValueChannel {
     ChannelCount,

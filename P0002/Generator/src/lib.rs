@@ -4,7 +4,6 @@
 extern crate lazy_static;
 
 pub mod cpp;
-pub mod expression;
 mod expressionparse;
 mod expressions;
 pub mod model;

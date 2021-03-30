@@ -905,3 +905,57 @@ Or a wavetable or something (wavetablers would have multiple arguments)
 Maybe include 'output unit' or 'role' or somesuch on outputs.
 Wait, didn't I already indicate 'signal role'?
 Ah, check later.  I'm in the middle of refactoring.
+** [2021-03-28] Thoughts
+
+*** A component that can be reprogrammed
+
+Simplest possible loading logic,
+probably a series of commands
+(it could even use the [[https://github.com/david-c14/Torpedo][Torpedo]] protocol in VCV rack to load, lol)
+
+*** Store model
+
+**** Default model
+
+Devices are priced as if they were physical devices,
+albiet made with very cheap parts.
+i.e. cost is number of units * cost of components in one unit.
+You pay per instance, which might actually mean per user account,
+and devices would have to phone home when installed.
+
+But for development purposes (and maybe open-source-device-purposes)
+we will need cheper alternatives!
+
+**** Free
+
+Watermarked UIs, 15-minute limited.
+
+** [2021-03-29] Thought on relation to ArduinoLEDAnimator
+
+Could use the same noise-program-construction command language
+to send R/G/B generation routines
+
+So what would this look like, roughly...
+
+#+BEGIN_SRC
+.../programs/animate0/clear
+.../programs/animate0/nodes/node0/max-delay/set 5
+.../programs/animate0/nodes/node0/role/set input
+.../programs/animate0/nodes/node1/max-delay/set 0
+.../programs/animate0/nodes/node1/role/set internal
+.../programs/animate0/nodes/node1/max-delay/set 0
+.../programs/animate0/nodes/node1/role/set output
+.../programs/animate0/ops/0/set (set node1 (sg:add (delayed node0 5) 123))
+.../programs/animate0/ops/1/set (set node2 (sg:add (delayed node0 5) 123))
+.../programs/animate0/compile # We're done with that program; make it so.
+#+END_SRC
+
+Nodes are circular buffers.
+Buffer size is not specified; it's up to the device.
+But buffer for any given buffer needs to store max-delay samples beyond the buffer size.
+
+I didn't really want to have high-level expressions in there,
+but I can't think off the top of of my head a better way to
+indicate operations in a target-agnostic way.
+S-expressions are simple enough to parse.
+May as well use the same syntax that the RDF format allows!

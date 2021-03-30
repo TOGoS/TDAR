@@ -121,6 +121,11 @@ and if I ever want to describe specific instances,
 I'd just need to check for no inappropriate attributes at RDf-load time
 (a prototype shouldn't have info specific to a device, etc).
 
+[2021-03-28] Current thinking: Whether it's a prototype or an instance
+is more about context.  The RDF model can just pretend we're talking about instances.
+But certain attributes (e.g. serial number) don't make sense on the prototype.
+
+
 =attribute http://ns.nuke24.net/SynthGen2100/Device/components
 
 A list of a device's components.

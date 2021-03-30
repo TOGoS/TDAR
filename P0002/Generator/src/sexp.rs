@@ -161,9 +161,8 @@ impl<It: Iterator<Item = char>> SExpressionParser<It> {
     fn read_parens_rest(&mut self) -> ParseResult<TRef<SExpression>> {
         let mut list: Vec<TRef<SExpression>> = Vec::new();
         let mut terminal = None;
-        self.skip_whitespace_and_comments()?;
-        // TODO: loop to read the entire list
         loop {
+            self.skip_whitespace_and_comments()?;
             match self.shift_char() {
                 None => {
                     return parse_error!(
@@ -348,6 +347,14 @@ mod test {
                 mktree(mktree(mksymbol("bar"), THE_NIL.clone()), THE_NIL.clone())
             ),
             parse("(\n  foo\n  (bar)\n)").unwrap()
+        );
+    }
+
+    #[test]
+    fn test_parse_symbols_and_whitespace_yetagain2() {
+        assert_eq!(
+            mktree(mksymbol("foo"), THE_NIL.clone()),
+            parse("(foo  )").unwrap()
         );
     }
 

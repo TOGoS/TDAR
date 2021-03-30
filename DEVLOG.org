@@ -959,3 +959,8 @@ but I can't think off the top of of my head a better way to
 indicate operations in a target-agnostic way.
 S-expressions are simple enough to parse.
 May as well use the same syntax that the RDF format allows!
+** [2021-03-30] Incorporate RDF-defined module into generated VCV plugin [1/3]
+
+- [X] Reorganize code to better separate VCV and CPP stuff
+- [ ] Have VCV code generator generate plugin.json
+- [ ] Build a plugin using generated JSON

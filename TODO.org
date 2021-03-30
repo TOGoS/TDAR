@@ -30,11 +30,11 @@
 - [X] Multiple modules
 - [X] Sample rate variable
 
-** TODO Parse RDF [1/3]
+** TODO Parse RDF [2/3]
 
 - [X] Translate test module as RDF
   - A minimal subset of it, anyway
-- [ ] Add support for S-expressions
+- [X] Add support for S-expressions
   - Because I used them in my test module because all those
     expressions as RDF+XML would have been a nightmare to write, and
     it will be handy to have a much more human-friendly format for

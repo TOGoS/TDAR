@@ -4,9 +4,12 @@
 	xmlns:sg="http://ns.nuke24.net/SynthGen2100/"
 	xmlns:sgd="http://ns.nuke24.net/SynthGen2100/Device/"
 	xmlns:sgc="http://ns.nuke24.net/SynthGen2100/Component/"
+	xmlns:sgvcv="http://ns.nuke24.net/SynthGen2100/VCVRack/"
+	xmlns:sgvcvp="http://ns.nuke24.net/SynthGen2100/VCVRack/Plugin/"
+	xmlns:sgvcvm="http://ns.nuke24.net/SynthGen2100/VCVRack/Model/"
 	xmlns:tvme="http://ns.nuke24.net/TOGVM/Expression/"
 	xmlns:tvmf="http://ns.nuke24.net/TOGVM/Functions/">
-<sg:Device rdf:ID="MyFirstDevice">
+<sg:Device rdf:ID="SG2100P0002SimpleOscDevice">
 	<dc:description>
 		My first RDF-defined device.
 		Will I ever be able to parse it?
@@ -61,4 +64,15 @@
 		</sgc:Output>
 	</sgd:components>
 </sg:Device>
+
+<sgvcv:Plugin>
+	<sgvcv:slug>SG2100P0002SimpleOscPlugin</sgvcv:slug>
+	<sgvcvp:models>
+		<sgvcv:Model>
+			<sgvcv:slug>SG2100P0002SimpleOscModel</sgvcv:slug>
+			<sgvcvm:device rdf:resource="#SG2100P0002SimpleOscDevice"/>
+			<sgvcvm:panel rdf:resource="sg:demo-panel"/>
+		</sgvcv:Model>
+	</sgvcvp:models>
+</sgvcv:Plugin>
 </rdf:RDF>

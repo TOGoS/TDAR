@@ -5,3 +5,10 @@ pub const C0_PITCH: &str = "http://ns.nuke24.net/SynthGen2100/Variables/C0Pitch"
 pub const PI: &str = "http://ns.nuke24.net/TOGVM/Constants/Pi";
 pub const E: &str = "http://ns.nuke24.net/TOGVM/Constants/E";
 
+pub const DEVICE: &str = "http://ns.nuke24.net/SynthGen2100/Device";
+
+// Component types
+pub const INTERNAL_BUFFER_COMPONENT: &str = "http://ns.nuke24.net/SynthGen2100/Component/InternalBuffer";
+pub const INPUT_COMPONENT: &str = "http://ns.nuke24.net/SynthGen2100/Component/Input";
+pub const OUTPUT_COMPONENT: &str = "http://ns.nuke24.net/SynthGen2100/Component/Output";
+pub const LIGHT_COMPONENT: &str = "http://ns.nuke24.net/SynthGen2100/Component/Light";

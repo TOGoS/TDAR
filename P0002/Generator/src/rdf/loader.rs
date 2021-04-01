@@ -2,6 +2,7 @@ use crate::expressionparse::parse_expression_from_string as parse_expr;
 use crate::model::device::{DeviceComponent, DevicePrototype};
 use crate::model::expression::Expression;
 use crate::util::{GenericResult, TRef};
+use crate::names;
 use rio_api::model::{Literal, NamedNode, Term};
 use std::collections::HashMap;
 use std::io;
@@ -293,15 +294,15 @@ impl FromRdfBuilder for ListBuilder {
 
 fn new_builder_for_type(type_ref: &str) -> GenericResult<Box<dyn FromRdfBuilder>> {
     match type_ref {
-        "http://ns.nuke24.net/SynthGen2100/Device" => Ok(Box::new(DeviceBuilder::new())),
-        "http://ns.nuke24.net/SynthGen2100/Component/Input" => Ok(Box::new(InputBuilder::new())),
-        "http://ns.nuke24.net/SynthGen2100/Component/InternalBuffer" => {
+        names::DEVICE => Ok(Box::new(DeviceBuilder::new())),
+        names::INPUT_COMPONENT => Ok(Box::new(InputBuilder::new())),
+        names::INTERNAL_BUFFER_COMPONENT => {
             Ok(Box::new(OutputBuilder::new(OutputType::InternalBuffer)))
         }
-        "http://ns.nuke24.net/SynthGen2100/Component/Output" => {
+        names::OUTPUT_COMPONENT => {
             Ok(Box::new(OutputBuilder::new(OutputType::Output)))
         }
-        "http://ns.nuke24.net/SynthGen2100/Component/Light" => {
+        names::LIGHT_COMPONENT => {
             Ok(Box::new(OutputBuilder::new(OutputType::Light)))
         }
         _ => error(format!(

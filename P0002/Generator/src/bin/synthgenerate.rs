@@ -22,12 +22,16 @@ fn main() -> Result<(), io::Error> {
     let mut processor = Box::new(SgRdfProcessor::new());
 
     let mut input_files: Vec<String> = vec![];
+    let mut debug_triples = false;
 
     let mut exe_path = None;
     for arg in env::args() {
         if exe_path.is_none() {
             exe_path = Some(arg)
         } else {
+            if arg == "--debug-triples" {
+                debug_triples = true;
+            }
             input_files.push(arg.clone());
         }
     }
@@ -43,7 +47,9 @@ fn main() -> Result<(), io::Error> {
             Some(Iri::parse("file:./EXAMPLE.xml".to_string()).unwrap()),
         )
         .parse_all(&mut |t| -> Result<(), RdfXmlError> {
-            println!("# Processing triple: {}", t);
+            if debug_triples {
+                println!("# Processing triple: {}", t);
+            }
 
             let subject_name_string: String;
             let subject_name: &str = match t.subject {

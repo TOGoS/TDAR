@@ -11,8 +11,8 @@ use crate::util::TRef;
 use std::collections::{HashMap, HashSet};
 
 pub struct Model {
-    pub module_class_key: String,
-    pub widget_class_key: String,
+    pub device_key: String,
+    pub panel_key: String,
 }
 
 pub struct Plugin {
@@ -1177,12 +1177,12 @@ impl VcvPluginCppifier {
         for (model_slug, mode) in &plugin.models {
             // TODO: Proper handling of missing keys and
             // return an Err instead of panicing
-            let widget_class = plugin.panels.get(&mode.widget_class_key).unwrap();
-            let module_class_name = module_class_names.get(&mode.module_class_key).unwrap();
-            let module_component_ids = module_component_ids.get(&mode.module_class_key).unwrap();
+            let panel = plugin.panels.get(&mode.panel_key).unwrap();
+            let module_class_name = module_class_names.get(&mode.device_key).unwrap();
+            let module_component_ids = module_component_ids.get(&mode.device_key).unwrap();
 
             let widget_compiled =
-                self.widget_to_vcv_cpp(&widget_class, &module_component_ids, "some widget")?;
+                self.widget_to_vcv_cpp(&panel, &module_component_ids, "some widget")?;
 
             plugin_init_statements.push(TRef::new(cpp::FunctionCall {
                 function_expression: cpp::expression("p->addModel"),

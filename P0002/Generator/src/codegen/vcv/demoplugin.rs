@@ -338,8 +338,8 @@ pub fn make_test_plugin() -> vcv::Plugin {
     models.insert(
         "SG2100TPModel1".to_string(),
         vcv::Model {
-            module_class_key: "some module".to_string(),
-            widget_class_key: "some widget".to_string(),
+            device_key: "some module".to_string(),
+            panel_key: "some widget".to_string(),
         },
     );
 

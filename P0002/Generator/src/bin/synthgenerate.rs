@@ -72,7 +72,7 @@ fn main() -> Result<(), io::Error> {
     let buildings = io_result(processor.done())?;
 
     for (k, building) in *buildings {
-        println!("{} = {:#?}", k, building);
+        //println!("{} = {:#?}", k, building);
     }
 
     Ok(())

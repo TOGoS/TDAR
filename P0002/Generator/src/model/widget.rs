@@ -1,10 +1,12 @@
 use crate::util::TRef;
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub struct WidgetPosition {
     pub x: f32,
     pub y: f32,
 }
+
+#[derive(Debug)]
 pub struct WidgetBounds {
     pub x0: f32,
     pub y0: f32,
@@ -43,11 +45,13 @@ impl std::ops::Add for &WidgetPosition {
     }
 }
 
+#[derive(Debug)]
 pub struct PlacedWidget {
     pub position: WidgetPosition,
     pub widget: TRef<Widget>,
 }
 
+#[derive(Debug)]
 pub enum Widget {
     Label {
         class_name: String,

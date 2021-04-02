@@ -10,11 +10,13 @@ use crate::model::widget::{Widget, WidgetPosition};
 use crate::util::TRef;
 use std::collections::{HashMap, HashSet};
 
+#[derive(Debug)]
 pub struct Model {
     pub device_key: String,
     pub panel_key: String,
 }
 
+#[derive(Debug)]
 pub struct Plugin {
     pub slug: String,
     // Keys will be used as suggested class names

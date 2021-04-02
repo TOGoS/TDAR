@@ -12,3 +12,7 @@ pub const INTERNAL_BUFFER_COMPONENT: &str = "http://ns.nuke24.net/SynthGen2100/C
 pub const INPUT_COMPONENT: &str = "http://ns.nuke24.net/SynthGen2100/Component/Input";
 pub const OUTPUT_COMPONENT: &str = "http://ns.nuke24.net/SynthGen2100/Component/Output";
 pub const LIGHT_COMPONENT: &str = "http://ns.nuke24.net/SynthGen2100/Component/Light";
+
+// VCV stuff
+pub const VCV_PLUGIN: &str = "http://ns.nuke24.net/SynthGen2100/VCVRack/Plugin";
+

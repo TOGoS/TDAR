@@ -1,8 +1,9 @@
+use crate::codegen::vcv;
 use crate::expressionparse::parse_expression_from_string as parse_expr;
 use crate::model::device::{DeviceComponent, DevicePrototype};
 use crate::model::expression::Expression;
-use crate::util::{GenericResult, TRef};
 use crate::names;
+use crate::util::{GenericResult, TRef};
 use rio_api::model::{Literal, NamedNode, Term};
 use std::collections::HashMap;
 use std::io;
@@ -32,6 +33,10 @@ enum OutputType {
 fn error<T>(msg: String) -> GenericResult<T> {
     Err(Box::new(io::Error::new(ErrorKind::Other, msg)))
 }
+macro_rules! error {
+    ($string:expr) => (error($string.to_string()));
+    ($format:expr, $($y:expr),+) => (error(format!($format, $($y),+)));
+}
 
 #[derive(Debug)]
 pub enum SgBuilding {
@@ -45,6 +50,8 @@ pub enum SgBuilding {
     },
     Device(TRef<DevicePrototype>),
     Component(TRef<DeviceComponent>),
+    VcvPlugin(TRef<vcv::Plugin>),
+    VcvModel(TRef<vcv::Model>),
     ListNode {
         first: Rc<SgBuilding>,
         rest: Rc<SgBuilding>,
@@ -58,6 +65,8 @@ impl SgBuilding {
             SgBuilding::Device(..) => "Device",
             SgBuilding::Component(..) => "Component",
             SgBuilding::ListNode { .. } => "ListNode",
+            SgBuilding::VcvPlugin { .. } => "VcvPlugin",
+            SgBuilding::VcvModel { .. } => "VcvModel",
         }
     }
     fn value_as_string(&self) -> GenericResult<String> {
@@ -253,6 +262,37 @@ impl FromRdfBuilder for OutputBuilder {
     }
 }
 
+struct VcvPluginBuilder {
+    plugin: vcv::Plugin,
+    next_key: u32,
+    object_keys: HashMap<String, String>,
+}
+impl VcvPluginBuilder {
+    fn new() -> Self {
+        Self {
+            plugin: vcv::Plugin {
+                slug: "".to_string(),
+                devices: HashMap::new(),
+                panels: HashMap::new(),
+                models: HashMap::new(),
+            },
+            next_key: 1,
+            object_keys: HashMap::new(),
+        }
+    }
+}
+impl FromRdfBuilder for VcvPluginBuilder {
+    fn set_attr(&mut self, predicate_iri: &str, object: &Rc<SgBuilding>) -> GenericResult<()> {
+        todo!()
+    }
+    fn to_object(self: Box<Self>) -> GenericResult<Rc<SgBuilding>> {
+        if self.plugin.slug.is_empty() {
+            return error!("Plugin has no slug");
+        }
+        Ok(Rc::new(SgBuilding::VcvPlugin(TRef::new(self.plugin))))
+    }
+}
+
 struct ListBuilder {
     first: Option<Rc<SgBuilding>>,
     rest: Option<Rc<SgBuilding>>,
@@ -299,12 +339,9 @@ fn new_builder_for_type(type_ref: &str) -> GenericResult<Box<dyn FromRdfBuilder>
         names::INTERNAL_BUFFER_COMPONENT => {
             Ok(Box::new(OutputBuilder::new(OutputType::InternalBuffer)))
         }
-        names::OUTPUT_COMPONENT => {
-            Ok(Box::new(OutputBuilder::new(OutputType::Output)))
-        }
-        names::LIGHT_COMPONENT => {
-            Ok(Box::new(OutputBuilder::new(OutputType::Light)))
-        }
+        names::OUTPUT_COMPONENT => Ok(Box::new(OutputBuilder::new(OutputType::Output))),
+        names::LIGHT_COMPONENT => Ok(Box::new(OutputBuilder::new(OutputType::Light))),
+        names::VCV_PLUGIN => Ok(Box::new(VcvPluginBuilder::new())),
         _ => error(format!(
             "Don't know how to create builder for type: {}",
             type_ref

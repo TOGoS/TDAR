@@ -1,3 +1,54 @@
+** Current Status
+
+As of [2021-04-03]
+
+*** Working
+
+[[./P0002/Generator/][P002/Generator]] contains source code for [[./P0002/Generator/src/bin/synthgenerate.rs][a Rust program]] that can,
+based on [[./P0002/Generator/src/codegen/vcv/demoplugin.rs][a hard-coded model]], generate the ~plugin.cpp~ (but not yet
+the ~plugin.json~, though that should be pretty straightforward given
+a bit more metadata in the ~vcv::Plugin~ object) for a VCV Rack plugin.
+
+[[./P0002/makeplugin.bat]] compiles and runs that program
+and then uses the VCV Rack SDK to compile and install
+the resulting VCV Rack plugin.
+
+(Or used to.  Today it just hangs as soon as I run anything in MinGW.)
+
+Requirements: The [[https://vcvrack.com/manual/Building#setting-up-your-development-environment][Rack SDK]], which in turn requires [[https://www.msys2.org/][MSYS2]] if compiling on Windows,
+which is the only place I've tried compiling so far.
+(i.e. there are no scripts yet written to do the full demo plugin build process on Linux).
+
+*** In progress
+
+~P0002/Generator~'s other top-level program, [[./P0002/Generator/src/bin/synthgenerate.rs][synthgenerate]],
+is intendeed to be a command-line program that takes a RDF as input,
+and generates source code for whatever sort of plugin
+(VCV Rack, VST plugins, Reason Rack modules, etc)
+that we support, obsoleting ~rsg-demo~.
+
+What it can do so far is read [[./P0002/Devices/SimpleOsc.xml][SimpleOsc.xml]]
+(or any RDF/XML using similar features) and build
+up an internal model, which it then dumps in Rust-y debug format to standard output.
+It cannot yet read the ~Widget~ structures that describe a panel,
+so in order to describe a VCV Rack plugin, ~SimpleOsc.xml~ cheats by
+referencing ~sg:demo-panel~, which is the same hard-coded panel
+('panel' is the role, 'widget' is the type) that ~rsg-demo~ uses.
+
+The expressions defined in SimpleOsc are defined as S-expressions
+because it is easier to read and write and was quicker to code a parser for
+than if the expressions were all specified in RDF+XML.
+There is conceptually an equivalent RDF+XML syntax for this stuff,
+but supporting it seems like it should be a low priority.
+
+** What is to be done?
+
+[[./TODO.org][Lots of things]].  The next obvious milestone would be to get ~synthgenerate.rs~
+(and thereby ~rdf/loader.rs~, which does all the tedious RDF-parsey work)
+to a state where it can load Widget definitions from RDF and generate a full
+VCV Rack plugin (including ~plugin.json~),
+at which point we should have a vaguely useful program.
+
 ** What are these P000X folders about?
 
 Different prototypes.

@@ -15,7 +15,6 @@ const COMPONENT_NAME_IRI: &str = "http://ns.nuke24.net/SynthGen2100/Component/na
 const CHANNEL_COUNT_EXPRESSION_IRI: &str =
     "http://ns.nuke24.net/SynthGen2100/Component/channelCountExpression";
 const DC_DESCRIPTION_IRI: &str = "http://purl.org/dc/terms/description";
-const DEVICE_COMPONENTS_IRI: &str = "http://ns.nuke24.net/SynthGen2100/Device/components";
 const FIRST_IRI: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#first";
 const IS_POLYPHONIC_IRI: &str = "http://ns.nuke24.net/SynthGen2100/Component/isPolyphonic";
 const NIL_IRI: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#nil";
@@ -149,7 +148,7 @@ impl FromRdfBuilder for DeviceBuilder {
     fn set_attr(&mut self, predicate_iri: &str, object: &Rc<SgBuilding>) -> GenericResult<()> {
         match predicate_iri {
             DC_DESCRIPTION_IRI => self.description = object.value_as_string()?,
-            DEVICE_COMPONENTS_IRI => {
+            names::DEVICE_COMPONENTS => {
                 self.components = object.as_vec(|buildingrc| match &**buildingrc {
                     SgBuilding::Component(c) => Ok(c.clone()),
                     _ => error(format!(

@@ -13,6 +13,9 @@ pub const INPUT_COMPONENT: &str = "http://ns.nuke24.net/SynthGen2100/Component/I
 pub const OUTPUT_COMPONENT: &str = "http://ns.nuke24.net/SynthGen2100/Component/Output";
 pub const LIGHT_COMPONENT: &str = "http://ns.nuke24.net/SynthGen2100/Component/Light";
 
+// Attributes
+pub const DEVICE_COMPONENTS: &str = "http://ns.nuke24.net/SynthGen2100/Device/components";
+
 // VCV stuff
 pub const VCV_PLUGIN: &str = "http://ns.nuke24.net/SynthGen2100/VCVRack/Plugin";
 

@@ -2,6 +2,7 @@ use crate::codegen::vcv;
 use crate::expressionparse::parse_expression_from_string as parse_expr;
 use crate::model::device::{DeviceComponent, DevicePrototype};
 use crate::model::expression::Expression;
+use crate::model::widget::Widget;
 use crate::names;
 use crate::util::{GenericResult, TRef};
 use rio_api::model::{Literal, NamedNode, Term};
@@ -10,7 +11,7 @@ use std::io;
 use std::io::ErrorKind;
 use std::rc::Rc;
 
-const BOOLEAN_TYPE_IRI: &str = "http://www.w3.org/2001/XMLSchema#boolean";
+// TODO: Probably move these all into names.rs
 const COMPONENT_NAME_IRI: &str = "http://ns.nuke24.net/SynthGen2100/Component/name";
 const CHANNEL_COUNT_EXPRESSION_IRI: &str =
     "http://ns.nuke24.net/SynthGen2100/Component/channelCountExpression";
@@ -19,7 +20,6 @@ const FIRST_IRI: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#first";
 const IS_POLYPHONIC_IRI: &str = "http://ns.nuke24.net/SynthGen2100/Component/isPolyphonic";
 const NIL_IRI: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#nil";
 const REST_IRI: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#rest";
-const TYPE_IRI: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type";
 const VALUE_EXPRESSION_IRI: &str = "http://ns.nuke24.net/SynthGen2100/Component/valueExpression";
 
 #[derive(Debug)]
@@ -36,6 +36,31 @@ macro_rules! error {
     ($string:expr) => (error($string.to_string()));
     ($format:expr, $($y:expr),+) => (error(format!($format, $($y),+)));
 }
+macro_rules! unsupported_predicate_error {
+    ($predicate_iri:expr, $type_name:expr) => {
+        error!(
+            "Predicate {} not supported for type {}",
+            $predicate_iri, $type_name
+        )
+    };
+}
+fn unhandled_predicate(predicate_iri: &str, class_name: &str) -> GenericResult<()> {
+    match predicate_iri {
+        names::RDF_TYPE => Ok(()),
+        _ => return unsupported_predicate_error!(predicate_iri, class_name),
+    }
+}
+macro_rules! unhandled_predicate {
+    ($predicate_iri:expr) => {
+        unhandled_predicate($predicate_iri, std::any::type_name::<Self>())
+    };
+}
+
+macro_rules! soft_todo {
+    ($text:expr) => {
+        eprintln!("todo: {}", $text)
+    };
+}
 
 #[derive(Debug)]
 pub enum SgBuilding {
@@ -48,13 +73,23 @@ pub enum SgBuilding {
         iri: String,
     },
     Device(TRef<DevicePrototype>),
+    Widget(TRef<Widget>),
     Component(TRef<DeviceComponent>),
     VcvPlugin(TRef<vcv::Plugin>),
-    VcvModel(TRef<vcv::Model>),
+    VcvModel {
+        slug: String,
+        device: TRef<DevicePrototype>,
+        panel: TRef<Widget>,
+    },
     ListNode {
         first: Rc<SgBuilding>,
         rest: Rc<SgBuilding>,
     },
+}
+lazy_static! {
+    static ref DEMO_DEVICE: TRef<DevicePrototype> =
+        crate::codegen::vcv::demoplugin::make_test_device();
+    static ref DEMO_PANEL: TRef<Widget> = crate::codegen::vcv::demoplugin::make_test_device_panel();
 }
 impl SgBuilding {
     fn type_name(&self) -> &'static str {
@@ -62,13 +97,14 @@ impl SgBuilding {
             SgBuilding::Literal { .. } => "Literal",
             SgBuilding::External { .. } => "External",
             SgBuilding::Device(..) => "Device",
+            SgBuilding::Widget(..) => "Widget",
             SgBuilding::Component(..) => "Component",
             SgBuilding::ListNode { .. } => "ListNode",
             SgBuilding::VcvPlugin { .. } => "VcvPlugin",
             SgBuilding::VcvModel { .. } => "VcvModel",
         }
     }
-    fn value_as_string(&self) -> GenericResult<String> {
+    fn as_string(&self) -> GenericResult<String> {
         match self {
             SgBuilding::Literal { value, .. } => Ok(value.clone()),
             _ => error(format!(
@@ -77,7 +113,7 @@ impl SgBuilding {
             )),
         }
     }
-    fn value_as_bool(&self) -> GenericResult<bool> {
+    fn as_bool(&self) -> GenericResult<bool> {
         match self {
             SgBuilding::Literal { value, .. } => {
                 if value == "true" || value == "1" {
@@ -100,11 +136,34 @@ impl SgBuilding {
     fn as_expression(&self) -> GenericResult<TRef<Expression>> {
         match self {
             SgBuilding::Literal { value, .. } => parse_expr(value),
-            _ => error(format!(
+            _ => error!(
                 "{} cannot be interpreted as an expression",
                 self.type_name()
-            )),
+            ),
         }
+    }
+    fn as_device(&self) -> GenericResult<TRef<DevicePrototype>> {
+        match self {
+            SgBuilding::External { iri } => match iri.as_str() {
+                "sg:demo-device" => Ok(DEMO_DEVICE.clone()),
+                _ => error!("Unknown external device: {}", iri),
+            },
+            SgBuilding::Device(device) => Ok(device.clone()),
+            _ => error!("{} cannot be interpreted as a device", self.type_name()),
+        }
+    }
+    fn as_widget(&self) -> GenericResult<TRef<Widget>> {
+        match self {
+            SgBuilding::External { iri } => match iri.as_str() {
+                "sg:demo-panel" => Ok(DEMO_PANEL.clone()),
+                _ => error!("Unknown external widget: {}", iri),
+            },
+            SgBuilding::Widget(widget) => Ok(widget.clone()),
+            _ => error!("{} cannot be interpreted as a widget", self.type_name()),
+        }
+    }
+    fn as_building_vec(&self) -> GenericResult<Vec<Rc<SgBuilding>>> {
+        self.as_vec(|b| Ok(b.clone()))
     }
     fn as_vec<T>(&self, map: fn(&Rc<SgBuilding>) -> GenericResult<T>) -> GenericResult<Vec<T>> {
         let mut result: Vec<T> = vec![];
@@ -147,7 +206,9 @@ impl DeviceBuilder {
 impl FromRdfBuilder for DeviceBuilder {
     fn set_attr(&mut self, predicate_iri: &str, object: &Rc<SgBuilding>) -> GenericResult<()> {
         match predicate_iri {
-            DC_DESCRIPTION_IRI => self.description = object.value_as_string()?,
+            DC_DESCRIPTION_IRI => {
+                self.description = object.as_string()?;
+            }
             names::DEVICE_COMPONENTS => {
                 self.components = object.as_vec(|buildingrc| match &**buildingrc {
                     SgBuilding::Component(c) => Ok(c.clone()),
@@ -155,9 +216,9 @@ impl FromRdfBuilder for DeviceBuilder {
                         "{} doesn't represent a device component",
                         buildingrc.type_name()
                     )),
-                })?
+                })?;
             }
-            _ => { /* don't care */ }
+            _ => return unhandled_predicate!(predicate_iri),
         }
         Ok(())
     }
@@ -184,9 +245,10 @@ impl InputBuilder {
 impl FromRdfBuilder for InputBuilder {
     fn set_attr(&mut self, predicate_iri: &str, object: &Rc<SgBuilding>) -> GenericResult<()> {
         match predicate_iri {
-            COMPONENT_NAME_IRI => self.name = Some(object.value_as_string()?),
-            IS_POLYPHONIC_IRI => self.is_polyphonic = object.value_as_bool()?,
-            _ => { /* Don't care */ }
+            COMPONENT_NAME_IRI => self.name = Some(object.as_string()?),
+            IS_POLYPHONIC_IRI => self.is_polyphonic = object.as_bool()?,
+            names::COMPONENT_VALUE_TYPE => soft_todo!("handle component value type on Inputs"),
+            _ => return unhandled_predicate!(predicate_iri),
         }
         Ok(())
     }
@@ -222,7 +284,7 @@ impl OutputBuilder {
 impl FromRdfBuilder for OutputBuilder {
     fn set_attr(&mut self, predicate_iri: &str, object: &Rc<SgBuilding>) -> GenericResult<()> {
         match predicate_iri {
-            COMPONENT_NAME_IRI => self.name = object.value_as_string()?,
+            COMPONENT_NAME_IRI => self.name = object.as_string()?,
             IS_POLYPHONIC_IRI => error(format!("isPolyphonic does not make sense for a {:?} component; set channelCountExpression, instead", self.component_type))?,
             CHANNEL_COUNT_EXPRESSION_IRI => {
                 match self.component_type {
@@ -261,12 +323,92 @@ impl FromRdfBuilder for OutputBuilder {
     }
 }
 
+struct VcvModelBuilder {
+    slug: Option<String>,
+    device: Option<TRef<DevicePrototype>>,
+    panel: Option<TRef<Widget>>,
+}
+impl VcvModelBuilder {
+    fn new() -> Self {
+        Self {
+            slug: None,
+            device: None,
+            panel: None,
+        }
+    }
+}
+impl FromRdfBuilder for VcvModelBuilder {
+    fn set_attr(&mut self, predicate_iri: &str, object: &Rc<SgBuilding>) -> GenericResult<()> {
+        match predicate_iri {
+            names::VCV_SLUG => {
+                self.slug = Some(object.as_string()?);
+            }
+            names::VCV_MODEL_DEVICE => {
+                self.device = Some(object.as_device()?);
+            }
+            names::VCV_MODEL_PANEL => {
+                self.panel = Some(object.as_widget()?);
+            }
+            _ => return unhandled_predicate!(predicate_iri),
+        }
+        Ok(())
+    }
+    fn to_object(self: Box<Self>) -> GenericResult<Rc<SgBuilding>> {
+        Ok(Rc::new(SgBuilding::VcvModel {
+            slug: match self.slug {
+                Some(slug) => slug,
+                None => return error!("VCV model lacks a slug"),
+            },
+            device: match self.device {
+                Some(device) => device,
+                None => return error!("VCV model lacks a device"),
+            },
+            panel: match self.panel {
+                Some(panel) => panel,
+                None => return error!("VCV model lacks a panel"),
+            },
+        }))
+    }
+}
+
 struct VcvPluginBuilder {
     plugin: vcv::Plugin,
     next_key: u32,
+    // We translate formatted pointers into sequential
+    // numbers so that the output matches between runs
     object_keys: HashMap<String, String>,
 }
 impl VcvPluginBuilder {
+    fn next_key(&mut self) -> u32 {
+        let v = self.next_key;
+        self.next_key = v + 1;
+        return v;
+    }
+    fn key_for<U>(&mut self, prefix: &str, tref: &TRef<U>) -> String {
+        let key_key = format!("{:p}", *tref);
+        match self.object_keys.get(&key_key) {
+            Some(key) => key.clone(),
+            None => {
+                let new_key = format!("{}{}", prefix, self.next_key());
+                self.object_keys.insert(key_key, new_key.clone());
+                new_key
+            }
+        }
+    }
+    fn maybe_add_device(&mut self, device: &TRef<DevicePrototype>) -> String {
+        let key = self.key_for("device ", device);
+        if !self.plugin.devices.contains_key(&key) {
+            self.plugin.devices.insert(key.clone(), device.clone());
+        }
+        key
+    }
+    fn maybe_add_panel(&mut self, panel: &TRef<Widget>) -> String {
+        let key = self.key_for("panel ", panel);
+        if !self.plugin.panels.contains_key(&key) {
+            self.plugin.panels.insert(key.clone(), panel.clone());
+        }
+        key
+    }
     fn new() -> Self {
         Self {
             plugin: vcv::Plugin {
@@ -282,7 +424,35 @@ impl VcvPluginBuilder {
 }
 impl FromRdfBuilder for VcvPluginBuilder {
     fn set_attr(&mut self, predicate_iri: &str, object: &Rc<SgBuilding>) -> GenericResult<()> {
-        todo!()
+        match predicate_iri {
+            names::VCV_SLUG => {
+                self.plugin.slug = object.as_string()?;
+            }
+            names::VCV_PLUGIN_MODELS => {
+                for modbuild in object.as_building_vec()? {
+                    match &*modbuild {
+                        SgBuilding::VcvModel {
+                            slug,
+                            device,
+                            panel,
+                        } => {
+                            let device_key = self.maybe_add_device(device);
+                            let panel_key = self.maybe_add_panel(panel);
+                            self.plugin.models.insert(
+                                slug.clone(),
+                                vcv::Model {
+                                    device_key: device_key,
+                                    panel_key: panel_key,
+                                },
+                            );
+                        }
+                        _ => return error!("Can't use {:?} as VCV model", modbuild),
+                    };
+                }
+            }
+            _ => return unhandled_predicate!(predicate_iri),
+        };
+        Ok(())
     }
     fn to_object(self: Box<Self>) -> GenericResult<Rc<SgBuilding>> {
         if self.plugin.slug.is_empty() {
@@ -309,6 +479,7 @@ impl FromRdfBuilder for ListBuilder {
         match predicate_iri {
             FIRST_IRI => self.first = Some(object.clone()),
             REST_IRI => self.rest = Some(object.clone()),
+            names::RDF_TYPE => {}
             _ => { /* don't care */ }
         }
         Ok(())
@@ -341,6 +512,7 @@ fn new_builder_for_type(type_ref: &str) -> GenericResult<Box<dyn FromRdfBuilder>
         names::OUTPUT_COMPONENT => Ok(Box::new(OutputBuilder::new(OutputType::Output))),
         names::LIGHT_COMPONENT => Ok(Box::new(OutputBuilder::new(OutputType::Light))),
         names::VCV_PLUGIN => Ok(Box::new(VcvPluginBuilder::new())),
+        names::VCV_MODEL => Ok(Box::new(VcvModelBuilder::new())),
         _ => error(format!(
             "Don't know how to create builder for type: {}",
             type_ref
@@ -358,6 +530,22 @@ pub struct SgRdfProcessor {
     buildings: Box<HashMap<String, Rc<SgBuilding>>>,
 }
 impl SgRdfProcessor {
+    // Option<Result> may have been conceptually cleaner, in a way,
+    // but more of a pain to deal with.
+    fn get_defined_building(&mut self, name: &String) -> GenericResult<Option<Rc<SgBuilding>>> {
+        if let Some(building) = self.buildings.get(name) {
+            return Ok(Some(building.clone()));
+        }
+        if self.builders.contains_key(name) {
+            let builder: Box<dyn FromRdfBuilder> = self.builders.remove(name).unwrap();
+            let building = builder.to_object()?;
+            self.buildings.insert(name.clone(), building.clone());
+            return Ok(Some(building));
+        }
+
+        Ok(None)
+    }
+
     pub fn new() -> Self {
         Self {
             builders: HashMap::new(),
@@ -377,7 +565,7 @@ impl RdfProcessor<Box<HashMap<String, Rc<SgBuilding>>>> for SgRdfProcessor {
             return error(format!("Oh no, {} has already been built", &subject_name));
         }
 
-        if pred_iri == TYPE_IRI {
+        if pred_iri == names::RDF_TYPE {
             if self.builders.contains_key(subject_name) {
                 return error(format!(
                     "Object '{}' already defined, but got a type for it",
@@ -418,22 +606,22 @@ impl RdfProcessor<Box<HashMap<String, Rc<SgBuilding>>>> for SgRdfProcessor {
                 datatype_iri: datatype.iri.to_string(),
             }),
             Term::NamedNode(NamedNode { iri }) => {
-                // Well, might not be external?
-                Rc::new(SgBuilding::External {
-                    iri: iri.to_string(),
-                })
+                let idish = iri.to_string();
+                match self.get_defined_building(&idish)? {
+                    Some(building) => building,
+                    None => {
+                        // Any name not defined we'll say is an external reference!
+                        Rc::new(SgBuilding::External {
+                            iri: iri.to_string(),
+                        })
+                    }
+                }
             }
             Term::BlankNode(bn) => {
                 let idish = bn.to_string();
-                if self.buildings.contains_key(&idish) {
-                    self.buildings.get(&idish).unwrap().clone()
-                } else if self.builders.contains_key(&idish) {
-                    let builder: Box<dyn FromRdfBuilder> = self.builders.remove(&idish).unwrap();
-                    let building = builder.to_object()?;
-                    self.buildings.insert(idish, building.clone());
-                    building
-                } else {
-                    return error(format!("Object '{}' not defined before use", &idish));
+                match self.get_defined_building(&idish)? {
+                    Some(building) => building,
+                    None => return error(format!("Object '{}' not defined before use", &idish)),
                 }
             }
         };

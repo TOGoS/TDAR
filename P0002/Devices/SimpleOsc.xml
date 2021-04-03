@@ -67,7 +67,7 @@
 
 <sgvcv:Plugin>
 	<sgvcv:slug>SG2100P0002SimpleOscPlugin</sgvcv:slug>
-	<sgvcvp:models>
+	<sgvcvp:models rdf:parseType="Collection">
 		<sgvcv:Model>
 			<sgvcv:slug>SG2100P0002SimpleOscModel</sgvcv:slug>
 			<sgvcvm:device rdf:resource="#SG2100P0002SimpleOscDevice"/>

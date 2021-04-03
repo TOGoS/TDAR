@@ -17,6 +17,11 @@ fn io_result<V>(r: Result<V, Box<dyn Error>>) -> io::Result<V> {
         )),
     }
 }
+macro_rules! invalid_data_error {
+    ($string:expr) => (Err(std::io::Error::new(io::ErrorKind::InvalidData, $string.to_string())));
+    ($format:expr, $($y:expr),+) => (Err(std::io::Error::new(io::ErrorKind::InvalidData,
+                                                             format!($format, $($y),+))));
+}
 
 fn main() -> Result<(), io::Error> {
     let mut processor = Box::new(SgRdfProcessor::new());
@@ -31,8 +36,11 @@ fn main() -> Result<(), io::Error> {
         } else {
             if arg == "--debug-triples" {
                 debug_triples = true;
+            } else if !arg.starts_with("-") {
+                input_files.push(arg.clone());
+            } else {
+                return invalid_data_error!("Unrecognized argument: {}", arg);
             }
-            input_files.push(arg.clone());
         }
     }
 
@@ -47,10 +55,6 @@ fn main() -> Result<(), io::Error> {
             Some(Iri::parse("file:./EXAMPLE.xml".to_string()).unwrap()),
         )
         .parse_all(&mut |t| -> Result<(), RdfXmlError> {
-            if debug_triples {
-                println!("# Processing triple: {}", t);
-            }
-
             let subject_name_string: String;
             let subject_name: &str = match t.subject {
                 NamedOrBlankNode::BlankNode(bn) => {
@@ -59,6 +63,12 @@ fn main() -> Result<(), io::Error> {
                 }
                 NamedOrBlankNode::NamedNode(NamedNode { iri }) => iri,
             };
+
+            if debug_triples {
+                eprintln!("# Processing triple: {}", t);
+                eprintln!("# subject_name = {}", subject_name);
+            }
+
             let pred_iri: &str = t.predicate.iri;
 
             Ok(io_result(processor.triple(

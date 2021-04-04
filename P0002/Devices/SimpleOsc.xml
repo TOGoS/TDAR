@@ -13,7 +13,7 @@
 	<dc:description>
 		My first RDF-defined device.
 		Will I ever be able to parse it?
-		Contains a single analog output, which produces a low frequency sine wave.
+		Contains a single analog output, which produces a sine wave.
 		A single binary input resets the clock when transitioned from 0 to 1.
 	</dc:description>
 	<sgd:components rdf:parseType="Collection">
@@ -30,11 +30,7 @@
 		<sgc:InternalBuffer>
 			<sgc:name>trigger</sgc:name>
 			<sgc:channelCountExpression>component:gate.value.count</sgc:channelCountExpression>
-			<!--
-				(progn
-					(setq component:gate.value.previous 1)
-					(setq component:gate.value.current 1))
-			-->
+			<!-- 1 for a single sample when gate has gone from <=0.3 to >0.3 -->
 			<sgc:valueExpression>
 				(sg:and
 					(sg:le component:gate.value.previous (/ 1.0 3))

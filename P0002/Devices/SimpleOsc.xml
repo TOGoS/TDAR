@@ -61,6 +61,7 @@
 	</sgd:components>
 </sg:Device>
 
+<!-- Define a VCV Rack plugin, which bundles together a device and a widget into a 'model' (VCV's term) -->
 <sgvcv:Plugin>
 	<sgvcv:slug>SG2100P0002SimpleOscPlugin</sgvcv:slug>
 	<sgvcvp:models rdf:parseType="Collection">

@@ -224,6 +224,16 @@ fn widgat(pos: WidgetPosition, widg: TRef<Widget>) -> PlacedWidget {
     }
 }
 
+// I might change these names a little
+// after trying to represent this in RDF+XML...
+// Thinking 'Panel' is confusing since it is a namespace,
+// but I might have a specific widget type called 'Panel',
+// and also I will probably make mistakes here.   So maybe things like...
+// - http://ns.nuke24.net/SynthGen2100/P0002/Widget/Panel
+// - http://ns.nuke24.net/SynthGen2100/P0002/Widget/PJ301MPort
+// - http://ns.nuke24.net/SynthGen2100/P0002/Widget/ScrewSilver
+// etc would be appropriate.
+
 const WC_SCREW_SILVER: &str = "http://ns.nuke24.net/SynthGen2100/Panel/Component/VCV/ScrewSilver";
 const WC_PJ301MPORT: &str = "http://ns.nuke24.net/SynthGen2100/Panel/Component/VCV/PJ301MPort";
 const WC_RED_LIGHT: &str = "http://ns.nuke24.net/SynthGen2100/Panel/Component/VCV/MediumRedLight";

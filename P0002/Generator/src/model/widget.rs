@@ -51,6 +51,13 @@ pub struct PlacedWidget {
     pub widget: TRef<Widget>,
 }
 
+// I'm not sure how best to structure widgets,
+// since there is an infinite variety of widgets that could exist.
+// Currently they're broken out based on their special role in VCV Rack,
+// but also based on what parameters it takes to describe them.
+// e.g. a Label needs 'text', whereas a Decoration is defined only by its class.
+// Attempting to flesh out the RDF representationit might give some hints.
+
 #[derive(Debug)]
 pub enum Widget {
     Label {

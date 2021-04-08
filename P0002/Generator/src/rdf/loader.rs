@@ -2,7 +2,7 @@ use crate::codegen::vcv;
 use crate::expressionparse::parse_expression_from_string as parse_expr;
 use crate::model::device::{DeviceComponent, DevicePrototype};
 use crate::model::expression::Expression;
-use crate::model::widget::Widget;
+use crate::model::widget::{PlacedWidget, Widget, WidgetPosition};
 use crate::names;
 use crate::util::{GenericResult, TRef};
 use rio_api::model::{Literal, NamedNode, Term};
@@ -462,6 +462,31 @@ impl FromRdfBuilder for VcvPluginBuilder {
     }
 }
 
+struct WidgetBuilder {
+    class_name: String,
+    name: Option<String>,
+    position: WidgetPosition,
+    components: Vec<PlacedWidget>,
+}
+impl WidgetBuilder {
+    fn new(class_name: &str) -> Self {
+        Self {
+            class_name: class_name.to_string(),
+            name: None,
+            position: WidgetPosition { x: 0.0, y: 0.0 },
+            components: Vec::new(),
+        }
+    }
+}
+impl FromRdfBuilder for WidgetBuilder {
+    fn set_attr(&mut self, predicate_iri: &str, object: &Rc<SgBuilding>) -> GenericResult<()> {
+        todo!()
+    }
+    fn to_object(self: Box<Self>) -> GenericResult<Rc<SgBuilding>> {
+        todo!()
+    }
+}
+
 struct ListBuilder {
     first: Option<Rc<SgBuilding>>,
     rest: Option<Rc<SgBuilding>>,
@@ -513,6 +538,7 @@ fn new_builder_for_type(type_ref: &str) -> GenericResult<Box<dyn FromRdfBuilder>
         names::LIGHT_COMPONENT => Ok(Box::new(OutputBuilder::new(OutputType::Light))),
         names::VCV_PLUGIN => Ok(Box::new(VcvPluginBuilder::new())),
         names::VCV_MODEL => Ok(Box::new(VcvModelBuilder::new())),
+        // TODO: Various classes are widgets!
         _ => error(format!(
             "Don't know how to create builder for type: {}",
             type_ref

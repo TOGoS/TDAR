@@ -7,7 +7,7 @@
 	xmlns:sgvcv="http://ns.nuke24.net/SynthGen2100/VCVRack/"
 	xmlns:sgvcvp="http://ns.nuke24.net/SynthGen2100/VCVRack/Plugin/"
 	xmlns:sgvcvm="http://ns.nuke24.net/SynthGen2100/VCVRack/Model/"
-	xmlns:sgw="http://ns.nuke24.net/SynthGen2100/Widget/"
+	xmlns:sgw2="http://ns.nuke24.net/SynthGen2100/Widget/P0002/"
 	xmlns:sgwv="http://ns.nuke24.net/SynthGen2100/Widget/VCV/"
 	xmlns:tvme="http://ns.nuke24.net/TOGVM/Expression/"
 	xmlns:tvmf="http://ns.nuke24.net/TOGVM/Functions/">

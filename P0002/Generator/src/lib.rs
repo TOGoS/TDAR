@@ -4,6 +4,7 @@
 extern crate lazy_static;
 
 pub mod codegen;
+mod dimension;
 mod expressionparse;
 mod expressions;
 pub mod model;

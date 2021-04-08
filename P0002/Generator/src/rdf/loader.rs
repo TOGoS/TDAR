@@ -2,7 +2,7 @@ use crate::codegen::vcv;
 use crate::expressionparse::parse_expression_from_string as parse_expr;
 use crate::model::device::{DeviceComponent, DevicePrototype};
 use crate::model::expression::Expression;
-use crate::model::widget::{PlacedWidget, Widget, WidgetPosition};
+use crate::model::widget::{PlacedWidget, Widget, WidgetBounds, WidgetPosition};
 use crate::names;
 use crate::util::{GenericResult, TRef};
 use rio_api::model::{Literal, NamedNode, Term};
@@ -73,7 +73,10 @@ pub enum SgBuilding {
         iri: String,
     },
     Device(TRef<DevicePrototype>),
-    Widget(TRef<Widget>),
+    Widget {
+        widget: TRef<Widget>,
+        position: WidgetPosition,
+    },
     Component(TRef<DeviceComponent>),
     VcvPlugin(TRef<vcv::Plugin>),
     VcvModel {
@@ -97,14 +100,14 @@ impl SgBuilding {
             SgBuilding::Literal { .. } => "Literal",
             SgBuilding::External { .. } => "External",
             SgBuilding::Device(..) => "Device",
-            SgBuilding::Widget(..) => "Widget",
+            SgBuilding::Widget { .. } => "Widget",
             SgBuilding::Component(..) => "Component",
             SgBuilding::ListNode { .. } => "ListNode",
             SgBuilding::VcvPlugin { .. } => "VcvPlugin",
             SgBuilding::VcvModel { .. } => "VcvModel",
         }
     }
-    fn as_string(&self) -> GenericResult<String> {
+    fn to_string(&self) -> GenericResult<String> {
         match self {
             SgBuilding::Literal { value, .. } => Ok(value.clone()),
             _ => error(format!(
@@ -113,7 +116,7 @@ impl SgBuilding {
             )),
         }
     }
-    fn as_bool(&self) -> GenericResult<bool> {
+    fn to_bool(&self) -> GenericResult<bool> {
         match self {
             SgBuilding::Literal { value, .. } => {
                 if value == "true" || value == "1" {
@@ -133,7 +136,7 @@ impl SgBuilding {
             )),
         }
     }
-    fn as_expression(&self) -> GenericResult<TRef<Expression>> {
+    fn to_expression(&self) -> GenericResult<TRef<Expression>> {
         match self {
             SgBuilding::Literal { value, .. } => parse_expr(value),
             _ => error!(
@@ -142,7 +145,7 @@ impl SgBuilding {
             ),
         }
     }
-    fn as_device(&self) -> GenericResult<TRef<DevicePrototype>> {
+    fn to_device(&self) -> GenericResult<TRef<DevicePrototype>> {
         match self {
             SgBuilding::External { iri } => match iri.as_str() {
                 "sg:demo-device" => Ok(DEMO_DEVICE.clone()),
@@ -152,20 +155,31 @@ impl SgBuilding {
             _ => error!("{} cannot be interpreted as a device", self.type_name()),
         }
     }
-    fn as_widget(&self) -> GenericResult<TRef<Widget>> {
+    fn to_widget(&self) -> GenericResult<TRef<Widget>> {
         match self {
             SgBuilding::External { iri } => match iri.as_str() {
                 "sg:demo-panel" => Ok(DEMO_PANEL.clone()),
                 _ => error!("Unknown external widget: {}", iri),
             },
-            SgBuilding::Widget(widget) => Ok(widget.clone()),
+            SgBuilding::Widget { widget, .. } => Ok(widget.clone()),
             _ => error!("{} cannot be interpreted as a widget", self.type_name()),
         }
     }
-    fn as_building_vec(&self) -> GenericResult<Vec<Rc<SgBuilding>>> {
-        self.as_vec(|b| Ok(b.clone()))
+    fn to_placed_widget(&self) -> GenericResult<PlacedWidget> {
+        match self {
+            SgBuilding::Widget { widget, position } => {
+                Ok(PlacedWidget {
+                    widget: widget.clone(),
+                    position: position.clone()
+                })
+            }
+            _ => error!("{} cannot be interpreted as a widget", self.type_name()),
+        }
     }
-    fn as_vec<T>(&self, map: fn(&Rc<SgBuilding>) -> GenericResult<T>) -> GenericResult<Vec<T>> {
+    fn to_building_vec(&self) -> GenericResult<Vec<Rc<SgBuilding>>> {
+        self.to_vec(|b| Ok(b.clone()))
+    }
+    fn to_vec<T>(&self, map: fn(&Rc<SgBuilding>) -> GenericResult<T>) -> GenericResult<Vec<T>> {
         let mut result: Vec<T> = vec![];
         let mut building = self;
         while match building {
@@ -183,6 +197,18 @@ impl SgBuilding {
             }
         } {}
         Ok(result)
+    }
+    fn to_widget_bounds(&self) -> GenericResult<WidgetBounds> {
+        match self {
+            SgBuilding::Literal { value, .. } => crate::dimension::parse_widget_bounds(value),
+            _ => return error!("Can't convert {} to widget bounds", self.type_name()),
+        }
+    }
+    fn to_widget_position(&self) -> GenericResult<WidgetPosition> {
+        match self {
+            SgBuilding::Literal { value, .. } => crate::dimension::parse_widget_position(value),
+            _ => return error!("Can't convert {} to widget position", self.type_name()),
+        }
     }
 }
 
@@ -207,10 +233,10 @@ impl FromRdfBuilder for DeviceBuilder {
     fn set_attr(&mut self, predicate_iri: &str, object: &Rc<SgBuilding>) -> GenericResult<()> {
         match predicate_iri {
             DC_DESCRIPTION_IRI => {
-                self.description = object.as_string()?;
+                self.description = object.to_string()?;
             }
             names::DEVICE_COMPONENTS => {
-                self.components = object.as_vec(|buildingrc| match &**buildingrc {
+                self.components = object.to_vec(|buildingrc| match &**buildingrc {
                     SgBuilding::Component(c) => Ok(c.clone()),
                     _ => error(format!(
                         "{} doesn't represent a device component",
@@ -245,8 +271,8 @@ impl InputBuilder {
 impl FromRdfBuilder for InputBuilder {
     fn set_attr(&mut self, predicate_iri: &str, object: &Rc<SgBuilding>) -> GenericResult<()> {
         match predicate_iri {
-            COMPONENT_NAME_IRI => self.name = Some(object.as_string()?),
-            IS_POLYPHONIC_IRI => self.is_polyphonic = object.as_bool()?,
+            COMPONENT_NAME_IRI => self.name = Some(object.to_string()?),
+            IS_POLYPHONIC_IRI => self.is_polyphonic = object.to_bool()?,
             names::COMPONENT_VALUE_TYPE => soft_todo!("handle component value type on Inputs"),
             _ => return unhandled_predicate!(predicate_iri),
         }
@@ -284,19 +310,19 @@ impl OutputBuilder {
 impl FromRdfBuilder for OutputBuilder {
     fn set_attr(&mut self, predicate_iri: &str, object: &Rc<SgBuilding>) -> GenericResult<()> {
         match predicate_iri {
-            COMPONENT_NAME_IRI => self.name = object.as_string()?,
+            COMPONENT_NAME_IRI => self.name = object.to_string()?,
             IS_POLYPHONIC_IRI => error(format!("isPolyphonic does not make sense for a {:?} component; set channelCountExpression, instead", self.component_type))?,
             CHANNEL_COUNT_EXPRESSION_IRI => {
                 match self.component_type {
                     OutputType::Output | OutputType::InternalBuffer => {
-                        self.channel_count_expression = Some(object.as_expression()?);
+                        self.channel_count_expression = Some(object.to_expression()?);
                     }
                     OutputType::Light => {
                         return error(format!("channelCountExpression does not make sense for a {:?} component", self.component_type));
                     }
                 }
             }
-            VALUE_EXPRESSION_IRI => self.value_expression = Some(object.as_expression()?),
+            VALUE_EXPRESSION_IRI => self.value_expression = Some(object.to_expression()?),
             _ => { eprintln!("Warning: unrecognizeed attribute for {:?}: {}", self.component_type, predicate_iri); }
         }
         Ok(())
@@ -341,13 +367,13 @@ impl FromRdfBuilder for VcvModelBuilder {
     fn set_attr(&mut self, predicate_iri: &str, object: &Rc<SgBuilding>) -> GenericResult<()> {
         match predicate_iri {
             names::VCV_SLUG => {
-                self.slug = Some(object.as_string()?);
+                self.slug = Some(object.to_string()?);
             }
             names::VCV_MODEL_DEVICE => {
-                self.device = Some(object.as_device()?);
+                self.device = Some(object.to_device()?);
             }
             names::VCV_MODEL_PANEL => {
-                self.panel = Some(object.as_widget()?);
+                self.panel = Some(object.to_widget()?);
             }
             _ => return unhandled_predicate!(predicate_iri),
         }
@@ -426,10 +452,10 @@ impl FromRdfBuilder for VcvPluginBuilder {
     fn set_attr(&mut self, predicate_iri: &str, object: &Rc<SgBuilding>) -> GenericResult<()> {
         match predicate_iri {
             names::VCV_SLUG => {
-                self.plugin.slug = object.as_string()?;
+                self.plugin.slug = object.to_string()?;
             }
             names::VCV_PLUGIN_MODELS => {
-                for modbuild in object.as_building_vec()? {
+                for modbuild in object.to_building_vec()? {
                     match &*modbuild {
                         SgBuilding::VcvModel {
                             slug,
@@ -466,6 +492,7 @@ struct WidgetBuilder {
     class_name: String,
     name: Option<String>,
     position: WidgetPosition,
+    bounds: Option<WidgetBounds>,
     components: Vec<PlacedWidget>,
 }
 impl WidgetBuilder {
@@ -474,13 +501,21 @@ impl WidgetBuilder {
             class_name: class_name.to_string(),
             name: None,
             position: WidgetPosition { x: 0.0, y: 0.0 },
+            bounds: None,
             components: Vec::new(),
         }
     }
 }
 impl FromRdfBuilder for WidgetBuilder {
     fn set_attr(&mut self, predicate_iri: &str, object: &Rc<SgBuilding>) -> GenericResult<()> {
-        todo!()
+        match predicate_iri {
+            names::WIDGET_BOUNDS => self.bounds = Some(object.to_widget_bounds()?),
+            names::WIDGET_COMPONENTS => {
+                self.components = object.to_vec(|b: &Rc<SgBuilding>| b.to_placed_widget())?
+            }
+            _ => return unhandled_predicate!(predicate_iri),
+        }
+        Ok(())
     }
     fn to_object(self: Box<Self>) -> GenericResult<Rc<SgBuilding>> {
         todo!()
@@ -538,7 +573,7 @@ fn new_builder_for_type(type_ref: &str) -> GenericResult<Box<dyn FromRdfBuilder>
         names::LIGHT_COMPONENT => Ok(Box::new(OutputBuilder::new(OutputType::Light))),
         names::VCV_PLUGIN => Ok(Box::new(VcvPluginBuilder::new())),
         names::VCV_MODEL => Ok(Box::new(VcvModelBuilder::new())),
-        // TODO: Various classes are widgets!
+        names::P0002_PANEL => Ok(Box::new(WidgetBuilder::new(type_ref))),
         _ => error(format!(
             "Don't know how to create builder for type: {}",
             type_ref

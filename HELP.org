@@ -9,6 +9,26 @@
   (package-install 'rust-mode))
 #+END_SRC
 
+** Eacs wants to mess up the indentation in the XML files
+
+Maybe add something like this to your .emacs:
+
+#+BEGIN_SRC elisp
+(defun looks-like-indentation-is-tabs ()
+  (let ((space-count (how-many "^  " (point-min) (point-max)))
+        (tab-count (how-many "^\t" (point-min) (point-max))))
+    (> tab-count space-count)))
+
+(defun tog-nxml-mode-hook ()
+  (if (looks-like-indentation-is-tabs)
+      (progn
+	(setq indent-tabs-mode t)
+	(setq tab-width 3)
+	(setq nxml-child-indent tab-width))))
+
+(add-hook 'nxml-mode-hook 'tog-nxml-mode-hook)
+#+END_SRC
+
 ** How can I run MinGW scripts from the (Windows) command-line?
 
 #+BEGIN_SRC sh

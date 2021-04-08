@@ -7,7 +7,8 @@
 	xmlns:sgvcv="http://ns.nuke24.net/SynthGen2100/VCVRack/"
 	xmlns:sgvcvp="http://ns.nuke24.net/SynthGen2100/VCVRack/Plugin/"
 	xmlns:sgvcvm="http://ns.nuke24.net/SynthGen2100/VCVRack/Model/"
-	xmlns:sgw="http://ns.nuke24.net/SynthGen2100/P0002/Widget/"
+	xmlns:sgw="http://ns.nuke24.net/SynthGen2100/Widget/"
+	xmlns:sgwv="http://ns.nuke24.net/SynthGen2100/Widget/VCV/"
 	xmlns:tvme="http://ns.nuke24.net/TOGVM/Expression/"
 	xmlns:tvmf="http://ns.nuke24.net/TOGVM/Functions/">
 <sg:Device rdf:ID="SG2100P0002SimpleOscDevice">
@@ -66,6 +67,12 @@
 	<!-- Bounds are relative to the component's own origin -->
 	<sgw:bounds>0, 0, 45vcvpx, 380vcvpx</sgw:bounds>
 	<sgw:components rdf:parseType="Collection">
+		<sgwv:ScrewSilver>
+			<sgw:position>22.5vcvpx, 7.5vcvpx</sgw:position>
+		</sgwv:ScrewSilver>
+		<sgwv:ScrewSilver>
+			<sgw:position>22.5vcvpx, 372.5vcvpx</sgw:position>
+		</sgwv:ScrewSilver>
 		<!-- TODO: Try to define some components.
 		I'm thinking that each instance can know its position within parent
 		as far as the RDF model is concerned.  Otherwise we'll end up with an excess of nesting.

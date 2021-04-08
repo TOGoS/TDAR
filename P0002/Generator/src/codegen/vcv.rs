@@ -345,12 +345,12 @@ fn const_name(prefix: &str, rest: &str) -> String {
     const_case(&format!("{} {}", prefix, rest))
 }
 
-const VCV_COMPONENT_PREFIX: &str = "http://ns.nuke24.net/SynthGen2100/Panel/Component/VCV/";
-const P0002_COMPONENT_PREFIX: &str = "http://ns.nuke24.net/SynthGen2100/Panel/Component/P0002/";
+const VCV_COMPONENT_PREFIX: &str = "http://ns.nuke24.net/SynthGen2100/Widget/VCV/";
+const P0002_COMPONENT_PREFIX: &str = "http://ns.nuke24.net/SynthGen2100/Widget/P0002/";
 
 fn component_to_cpp_class_name(class_name: &str) -> Option<String> {
     match class_name {
-        "http://ns.nuke24.net/SynthGen2100/Panel/Component/VCV/MediumRedLight" => {
+        "http://ns.nuke24.net/SynthGen2100/Widget/VCV/MediumRedLight" => {
             Some("MediumLight<RedLight>".to_string())
         }
         _ if class_name.starts_with(VCV_COMPONENT_PREFIX) => {

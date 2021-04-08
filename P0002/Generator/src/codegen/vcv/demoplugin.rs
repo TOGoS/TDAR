@@ -234,13 +234,13 @@ fn widgat(pos: WidgetPosition, widg: TRef<Widget>) -> PlacedWidget {
 // - http://ns.nuke24.net/SynthGen2100/P0002/Widget/ScrewSilver
 // etc would be appropriate.
 
-const WC_SCREW_SILVER: &str = "http://ns.nuke24.net/SynthGen2100/Panel/Component/VCV/ScrewSilver";
-const WC_PJ301MPORT: &str = "http://ns.nuke24.net/SynthGen2100/Panel/Component/VCV/PJ301MPort";
-const WC_RED_LIGHT: &str = "http://ns.nuke24.net/SynthGen2100/Panel/Component/VCV/MediumRedLight";
+const WC_SCREW_SILVER: &str = "http://ns.nuke24.net/SynthGen2100/Widget/VCV/ScrewSilver";
+const WC_PJ301MPORT: &str = "http://ns.nuke24.net/SynthGen2100/Widget/VCV/PJ301MPort";
+const WC_RED_LIGHT: &str = "http://ns.nuke24.net/SynthGen2100/Widget/VCV/MediumRedLight";
 const WC_ROUND_BLACK_KNOB: &str =
-    "http://ns.nuke24.net/SynthGen2100/Panel/Component/VCV/RoundBlackKnob";
-const WC_INPUT_FRAME: &str = "http://ns.nuke24.net/SynthGen2100/Panel/Component/P0002/InputFrame";
-const WC_OUTPUT_FRAME: &str = "http://ns.nuke24.net/SynthGen2100/Panel/Component/P0002/OutputFrame";
+    "http://ns.nuke24.net/SynthGen2100/Widget/VCV/RoundBlackKnob";
+const WC_INPUT_FRAME: &str = "http://ns.nuke24.net/SynthGen2100/Widget/P0002/InputFrame";
+const WC_OUTPUT_FRAME: &str = "http://ns.nuke24.net/SynthGen2100/Widget/P0002/OutputFrame";
 
 pub fn make_test_device_panel() -> TRef<Widget> {
     let width = 45.0;

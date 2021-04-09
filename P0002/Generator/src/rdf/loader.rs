@@ -534,6 +534,12 @@ impl WidgetBuilder {
         }
     }
 }
+fn require<'a, X>(thing: &'a Option<X>, message: &str) -> GenericResult<&'a X> {
+    match thing {
+        Some(x) => Ok(x),
+        None => error!(message)
+    }
+}
 impl FromRdfBuilder for WidgetBuilder {
     fn set_attr(&mut self, predicate_iri: &str, object: &Rc<SgBuilding>) -> GenericResult<()> {
         match predicate_iri {
@@ -550,6 +556,15 @@ impl FromRdfBuilder for WidgetBuilder {
         Ok(())
     }
     fn to_object(self: Box<Self>) -> GenericResult<Rc<SgBuilding>> {
+        let widget = match self.role {
+            Some(WidgetRole::Input) => {
+                TRef::new(Widget::Input {
+                    name: require(&self.name, "input widgets must have a name")?.clone(),
+                    class_name: self.class_name.clone(),
+                })
+            }
+            _ => todo!("Implement parsing of non-input widgets")
+        };
         todo!("WidgetBuilder::to_object")
     }
 }

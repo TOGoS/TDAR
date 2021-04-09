@@ -62,6 +62,14 @@ macro_rules! soft_todo {
     };
 }
 
+enum WidgetRole {
+    Input,
+    Output,
+    Parameter,
+    Indicator,
+    Decoration,
+}
+
 #[derive(Debug)]
 pub enum SgBuilding {
     Literal {
@@ -153,6 +161,22 @@ impl SgBuilding {
             },
             SgBuilding::Device(device) => Ok(device.clone()),
             _ => error!("{} cannot be interpreted as a device", self.type_name()),
+        }
+    }
+    fn to_widget_role(&self) -> GenericResult<WidgetRole> {
+        match self {
+            SgBuilding::Literal { value, .. } => match value.as_str() {
+                "input" => Ok(WidgetRole::Input),
+                "output" => Ok(WidgetRole::Output),
+                "indicator" => Ok(WidgetRole::Indicator),
+                "parameter" => Ok(WidgetRole::Parameter),
+                "decoration" => Ok(WidgetRole::Decoration),
+                _ => error!("Unrecognized widget role: '{}'", value),
+            },
+            _ => error!(
+                "{} cannot be interpreted as a widget role",
+                self.type_name()
+            ),
         }
     }
     fn to_widget(&self) -> GenericResult<TRef<Widget>> {
@@ -491,6 +515,8 @@ impl FromRdfBuilder for VcvPluginBuilder {
 struct WidgetBuilder {
     class_name: String,
     name: Option<String>,
+    role: Option<WidgetRole>,
+    text: Option<String>,
     position: WidgetPosition,
     bounds: Option<WidgetBounds>,
     components: Vec<PlacedWidget>,
@@ -500,6 +526,8 @@ impl WidgetBuilder {
         Self {
             class_name: class_name.to_string(),
             name: None,
+            role: None,
+            text: None,
             position: WidgetPosition { x: 0.0, y: 0.0 },
             bounds: None,
             components: Vec::new(),
@@ -510,15 +538,19 @@ impl FromRdfBuilder for WidgetBuilder {
     fn set_attr(&mut self, predicate_iri: &str, object: &Rc<SgBuilding>) -> GenericResult<()> {
         match predicate_iri {
             names::WIDGET_BOUNDS => self.bounds = Some(object.to_widget_bounds()?),
+            names::WIDGET_POSITION => self.position = object.to_widget_position()?,
             names::WIDGET_COMPONENTS => {
                 self.components = object.to_vec(|b: &Rc<SgBuilding>| b.to_placed_widget())?
             }
+            names::WIDGET_ROLE => self.role = Some(object.to_widget_role()?),
+            names::WIDGET_NAME => self.name = Some(object.to_string()?),
+            names::WIDGET_TEXT => self.text = Some(object.to_string()?),
             _ => return unhandled_predicate!(predicate_iri),
         }
         Ok(())
     }
     fn to_object(self: Box<Self>) -> GenericResult<Rc<SgBuilding>> {
-        todo!()
+        todo!("WidgetBuilder::to_object")
     }
 }
 
@@ -562,6 +594,15 @@ impl FromRdfBuilder for ListBuilder {
     }
 }
 
+fn names_widget_class(type_ref: &str) -> bool {
+    match type_ref {
+        names::P0002_PANEL => true,
+        _ if type_ref.starts_with(names::VCV_WIDGET_PREFIX) => true,
+        _ if type_ref.starts_with(names::P0002_WIDGET_PREFIX) => true,
+        _ => false,
+    }
+}
+
 fn new_builder_for_type(type_ref: &str) -> GenericResult<Box<dyn FromRdfBuilder>> {
     match type_ref {
         names::DEVICE => Ok(Box::new(DeviceBuilder::new())),
@@ -573,7 +614,7 @@ fn new_builder_for_type(type_ref: &str) -> GenericResult<Box<dyn FromRdfBuilder>
         names::LIGHT_COMPONENT => Ok(Box::new(OutputBuilder::new(OutputType::Light))),
         names::VCV_PLUGIN => Ok(Box::new(VcvPluginBuilder::new())),
         names::VCV_MODEL => Ok(Box::new(VcvModelBuilder::new())),
-        names::P0002_PANEL => Ok(Box::new(WidgetBuilder::new(type_ref))),
+        _ if names_widget_class(type_ref) => Ok(Box::new(WidgetBuilder::new(type_ref))),
         _ => error(format!(
             "Don't know how to create builder for type: {}",
             type_ref

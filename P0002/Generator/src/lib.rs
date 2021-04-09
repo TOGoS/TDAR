@@ -16,3 +16,10 @@ pub mod sexp;
 mod strintern;
 pub mod util;
 mod wordutil;
+
+
+#[macro_export]
+macro_rules! parse_error {
+    ($string:expr) => (crate::util::parse::parse_error($string.to_string()));
+    ($format:expr, $($y:expr),+) => (crate::util::parse::parse_error(format!($format, $($y),+)));
+}

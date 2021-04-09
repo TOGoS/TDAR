@@ -9,6 +9,16 @@
   (package-install 'rust-mode))
 #+END_SRC
 
+You might also have to
+
+#+BEGIN_SRC elisp
+(progn
+  (setq package-check-signature nil)
+  (package-refresh-contents)
+  (package-install 'gnu-elpa-keyring-update)
+  (setq package-check-signature 'allow-unsigned))
+#+END_SRC
+
 ** Eacs wants to mess up the indentation in the XML files
 
 Maybe add something like this to your .emacs:

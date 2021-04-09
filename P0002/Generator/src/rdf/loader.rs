@@ -167,12 +167,10 @@ impl SgBuilding {
     }
     fn to_placed_widget(&self) -> GenericResult<PlacedWidget> {
         match self {
-            SgBuilding::Widget { widget, position } => {
-                Ok(PlacedWidget {
-                    widget: widget.clone(),
-                    position: position.clone()
-                })
-            }
+            SgBuilding::Widget { widget, position } => Ok(PlacedWidget {
+                widget: widget.clone(),
+                position: position.clone(),
+            }),
             _ => error!("{} cannot be interpreted as a widget", self.type_name()),
         }
     }
@@ -200,13 +198,15 @@ impl SgBuilding {
     }
     fn to_widget_bounds(&self) -> GenericResult<WidgetBounds> {
         match self {
-            SgBuilding::Literal { value, .. } => crate::dimension::parse_widget_bounds(value),
+            SgBuilding::Literal { value, .. } => Ok(crate::dimension::parse_widget_bounds(value)?),
             _ => return error!("Can't convert {} to widget bounds", self.type_name()),
         }
     }
     fn to_widget_position(&self) -> GenericResult<WidgetPosition> {
         match self {
-            SgBuilding::Literal { value, .. } => crate::dimension::parse_widget_position(value),
+            SgBuilding::Literal { value, .. } => {
+                Ok(crate::dimension::parse_widget_position(value)?)
+            }
             _ => return error!("Can't convert {} to widget position", self.type_name()),
         }
     }

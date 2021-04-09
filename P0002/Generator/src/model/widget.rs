@@ -1,13 +1,13 @@
 use crate::util::TRef;
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct WidgetPosition {
     // These are...in vcvpx, I guess?  1 vcvpx = 1/75 inch
     pub x: f32,
     pub y: f32,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct WidgetBounds {
     pub x0: f32,
     pub y0: f32,

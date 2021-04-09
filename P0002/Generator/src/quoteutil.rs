@@ -15,3 +15,18 @@ pub fn backslash_escape_standard(string: &str) -> String {
 pub fn quote(string: &str) -> String {
     format!("\"{}\"", backslash_escape_standard(string))
 }
+
+#[cfg(test)]
+mod test {
+    use super::*;
+
+    #[test]
+    fn test_quote_empty() {
+        assert_eq!("\"\"", quote(""));
+    }
+
+    #[test]
+    fn test_quote_escapy_stuff() {
+        assert_eq!("\"\\r\\n\\\"\\t\"", quote("\r\n\"\t"));
+    }
+}

@@ -220,7 +220,6 @@ pub fn parse_expression_from_sexp(sexp: &SExpression) -> GenericResult<TRef<Expr
 
 pub fn parse_expression_from_string(source: &str) -> GenericResult<TRef<Expression>> {
     let sexp = &*sexp::parse_sexp_from_string(source)?;
-    eprintln!("Parsing sexp: {}", sexp);
     parse_expression_from_sexp(sexp)
 }
 

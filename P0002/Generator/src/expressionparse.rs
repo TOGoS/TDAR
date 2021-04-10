@@ -1,7 +1,8 @@
 use crate::expressions as ex;
-use crate::model::expression::{ComponentValueChannel, Expression};
-use crate::util::{GenericResult, TRef};
+use crate::model::expression::{ComponentValueChannel, ConditionalExpression, Expression};
+use crate::names;
 use crate::pitches;
+use crate::util::{GenericResult, TRef};
 use regex::Regex;
 use std::error::Error;
 use std::fmt;
@@ -53,6 +54,7 @@ pub fn parse_symbol(varname: &str) -> GenericResult<TRef<Expression>> {
         "sg:pi" => return Ok(ex::VAR_PI.clone()),
         "sg:sample-rate" => return Ok(ex::VAR_SAMPLE_RATE.clone()),
         "sg:sine" => return Ok(ex::VAR_SINE.clone()),
+        "t" => return Ok(ex::VAR_TRUE.clone()),
         _ => {}
     };
     lazy_static! {
@@ -97,7 +99,7 @@ pub fn parse_symbol(varname: &str) -> GenericResult<TRef<Expression>> {
             return Ok(ex::multiply(
                 ex::litfloat(pitch.relative_frequency(&*pitches::A4)),
                 ex::VAR_A4_PITCH.clone(),
-            ))
+            ));
         }
     };
     parse_error!("Unrecognized expression syntax: '{}'", varname)
@@ -105,42 +107,114 @@ pub fn parse_symbol(varname: &str) -> GenericResult<TRef<Expression>> {
 
 use crate::sexp::{self, SExpression};
 
+pub fn tree_to_list<'a>(mut sexp: &'a SExpression) -> GenericResult<Vec<&'a TRef<SExpression>>> {
+    let mut list = Vec::new();
+    loop {
+        match sexp {
+            SExpression::Nil => break,
+            SExpression::Tree { left, right } => {
+                list.push(left);
+                sexp = &**right;
+            }
+            _ => {
+                return parse_error!(
+                    "Expected nil or tree as next element of argument list, but found {}",
+                    sexp
+                );
+            }
+        }
+    }
+    Ok(list)
+}
+
+fn parse_conditional(cond: &TRef<SExpression>) -> GenericResult<ConditionalExpression> {
+    let list = tree_to_list(&**cond)?;
+    if list.len() != 2 {
+        return parse_error!("Conditional expressino (cond argument) should have exactly 2 parts, but found {} in {}", list.len(), cond);
+    }
+    Ok(ConditionalExpression {
+        condition_expression: parse_expression_from_sexp(list[0])?,
+        value_expression: parse_expression_from_sexp(list[1])?,
+    })
+}
+
+fn parse_cond(conds: Vec<&TRef<SExpression>>) -> GenericResult<TRef<Expression>> {
+    if conds.len() < 1 {
+        return parse_error!("cond must be given at least one condition");
+    }
+    let mut conditionals = vec![];
+    for i in 0..conds.len() - 1 {
+        conditionals.push(parse_conditional(&conds[i])?);
+    }
+    let last_condex = parse_conditional(conds.last().unwrap())?;
+    if let Expression::Variable { variable_name } = &*last_condex.condition_expression {
+        if &**variable_name == names::TRUE {
+            return Ok(TRef::new(Expression::IfElseChain {
+                conditionals: conditionals,
+                default_value_expression: last_condex.value_expression,
+            }));
+        }
+    }
+    parse_error!(
+        "Last condition in (cond ...) must be t, but got {}",
+        last_condex.condition_expression
+    )
+}
+
+fn tree_to_funcall(
+    left: &TRef<SExpression>,
+    right: &TRef<SExpression>,
+) -> GenericResult<TRef<Expression>> {
+    let function_expression = parse_expression_from_sexp(left)?;
+    let mut args: Vec<TRef<Expression>> = vec![];
+    let mut arg_list = &**right;
+    loop {
+        match arg_list {
+            SExpression::Nil => {
+                break;
+            }
+            SExpression::Tree { left, right } => {
+                args.push(parse_expression_from_sexp(left)?);
+                arg_list = &**right;
+            }
+            _ => {
+                return parse_error!(
+                    "Expected nil or tree as next element of argument list, but found {}",
+                    arg_list
+                );
+            }
+        }
+    }
+    // TODO: Not everything's a function application!
+    // There will be special things, like if/else chains, etc.
+    Ok(TRef::new(Expression::FunctionApplication {
+        function_expression: function_expression,
+        argument_expressions: args,
+    }))
+}
+fn tree_to_expression(
+    left: &TRef<SExpression>,
+    right: &TRef<SExpression>,
+) -> GenericResult<TRef<Expression>> {
+    if let SExpression::Symbol { text: macro_name } = &**left {
+        match macro_name.as_str() {
+            "cond" => return parse_cond(tree_to_list(right)?),
+            _ => {}
+        }
+    }
+    tree_to_funcall(left, right)
+}
+
 pub fn parse_expression_from_sexp(sexp: &SExpression) -> GenericResult<TRef<Expression>> {
-    use crate::sexp::SExpression::{Nil, String as SString, Symbol, Tree};
     match sexp {
-        Symbol { text } => parse_symbol(text),
-        Nil => parse_error!("Nil is not a valid S-Expression to represent a TOGVM expression!"),
-        SString { text } => Ok(TRef::new(Expression::LiteralString {
+        SExpression::Symbol { text } => parse_symbol(text),
+        SExpression::Nil => {
+            parse_error!("Nil is not a valid S-Expression to represent a TOGVM expression!")
+        }
+        SExpression::String { text } => Ok(TRef::new(Expression::LiteralString {
             literal_value: text.clone(),
         })),
-        Tree { left, right } => {
-            let function_expression = parse_expression_from_sexp(left)?;
-            let mut args: Vec<TRef<Expression>> = vec![];
-            let mut arg_list = &**right;
-            loop {
-                match arg_list {
-                    Nil => {
-                        break;
-                    }
-                    Tree { left, right } => {
-                        args.push(parse_expression_from_sexp(left)?);
-                        arg_list = &**right;
-                    }
-                    _ => {
-                        return parse_error!(
-                            "Expected nil or tree as next element of argument list, but found {}",
-                            arg_list
-                        );
-                    }
-                }
-            }
-            // TODO: Not everything's a function application!
-            // There will be special things, like if/else chains, etc.
-            Ok(TRef::new(Expression::FunctionApplication {
-                function_expression: function_expression,
-                argument_expressions: args,
-            }))
-        }
+        SExpression::Tree { left, right } => tree_to_expression(left, right),
     }
 }
 
@@ -153,7 +227,7 @@ pub fn parse_expression_from_string(source: &str) -> GenericResult<TRef<Expressi
 #[cfg(test)]
 mod test {
     use super::parse_expression_from_string as parse_expr;
-    use super::Expression::{FunctionApplication, LiteralFloat, Variable};
+    use super::Expression::{FunctionApplication, IfElseChain, LiteralFloat, Variable};
     use super::*;
 
     #[test]
@@ -316,5 +390,40 @@ mod test {
             }
             _ => false,
         });
+    }
+
+    // Cond
+
+    #[test]
+    fn test_parse_bad_cond() {
+        let parsed = parse_expr("(cond)");
+        assert!(parsed.is_err());
+    }
+
+    #[test]
+    fn test_parse_simplest_cond() {
+        let parsed = parse_expr("(cond (t 1))");
+        assert_eq!(
+            &*parsed.unwrap(),
+            &IfElseChain {
+                conditionals: vec![],
+                default_value_expression: TRef::new(LiteralFloat { literal_value: 1.0 })
+            }
+        );
+    }
+
+    #[test]
+    fn test_parse_more_complex_cond() {
+        let parsed = parse_expr("(cond (2 3) (t 1))");
+        assert_eq!(
+            &*parsed.unwrap(),
+            &IfElseChain {
+                conditionals: vec![ConditionalExpression {
+                    condition_expression: TRef::new(LiteralFloat { literal_value: 2.0 }),
+                    value_expression: TRef::new(LiteralFloat { literal_value: 3.0 }),
+                }],
+                default_value_expression: TRef::new(LiteralFloat { literal_value: 1.0 })
+            }
+        );
     }
 }

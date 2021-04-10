@@ -42,6 +42,8 @@ lazy_static! {
         strintern(names::E);
     static ref VN_PI: TRef<String> =
         strintern(names::PI);
+    static ref VN_TRUE: TRef<String> =
+        strintern(names::TRUE);
     static ref VN_SAMPLE_RATE: TRef<String> =
         strintern(names::SAMPLE_RATE);
 
@@ -65,6 +67,7 @@ lazy_static! {
     pub static ref VAR_SUBTRACT: TRef<Expression> = variable(FN_SUBTRACT.clone());
     pub static ref VAR_PI: TRef<Expression> = variable(VN_PI.clone());
     pub static ref VAR_E: TRef<Expression> = variable(VN_E.clone());
+    pub static ref VAR_TRUE: TRef<Expression> = variable(VN_TRUE.clone());
 }
 
 pub fn var(name: &TRef<String>) -> TRef<Expression> {

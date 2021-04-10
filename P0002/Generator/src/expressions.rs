@@ -32,8 +32,8 @@ lazy_static! {
 
     // Variable names
 
-    static ref VN_C0_PITCH: TRef<String> =
-        strintern(names::C0_PITCH);
+    static ref VN_CMINUS1_PITCH: TRef<String> =
+        strintern(names::CMINUS1_PITCH);
     static ref VN_A4_PITCH: TRef<String> =
         strintern(names::A4_PITCH);
     static ref VN_C4_PITCH: TRef<String> =
@@ -52,7 +52,7 @@ lazy_static! {
     pub static ref VAR_A4_PITCH: TRef<Expression> = variable(VN_A4_PITCH.clone());
     pub static ref VAR_ADD: TRef<Expression> = variable(FN_ADD.clone());
     pub static ref VAR_AND: TRef<Expression> = variable(FN_AND.clone());
-    pub static ref VAR_C0_PITCH: TRef<Expression> = variable(VN_C0_PITCH.clone());
+    pub static ref VAR_CMINUS1_PITCH: TRef<Expression> = variable(VN_CMINUS1_PITCH.clone());
     pub static ref VAR_C4_PITCH: TRef<Expression> = variable(VN_C4_PITCH.clone());
     pub static ref VAR_MULTIPLY: TRef<Expression> = variable(FN_MULTIPLY.clone());
     pub static ref VAR_DIVIDE: TRef<Expression> = variable(FN_DIVIDE.clone());

@@ -90,7 +90,7 @@ pub fn parse_symbol(varname: &str) -> GenericResult<TRef<Expression>> {
     if let Some(cap) = NAMED_PITCH_REGEX.captures(varname) {
         let note_name = cap.get(1).unwrap().as_str();
         match note_name {
-            "c0" => return Ok(ex::VAR_C0_PITCH.clone()),
+            "c-1" => return Ok(ex::VAR_CMINUS1_PITCH.clone()),
             "a4" => return Ok(ex::VAR_A4_PITCH.clone()),
             "c4" => return Ok(ex::VAR_C4_PITCH.clone()),
             _ => {}

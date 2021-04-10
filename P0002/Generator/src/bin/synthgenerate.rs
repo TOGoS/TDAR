@@ -6,7 +6,9 @@ use std::env;
 use std::error::Error;
 use std::fs::File;
 use std::io::{self, BufRead, BufReader};
-use synthgen2100_p0002_generator::rdf::loader::{RdfProcessor, SgRdfProcessor};
+use synthgen2100_p0002_generator::rdf::loader::{RdfProcessor, SgRdfProcessor, SgBuilding};
+use synthgen2100_p0002_generator::codegen::vcv;
+use synthgen2100_p0002_generator::codegen::cpp::{BasicCppWriter, CppWriter};
 
 fn io_result<V>(r: Result<V, Box<dyn Error>>) -> io::Result<V> {
     match r {
@@ -81,8 +83,14 @@ fn main() -> Result<(), io::Error> {
 
     let buildings = io_result(processor.done())?;
 
-    for (k, building) in *buildings {
-        println!("{} = {:#?}", k, building);
+    for (_k, building) in *buildings {
+        if let SgBuilding::VcvPlugin(plugin) = &*building {
+            let plugin_cpp = vcv::generate_plugin_cpp(&plugin)?;
+            let stdout = io::stdout();
+            let mut stdout_handle = stdout.lock();
+            let mut cpp_writer = BasicCppWriter::new(&mut stdout_handle);
+            cpp_writer.write_stmt(&*plugin_cpp)?;
+        }
     }
 
     Ok(())

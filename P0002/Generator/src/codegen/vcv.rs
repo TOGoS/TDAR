@@ -364,6 +364,14 @@ fn component_to_cpp_class_name(class_name: &str) -> Option<String> {
     }
 }
 
+fn get_in_map_or_error<'a, T>(name:&str, map: &'a HashMap<String, T>, desc: &str) -> io::Result<&'a T> {
+    if map.contains_key(name) {
+        Ok(map.get(name).unwrap())
+    } else {
+        compile_error!("No {} found named '{}'", desc, name)
+    }
+}
+
 struct VcvPluginCppifier {
     used_identifiers: HashSet<String>,
 }
@@ -569,6 +577,26 @@ impl VcvPluginCppifier {
             crate::names::SAMPLE_RATE.to_string(),
             cpp::identifier("args.sampleRate"),
         );
+        togvm_variable_cpp_expressions.insert(
+            crate::names::C4_PITCH.to_string(),
+            cpp::identifier("sg2100::constants::c4Pitch"),
+        );
+        togvm_variable_cpp_expressions.insert(
+            crate::names::A4_PITCH.to_string(),
+            cpp::identifier("sg2100::constants::a4Pitch"),
+        );
+        togvm_variable_cpp_expressions.insert(
+            crate::names::CMINUS1_PITCH.to_string(),
+            cpp::identifier("sg2100::constants::cMinus1Pitch"),
+        );
+        togvm_variable_cpp_expressions.insert(
+            crate::names::PI.to_string(),
+            cpp::identifier("sg2100::constants::pi"),
+        );
+        togvm_variable_cpp_expressions.insert(
+            crate::names::E.to_string(),
+            cpp::identifier("sg2100::constants::e"),
+        );
 
         ////
 
@@ -578,12 +606,32 @@ impl VcvPluginCppifier {
             comparison_cppable("IsGreaterThan", ">"),
         );
         togvm_function_cppables.insert(
+            "http://ns.nuke24.net/TOGVM/Functions/IsGreaterThanOrEqualTo".to_string(),
+            comparison_cppable("IsGreaterThanOrEqualTo", ">="),
+        );
+        togvm_function_cppables.insert(
+            "http://ns.nuke24.net/TOGVM/Functions/IsLesserThan".to_string(),
+            comparison_cppable("IsLesserThan", "<"),
+        );
+        togvm_function_cppables.insert(
             "http://ns.nuke24.net/TOGVM/Functions/IsLesserThanOrEqualTo".to_string(),
             comparison_cppable("IsLesserThanOrEqualTo", "<="),
         );
         togvm_function_cppables.insert(
             "http://ns.nuke24.net/TOGVM/Functions/And".to_string(),
-            comparison_cppable("IsLesserThanOrEqualTo", "&&"),
+            comparison_cppable("And", "&&"),
+        );
+        togvm_function_cppables.insert(
+            "http://ns.nuke24.net/TOGVM/Functions/Or".to_string(),
+            comparison_cppable("Or", "||"),
+        );
+        togvm_function_cppables.insert(
+            "http://ns.nuke24.net/TOGVM/Functions/AreEqual".to_string(),
+            comparison_cppable("AreEqual", "=="),
+        );
+        togvm_function_cppables.insert(
+            "http://ns.nuke24.net/TOGVM/Functions/AreNotEqual".to_string(),
+            comparison_cppable("AreNotEqual", "!="),
         );
         togvm_function_cppables.insert(
             "http://ns.nuke24.net/TOGVM/Functions/Add".to_string(),
@@ -1002,7 +1050,7 @@ impl VcvPluginCppifier {
                             ],
                         ),
                         cpp::identifier("module"),
-                        component_ids.get(name).unwrap().clone(),
+                        get_in_map_or_error(name, component_ids, "component")?.clone(),
                     ],
                 )],
             )),
@@ -1022,7 +1070,7 @@ impl VcvPluginCppifier {
                             ],
                         ),
                         cpp::identifier("module"),
-                        component_ids.get(name).unwrap().clone(),
+                        get_in_map_or_error(name, component_ids, "component")?.clone(),
                     ],
                 )],
             )),
@@ -1042,7 +1090,7 @@ impl VcvPluginCppifier {
                             ],
                         ),
                         cpp::identifier("module"),
-                        component_ids.get(name).unwrap().clone(),
+                        get_in_map_or_error(name, component_ids, "component")?.clone(),
                     ],
                 )],
             )),
@@ -1143,6 +1191,7 @@ impl VcvPluginCppifier {
         let includes: Vec<TRef<dyn cpp::Statement>> = vec![
             cpp::quoted_include("plugin.hpp"),
             cpp::quoted_include("sg2100/createvcvmodel.hpp"),
+            cpp::quoted_include("sg2100/constants.hpp"),
             cpp::quoted_include("sg2100/math.hpp"),
             cpp::quoted_include("sg2100/ValueNode.hpp"),
             cpp::quoted_include("sg2100/vcv/PortFrame.hpp"),

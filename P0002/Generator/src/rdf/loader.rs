@@ -558,20 +558,35 @@ impl FromRdfBuilder for WidgetBuilder {
     fn to_object(self: Box<Self>) -> GenericResult<Rc<SgBuilding>> {
         let role = match self.role {
             Some(role) => role,
-            None => WidgetRole::Decoration,
+            None => WidgetRole::Decoration
         };
         let widget = match role {
             WidgetRole::Input => TRef::new(Widget::Input {
                 name: require(&self.name, "input widgets must have a name")?.clone(),
                 class_name: self.class_name.clone(),
             }),
-            WidgetRole::Decoration => TRef::new(Widget::Decoration {
-                // TODO: Not necessarily; if there's text, then it's a label
-                // And hmm, maybe instead of making people specify 'role'
-                // there should be separate classes for input/output?
-                // Not sure.  But I don't really like this 'role' thing.
-                class_name: self.class_name.clone(),
-            }),
+            WidgetRole::Decoration => {
+                if !self.components.is_empty() {
+                    TRef::new(Widget::Panel {
+                        //class_name: self.class_name.clone(),
+                        bounds: match self.bounds {
+                            Some(bounds) => bounds,
+                            None => return error!("Panel (any widget with components) must have bounds")
+                        },
+                        widgets: self.components
+                    })                    
+                } else if self.text.is_some() {
+                    TRef::new(Widget::Label {
+                        class_name: self.class_name.clone(),
+                        text: self.text.unwrap()
+                    })                    
+                } else {
+                    // Probably more cases
+                    TRef::new(Widget::Decoration {
+                        class_name: self.class_name.clone(),
+                    })
+                }
+            },
             _ => todo!("Implement parsing of non-input widgets"),
         };
 

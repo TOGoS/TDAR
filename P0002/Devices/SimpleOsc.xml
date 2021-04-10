@@ -40,6 +40,15 @@
 					(sg:gt component:gate.value.current (/ 1.0 3)))
 			</sgc:valueExpression>
 		</sgc:InternalBuffer>
+		<sgc:InternalBuffer>
+			<sgc:name>noteclock</sgc:name>
+			<sgc:channelCountExpression>component:gate.value.count</sgc:channelCountExpression>
+			<sgc:valueExpression>
+				(cond
+					((sg:ge 0 component:trigger.value) 0)
+					(t (+ component:noteclock.value.previous 1)))
+			</sgc:valueExpression>
+		</sgc:InternalBuffer>
 		<sgc:Output>
 			<sgc:name>sinout</sgc:name>
 			<sgc:valueType rdf:resource="http://ns.nuke24.net/SynthGen2100/AnalogValue/Unit0DB"/>
@@ -64,7 +73,7 @@
 	</sgd:components>
 </sg:Device>
 
-<sgw2:Panel>
+<sgw2:Panel rdf:ID="SG2100P0002SimpleOscPanel">
 	<!-- Bounds are relative to the component's own origin -->
 	<sgw:bounds>0, 0, 45vcvpx, 380vcvpx</sgw:bounds>
 	<sgw:components rdf:parseType="Collection">
@@ -104,9 +113,11 @@
 	<sgvcv:slug>SG2100P0002SimpleOscPlugin</sgvcv:slug>
 	<sgvcvp:models rdf:parseType="Collection">
 		<sgvcv:Model>
-			<sgvcv:slug>SG2100P0002SimpleOscModel</sgvcv:slug>
+			<!-- sgvcv:slug>SG2100P0002SimpleOscModel</sgvcv:slug -->
+			<sgvcv:slug>SG2100TPModel1</sgvcv:slug> <!-- Match what's in hardcoded plugin.json for now -->
 			<sgvcvm:device rdf:resource="#SG2100P0002SimpleOscDevice"/>
-			<sgvcvm:panel rdf:resource="sg:demo-panel"/>
+			<!-- sgvcvm:panel rdf:resource="sg:demo-panel"/ -->
+			<sgvcvm:panel rdf:resource="#SG2100P0002SimpleOscPanel"/>
 		</sgvcv:Model>
 	</sgvcvp:models>
 </sgvcv:Plugin>

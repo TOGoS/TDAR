@@ -38,7 +38,7 @@ impl MidiPitch {
 }
 
 lazy_static! {
-    pub static ref C0: MidiPitch = MidiPitch { number: 12 };
+    //pub static ref C0: MidiPitch = MidiPitch { number: 12 };
     pub static ref A4: MidiPitch = MidiPitch { number: 69 };
     pub static ref C4: MidiPitch = MidiPitch { number: 60 };
     static ref NAMED_PITCH_REGEX: Regex =

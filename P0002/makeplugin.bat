@@ -29,7 +29,7 @@ set dobash=%mingw_dir%\usr\bin\env.exe RACK_DIR=%rack_sdk_dir_mingw% MSYSTEM=MIN
 %dobash% "cp -r %vcv_plugin_template_dir_mingw% %vcv_plugin_dir_mingw%"
 
 cd generator
-cargo run --bin rsg-demo >%vcv_plugin_dir%\src\plugin.cpp
+cargo run --bin synthgenerate %p0002_dir%\Devices\SimpleOsc.xml >%vcv_plugin_dir%\src\plugin.cpp
 if errorlevel 1 (echo Cargo run failed >&2 && goto fail)
 
 %dobash% "cd %vcv_plugin_dir_mingw% && make install"

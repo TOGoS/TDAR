@@ -964,3 +964,53 @@ May as well use the same syntax that the RDF format allows!
 - [X] Reorganize code to better separate VCV and CPP stuff
 - [ ] Have VCV code generator generate plugin.json
 - [ ] Build a plugin using generated JSON
+** [2021-04-10] Tryna compile the RDF
+
+I've got things set up so the generated plugin
+contains both the RDF-specified one,
+and the demo one.
+
+The new one isn't working.
+Let's dig in and find out why
+by eliminating differences from the one that works.
+
+*** Trigger light
+
+For some reason, this works:
+
+#+BEGIN_SRC 
+triggerLightBrightnessNode.setCurrentValue(channel, (triggerValueNode.getInterpolatedMax(triggerValueChannelCount, 0.0) ? 1.0 : (triggerLightBrightnessNode.getInterpolatedValue(channel, 1.0) * 0.9998)));
+#+END_SRC
+
+And this does not:
+
+#+BEGIN_SRC
+triggerLightBrightnessNode.setCurrentValue(channel, ((triggerValueNode.getInterpolatedMax(triggerValueChannelCount, 0.0) >= 0.0) ? 1.0 : std::pow(triggerLightBrightnessNode.getInterpolatedValue(channel, 1.0), 0.9998)));
+#+END_SRC
+
+Well, they are doing totally different things.
+I guess I didn't mean to be ~pow~ing.
+
+*** Trigger light, part 2
+
+Works:
+
+#+BEGIN_SRC C++
+triggerLightBrightnessNode.setCurrentValue(channel, (triggerValueNode.getInterpolatedMax(triggerValueChannelCount, 0.0) ? 1.0 : (triggerLightBrightnessNode.getInterpolatedValue(channel, 1.0) * 0.9998)));
+#+END_SRC
+
+Does not work:
+
+#+BEGIN_SRC C++
+triggerLightBrightnessNode.setCurrentValue(channel, ((triggerValueNode.getInterpolatedMax(triggerValueChannelCount, 0.0) >= 0.0) ? 1.0 : (triggerLightBrightnessNode.getInterpolatedValue(channel, 1.0) * 0.9998)));
+#+END_SRC
+
+Okay, obviously I meant greater than, not greater-than-or-equal, there.
+
+[2021-04-10T15:57] Got the trigger light working.
+*** Sinout
+
+Well, looks like noteclock had the same (trigger >= 0) problem as trigger-light.
+Fix that.
+
+Fixed.  Everything works!

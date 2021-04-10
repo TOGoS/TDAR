@@ -21,6 +21,11 @@
         "SG2100TPModel1Tag1",
         "SG2100TPModel1Tag2"
       ]
+    },
+    {
+      "slug": "SG2100P0002DemoModel",
+      "name": "SG2100 P0002 Demo Model",
+      "description": "This one is known to kinda work"
     }
   ]
 }

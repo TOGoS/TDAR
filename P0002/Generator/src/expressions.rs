@@ -11,6 +11,7 @@ pub fn variable(name: TRef<String>) -> TRef<Expression> {
 }
 
 lazy_static! {
+    static ref FN_CLAMP: TRef<String> = strintern("http://ns.nuke24.net/TOGVM/Functions/Clamp");
     static ref FN_LT: TRef<String> = strintern("http://ns.nuke24.net/TOGVM/Functions/IsLesserThan");
     static ref FN_LE: TRef<String> =
         strintern("http://ns.nuke24.net/TOGVM/Functions/IsLesserThanOrEqualTo");
@@ -22,6 +23,8 @@ lazy_static! {
     static ref FN_DIVIDE: TRef<String> = strintern("http://ns.nuke24.net/TOGVM/Functions/Divide");
     static ref FN_MULTIPLY: TRef<String> = strintern("http://ns.nuke24.net/TOGVM/Functions/Multiply");
     static ref FN_OR: TRef<String> = strintern("http://ns.nuke24.net/TOGVM/Functions/Or");
+    static ref FN_MIN: TRef<String> = strintern("http://ns.nuke24.net/TOGVM/Functions/Min");
+    static ref FN_MAX: TRef<String> = strintern("http://ns.nuke24.net/TOGVM/Functions/Max");
     static ref FN_SUBTRACT: TRef<String> = strintern("http://ns.nuke24.net/TOGVM/Functions/Subtract");
     static ref FN_FDMOD: TRef<String> =
         strintern("http://ns.nuke24.net/TOGVM/Functions/FlooredDivisionModulo");
@@ -52,15 +55,19 @@ lazy_static! {
     pub static ref VAR_A4_PITCH: TRef<Expression> = variable(VN_A4_PITCH.clone());
     pub static ref VAR_ADD: TRef<Expression> = variable(FN_ADD.clone());
     pub static ref VAR_AND: TRef<Expression> = variable(FN_AND.clone());
+    pub static ref VAR_CLAMP: TRef<Expression> = variable(FN_CLAMP.clone());
     pub static ref VAR_CMINUS1_PITCH: TRef<Expression> = variable(VN_CMINUS1_PITCH.clone());
     pub static ref VAR_C4_PITCH: TRef<Expression> = variable(VN_C4_PITCH.clone());
     pub static ref VAR_MULTIPLY: TRef<Expression> = variable(FN_MULTIPLY.clone());
     pub static ref VAR_DIVIDE: TRef<Expression> = variable(FN_DIVIDE.clone());
     pub static ref VAR_EXPONENTIATE: TRef<Expression> = variable(FN_EXPONENTIATE.clone());
+    pub static ref VAR_FDMOD: TRef<Expression> = variable(FN_FDMOD.clone());
     pub static ref VAR_GE: TRef<Expression> = variable(FN_GE.clone());
     pub static ref VAR_GT: TRef<Expression> = variable(FN_GT.clone());
     pub static ref VAR_LE: TRef<Expression> = variable(FN_LE.clone());
     pub static ref VAR_LT: TRef<Expression> = variable(FN_LT.clone());
+    pub static ref VAR_MAX: TRef<Expression> = variable(FN_MAX.clone());
+    pub static ref VAR_MIN: TRef<Expression> = variable(FN_MIN.clone());
     pub static ref VAR_OR: TRef<Expression> = variable(FN_OR.clone());
     pub static ref VAR_SAMPLE_RATE: TRef<Expression> = variable(VN_SAMPLE_RATE.clone());
     pub static ref VAR_SINE: TRef<Expression> = variable(FN_SINE.clone());

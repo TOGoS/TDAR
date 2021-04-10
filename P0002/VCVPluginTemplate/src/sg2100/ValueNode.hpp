@@ -6,6 +6,13 @@ template <typename Value, size_t CHANNELS, size_t BUFSIZE>
 struct ValueNode {
 	Value buffer[CHANNELS][BUFSIZE];
 	size_t currentSample = BUFSIZE-1;
+	ValueNode() {
+		for( size_t c=0; c<CHANNELS; ++c ) {
+			for( size_t i=0; i<BUFSIZE; ++i ) {
+				buffer[c][i] = 0;
+			}
+		}
+	}
 	inline void step() {
 		if( --currentSample > BUFSIZE ) currentSample = BUFSIZE-1;
 	}

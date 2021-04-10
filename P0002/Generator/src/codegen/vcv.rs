@@ -626,6 +626,14 @@ impl VcvPluginCppifier {
             comparison_cppable("Or", "||"),
         );
         togvm_function_cppables.insert(
+            "http://ns.nuke24.net/TOGVM/Functions/Max".to_string(),
+            prefix_cppable("Max", "sg2100::math::max"),
+        );
+        togvm_function_cppables.insert(
+            "http://ns.nuke24.net/TOGVM/Functions/Min".to_string(),
+            prefix_cppable("Min", "sg2100::math::min"),
+        );
+        togvm_function_cppables.insert(
             "http://ns.nuke24.net/TOGVM/Functions/AreEqual".to_string(),
             comparison_cppable("AreEqual", "=="),
         );

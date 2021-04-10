@@ -21,34 +21,49 @@
 	</dc:description>
 	<sgd:components rdf:parseType="Collection">
 		<sgc:Input>
-			<sgc:valueType rdf:resource="http://ns.nuke24.net/SynthGen2100/AnalogValue/UnitUnipolarCV"/>
-			<sgc:name>gate</sgc:name>
-			<sgc:isPolyphonic rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</sgc:isPolyphonic>
-		</sgc:Input>
-		<sgc:Input>
 			<sgc:valueType rdf:resource="http://ns.nuke24.net/SynthGen2100/AnalogValue/UnitPerOctave"/>
 			<sgc:name>voct</sgc:name>
 			<sgc:isPolyphonic rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</sgc:isPolyphonic>
 		</sgc:Input>
-		<sgc:InternalBuffer>
+		<sgc:Input>
+			<sgc:valueType rdf:resource="http://ns.nuke24.net/SynthGen2100/AnalogValue/UnitUnipolarCV"/>
+			<sgc:name>gate</sgc:name>
+			<sgc:isPolyphonic rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</sgc:isPolyphonic>
+		</sgc:Input>
+		<sgc:Output>
 			<sgc:name>trigger</sgc:name>
 			<sgc:channelCountExpression>component:gate.value.count</sgc:channelCountExpression>
 			<!-- 1 for a single sample when gate has gone from <=0.3 to >0.3 -->
 			<sgc:valueExpression>
-				(sg:and
-					(sg:le component:gate.value.previous (/ 1.0 3))
-					(sg:gt component:gate.value.current (/ 1.0 3)))
+				(cond
+					((sg:and
+						(sg:le component:gate.value.previous (/ 1.0 3))
+						(sg:gt component:gate.value.current (/ 1.0 3)))
+					 1)
+					(t 0))
 			</sgc:valueExpression>
-		</sgc:InternalBuffer>
-		<sgc:InternalBuffer>
+		</sgc:Output>
+		<sgc:Output>
 			<sgc:name>noteclock</sgc:name>
 			<sgc:channelCountExpression>component:gate.value.count</sgc:channelCountExpression>
 			<sgc:valueExpression>
 				(cond
-					((sg:ge 0 component:trigger.value) 0)
+					((sg:gt component:trigger.value 0.3) 0)
 					(t (+ component:noteclock.value.previous 1)))
 			</sgc:valueExpression>
-		</sgc:InternalBuffer>
+		</sgc:Output>
+		<sgc:Light>
+			<sgc:name>gate-light</sgc:name>
+			<sgc:brightnessExpression>component:gate.value.max</sgc:brightnessExpression>
+		</sgc:Light>
+		<sgc:Light>
+			<sgc:name>trigger-light</sgc:name>
+			<sgc:brightnessExpression>
+				(cond
+					((sg:gt component:trigger.value.max 0.3) 1)
+					(t (* component:trigger-light.brightness.previous 0.9998)))
+			</sgc:brightnessExpression>
+		</sgc:Light>
 		<sgc:Output>
 			<sgc:name>sinout</sgc:name>
 			<sgc:valueType rdf:resource="http://ns.nuke24.net/SynthGen2100/AnalogValue/Unit0DB"/>
@@ -66,6 +81,31 @@
 							)
 							sg:sample-rate
 						)
+					)
+				)
+			</sgc:valueExpression>
+		</sgc:Output>
+		<sgc:Output>
+			<sgc:name>sawout</sgc:name>
+			<sgc:valueType rdf:resource="http://ns.nuke24.net/SynthGen2100/AnalogValue/Unit0DB"/>
+			<sgc:channelCountExpression>component:gate.value.count</sgc:channelCountExpression>
+			<sgc:valueExpression>
+				(*
+					2
+					component:gate.value
+					(- 
+						(sg:fdmod
+							(/
+								(*
+									sg:pitch:c4
+									component:noteclock.value
+									(sg:exponentiate 2 component:voct.value)
+								)
+								sg:sample-rate
+							)
+							1	
+						)
+						0.5
 					)
 				)
 			</sgc:valueExpression>
@@ -104,7 +144,47 @@
 			<sgw:position>22.5vcvpx, 88vcvpx</sgw:position>
 		</sgwv:PJ301MPort>
 
-		<!-- TODO: Outputs -->
+		<sgwv:MediumRedLight>
+			<sgw:role>indicator</sgw:role>
+			<sgw:name>trigger-light</sgw:name>
+			<sgw:position>22.5vcvpx, 133vcvpx</sgw:position>
+		</sgwv:MediumRedLight>
+
+		<sgwv:MediumRedLight>
+			<sgw:role>indicator</sgw:role>
+			<sgw:name>gate-light</sgw:name>
+			<sgw:position>22.5vcvpx, 157.5vcvpx</sgw:position>
+		</sgwv:MediumRedLight>
+
+		<sgw2:OutputFrame>
+			<sgw:text>TRIG</sgw:text>
+			<sgw:position>22.5vcvpx, 240vcvpx</sgw:position>
+		</sgw2:OutputFrame>
+		<sgwv:PJ301MPort>
+			<sgw:role>output</sgw:role>
+			<sgw:name>trigger</sgw:name>
+			<sgw:position>22.5vcvpx, 240vcvpx</sgw:position>
+		</sgwv:PJ301MPort>
+		
+		<sgw2:OutputFrame>
+			<sgw:text>SINE</sgw:text>
+			<sgw:position>22.5vcvpx, 285vcvpx</sgw:position>
+		</sgw2:OutputFrame>
+		<sgwv:PJ301MPort>
+			<sgw:role>output</sgw:role>
+			<sgw:name>sinout</sgw:name>
+			<sgw:position>22.5vcvpx, 285vcvpx</sgw:position>
+		</sgwv:PJ301MPort>
+		
+		<sgw2:OutputFrame>
+			<sgw:text>SAW</sgw:text>
+			<sgw:position>22.5vcvpx, 332vcvpx</sgw:position>
+		</sgw2:OutputFrame>
+		<sgwv:PJ301MPort>
+			<sgw:role>output</sgw:role>
+			<sgw:name>sawout</sgw:name>
+			<sgw:position>22.5vcvpx, 332vcvpx</sgw:position>
+		</sgwv:PJ301MPort>		
 	</sgw:components>
 </sgw2:Panel>
 
@@ -118,6 +198,12 @@
 			<sgvcvm:device rdf:resource="#SG2100P0002SimpleOscDevice"/>
 			<!-- sgvcvm:panel rdf:resource="sg:demo-panel"/ -->
 			<sgvcvm:panel rdf:resource="#SG2100P0002SimpleOscPanel"/>
+		</sgvcv:Model>
+		
+		<sgvcv:Model>
+			<sgvcv:slug>SG2100P0002DemoModel</sgvcv:slug> <!-- Match what's in hardcoded plugin.json for now -->
+			<sgvcvm:device rdf:resource="sg:demo-device"/>
+			<sgvcvm:panel rdf:resource="sg:demo-panel"/>
 		</sgvcv:Model>
 	</sgvcvp:models>
 </sgvcv:Plugin>

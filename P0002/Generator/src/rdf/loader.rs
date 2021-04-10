@@ -21,6 +21,8 @@ const IS_POLYPHONIC_IRI: &str = "http://ns.nuke24.net/SynthGen2100/Component/isP
 const NIL_IRI: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#nil";
 const REST_IRI: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#rest";
 const VALUE_EXPRESSION_IRI: &str = "http://ns.nuke24.net/SynthGen2100/Component/valueExpression";
+const BRIGHTNESS_EXPRESSION_IRI: &str =
+    "http://ns.nuke24.net/SynthGen2100/Component/brightnessExpression";
 
 #[derive(Debug)]
 enum OutputType {
@@ -320,6 +322,7 @@ struct OutputBuilder {
     name: String,
     channel_count_expression: Option<TRef<Expression>>,
     value_expression: Option<TRef<Expression>>,
+    brightness_expression: Option<TRef<Expression>>,
 }
 impl OutputBuilder {
     fn new(component_type: OutputType) -> Self {
@@ -328,6 +331,7 @@ impl OutputBuilder {
             name: "".to_string(),
             channel_count_expression: None,
             value_expression: None,
+            brightness_expression: None,
         }
     }
 }
@@ -347,6 +351,7 @@ impl FromRdfBuilder for OutputBuilder {
                 }
             }
             VALUE_EXPRESSION_IRI => self.value_expression = Some(object.to_expression()?),
+            BRIGHTNESS_EXPRESSION_IRI => self.brightness_expression = Some(object.to_expression()?),
             _ => { eprintln!("Warning: unrecognizeed attribute for {:?}: {}", self.component_type, predicate_iri); }
         }
         Ok(())
@@ -357,16 +362,25 @@ impl FromRdfBuilder for OutputBuilder {
                 OutputType::Output => DeviceComponent::Output {
                     name: self.name,
                     channel_count_expression: self.channel_count_expression.unwrap(),
-                    value_expression: self.value_expression.unwrap(),
+                    value_expression: require_consume(
+                        self.value_expression,
+                        "Output component requires a valueExpression",
+                    )?,
                 },
                 OutputType::InternalBuffer => DeviceComponent::InternalBuffer {
                     name: self.name,
                     channel_count_expression: self.channel_count_expression.unwrap(),
-                    value_expression: self.value_expression.unwrap(),
+                    value_expression: require_consume(
+                        self.value_expression,
+                        "InternalBuffer component requires a valueExpression",
+                    )?,
                 },
                 OutputType::Light => DeviceComponent::Light {
                     name: self.name,
-                    brightness_expression: self.value_expression.unwrap(),
+                    brightness_expression: require_consume(
+                        self.brightness_expression,
+                        "Light component requires a brightnessExpression",
+                    )?,
                 },
             },
         ))))
@@ -540,6 +554,13 @@ fn require<'a, X>(thing: &'a Option<X>, message: &str) -> GenericResult<&'a X> {
         None => error!(message),
     }
 }
+fn require_consume<X>(thing: Option<X>, message: &str) -> GenericResult<X> {
+    match thing {
+        Some(x) => Ok(x),
+        None => error!(message),
+    }
+}
+
 impl FromRdfBuilder for WidgetBuilder {
     fn set_attr(&mut self, predicate_iri: &str, object: &Rc<SgBuilding>) -> GenericResult<()> {
         match predicate_iri {
@@ -558,11 +579,19 @@ impl FromRdfBuilder for WidgetBuilder {
     fn to_object(self: Box<Self>) -> GenericResult<Rc<SgBuilding>> {
         let role = match self.role {
             Some(role) => role,
-            None => WidgetRole::Decoration
+            None => WidgetRole::Decoration,
         };
         let widget = match role {
             WidgetRole::Input => TRef::new(Widget::Input {
                 name: require(&self.name, "input widgets must have a name")?.clone(),
+                class_name: self.class_name.clone(),
+            }),
+            WidgetRole::Output => TRef::new(Widget::Output {
+                name: require(&self.name, "output widgets must have a name")?.clone(),
+                class_name: self.class_name.clone(),
+            }),
+            WidgetRole::Indicator => TRef::new(Widget::Light {
+                name: require(&self.name, "indicator widgets must have a name")?.clone(),
                 class_name: self.class_name.clone(),
             }),
             WidgetRole::Decoration => {
@@ -571,22 +600,26 @@ impl FromRdfBuilder for WidgetBuilder {
                         //class_name: self.class_name.clone(),
                         bounds: match self.bounds {
                             Some(bounds) => bounds,
-                            None => return error!("Panel (any widget with components) must have bounds")
+                            None => {
+                                return error!(
+                                    "Panel (any widget with components) must have bounds"
+                                )
+                            }
                         },
-                        widgets: self.components
-                    })                    
+                        widgets: self.components,
+                    })
                 } else if self.text.is_some() {
                     TRef::new(Widget::Label {
                         class_name: self.class_name.clone(),
-                        text: self.text.unwrap()
-                    })                    
+                        text: self.text.unwrap(),
+                    })
                 } else {
                     // Probably more cases
                     TRef::new(Widget::Decoration {
                         class_name: self.class_name.clone(),
                     })
                 }
-            },
+            }
             _ => todo!("Implement parsing of non-input widgets"),
         };
 

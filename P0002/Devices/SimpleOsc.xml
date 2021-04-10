@@ -74,11 +74,28 @@
 		<sgwv:ScrewSilver>
 			<sgw:position>22.5vcvpx, 372.5vcvpx</sgw:position>
 		</sgwv:ScrewSilver>
-		<!-- TODO: Try to define some components.
-		I'm thinking that each instance can know its position within parent
-		as far as the RDF model is concerned.  Otherwise we'll end up with an excess of nesting.
-		And this is all namespaced as P0002/ so we can start over if the model sucks.
-		-->
+		
+		<sgw2:InputFrame>
+			<sgw:text>GATE</sgw:text>
+			<sgw:position>22.5vcvpx, 43vcvpx</sgw:position>
+		</sgw2:InputFrame>
+		<sgwv:PJ301MPort>
+			<sgw:role>input</sgw:role>
+			<sgw:name>gate</sgw:name>
+			<sgw:position>22.5vcvpx, 43vcvpx</sgw:position>
+		</sgwv:PJ301MPort>
+		
+		<sgw2:InputFrame>
+			<sgw:text>VOCT</sgw:text>
+			<sgw:position>22.5vcvpx, 88vcvpx</sgw:position>
+		</sgw2:InputFrame>
+		<sgwv:PJ301MPort>
+			<sgw:role>input</sgw:role>
+			<sgw:name>voct</sgw:name>
+			<sgw:position>22.5vcvpx, 88vcvpx</sgw:position>
+		</sgwv:PJ301MPort>
+
+		<!-- TODO: Outputs -->
 	</sgw:components>
 </sgw2:Panel>
 

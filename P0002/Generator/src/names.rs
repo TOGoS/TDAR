@@ -34,7 +34,7 @@ pub const VCV_MODEL_PANEL: &str = "http://ns.nuke24.net/SynthGen2100/VCVRack/Mod
 // Widgets
 pub const P0002_PANEL: &str = "http://ns.nuke24.net/SynthGen2100/Widget/P0002/Panel";
 pub const VCV_WIDGET_PREFIX: &str = "http://ns.nuke24.net/SynthGen2100/Widget/VCV/";
-pub const P0002_WIDGET_PREFIX: &str = "http://ns.nuke24.net/SynthGen2100/Widget/VCV/";
+pub const P0002_WIDGET_PREFIX: &str = "http://ns.nuke24.net/SynthGen2100/Widget/P0002/";
 
 // Widget attributes
 pub const WIDGET_POSITION: &str = "http://ns.nuke24.net/SynthGen2100/Widget/position";

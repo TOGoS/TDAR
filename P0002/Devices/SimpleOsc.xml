@@ -158,22 +158,22 @@
 
 		<sgw2:OutputFrame>
 			<sgw:text>TRIG</sgw:text>
-			<sgw:position>22.5vcvpx, 240vcvpx</sgw:position>
+			<sgw:position>22.5vcvpx, 242vcvpx</sgw:position>
 		</sgw2:OutputFrame>
 		<sgwv:PJ301MPort>
 			<sgw:role>output</sgw:role>
 			<sgw:name>trigger</sgw:name>
-			<sgw:position>22.5vcvpx, 240vcvpx</sgw:position>
+			<sgw:position>22.5vcvpx, 242vcvpx</sgw:position>
 		</sgwv:PJ301MPort>
 		
 		<sgw2:OutputFrame>
 			<sgw:text>SINE</sgw:text>
-			<sgw:position>22.5vcvpx, 285vcvpx</sgw:position>
+			<sgw:position>22.5vcvpx, 287vcvpx</sgw:position>
 		</sgw2:OutputFrame>
 		<sgwv:PJ301MPort>
 			<sgw:role>output</sgw:role>
 			<sgw:name>sinout</sgw:name>
-			<sgw:position>22.5vcvpx, 285vcvpx</sgw:position>
+			<sgw:position>22.5vcvpx, 287vcvpx</sgw:position>
 		</sgwv:PJ301MPort>
 		
 		<sgw2:OutputFrame>

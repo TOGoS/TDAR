@@ -967,3 +967,19 @@ impl TogvmCppExpressionContext<'_> {
         }
     }
 }
+
+#[cfg(test)]
+mod expression_to_string_tests {
+    use super::*;
+
+    #[test]
+    fn test_literal_float() {
+        assert_eq!(
+            "42.0",
+            FloatLiteral {
+                literal_value: 42.0
+            }
+            .to_string()
+        );
+    }
+}

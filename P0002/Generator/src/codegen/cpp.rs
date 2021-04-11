@@ -80,8 +80,10 @@ pub trait Expression: Send + Sync {
         };
         self.emit_cpp_expr(&mut writer).unwrap();
         c.seek(SeekFrom::Start(0)).unwrap();
-        let mut out = Vec::new();
-        c.read_to_end(&mut out).unwrap().to_string()
+        // Note: This might not work; it hasn't been tested.
+        let mut out = String::new();
+        c.read_to_string(&mut out).unwrap();
+        out.to_string()
     }
 }
 pub trait Statement: Send + Sync {

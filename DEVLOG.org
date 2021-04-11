@@ -1014,3 +1014,12 @@ Well, looks like noteclock had the same (trigger >= 0) problem as trigger-light.
 Fix that.
 
 Fixed.  Everything works!
+** [2021-04-11] Some tweaks to SimpleOsc
+
+Now that it's kinda working.
+
+VCV Rack shows my devices as using a LOT of CPU,
+like 13% compared to the scope's 0.8%.
+I wonder if using a wavetable for the Sine
+and doing the exponentiate to determine the note frequency in only one place
+might help that a bit.

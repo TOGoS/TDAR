@@ -94,6 +94,7 @@
 					2
 					component:gate.value
 					(- 
+						0.5
 						(sg:fdmod
 							(/
 								(*
@@ -105,7 +106,6 @@
 							)
 							1	
 						)
-						0.5
 					)
 				)
 			</sgc:valueExpression>

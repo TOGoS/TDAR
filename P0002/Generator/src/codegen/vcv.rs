@@ -626,6 +626,10 @@ impl VcvPluginCppifier {
             comparison_cppable("Or", "||"),
         );
         togvm_function_cppables.insert(
+            "http://ns.nuke24.net/TOGVM/Functions/Clamp".to_string(),
+            prefix_cppable("Clamp", "rack::math::clamp"),
+        );
+        togvm_function_cppables.insert(
             "http://ns.nuke24.net/TOGVM/Functions/Max".to_string(),
             prefix_cppable("Max", "sg2100::math::max"),
         );
@@ -1197,6 +1201,7 @@ impl VcvPluginCppifier {
         let mut classes: Vec<TRef<dyn cpp::Statement>> = vec![];
 
         let includes: Vec<TRef<dyn cpp::Statement>> = vec![
+            // cpp::angled_include("algorithm"), // C++17 has clamp, but VCV uses C++11
             cpp::quoted_include("plugin.hpp"),
             cpp::quoted_include("sg2100/createvcvmodel.hpp"),
             cpp::quoted_include("sg2100/constants.hpp"),

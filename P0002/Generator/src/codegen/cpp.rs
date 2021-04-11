@@ -780,6 +780,12 @@ pub fn line_comment(text: &str) -> TRef<dyn Statement> {
         source_text: format!("// {}", text),
     })
 }
+pub fn angled_include(path: &str) -> TRef<dyn Statement> {
+    TRef::new(IncludeStatement {
+        style: IncludeStyle::ANGLED,
+        path: path.to_string(),
+    })
+}
 pub fn quoted_include(path: &str) -> TRef<dyn Statement> {
     TRef::new(IncludeStatement {
         style: IncludeStyle::QUOTED,

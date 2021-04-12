@@ -48,6 +48,7 @@
 - [ ] Generate plugin.json
 - [ ] Configure parameters (Module::configParam in VCV Rack)
 
+** TODO Implement a filter
 ** TODO Export standalone executables
 ** TODO Export Reason rack devices?
 ** TODO Export VST plugins

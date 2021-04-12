@@ -12,6 +12,7 @@
 - [ ] Manually create a VST plugin using the SDK
   - VST2 or VST3; doesn't matter -- whichever is easier
 - [ ] Look at Reason Rack SDK
+- [ ] Phase plant plugins -- are they just VST plugins?
 
 ** DONE Design Schema (or draft of it, anyway)
 
@@ -49,6 +50,9 @@
 - [ ] Configure parameters (Module::configParam in VCV Rack)
 
 ** TODO Implement a filter
+
+Maybe use pffft, since that's what VCV rack uses.
+
 ** TODO Export standalone executables
 ** TODO Export Reason rack devices?
 ** TODO Export VST plugins

@@ -1023,3 +1023,53 @@ like 13% compared to the scope's 0.8%.
 I wonder if using a wavetable for the Sine
 and doing the exponentiate to determine the note frequency in only one place
 might help that a bit.
+** [2021-04-12] Next steps
+
+- [ ] Emit plugin.json for VCV Rack plugins
+- [ ] Generate alternate plugin types, probably VST
+- [ ] Research FFT stuff
+
+*** FFT Research
+
+Today I am just reading source code to try to understand things
+a little better because it's less stressful to do that between
+doing chunks of 'actual work' than to try to do coding,
+which results in lots of loose ends.
+
+VCV Rack uses [[https://bitbucket.org/jpommier/pffft/src/master/][pffft]].
+But I probably need to see how it's used to understand it.
+Maybe look at the [[https://github.com/VCVRack/Fundamental/blob/v1/src/VCF.cpp][VCV source code]].
+
+For starters, they avoid doing work when things aren't connected;
+I should remember this trick:
+
+#+BEGIN_SRC C++
+if (!outputs[LPF_OUTPUT].isConnected() && !outputs[HPF_OUTPUT].isConnected()) {
+	return;
+}
+#+END_SRC
+
+And they process inputs in chunks of 4 using ~float_4~:
+
+#+BEGIN_SRC C++
+for (int c = 0; c < channels; c += 4) {
+	auto* filter = &filters[c / 4];
+	
+	float_4 input = float_4::load(inputs[IN_INPUT].getVoltages(c)) / 5.f;
+#+END_SRC
+
+Neat.  And then it looks like, as far as the main ~process()~ can tell, at least,
+that they update the filter one sample at a time:
+
+#+BEGIN_SRC C++
+// Set outputs
+filter->process(input, args.sampleTime);
+float_4 lowpass = 5.f * filter->lowpass();
+lowpass.store(outputs[LPF_OUTPUT].getVoltages(c));
+float_4 highpass = 5.f * filter->highpass();
+highpass.store(outputs[HPF_OUTPUT].getVoltages(c));
+#+END_SRC
+
+Maybe for starters I should just use that ~LadderFilter~ class.
+
+What's a ladder filter, anyway?

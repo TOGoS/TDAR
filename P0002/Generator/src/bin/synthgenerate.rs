@@ -5,8 +5,9 @@ use rio_xml::{RdfXmlError, RdfXmlParser};
 use std::env;
 use std::error::Error;
 use std::fs::File;
-use std::io::{self, BufRead, BufReader};
+use std::io::{self, BufRead, BufReader, Write};
 use synthgen2100_p0002_generator::codegen::cpp::{BasicCppWriter, CppWriter};
+use synthgen2100_p0002_generator::codegen::json::{BasicJsonWriter, JsonWriter};
 use synthgen2100_p0002_generator::codegen::vcv;
 use synthgen2100_p0002_generator::rdf::loader::{RdfProcessor, SgBuilding, SgRdfProcessor};
 
@@ -25,21 +26,57 @@ macro_rules! invalid_data_error {
                                                              format!($format, $($y),+))));
 }
 
-//type Writable = dyn Fn(&mut dyn io::Write) -> io::Result<()>;
+use rand::distributions::Alphanumeric;
+use rand::{thread_rng, Rng};
 
-fn write_file<Writable>(filename: &str, writable: Writable) -> io::Result<()>
-    where Writable: Fn(&mut dyn io::Write) -> io::Result<()>
-{
-    match filename {
-        "-" => {
-            let stdout = io::stdout();
-            let mut stdout_handle = stdout.lock();
-            writable(&mut stdout_handle)
+fn random_boundary() -> String {
+    thread_rng()
+        .sample_iter(&Alphanumeric)
+        .take(30)
+        .map(char::from)
+        .collect()
+}
+
+struct AmWriter<'a> {
+    output: &'a mut dyn io::Write,
+    boundary: String,
+}
+impl<'a> AmWriter<'a> {
+    fn new(output: &'a mut dyn io::Write, boundary: String) -> Self {
+        Self {
+            output: output,
+            boundary: boundary,
         }
-        _ => Err(io::Error::new(
-            io::ErrorKind::Other,
-            "File writing doesn't work yet",
-        )),
+    }
+    fn write_header(&mut self) -> io::Result<()> {
+        self.output
+            .write(b"content-type: x-almost-multipart/mixed; boundary=")?;
+        self.output.write(self.boundary.as_bytes())?;
+        self.output.write(b"\n\n")?;
+        Ok(())
+    }
+    fn new_file(&mut self, filename: &str) -> io::Result<()> {
+        self.output.write(b"\n--")?;
+        self.output.write(self.boundary.as_bytes())?;
+        self.output.write(b"\n")?;
+        self.output.write(b"filename: ")?;
+        self.output.write(filename.as_bytes())?;
+        self.output.write(b"\n\n")?;
+        Ok(())
+    }
+    fn write_footer(&mut self) -> io::Result<()> {
+        self.output.write(b"\n--")?;
+        self.output.write(self.boundary.as_bytes())?;
+        self.output.write(b"--\n")?;
+        Ok(())
+    }
+}
+impl io::Write for AmWriter<'_> {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        self.output.write(buf)
+    }
+    fn flush(&mut self) -> io::Result<()> {
+        self.output.flush()
     }
 }
 
@@ -101,16 +138,32 @@ fn main() -> Result<(), io::Error> {
 
     let buildings = io_result(processor.done())?;
 
+    let stdout = io::stdout();
+    let mut stdout_handle = stdout.lock();
+    // TODO: Would be nice if the boundary was a hash of the input
+    // so that it's the same every time!
+    let mut amwriter = AmWriter::new(&mut stdout_handle, random_boundary());
+    amwriter.write_header()?;
+
     for (_k, building) in *buildings {
         if let SgBuilding::VcvPlugin(plugin) = &*building {
             let plugin_cpp = vcv::generate_plugin_cpp(&plugin)?;
-            write_file("-", |mut cpp_output| {
-                let mut cpp_writer = BasicCppWriter::new(&mut cpp_output);
-                cpp_writer.write_stmt(&*plugin_cpp)?;
-                Ok(())
-            })?;
+            amwriter.new_file(&format!("vcv-plugins/{}/src/plugin.cpp", plugin.slug))?;
+            let mut cpp_writer = BasicCppWriter::new(&mut amwriter);
+            cpp_writer.write_stmt(&*plugin_cpp)?;
+
+            let plugin_json = vcv::generate_plugin_json(plugin.clone())?;
+            amwriter.new_file(&format!("vcv-plugins/{}/plugin.json", plugin.slug))?;
+            let mut json_writer = BasicJsonWriter::new(&mut amwriter);
+            plugin_json.emit(&mut json_writer)?;
+            json_writer.close_root()?;
         }
     }
+
+    amwriter.write_footer()?;
+    amwriter.write(b"\n")?;
+    amwriter.write(b"That was the source code for a VCV plugin.\n")?;
+    amwriter.write(b"Extract the above using http://wherever-files.nuke24.net/uri-res/raw/urn:bitprint:4GQT5UKANGMUZCTW364Z6DHL4FY3NDMT.5U4KGAE4QKNQ7ZLFPYIJIY5HMOSHWK5LGURHPXY/AlmostMultipartDecoder.jar\n")?;
 
     Ok(())
 }

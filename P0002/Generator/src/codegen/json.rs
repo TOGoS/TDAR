@@ -12,6 +12,10 @@ pub trait JsonWriter {
     fn close_root(&mut self) -> io::Result<()>;
 }
 
+pub trait JsonWritable {
+    fn emit(&self, writer: &mut dyn JsonWriter) -> io::Result<()>;
+}
+
 fn error<T>(text: String) -> io::Result<T> {
     Err(io::Error::new(io::ErrorKind::Other, text))
 }
@@ -34,7 +38,7 @@ pub struct BasicJsonWriter<'a> {
     indent_level: i32,
 }
 impl<'a> BasicJsonWriter<'a> {
-    fn new(writer: &'a mut dyn io::Write) -> Self {
+    pub fn new(writer: &'a mut dyn io::Write) -> Self {
         Self {
             writer: writer,
             state: JsonWriterState::PreValue,
@@ -205,7 +209,7 @@ mod test {
         assert_eq!("[]\n", cursor_to_string(c));
         Ok(())
     }
-    
+
     #[test]
     fn test_write_some_stuff() -> io::Result<()> {
         let mut c = Cursor::new(Vec::new());
@@ -218,7 +222,7 @@ mod test {
         assert_eq!("[\n\t42,\n\t42.725\n]\n", cursor_to_string(c));
         Ok(())
     }
-    
+
     #[test]
     fn test_write_some_more_stuff() -> io::Result<()> {
         let mut c = Cursor::new(Vec::new());
@@ -232,7 +236,10 @@ mod test {
         writer.close_object()?;
         writer.close_list()?;
         writer.close_root()?;
-        assert_eq!("[\n\t{},\n\t{\n\t\t\"foo\": \"bar\"\n\t}\n]\n", cursor_to_string(c));
+        assert_eq!(
+            "[\n\t{},\n\t{\n\t\t\"foo\": \"bar\"\n\t}\n]\n",
+            cursor_to_string(c)
+        );
         Ok(())
     }
 }

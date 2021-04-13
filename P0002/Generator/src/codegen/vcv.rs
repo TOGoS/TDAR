@@ -364,7 +364,11 @@ fn component_to_cpp_class_name(class_name: &str) -> Option<String> {
     }
 }
 
-fn get_in_map_or_error<'a, T>(name:&str, map: &'a HashMap<String, T>, desc: &str) -> io::Result<&'a T> {
+fn get_in_map_or_error<'a, T>(
+    name: &str,
+    map: &'a HashMap<String, T>,
+    desc: &str,
+) -> io::Result<&'a T> {
     if map.contains_key(name) {
         Ok(map.get(name).unwrap())
     } else {
@@ -1306,4 +1310,23 @@ impl VcvPluginCppifier {
 
 pub fn generate_plugin_cpp(plugin: &Plugin) -> io::Result<TRef<dyn cpp::Statement>> {
     VcvPluginCppifier::new().generate_plugin_cpp(plugin)
+}
+
+use crate::codegen::json::{JsonWritable, JsonWriter};
+
+struct PluginMetadata {
+    plugin: TRef<Plugin>,
+}
+impl JsonWritable for PluginMetadata {
+    fn emit(&self, writer: &mut dyn JsonWriter) -> io::Result<()> {
+        writer.open_object()?;
+        writer.emit_key("slug")?;
+        writer.emit_str(self.plugin.slug.as_str())?;
+        writer.close_object()?;
+        Ok(())
+    }
+}
+
+pub fn generate_plugin_json(plugin: TRef<Plugin>) -> io::Result<Box<dyn JsonWritable>> {
+    Ok(Box::new(PluginMetadata { plugin: plugin }))
 }

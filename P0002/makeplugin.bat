@@ -12,8 +12,8 @@ if "%any_errors%"=="1" goto fail
 set p0002_dir_mingw=%p0002_dir:\=/%
 set rack_sdk_dir_mingw=%rack_sdk_dir:\=/%
 
-echo P0002 (win):   %p0002_win%
-echo P0002 (mingw): %p0002_mingw%
+echo P0002 (win):   %p0002_dir%
+echo P0002 (mingw): %p0002_dir_mingw%
 
 set vcv_plugin_template_dir=%p0002_dir%\VCVPluginTemplate
 set vcv_plugin_template_dir_mingw=%vcv_plugin_template_dir:\=/%
@@ -29,8 +29,11 @@ set dobash=%mingw_dir%\usr\bin\env.exe RACK_DIR=%rack_sdk_dir_mingw% MSYSTEM=MIN
 %dobash% "cp -r %vcv_plugin_template_dir_mingw% %vcv_plugin_dir_mingw%"
 
 cd generator
-cargo run --bin synthgenerate %p0002_dir%\Devices\SimpleOsc.xml >%vcv_plugin_dir%\src\plugin.cpp
+cargo run --bin synthgenerate %p0002_dir%\Devices\SimpleOsc.xml >%p0002_dir%\target\SimpleOsc.am
 if errorlevel 1 (echo Cargo run failed >&2 && goto fail)
+
+java -jar %p0002_dir%\ext-lib\AlmostMultipartDecoder.jar --extract:%vcv_plugin_dir%=vcv-plugins/SG2100P0002SimpleOscPlugin <%p0002_dir%\target\SimpleOsc.am
+if errorlevel 1 (echo Almost-multipart extraction failed >&2 && goto fail)
 
 %dobash% "cd %vcv_plugin_dir_mingw% && make install"
 if errorlevel 1 (echo Plugin build failed >&2 && goto fail)

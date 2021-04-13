@@ -6,9 +6,9 @@ use std::env;
 use std::error::Error;
 use std::fs::File;
 use std::io::{self, BufRead, BufReader};
-use synthgen2100_p0002_generator::rdf::loader::{RdfProcessor, SgRdfProcessor, SgBuilding};
-use synthgen2100_p0002_generator::codegen::vcv;
 use synthgen2100_p0002_generator::codegen::cpp::{BasicCppWriter, CppWriter};
+use synthgen2100_p0002_generator::codegen::vcv;
+use synthgen2100_p0002_generator::rdf::loader::{RdfProcessor, SgBuilding, SgRdfProcessor};
 
 fn io_result<V>(r: Result<V, Box<dyn Error>>) -> io::Result<V> {
     match r {
@@ -23,6 +23,24 @@ macro_rules! invalid_data_error {
     ($string:expr) => (Err(std::io::Error::new(io::ErrorKind::InvalidData, $string.to_string())));
     ($format:expr, $($y:expr),+) => (Err(std::io::Error::new(io::ErrorKind::InvalidData,
                                                              format!($format, $($y),+))));
+}
+
+//type Writable = dyn Fn(&mut dyn io::Write) -> io::Result<()>;
+
+fn write_file<Writable>(filename: &str, writable: Writable) -> io::Result<()>
+    where Writable: Fn(&mut dyn io::Write) -> io::Result<()>
+{
+    match filename {
+        "-" => {
+            let stdout = io::stdout();
+            let mut stdout_handle = stdout.lock();
+            writable(&mut stdout_handle)
+        }
+        _ => Err(io::Error::new(
+            io::ErrorKind::Other,
+            "File writing doesn't work yet",
+        )),
+    }
 }
 
 fn main() -> Result<(), io::Error> {
@@ -86,10 +104,11 @@ fn main() -> Result<(), io::Error> {
     for (_k, building) in *buildings {
         if let SgBuilding::VcvPlugin(plugin) = &*building {
             let plugin_cpp = vcv::generate_plugin_cpp(&plugin)?;
-            let stdout = io::stdout();
-            let mut stdout_handle = stdout.lock();
-            let mut cpp_writer = BasicCppWriter::new(&mut stdout_handle);
-            cpp_writer.write_stmt(&*plugin_cpp)?;
+            write_file("-", |mut cpp_output| {
+                let mut cpp_writer = BasicCppWriter::new(&mut cpp_output);
+                cpp_writer.write_stmt(&*plugin_cpp)?;
+                Ok(())
+            })?;
         }
     }
 

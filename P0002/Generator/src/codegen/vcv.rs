@@ -1320,8 +1320,19 @@ struct PluginMetadata {
 impl JsonWritable for PluginMetadata {
     fn emit(&self, writer: &mut dyn JsonWriter) -> io::Result<()> {
         writer.open_object()?;
-        writer.emit_key("slug")?;
-        writer.emit_str(self.plugin.slug.as_str())?;
+        writer.emit_kv_str("slug", &self.plugin.slug)?;
+        writer.emit_kv_str("version", "1.0.0")?; // Version of VCV to work with
+        writer.emit_kv_str("name", format!("{} name", &self.plugin.slug).as_str())?; // TODO
+        writer.emit_kv_str("brand", "SG2100")?; // TODO
+        writer.emit_key("modules")?;
+        writer.open_list()?;
+        for (modslug, _model) in &self.plugin.models {
+            writer.open_object()?;
+            writer.emit_kv_str("slug", &modslug)?;
+            writer.emit_kv_str("name", format!("{} name", &modslug).as_str())?; // TODO
+            writer.close_object()?;
+        }
+        writer.close_list()?;
         writer.close_object()?;
         Ok(())
     }

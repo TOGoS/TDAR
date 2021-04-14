@@ -10,6 +10,12 @@ pub trait JsonWriter {
     fn emit_int(&mut self, i: i64) -> io::Result<()>;
     fn emit_num(&mut self, n: f64) -> io::Result<()>;
     fn close_root(&mut self) -> io::Result<()>;
+
+    fn emit_kv_str(&mut self, k: &str, v: &str) -> io::Result<()> {
+        self.emit_key(k)?;
+        self.emit_str(v)?;
+        Ok(())
+    }
 }
 
 pub trait JsonWritable {

@@ -2,6 +2,8 @@
 
 setlocal
 
+echo Note: You may want to open MinGW and se makeplugin.sh, instead.
+
 set p0002_dir=%~dp0
 
 set any_errors=0
@@ -24,6 +26,8 @@ set vcv_plugin_dir_mingw=%vcv_plugin_dir:\=/%
 mkdir %p0002_dir%\target
 
 set dobash=%mingw_dir%\usr\bin\env.exe RACK_DIR=%rack_sdk_dir_mingw% MSYSTEM=MINGW64 /usr/bin/bash -l -c
+
+
 
 %dobash% "rm -rf %vcv_plugin_dir_mingw%"
 %dobash% "cp -r %vcv_plugin_template_dir_mingw% %vcv_plugin_dir_mingw%"

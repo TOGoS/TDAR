@@ -44,9 +44,9 @@
     authoring these things,anyway.
 - [X] Beef up synthgenerate.rs until it can do what rsg-demo does.
 
-*** TODO Extended VCV Rack module generation
+*** TODO Extended VCV Rack module generation [1/2]
 
-- [ ] Generate plugin.json
+- [X] Generate plugin.json
 - [ ] Configure parameters (Module::configParam in VCV Rack)
 
 ** TODO Implement a filter

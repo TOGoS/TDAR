@@ -44,9 +44,10 @@
     authoring these things,anyway.
 - [X] Beef up synthgenerate.rs until it can do what rsg-demo does.
 
-*** TODO Extended VCV Rack module generation [1/2]
+*** TODO Extended VCV Rack module generation [2/3]
 
 - [X] Generate plugin.json
+- [X] Include slug, title, description from RDF
 - [ ] Configure parameters (Module::configParam in VCV Rack)
 
 ** TODO Implement a filter
@@ -55,7 +56,6 @@ Maybe use pffft, since that's what VCV rack uses.
 
 ** TODO Export standalone executables
 ** TODO Export Reason rack devices?
-** TODO Export VST plugins
 ** TODO Track source locations while parsing RDF
 
 So that errors regarding invalid expressions, etc.

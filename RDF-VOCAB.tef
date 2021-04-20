@@ -299,6 +299,7 @@ optional-attribute: http://purl.org/dc/terms/description
 
 A VCV Rack plugin.
 
+
 =attribute http://ns.nuke24.net/SynthGen2100/VCVRack/slug
 
 Slug, a short, non-changing string to identify an object.
@@ -306,9 +307,23 @@ Applicable to VCV Rack plugins and models.
 VCV Rack documentation suggests that this should be globally unique
 across plugins, so maybe prefix with a 'brand slug'.
 
+
 =attribute http://ns.nuke24.net/SynthGen2100/VCVRack/brandName
 
-Brand name.
+Brand name of plugin.
+Seems to be used only for display purposes,
+e.g. "Cool Synths LTD."
+
+The VCV manual (https://manual.vcvrack.com/Manifest) says:
+
+> Prefix string for all modules in your plugin.
+> For example, the brand “VCV” is used by the Fundamental plugin to create “VCV VCF”,
+> VCV Unity", etc. If blank or undefined, the plugin name is used.
+
+But 'brand' in plugin.json does not seem to be used for model identification.
+It can change and the models are still found.
+Hence 'seems to be used only for display purposes'.
+
 
 =attribute http://ns.nuke24.net/SynthGen2100/VCVRack/Plugin/models
 
@@ -321,9 +336,11 @@ required-attribute: http://ns.nuke24.net/SynthGen2100/VCVRack/Model/panel
 optional-attribute: http://purl.org/dc/terms/title
 optional-attribute: http://purl.org/dc/terms/description
 
+
 =attribute http://ns.nuke24.net/SynthGen2100/VCVRack/Model/device
 
 The device used by a model.  Value is a http://ns.nuke24.net/SynthGen2100/Device.
+
 
 =attribute http://ns.nuke24.net/SynthGen2100/VCVRack/Model/panel
 

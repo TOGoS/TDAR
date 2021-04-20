@@ -60,7 +60,7 @@ safer_rmrf() {
 	echo "Refusing to rm -rf '/'" >&2
 	exit 1
     fi
-    echo fake rm -rf "$path_to_rm"
+    rm -rf "$path_to_rm"
 }
 
 p0002_dir="$self_dir"
@@ -84,7 +84,7 @@ synthgenerate_exe="$p0002_dir/Generator/target/debug/synthgenerate.exe"
 "$synthgenerate_exe" "$p0002_dir/Devices/SimpleOsc.xml" > "$sg_out"
 
 # TODO: Read from sg_out
-vcv_plugin_slugs=(SG2100P0002SimpleOscPlugin)
+vcv_plugin_slugs=(SG2100-P0002-SimpleOsc-Plugin)
 
 for vcv_plugin_slug in "${vcv_plugin_slugs[@]}" ; do
     vcv_plugin_dir="$vcv_plugins_dir/$vcv_plugin_slug"

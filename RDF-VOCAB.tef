@@ -253,11 +253,12 @@ Won't be needed if inputs/outputs automatically convert.
 
 A description of any object.
 If literal, assumed plain text.
-May reference an external resource.
+May be an external resource.
 
 =attribute http://purl.org/dc/terms/title
 
 Human-friendly title.
+Should not be used for identification by machines.
 
 
 
@@ -278,9 +279,52 @@ Frame that goes around a VCV output port, including a shortr label, if indicated
 
 VCVRack built-in component classes.
 
+e.g.:
+
 http://ns.nuke24.net/SynthGen2100/Panel/Component/VCV/ScrewSilver
 http://ns.nuke24.net/SynthGen2100/Panel/Component/VCV/ScrewBlack
 ...
 http://ns.nuke24.net/SynthGen2100/Panel/Component/VCV/PJ301MPort
 
 etc (see $rack_sdk/include/componentlibrary.hpp)
+
+
+
+=type http://ns.nuke24.net/SynthGen2100/VCVRack/Plugin
+required-attribute: http://ns.nuke24.net/SynthGen2100/VCVRack/slug
+required-attribute: http://ns.nuke24.net/SynthGen2100/VCVRack/brandName
+required-attribute: http://ns.nuke24.net/SynthGen2100/VCVRack/Plugin/models
+optional-attribute: http://purl.org/dc/terms/title
+optional-attribute: http://purl.org/dc/terms/description
+
+A VCV Rack plugin.
+
+=attribute http://ns.nuke24.net/SynthGen2100/VCVRack/slug
+
+Slug, a short, non-changing string to identify an object.
+Applicable to VCV Rack plugins and models.
+VCV Rack documentation suggests that this should be globally unique
+across plugins, so maybe prefix with a 'brand slug'.
+
+=attribute http://ns.nuke24.net/SynthGen2100/VCVRack/brandName
+
+Brand name.
+
+=attribute http://ns.nuke24.net/SynthGen2100/VCVRack/Plugin/models
+
+The models contained by a plugin
+
+=type http://ns.nuke24.net/SynthGen2100/VCVRack/Model
+required-attribute: http://ns.nuke24.net/SynthGen2100/VCVRack/slug
+required-attribute: http://ns.nuke24.net/SynthGen2100/VCVRack/Model/device
+required-attribute: http://ns.nuke24.net/SynthGen2100/VCVRack/Model/panel
+optional-attribute: http://purl.org/dc/terms/title
+optional-attribute: http://purl.org/dc/terms/description
+
+=attribute http://ns.nuke24.net/SynthGen2100/VCVRack/Model/device
+
+The device used by a model.  Value is a http://ns.nuke24.net/SynthGen2100/Device.
+
+=attribute http://ns.nuke24.net/SynthGen2100/VCVRack/Model/panel
+
+Value is a http://ns.nuke24.net/SynthGen2100/Panel

@@ -15,7 +15,6 @@ use std::rc::Rc;
 const COMPONENT_NAME_IRI: &str = "http://ns.nuke24.net/SynthGen2100/Component/name";
 const CHANNEL_COUNT_EXPRESSION_IRI: &str =
     "http://ns.nuke24.net/SynthGen2100/Component/channelCountExpression";
-const DC_DESCRIPTION_IRI: &str = "http://purl.org/dc/terms/description";
 const FIRST_IRI: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#first";
 const IS_POLYPHONIC_IRI: &str = "http://ns.nuke24.net/SynthGen2100/Component/isPolyphonic";
 const NIL_IRI: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#nil";
@@ -90,6 +89,8 @@ pub enum SgBuilding {
     VcvPlugin(TRef<vcv::Plugin>),
     VcvModel {
         slug: String,
+        title: Option<String>,
+        description: Option<String>,
         device: TRef<DevicePrototype>,
         panel: TRef<Widget>,
     },
@@ -257,7 +258,7 @@ impl DeviceBuilder {
 impl FromRdfBuilder for DeviceBuilder {
     fn set_attr(&mut self, predicate_iri: &str, object: &Rc<SgBuilding>) -> GenericResult<()> {
         match predicate_iri {
-            DC_DESCRIPTION_IRI => {
+            names::DC_DESCRIPTION_IRI => {
                 self.description = object.to_string()?;
             }
             names::DEVICE_COMPONENTS => {
@@ -385,6 +386,8 @@ impl FromRdfBuilder for OutputBuilder {
 
 struct VcvModelBuilder {
     slug: Option<String>,
+    title: Option<String>,
+    description: Option<String>,
     device: Option<TRef<DevicePrototype>>,
     panel: Option<TRef<Widget>>,
 }
@@ -392,6 +395,8 @@ impl VcvModelBuilder {
     fn new() -> Self {
         Self {
             slug: None,
+            title: None,
+            description: None,
             device: None,
             panel: None,
         }
@@ -402,6 +407,12 @@ impl FromRdfBuilder for VcvModelBuilder {
         match predicate_iri {
             names::VCV_SLUG => {
                 self.slug = Some(object.to_string()?);
+            }
+            names::DC_DESCRIPTION_IRI => {
+                self.description = Some(object.to_string()?);
+            }
+            names::DC_TITLE_IRI => {
+                self.title = Some(object.to_string()?);
             }
             names::VCV_MODEL_DEVICE => {
                 self.device = Some(object.to_device()?);
@@ -419,6 +430,8 @@ impl FromRdfBuilder for VcvModelBuilder {
                 Some(slug) => slug,
                 None => return error!("VCV model lacks a slug"),
             },
+            title: self.title,
+            description: self.description,
             device: match self.device {
                 Some(device) => device,
                 None => return error!("VCV model lacks a device"),
@@ -473,6 +486,9 @@ impl VcvPluginBuilder {
         Self {
             plugin: vcv::Plugin {
                 slug: "".to_string(),
+                title: None,
+                brand_name: None,
+                description: None,
                 devices: HashMap::new(),
                 panels: HashMap::new(),
                 models: HashMap::new(),
@@ -488,11 +504,22 @@ impl FromRdfBuilder for VcvPluginBuilder {
             names::VCV_SLUG => {
                 self.plugin.slug = object.to_string()?;
             }
+            names::DC_DESCRIPTION_IRI => {
+                self.plugin.description = Some(object.to_string()?);
+            }
+            names::DC_TITLE_IRI => {
+                self.plugin.title = Some(object.to_string()?);
+            }
+            names::VCV_BRAND_NAME => {
+                self.plugin.brand_name = Some(object.to_string()?);
+            }
             names::VCV_PLUGIN_MODELS => {
                 for modbuild in object.to_building_vec()? {
                     match &*modbuild {
                         SgBuilding::VcvModel {
                             slug,
+                            title,
+                            description,
                             device,
                             panel,
                         } => {
@@ -501,6 +528,8 @@ impl FromRdfBuilder for VcvPluginBuilder {
                             self.plugin.models.insert(
                                 slug.clone(),
                                 vcv::Model {
+                                    title: title.clone(),
+                                    description: description.clone(),
                                     device_key: device_key,
                                     panel_key: panel_key,
                                 },

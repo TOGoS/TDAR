@@ -50,11 +50,10 @@ struct SG2100P0003Module1Widget : ModuleWidget {
 		// Maybe this will work?
 		addChild(sg2100::vcv::centerWidget(Vec(45,332), new PortFrame(PortFrame::defaultOutBgColor(), "Outy", PortFrame::defaultOutTextColor())));
 		addOutput(createOutputCentered<PJ301MPort>(Vec(45,332), module, SG2100P0003Module1::SINE_OUTPUT));
-
 		
 		addChild(createLightCentered<MediumLight<RedLight>>(mm2px(Vec(15.24, 25.81)), module, SG2100P0003Module1::BLINK_LIGHT));
 	}
 };
 
 
-Model* modelSG2100P0003M1 = createModel<SG2100P0003Module1, SG2100P0003Module1Widget>("SG2100P0003M1");
+Model* modelSG2100P0003M1 = createModel<SG2100P0003Module1, SG2100P0003Module1Widget>("SG2100-P0003-M1");

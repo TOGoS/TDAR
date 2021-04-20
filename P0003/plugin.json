@@ -1,9 +1,9 @@
 {
-  "slug": "SG2100P0003",
+  "slug": "SG2100-P0003",
   "name": "SG2100 P0003",
   "version": "1.0.0",
   "license": "MIT",
-  "brand": "SG2100",
+  "brand": "SynthGen2100",
   "author": "TOGoS",
   "authorEmail": "togos00@gmail.com",
   "authorUrl": "http://www.nuke24.net/",
@@ -14,9 +14,9 @@
   "changelogUrl": "",
   "modules": [
     {
-      "slug": "SG2100P0003M1",
+      "slug": "SG2100-P0003-M1",
       "name": "SG2100 P0003 Module 1",
-      "description": "\u001b[5~\u001b[6Demonstration VCV module",
+      "description": "Demonstration VCV module",
       "tags": []
     }
   ]

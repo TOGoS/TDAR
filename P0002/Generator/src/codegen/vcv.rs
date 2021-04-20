@@ -12,6 +12,8 @@ use std::collections::{HashMap, HashSet};
 
 #[derive(Debug)]
 pub struct Model {
+    pub title: Option<String>,
+    pub description: Option<String>,
     pub device_key: String,
     pub panel_key: String,
 }
@@ -19,6 +21,9 @@ pub struct Model {
 #[derive(Debug)]
 pub struct Plugin {
     pub slug: String,
+    pub title: Option<String>, // 'name', not to be confused with slug
+    pub brand_name: Option<String>,
+    pub description: Option<String>,
     // Keys will be used as suggested class names
     pub devices: HashMap<String, TRef<DevicePrototype>>,
     pub panels: HashMap<String, TRef<Widget>>,
@@ -1319,14 +1324,40 @@ impl JsonWritable for PluginMetadata {
         writer.open_object()?;
         writer.emit_kv_str("slug", &self.plugin.slug)?;
         writer.emit_kv_str("version", "1.0.0")?; // Version of VCV to work with
-        writer.emit_kv_str("name", format!("{} name", &self.plugin.slug).as_str())?; // TODO
-        writer.emit_kv_str("brand", "SG2100")?; // TODO
+        writer.emit_kv_str(
+            "name",
+            match &self.plugin.title {
+                Some(title) => title.clone(),
+                None => format!("{} name", &self.plugin.slug),
+            }
+            .as_str(),
+        )?;
+        writer.emit_kv_str(
+            "brand",
+            match &self.plugin.brand_name {
+                Some(brand_name) => brand_name.as_str(),
+                None => "SG2100-DefaultBrand",
+            },
+        )?;
+        if let Some(desc) = &self.plugin.description {
+            writer.emit_kv_str("description", desc.as_str())?;
+        }
         writer.emit_key("modules")?;
         writer.open_list()?;
-        for (modslug, _model) in &self.plugin.models {
+        for (modslug, model) in &self.plugin.models {
             writer.open_object()?;
             writer.emit_kv_str("slug", &modslug)?;
-            writer.emit_kv_str("name", format!("{} name", &modslug).as_str())?; // TODO
+            writer.emit_kv_str(
+                "name",
+                match &model.title {
+                    Some(title) => title.clone(),
+                    None => format!("{} name", &modslug),
+                }
+                .as_str(),
+            )?;
+            if let Some(desc) = &model.description {
+                writer.emit_kv_str("description", desc.as_str())?;
+            }
             writer.close_object()?;
         }
         writer.close_list()?;

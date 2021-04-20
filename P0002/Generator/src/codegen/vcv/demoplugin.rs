@@ -347,15 +347,20 @@ pub fn make_test_plugin() -> vcv::Plugin {
 
     let mut models = HashMap::<String, vcv::Model>::new();
     models.insert(
-        "SG2100TPModel1".to_string(),
+        "SG2100-P0002-DemoModel".to_string(),
         vcv::Model {
+            title: Some("SynthGen2100 Built-in Demo Model".to_string()),
+            description: Some("A crappy oscillator with sine and saw outputs".to_string()),
             device_key: "some module".to_string(),
             panel_key: "some widget".to_string(),
         },
     );
 
     vcv::Plugin {
-        slug: "SG2100TP".to_string(),
+        slug: "SG2100-P0002-DemoPlugin".to_string(),
+        brand_name: Some("SynthGen2100".to_string()),
+        title: Some("SynthGen2100 Built-in VCV Plugin".to_string()),
+        description: Some("Very simple, crappy, proof-of-concept plugin".to_string()),
         devices: devices,
         panels: panels,
         models: models,

@@ -197,18 +197,23 @@
 
 <!-- Define a VCV Rack plugin, which bundles together a device and a widget into a 'model' (VCV's term) -->
 <sgvcv:Plugin>
-	<sgvcv:slug>SG2100P0002SimpleOscPlugin</sgvcv:slug>
+	<sgvcv:slug>SG2100-P0002-SimpleOsc-Plugin</sgvcv:slug>
+	<sgvcv:brandName>SynthGen2100</sgvcv:brandName>
+	<dc:title>SG2100 SimpleOsc</dc:title>
+	<dc:description>SynthGen2100's 'SimpleOsc' demonstration plugin</dc:description>
 	<sgvcvp:models rdf:parseType="Collection">
 		<sgvcv:Model>
-			<!-- sgvcv:slug>SG2100P0002SimpleOscModel</sgvcv:slug -->
-			<sgvcv:slug>SG2100TPModel1</sgvcv:slug> <!-- Match what's in hardcoded plugin.json for now -->
+			<sgvcv:slug>SG2100-P0002-SimpleOsc</sgvcv:slug>
+			<dc:title>SimpleOsc</dc:title>
+			<dc:description>Crappy oscillator defined by SimpleOsc.xml</dc:description>
 			<sgvcvm:device rdf:resource="#SG2100P0002SimpleOscDevice"/>
-			<!-- sgvcvm:panel rdf:resource="sg:demo-panel"/ -->
 			<sgvcvm:panel rdf:resource="#SG2100P0002SimpleOscPanel"/>
 		</sgvcv:Model>
 		
 		<sgvcv:Model>
-			<sgvcv:slug>SG2100P0002DemoModel</sgvcv:slug> <!-- Match what's in hardcoded plugin.json for now -->
+			<sgvcv:slug>SG2100-P0002-DemoModel</sgvcv:slug>
+			<dc:title>P0002 Demo Model</dc:title>
+			<dc:description>Crappy oscillator defined by demoplugin.rs</dc:description>
 			<sgvcvm:device rdf:resource="sg:demo-device"/>
 			<sgvcvm:panel rdf:resource="sg:demo-panel"/>
 		</sgvcv:Model>

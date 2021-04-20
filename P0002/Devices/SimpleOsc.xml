@@ -120,6 +120,32 @@
 	</sgd:components>
 </sg:Device>
 
+<sg:Device rdf:ID="SG2100P0002SimplerOscDevice">
+	<dc:description>Emits a sine wave at a configured frequency</dc:description>
+	<sgd:components rdf:parseType="Collection">
+		<sgc:Parameter>
+			<sgc:name>freq</sgc:name>
+			<dc:title>Frequency</dc:title>
+			<sgc:unitPostfix>Hz</sgc:unitPostfix>
+			<sgc:maxValue>10000</sgc:maxValue>
+		</sgc:Parameter>
+		<sgc:Buffer>
+			<sgc:name>phase</sgc:name>
+			<sgc:channelCountExpression>1</sgc:channelCountExpression>
+			<sgc:valueExpression>
+				(+ component:phase.value.previous (/ component:freq.value sg:sample-rate))
+			</sgc:valueExpression>
+		</sgc:Buffer>
+		<sgc:Output>
+			<sgc:name>sinout</sgc:name>
+			<sgc:channelCountExpression>1</sgc:channelCountExpression>
+			<sgc:valueExpression>
+				(sg:sine (* component:phase.value sg:pi 2))
+			</sgc:valueExpression>
+		</sgc:Output>
+	</sgd:components>
+</sg:Device>
+
 <sgw2:Panel rdf:ID="SG2100P0002SimpleOscPanel">
 	<!-- Bounds are relative to the component's own origin -->
 	<sgw:bounds>0, 0, 45vcvpx, 380vcvpx</sgw:bounds>
@@ -195,6 +221,34 @@
 	</sgw:components>
 </sgw2:Panel>
 
+<sgw2:Panel rdf:ID="SG2100P0002SimplerOscPanel">
+	<sgw:bounds>0, 0, 45vcvpx, 380vcvpx</sgw:bounds>
+	<sgw:components rdf:parseType="Collection">
+		<sgwv:ScrewSilver>
+			<sgw:position>22.5vcvpx, 7.5vcvpx</sgw:position>
+		</sgwv:ScrewSilver>
+		<sgwv:ScrewSilver>
+			<sgw:position>22.5vcvpx, 372.5vcvpx</sgw:position>
+		</sgwv:ScrewSilver>
+		
+		<sgwv:RoundBlackKnob>
+			<sgw:role>parameter</sgw:role>
+			<sgw:name>freq</sgw:name>
+			<sgw:position>22.5vcvpx, 88vcvpx</sgw:position>
+		</sgwv:RoundBlackKnob>
+		
+		<sgw2:OutputFrame>
+			<sgw:text>SINE</sgw:text>
+			<sgw:position>22.5vcvpx, 287vcvpx</sgw:position>
+		</sgw2:OutputFrame>
+		<sgwv:PJ301MPort>
+			<sgw:role>output</sgw:role>
+			<sgw:name>sinout</sgw:name>
+			<sgw:position>22.5vcvpx, 287vcvpx</sgw:position>
+		</sgwv:PJ301MPort>
+	</sgw:components>
+</sgw2:Panel>
+
 <!-- Define a VCV Rack plugin, which bundles together a device and a widget into a 'model' (VCV's term) -->
 <sgvcv:Plugin>
 	<sgvcv:slug>SG2100-P0002-SimpleOsc-Plugin</sgvcv:slug>
@@ -216,6 +270,12 @@
 			<dc:description>Crappy oscillator defined by demoplugin.rs</dc:description>
 			<sgvcvm:device rdf:resource="sg:demo-device"/>
 			<sgvcvm:panel rdf:resource="sg:demo-panel"/>
+		</sgvcv:Model>
+
+		<sgvcv:Model>
+			<sgvcv:slug>SG2100P0002SimplerOsc</sgvcv:slug>
+			<sgvcvm:device rdf:resource="#SG2100P0002SimplerOscDevice"/>
+			<sgvcvm:panel rdf:resource="#SG2100P0002SimplerOscPanel"/>
 		</sgvcv:Model>
 	</sgvcvp:models>
 </sgvcv:Plugin>

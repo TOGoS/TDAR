@@ -424,9 +424,18 @@ impl VcvPluginCppifier {
         let vcv_inputs_expr = cpp::identifier("inputs");
         let vcv_params_expr = cpp::identifier("params");
 
+        let mut param_config_statements: Vec<TRef<dyn cpp::Statement>> = vec![];
+
         for component in &vcvmod.components {
             match &**component {
-                DeviceComponent::Param { name } => {
+                DeviceComponent::Parameter {
+                    name,
+                    title,
+                    unit_postfix,
+                    min_value,
+                    max_value,
+                    default_value,
+                } => {
                     let number_name = self.new_const_name("PARAM", &name);
                     component_number_names.insert(name.clone(), number_name.clone());
                     param_enum_names.push(number_name.clone());
@@ -443,6 +452,25 @@ impl VcvPluginCppifier {
                         component_attribute_node_name(name, "value"),
                         ValueNode::Input {},
                     );
+                    // https://vcvrack.com/docs/structrack_1_1engine_1_1Module#ae69440d47db74c56384c48bad32127ed
+                    param_config_statements.push(cpp::funcall_stmt(
+                        "configParam",
+                        vec![
+                            // param id, min, max, default, label, unit
+                            cpp::identifier(&number_name),
+                            cpp::literal_float(*min_value),
+                            cpp::literal_float(*max_value),
+                            cpp::literal_float(*default_value),
+                            cpp::literal_string(match title {
+                                Some(text) => text.as_str(),
+                                None => "",
+                            }),
+                            cpp::literal_string(match unit_postfix {
+                                Some(text) => text.as_str(),
+                                None => "",
+                            }),
+                        ],
+                    ));
                 }
                 DeviceComponent::Input { name } => {
                     let number_name = self.new_const_name("IN", &name);
@@ -934,7 +962,7 @@ impl VcvPluginCppifier {
                     ));
                 }
                 DeviceComponent::Input { .. } => {}
-                DeviceComponent::Param { .. } => {}
+                DeviceComponent::Parameter { .. } => {}
                 DeviceComponent::Buffer { .. } => {}
             }
         }
@@ -995,7 +1023,7 @@ impl VcvPluginCppifier {
                             ],
                             ..Default::default()
                         }),
-                        // TODO initialize inputs, outputs, etc
+                        cpp::stmt_group(param_config_statements, 0),
                     ],
                 }),
                 TRef::new(process_function_def),
@@ -1051,7 +1079,26 @@ impl VcvPluginCppifier {
                     ],
                 )],
             )),
-            // TODO: Params
+            Widget::Parameter { name, class_name } => into.push(cpp::funcall_stmt(
+                "addParam",
+                vec![cpp::template_funcall(
+                    "createParamCentered",
+                    vec![cpp::identifier(
+                        &component_to_cpp_class_name(class_name).unwrap(),
+                    )],
+                    vec![
+                        cpp::funcall(
+                            "Vec",
+                            vec![
+                                cpp::literal_float(pos.x as f64),
+                                cpp::literal_float(pos.y as f64),
+                            ],
+                        ),
+                        cpp::identifier("module"),
+                        get_in_map_or_error(name, component_ids, "component")?.clone(),
+                    ],
+                )],
+            )),
             Widget::Input { name, class_name } => into.push(cpp::funcall_stmt(
                 "addInput",
                 vec![cpp::template_funcall(
@@ -1121,12 +1168,6 @@ impl VcvPluginCppifier {
                         into,
                     )?;
                 }
-            }
-            _ => {
-                return compile_error!(
-                    "Don't know how to recurse into widget type '{}'",
-                    widget.type_name()
-                );
             }
         }
         Ok(())

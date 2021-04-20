@@ -76,7 +76,7 @@ pub enum Widget {
         name: String,
         class_name: String,
     },
-    Param {
+    Parameter {
         name: String,
         class_name: String,
     },
@@ -101,7 +101,7 @@ impl Widget {
             Widget::Decoration { .. } => "Decoration",
             Widget::Input { .. } => "Input",
             Widget::Output { .. } => "Output",
-            Widget::Param { .. } => "Param",
+            Widget::Parameter { .. } => "Parameter",
             Widget::Light { .. } => "Light",
             Widget::Panel { .. } => "Panel",
         }

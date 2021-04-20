@@ -8,7 +8,7 @@ use crate::expressions as ex;
 
 pub fn make_test_device() -> TRef<DevicePrototype> {
     let mut device: DevicePrototype = DevicePrototype {
-        description: "P0002 make_test_device()-generated device".to_string(),
+        description: Some("P0002 make_test_device()-generated device".to_string()),
         components: Vec::new(),
     };
 

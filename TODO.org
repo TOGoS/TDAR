@@ -31,7 +31,7 @@
 - [X] Multiple modules
 - [X] Sample rate variable
 
-** TODO Parse RDF [1/2]
+** DONE Parse RDF [2/2]
 
 *** DONE Basic RDF support
 
@@ -44,11 +44,11 @@
     authoring these things,anyway.
 - [X] Beef up synthgenerate.rs until it can do what rsg-demo does.
 
-*** TODO Extended VCV Rack module generation [2/3]
+*** DONE Extended VCV Rack module generation [3/3]
 
 - [X] Generate plugin.json
 - [X] Include slug, title, description from RDF
-- [ ] Configure parameters (Module::configParam in VCV Rack)
+- [X] Configure parameters (Module::configParam in VCV Rack)
 
 ** TODO Implement a filter
 

@@ -126,6 +126,15 @@ impl SgBuilding {
             )),
         }
     }
+    fn to_number(&self) -> GenericResult<f64> {
+        match self {
+            SgBuilding::Literal { value, .. } => Ok(value.parse()?),
+            _ => error(format!(
+                "Can't get literal number from a {}",
+                self.type_name()
+            )),
+        }
+    }
     fn to_bool(&self) -> GenericResult<bool> {
         match self {
             SgBuilding::Literal { value, .. } => {
@@ -244,13 +253,15 @@ trait FromRdfBuilder {
 }
 
 struct DeviceBuilder {
-    description: String,
+    title: Option<String>,
+    description: Option<String>,
     components: Vec<TRef<DeviceComponent>>,
 }
 impl DeviceBuilder {
     fn new() -> Self {
         Self {
-            description: "".to_string(),
+            title: None,
+            description: None,
             components: Vec::new(),
         }
     }
@@ -258,8 +269,11 @@ impl DeviceBuilder {
 impl FromRdfBuilder for DeviceBuilder {
     fn set_attr(&mut self, predicate_iri: &str, object: &Rc<SgBuilding>) -> GenericResult<()> {
         match predicate_iri {
-            names::DC_DESCRIPTION_IRI => {
-                self.description = object.to_string()?;
+            names::DC_TITLE => {
+                self.title = Some(object.to_string()?);
+            }
+            names::DC_DESCRIPTION => {
+                self.description = Some(object.to_string()?);
             }
             names::DEVICE_COMPONENTS => {
                 self.components = object.to_vec(|buildingrc| match &**buildingrc {
@@ -276,8 +290,8 @@ impl FromRdfBuilder for DeviceBuilder {
     }
     fn to_object(self: Box<Self>) -> GenericResult<Rc<SgBuilding>> {
         Ok(Rc::new(SgBuilding::Device(TRef::new(DevicePrototype {
-            description: self.description.to_string(),
-            components: self.components.clone(),
+            description: self.description,
+            components: self.components,
         }))))
     }
 }
@@ -312,6 +326,58 @@ impl FromRdfBuilder for InputBuilder {
                     None => "",
                 }
                 .to_string(),
+            },
+        ))))
+    }
+}
+
+struct ParamBuilder {
+    name: Option<String>,
+    title: Option<String>,
+    unit_postfix: Option<String>,
+    min_value: f64,
+    max_value: f64,
+    default_value: f64,
+}
+impl ParamBuilder {
+    fn new() -> Self {
+        Self {
+            name: None,
+            title: None,
+            unit_postfix: None,
+            min_value: 0.0,
+            max_value: 1.0,
+            default_value: 0.0,
+        }
+    }
+}
+impl FromRdfBuilder for ParamBuilder {
+    fn set_attr(&mut self, predicate_iri: &str, object: &Rc<SgBuilding>) -> GenericResult<()> {
+        match predicate_iri {
+            COMPONENT_NAME_IRI => self.name = Some(object.to_string()?),
+            names::DC_TITLE => self.title = Some(object.to_string()?),
+            names::COMPONENT_VALUE_TYPE => soft_todo!("handle component value type on Inputs"),
+            names::PARAM_MIN_VALUE => self.min_value = object.to_number()?,
+            names::PARAM_MAX_VALUE => self.max_value = object.to_number()?,
+            names::PARAM_DEFAULT_VALUE => self.max_value = object.to_number()?,
+            names::PARAM_UNIT_POSTFIX => self.unit_postfix = Some(object.to_string()?),
+            _ => return unhandled_predicate!(predicate_iri),
+        }
+        Ok(())
+    }
+    fn to_object(self: Box<Self>) -> GenericResult<Rc<SgBuilding>> {
+        Ok(Rc::new(SgBuilding::Component(TRef::new(
+            DeviceComponent::Parameter {
+                name: match &self.name {
+                    Some(n) => n,
+                    None => "",
+                }
+                .to_string(),
+                title: self.title,
+                unit_postfix: self.unit_postfix,
+                min_value: self.min_value,
+                max_value: self.max_value,
+                default_value: self.default_value,
             },
         ))))
     }
@@ -408,10 +474,10 @@ impl FromRdfBuilder for VcvModelBuilder {
             names::VCV_SLUG => {
                 self.slug = Some(object.to_string()?);
             }
-            names::DC_DESCRIPTION_IRI => {
+            names::DC_DESCRIPTION => {
                 self.description = Some(object.to_string()?);
             }
-            names::DC_TITLE_IRI => {
+            names::DC_TITLE => {
                 self.title = Some(object.to_string()?);
             }
             names::VCV_MODEL_DEVICE => {
@@ -504,10 +570,10 @@ impl FromRdfBuilder for VcvPluginBuilder {
             names::VCV_SLUG => {
                 self.plugin.slug = object.to_string()?;
             }
-            names::DC_DESCRIPTION_IRI => {
+            names::DC_DESCRIPTION => {
                 self.plugin.description = Some(object.to_string()?);
             }
-            names::DC_TITLE_IRI => {
+            names::DC_TITLE => {
                 self.plugin.title = Some(object.to_string()?);
             }
             names::VCV_BRAND_NAME => {
@@ -607,6 +673,10 @@ impl FromRdfBuilder for WidgetBuilder {
             None => WidgetRole::Decoration,
         };
         let widget = match role {
+            WidgetRole::Parameter => TRef::new(Widget::Parameter {
+                name: require(&self.name, "parameter widgets must have a name")?.clone(),
+                class_name: self.class_name.clone(),
+            }),
             WidgetRole::Input => TRef::new(Widget::Input {
                 name: require(&self.name, "input widgets must have a name")?.clone(),
                 class_name: self.class_name.clone(),
@@ -645,7 +715,6 @@ impl FromRdfBuilder for WidgetBuilder {
                     })
                 }
             }
-            _ => todo!("Implement parsing of {:?} widgets", role),
         };
 
         Ok(Rc::new(SgBuilding::Widget {
@@ -708,6 +777,7 @@ fn new_builder_for_type(type_ref: &str) -> GenericResult<Box<dyn FromRdfBuilder>
     match type_ref {
         names::DEVICE => Ok(Box::new(DeviceBuilder::new())),
         names::INPUT_COMPONENT => Ok(Box::new(InputBuilder::new())),
+        names::PARAM_COMPONENT => Ok(Box::new(ParamBuilder::new())),
         names::BUFFER_COMPONENT => Ok(Box::new(OutputBuilder::new(OutputType::Buffer))),
         names::OUTPUT_COMPONENT => Ok(Box::new(OutputBuilder::new(OutputType::Output))),
         names::INDICATOR_COMPONENT => Ok(Box::new(OutputBuilder::new(OutputType::Indicator))),

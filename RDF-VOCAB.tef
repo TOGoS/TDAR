@@ -144,6 +144,11 @@ Component classes and attributes
 =type http://ns.nuke24.net/SynthGen2100/Component/Input
 =type http://ns.nuke24.net/SynthGen2100/Component/Output
 =type http://ns.nuke24.net/SynthGen2100/Component/Parameter
+optional-attribute: http://ns.nuke24.net/SynthGen2100/Component/minValue
+optional-attribute: http://ns.nuke24.net/SynthGen2100/Component/maxValue
+optional-attribute: http://ns.nuke24.net/SynthGen2100/Component/defaultValue
+optional-attribute: http://purl.org/dc/terms/title
+optional-attribute: http://ns.nuke24.net/SynthGen2100/Component/unitPostfix
 
 Single-channel low-frequency input.
 

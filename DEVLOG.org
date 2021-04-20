@@ -1025,7 +1025,8 @@ and doing the exponentiate to determine the note frequency in only one place
 might help that a bit.
 ** [2021-04-12] Next steps
 
-- [ ] Emit plugin.json for VCV Rack plugins
+- [X] Emit plugin.json for VCV Rack plugins
+- [ ] Fully-implement parameters in VCV Rack
 - [ ] Generate alternate plugin types, probably VST
 - [ ] Research FFT stuff
 

@@ -143,15 +143,15 @@ Component classes and attributes
 
 =type http://ns.nuke24.net/SynthGen2100/Component/Input
 =type http://ns.nuke24.net/SynthGen2100/Component/Output
-=type http://ns.nuke24.net/SynthGen2100/Component/Param
+=type http://ns.nuke24.net/SynthGen2100/Component/Parameter
 
 Single-channel low-frequency input.
 
-=type http://ns.nuke24.net/SynthGen2100/Component/Light
+=type http://ns.nuke24.net/SynthGen2100/Component/Indicator
 
 Single-channel low-frequency output.
 
-=type http://ns.nuke24.net/SynthGen2100/Component/InternalBuffer
+=type http://ns.nuke24.net/SynthGen2100/Component/Buffer
 
 Pretty much an output, but not exposed to the world outside the device.
 Generated values can be used internally.

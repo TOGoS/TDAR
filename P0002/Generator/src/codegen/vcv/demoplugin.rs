@@ -1,7 +1,7 @@
+use crate::codegen::vcv;
 use crate::model::device::{DeviceComponent, DevicePrototype};
 use crate::model::widget::{PlacedWidget, Widget, WidgetBounds, WidgetPosition};
 use crate::util::TRef;
-use crate::codegen::vcv;
 use std::collections::HashMap;
 
 use crate::expressions as ex;
@@ -77,44 +77,46 @@ pub fn make_test_device() -> TRef<DevicePrototype> {
         ),
     }));
 
-    device.components.push(TRef::new(DeviceComponent::Light {
-        name: "gate-light".to_string(),
-        // TODO: max(trigger.value, trigger-light.value.previous * 0.95 or so)
-        // And really, that 0.95 or so should be based on time since previous update,
-        // so I'll need an exponential operator and a sample length variable
-        brightness_expression: ex::parse("component:gate.value.max"),
-    }));
-    device.components.push(TRef::new(DeviceComponent::Light {
-        name: "trigger-light".to_string(),
-        // TODO: max(trigger.value, trigger-light.value.previous * 0.95 or so)
-        // And really, that 0.95 or so should be based on time since previous update,
-        // so I'll need an exponential operator and a sample length variable
-        brightness_expression: ex::if_else_chain(vec![
-            // TODO: Just use max here lol.
-            // After I fix if else chain.
-            ex::parse("component:trigger.value.max"),
-            ex::litfloat(1.0),
-            ex::multiply(
-                ex::parse("component:trigger-light.brightness.previous"),
-                ex::litfloat(0.9998),
-            ),
-        ]),
-    }));
-
     device
         .components
-        .push(TRef::new(DeviceComponent::InternalBuffer {
-            name: "noteclock".to_string(),
-            channel_count_expression: ex::parse("component:gate.value.count"),
+        .push(TRef::new(DeviceComponent::Indicator {
+            name: "gate-light".to_string(),
+            // TODO: max(trigger.value, trigger-light.value.previous * 0.95 or so)
+            // And really, that 0.95 or so should be based on time since previous update,
+            // so I'll need an exponential operator and a sample length variable
+            value_expression: ex::parse("component:gate.value.max"),
+        }));
+    device
+        .components
+        .push(TRef::new(DeviceComponent::Indicator {
+            name: "trigger-light".to_string(),
+            // TODO: max(trigger.value, trigger-light.value.previous * 0.95 or so)
+            // And really, that 0.95 or so should be based on time since previous update,
+            // so I'll need an exponential operator and a sample length variable
             value_expression: ex::if_else_chain(vec![
-                ex::parse("component:trigger.value"),
-                ex::litfloat(0.0),
-                ex::add(
-                    ex::parse("component:noteclock.value.previous"),
-                    ex::litfloat(1.0),
+                // TODO: Just use max here lol.
+                // After I fix if else chain.
+                ex::parse("component:trigger.value.max"),
+                ex::litfloat(1.0),
+                ex::multiply(
+                    ex::parse("component:trigger-light.value.previous"),
+                    ex::litfloat(0.9998),
                 ),
             ]),
         }));
+
+    device.components.push(TRef::new(DeviceComponent::Buffer {
+        name: "noteclock".to_string(),
+        channel_count_expression: ex::parse("component:gate.value.count"),
+        value_expression: ex::if_else_chain(vec![
+            ex::parse("component:trigger.value"),
+            ex::litfloat(0.0),
+            ex::add(
+                ex::parse("component:noteclock.value.previous"),
+                ex::litfloat(1.0),
+            ),
+        ]),
+    }));
 
     TRef::new(device)
 }
@@ -237,8 +239,7 @@ fn widgat(pos: WidgetPosition, widg: TRef<Widget>) -> PlacedWidget {
 const WC_SCREW_SILVER: &str = "http://ns.nuke24.net/SynthGen2100/Widget/VCV/ScrewSilver";
 const WC_PJ301MPORT: &str = "http://ns.nuke24.net/SynthGen2100/Widget/VCV/PJ301MPort";
 const WC_RED_LIGHT: &str = "http://ns.nuke24.net/SynthGen2100/Widget/VCV/MediumRedLight";
-const WC_ROUND_BLACK_KNOB: &str =
-    "http://ns.nuke24.net/SynthGen2100/Widget/VCV/RoundBlackKnob";
+const WC_ROUND_BLACK_KNOB: &str = "http://ns.nuke24.net/SynthGen2100/Widget/VCV/RoundBlackKnob";
 const WC_INPUT_FRAME: &str = "http://ns.nuke24.net/SynthGen2100/Widget/P0002/InputFrame";
 const WC_OUTPUT_FRAME: &str = "http://ns.nuke24.net/SynthGen2100/Widget/P0002/OutputFrame";
 

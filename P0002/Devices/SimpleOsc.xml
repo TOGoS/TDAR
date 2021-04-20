@@ -30,14 +30,14 @@
 			<sgc:name>gate</sgc:name>
 			<sgc:isPolyphonic rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</sgc:isPolyphonic>
 		</sgc:Input>
-		<sgc:InternalBuffer>
+		<sgc:Buffer>
 			<sgc:name>ampmult</sgc:name>
 			<sgc:channelCountExpression>component:gate.value.count</sgc:channelCountExpression>
 			<sgc:valueExpression>
 				(sg:max (sg:clamp component:gate.value 0 1) (* component:ampmult.value.previous 0.999))
 			</sgc:valueExpression>
-		</sgc:InternalBuffer>
-		<sgc:InternalBuffer>
+		</sgc:Buffer>
+		<sgc:Buffer>
 			<sgc:name>trigger</sgc:name>
 			<sgc:channelCountExpression>component:gate.value.count</sgc:channelCountExpression>
 			<!-- 1 for a single sample when gate has gone from <=0.3 to >0.3 -->
@@ -49,8 +49,8 @@
 					 1)
 					(t 0))
 			</sgc:valueExpression>
-		</sgc:InternalBuffer>
-		<sgc:InternalBuffer>
+		</sgc:Buffer>
+		<sgc:Buffer>
 			<sgc:name>noteclock</sgc:name>
 			<sgc:channelCountExpression>component:gate.value.count</sgc:channelCountExpression>
 			<sgc:valueExpression>
@@ -58,19 +58,19 @@
 					((sg:gt component:trigger.value 0.3) 0)
 					(t (+ component:noteclock.value.previous 1)))
 			</sgc:valueExpression>
-		</sgc:InternalBuffer>
-		<sgc:Light>
+		</sgc:Buffer>
+		<sgc:Indicator>
 			<sgc:name>gate-light</sgc:name>
-			<sgc:brightnessExpression>component:gate.value.max</sgc:brightnessExpression>
-		</sgc:Light>
-		<sgc:Light>
+			<sgc:valueExpression>component:gate.value.max</sgc:valueExpression>
+		</sgc:Indicator>
+		<sgc:Indicator>
 			<sgc:name>trigger-light</sgc:name>
-			<sgc:brightnessExpression>
+			<sgc:valueExpression>
 				(cond
 					((sg:gt component:trigger.value.max 0.3) 1)
-					(t (* component:trigger-light.brightness.previous 0.9998)))
-			</sgc:brightnessExpression>
-		</sgc:Light>
+					(t (* component:trigger-light.value.previous 0.9998)))
+			</sgc:valueExpression>
+		</sgc:Indicator>
 		<sgc:Output>
 			<sgc:name>sinout</sgc:name>
 			<sgc:valueType rdf:resource="http://ns.nuke24.net/SynthGen2100/AnalogValue/Unit0DB"/>

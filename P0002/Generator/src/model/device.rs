@@ -10,7 +10,7 @@ pub enum DeviceComponent {
     /// Multichannel internal buffer,
     /// identical in function to an output but not exposed
     /// outside the device
-    InternalBuffer {
+    Buffer {
         name: String,
         channel_count_expression: TRef<Expression>,
         value_expression: TRef<Expression>,
@@ -22,9 +22,9 @@ pub enum DeviceComponent {
         value_expression: TRef<Expression>,
     },
     /// Single-channel user-facing output
-    Light {
+    Indicator {
         name: String,
-        brightness_expression: TRef<Expression>,
+        value_expression: TRef<Expression>,
     },
 }
 

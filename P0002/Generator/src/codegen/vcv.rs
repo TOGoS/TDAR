@@ -412,7 +412,7 @@ impl VcvPluginCppifier {
         let mut inputishes = HashMap::<String, VCVInputish>::new();
         // Map "outputX" to "outputX.value"
         let mut output_value_node_names = HashMap::<String, String>::new();
-        let mut light_brightness_node_names = HashMap::<String, String>::new();
+        let mut indicator_value_node_names = HashMap::<String, String>::new();
         let mut root_node_names = HashSet::<String>::new();
         let mut value_nodes = HashMap::<String, ValueNode>::new();
 
@@ -441,10 +441,11 @@ impl VcvPluginCppifier {
                 }
                 DeviceComponent::Input { name } => {
                     let number_name = self.new_const_name("IN", &name);
+                    let value_node_name = component_attribute_node_name(name, "value");
                     component_number_names.insert(name.clone(), number_name.clone());
                     input_enum_names.push(number_name.clone());
                     inputishes.insert(
-                        component_attribute_node_name(name, "value"),
+                        value_node_name.clone(),
                         VCVInputish::Input {
                             vcv_input_expr: cpp::subscript(
                                 vcv_inputs_expr.clone(),
@@ -452,12 +453,9 @@ impl VcvPluginCppifier {
                             ),
                         },
                     );
-                    value_nodes.insert(
-                        component_attribute_node_name(name, "value"),
-                        ValueNode::Input {},
-                    );
+                    value_nodes.insert(value_node_name.clone(), ValueNode::Input {});
                 }
-                DeviceComponent::InternalBuffer {
+                DeviceComponent::Buffer {
                     name,
                     channel_count_expression,
                     value_expression,
@@ -481,35 +479,35 @@ impl VcvPluginCppifier {
 
                     let value_node_name = component_attribute_node_name(name, "value");
                     output_value_node_names.insert(name.clone(), value_node_name.clone());
-                    root_node_names.insert(value_node_name);
+                    root_node_names.insert(value_node_name.clone());
 
                     value_nodes.insert(
-                        component_attribute_node_name(name, "value"),
+                        value_node_name,
                         ValueNode::Generated {
                             channel_count_expression: channel_count_expression.clone(),
                             value_expression: value_expression.clone(),
                         },
                     );
                 }
-                DeviceComponent::Light {
+                DeviceComponent::Indicator {
                     name,
-                    brightness_expression,
+                    value_expression,
                 } => {
                     let number_name = self.new_const_name("LIGHT", &name);
                     component_number_names.insert(name.clone(), number_name.clone());
                     light_enum_names.push(number_name);
 
-                    let brightness_node_name = component_attribute_node_name(name, "brightness");
-                    light_brightness_node_names.insert(name.clone(), brightness_node_name.clone());
-                    root_node_names.insert(brightness_node_name);
+                    let value_node_name = component_attribute_node_name(name, "value");
+                    indicator_value_node_names.insert(name.clone(), value_node_name.clone());
+                    root_node_names.insert(value_node_name.clone());
 
                     value_nodes.insert(
-                        component_attribute_node_name(name, "brightness"),
+                        value_node_name,
                         ValueNode::Generated {
                             channel_count_expression: TRef::new(Expression::LiteralFloat {
                                 literal_value: 1.0,
                             }),
-                            value_expression: brightness_expression.clone(),
+                            value_expression: value_expression.clone(),
                         },
                     );
                 }
@@ -904,16 +902,15 @@ impl VcvPluginCppifier {
                         ),
                     ));
                 }
-                DeviceComponent::Light { name, .. } => {
+                DeviceComponent::Indicator { name, .. } => {
                     // TODO: Probably warn if a light node
                     // has more than one channel.
-                    let brightness_node_name: &str =
-                        &light_brightness_node_names.get(name).unwrap();
+                    let value_node_name: &str = &indicator_value_node_names.get(name).unwrap();
 
-                    let brightness_node_var = match node_vars.get(brightness_node_name) {
+                    let value_node_var = match node_vars.get(value_node_name) {
                         None => compile_error!(
                             "Hmm, no brightness node registered for {}",
-                            &brightness_node_name
+                            &value_node_name
                         ),
                         Some(var) => Ok(var),
                     }?;
@@ -925,7 +922,7 @@ impl VcvPluginCppifier {
                         light_var,
                         "setBrightness",
                         vec![cpp::methcall(
-                            brightness_node_var.clone(),
+                            value_node_var.clone(),
                             "getCurrentValue",
                             vec![cpp::literal_int(0)],
                         )],
@@ -933,7 +930,7 @@ impl VcvPluginCppifier {
                 }
                 DeviceComponent::Input { .. } => {}
                 DeviceComponent::Param { .. } => {}
-                DeviceComponent::InternalBuffer { .. } => {}
+                DeviceComponent::Buffer { .. } => {}
             }
         }
         process_statement_groups.push(cpp::stmt_group(output_statements, 0));

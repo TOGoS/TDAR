@@ -13,11 +13,10 @@ pub const FALSE: &str = "http://ns.nuke24.net/TOGVM/Constants/False";
 pub const DEVICE: &str = "http://ns.nuke24.net/SynthGen2100/Device";
 
 // Component types
-pub const INTERNAL_BUFFER_COMPONENT: &str =
-    "http://ns.nuke24.net/SynthGen2100/Component/InternalBuffer";
+pub const BUFFER_COMPONENT: &str = "http://ns.nuke24.net/SynthGen2100/Component/Buffer";
 pub const INPUT_COMPONENT: &str = "http://ns.nuke24.net/SynthGen2100/Component/Input";
 pub const OUTPUT_COMPONENT: &str = "http://ns.nuke24.net/SynthGen2100/Component/Output";
-pub const LIGHT_COMPONENT: &str = "http://ns.nuke24.net/SynthGen2100/Component/Light";
+pub const INDICATOR_COMPONENT: &str = "http://ns.nuke24.net/SynthGen2100/Component/Indicator";
 
 // Component attriobutes
 pub const COMPONENT_VALUE_TYPE: &str = "http://ns.nuke24.net/SynthGen2100/Component/valueType";

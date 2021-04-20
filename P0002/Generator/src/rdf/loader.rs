@@ -21,14 +21,12 @@ const IS_POLYPHONIC_IRI: &str = "http://ns.nuke24.net/SynthGen2100/Component/isP
 const NIL_IRI: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#nil";
 const REST_IRI: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#rest";
 const VALUE_EXPRESSION_IRI: &str = "http://ns.nuke24.net/SynthGen2100/Component/valueExpression";
-const BRIGHTNESS_EXPRESSION_IRI: &str =
-    "http://ns.nuke24.net/SynthGen2100/Component/brightnessExpression";
 
 #[derive(Debug)]
 enum OutputType {
-    InternalBuffer,
+    Buffer,
     Output,
-    Light,
+    Indicator,
 }
 
 fn error<T>(msg: String) -> GenericResult<T> {
@@ -64,6 +62,7 @@ macro_rules! soft_todo {
     };
 }
 
+#[derive(Debug)]
 enum WidgetRole {
     Input,
     Output,
@@ -322,7 +321,6 @@ struct OutputBuilder {
     name: String,
     channel_count_expression: Option<TRef<Expression>>,
     value_expression: Option<TRef<Expression>>,
-    brightness_expression: Option<TRef<Expression>>,
 }
 impl OutputBuilder {
     fn new(component_type: OutputType) -> Self {
@@ -331,7 +329,6 @@ impl OutputBuilder {
             name: "".to_string(),
             channel_count_expression: None,
             value_expression: None,
-            brightness_expression: None,
         }
     }
 }
@@ -342,16 +339,15 @@ impl FromRdfBuilder for OutputBuilder {
             IS_POLYPHONIC_IRI => error(format!("isPolyphonic does not make sense for a {:?} component; set channelCountExpression, instead", self.component_type))?,
             CHANNEL_COUNT_EXPRESSION_IRI => {
                 match self.component_type {
-                    OutputType::Output | OutputType::InternalBuffer => {
+                    OutputType::Output | OutputType::Buffer => {
                         self.channel_count_expression = Some(object.to_expression()?);
                     }
-                    OutputType::Light => {
+                    OutputType::Indicator => {
                         return error(format!("channelCountExpression does not make sense for a {:?} component", self.component_type));
                     }
                 }
             }
             VALUE_EXPRESSION_IRI => self.value_expression = Some(object.to_expression()?),
-            BRIGHTNESS_EXPRESSION_IRI => self.brightness_expression = Some(object.to_expression()?),
             _ => { eprintln!("Warning: unrecognizeed attribute for {:?}: {}", self.component_type, predicate_iri); }
         }
         Ok(())
@@ -367,19 +363,19 @@ impl FromRdfBuilder for OutputBuilder {
                         "Output component requires a valueExpression",
                     )?,
                 },
-                OutputType::InternalBuffer => DeviceComponent::InternalBuffer {
+                OutputType::Buffer => DeviceComponent::Buffer {
                     name: self.name,
                     channel_count_expression: self.channel_count_expression.unwrap(),
                     value_expression: require_consume(
                         self.value_expression,
-                        "InternalBuffer component requires a valueExpression",
+                        "Buffer component requires a valueExpression",
                     )?,
                 },
-                OutputType::Light => DeviceComponent::Light {
+                OutputType::Indicator => DeviceComponent::Indicator {
                     name: self.name,
-                    brightness_expression: require_consume(
-                        self.brightness_expression,
-                        "Light component requires a brightnessExpression",
+                    value_expression: require_consume(
+                        self.value_expression,
+                        "Indicator component requires a brightnessExpression",
                     )?,
                 },
             },
@@ -591,7 +587,7 @@ impl FromRdfBuilder for WidgetBuilder {
                 class_name: self.class_name.clone(),
             }),
             WidgetRole::Indicator => TRef::new(Widget::Light {
-                name: require(&self.name, "indicator widgets must have a name")?.clone(),
+                name: require(&self.name, "light widgets must have a name")?.clone(),
                 class_name: self.class_name.clone(),
             }),
             WidgetRole::Decoration => {
@@ -620,7 +616,7 @@ impl FromRdfBuilder for WidgetBuilder {
                     })
                 }
             }
-            _ => todo!("Implement parsing of non-input widgets"),
+            _ => todo!("Implement parsing of {:?} widgets", role),
         };
 
         Ok(Rc::new(SgBuilding::Widget {
@@ -683,11 +679,9 @@ fn new_builder_for_type(type_ref: &str) -> GenericResult<Box<dyn FromRdfBuilder>
     match type_ref {
         names::DEVICE => Ok(Box::new(DeviceBuilder::new())),
         names::INPUT_COMPONENT => Ok(Box::new(InputBuilder::new())),
-        names::INTERNAL_BUFFER_COMPONENT => {
-            Ok(Box::new(OutputBuilder::new(OutputType::InternalBuffer)))
-        }
+        names::BUFFER_COMPONENT => Ok(Box::new(OutputBuilder::new(OutputType::Buffer))),
         names::OUTPUT_COMPONENT => Ok(Box::new(OutputBuilder::new(OutputType::Output))),
-        names::LIGHT_COMPONENT => Ok(Box::new(OutputBuilder::new(OutputType::Light))),
+        names::INDICATOR_COMPONENT => Ok(Box::new(OutputBuilder::new(OutputType::Indicator))),
         names::VCV_PLUGIN => Ok(Box::new(VcvPluginBuilder::new())),
         names::VCV_MODEL => Ok(Box::new(VcvModelBuilder::new())),
         _ if names_widget_class(type_ref) => Ok(Box::new(WidgetBuilder::new(type_ref))),

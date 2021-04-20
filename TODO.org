@@ -64,3 +64,5 @@ can point back at the corresponding location in the input file.
 This might require writing our own RDF/XML parser,
 which actually shouldn't be too bad.
 I've done it before, in Java and in PHP.
+
+It should also be possible to manually indicate sourceLocations in the input data.

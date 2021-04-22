@@ -21,12 +21,12 @@
 	</dc:description>
 	<sgd:components rdf:parseType="Collection">
 		<sgc:Input>
-			<sgc:valueType rdf:resource="http://ns.nuke24.net/SynthGen2100/AnalogValue/UnitPerOctave"/>
+			<sgc:signalType rdf:resource="http://ns.nuke24.net/SynthGen2100/Signal/Analog/UnitPerOctave"/>
 			<sgc:name>voct</sgc:name>
 			<sgc:isPolyphonic rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</sgc:isPolyphonic>
 		</sgc:Input>
 		<sgc:Input>
-			<sgc:valueType rdf:resource="http://ns.nuke24.net/SynthGen2100/AnalogValue/UnitUnipolarCV"/>
+			<sgc:signalType rdf:resource="http://ns.nuke24.net/SynthGen2100/Signal/Analog/UnitUnipolarCV"/>
 			<sgc:name>gate</sgc:name>
 			<sgc:isPolyphonic rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</sgc:isPolyphonic>
 		</sgc:Input>
@@ -73,7 +73,7 @@
 		</sgc:Indicator>
 		<sgc:Output>
 			<sgc:name>sinout</sgc:name>
-			<sgc:valueType rdf:resource="http://ns.nuke24.net/SynthGen2100/AnalogValue/Unit0DB"/>
+			<sgc:signalType rdf:resource="http://ns.nuke24.net/SynthGen2100/Signal/Analog/AudioOrBipolarCV"/>
 			<sgc:channelCountExpression>component:gate.value.count</sgc:channelCountExpression>
 			<sgc:valueExpression>
 				(*
@@ -94,7 +94,7 @@
 		</sgc:Output>
 		<sgc:Output>
 			<sgc:name>sawout</sgc:name>
-			<sgc:valueType rdf:resource="http://ns.nuke24.net/SynthGen2100/AnalogValue/Unit0DB"/>
+			<sgc:signalType rdf:resource="http://ns.nuke24.net/SynthGen2100/Signal/Analog/AudioOrBipolarCV"/>
 			<sgc:channelCountExpression>component:gate.value.count</sgc:channelCountExpression>
 			<sgc:valueExpression>
 				(*
@@ -133,7 +133,7 @@
 			<sgc:name>phase</sgc:name>
 			<sgc:channelCountExpression>1</sgc:channelCountExpression>
 			<sgc:valueExpression>
-				(+ component:phase.value.previous (/ component:freq.value sg:sample-rate))
+				(sg:fdmod (+ component:phase.value.previous (/ component:freq.value sg:sample-rate)) 1)
 			</sgc:valueExpression>
 		</sgc:Buffer>
 		<sgc:Output>

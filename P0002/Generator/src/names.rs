@@ -25,7 +25,7 @@ pub const OUTPUT_COMPONENT: &str = "http://ns.nuke24.net/SynthGen2100/Component/
 pub const INDICATOR_COMPONENT: &str = "http://ns.nuke24.net/SynthGen2100/Component/Indicator";
 
 // Component attriobutes
-pub const COMPONENT_VALUE_TYPE: &str = "http://ns.nuke24.net/SynthGen2100/Component/valueType";
+pub const COMPONENT_SIGNAL_TYPE: &str = "http://ns.nuke24.net/SynthGen2100/Component/signalType";
 pub const PARAM_MIN_VALUE: &str = "http://ns.nuke24.net/SynthGen2100/Component/minValue";
 pub const PARAM_MAX_VALUE: &str = "http://ns.nuke24.net/SynthGen2100/Component/maxValue";
 pub const PARAM_DEFAULT_VALUE: &str = "http://ns.nuke24.net/SynthGen2100/Component/defaultValue";
@@ -33,6 +33,22 @@ pub const PARAM_UNIT_POSTFIX: &str = "http://ns.nuke24.net/SynthGen2100/Componen
 
 // Attributes
 pub const DEVICE_COMPONENTS: &str = "http://ns.nuke24.net/SynthGen2100/Device/components";
+
+// Signal types
+pub const ST_UNITLESS: &str = "http://ns.nuke24.net/SynthGen2100/Signal/Analog/Unitless";
+pub const ST_UNIT_PER_OCTAVE: &str =
+    "http://ns.nuke24.net/SynthGen2100/Signal/Analog/UnitPerOctave";
+pub const ST_UNIT_UNIPOLAR_CV: &str =
+    "http://ns.nuke24.net/SynthGen2100/Signal/Analog/UnitUnipolarCV";
+pub const ST_UNIT_BIPOLAR_CV: &str =
+    "http://ns.nuke24.net/SynthGen2100/Signal/Analog/UnitBipolarCV";
+pub const ST_HALF_UNIT_BIPOLAR_CV: &str =
+    "http://ns.nuke24.net/SynthGen2100/Signal/Analog/HalfUnitBipolarCV";
+pub const ST_DECIBELS: &str = "http://ns.nuke24.net/SynthGen2100/Signal/Analog/Decibels";
+pub const ST_AUDIO_OR_BIPOLAR_CV: &str =
+    "http://ns.nuke24.net/SynthGen2100/Signal/Analog/AudioOrBipolarCV";
+pub const ST_UNIT_BRIGHTNESS: &str =
+    "http://ns.nuke24.net/SynthGen2100/Signal/Analog/UnitBrightness";
 
 // VCV stuff
 pub const VCV_PLUGIN: &str = "http://ns.nuke24.net/SynthGen2100/VCVRack/Plugin";

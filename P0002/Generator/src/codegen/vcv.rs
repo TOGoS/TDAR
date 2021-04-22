@@ -3,9 +3,9 @@
 pub mod demoplugin;
 
 use crate::codegen::cpp::{
-    self, ComponentValueCppifierPtr, TogvmCppExpressionContext, TogvmCppableFunction,
+    self, ComponentValueCppifierPtr, CppExprRef, TogvmCppExpressionContext, TogvmCppableFunction,
 };
-use crate::model::device::{DeviceComponent, DevicePrototype};
+use crate::model::device::{DeviceComponent, DevicePrototype, SignalType};
 use crate::model::widget::{Widget, WidgetPosition};
 use crate::util::TRef;
 use std::collections::{HashMap, HashSet};
@@ -37,6 +37,19 @@ struct CppVcvModuleClass {
     class_definition: cpp::ClassDefinition,
 }
 
+/// How many volts represents the internal value 1 for the given signal type?
+fn vcv_voltage_multiplier(signal_type: &SignalType) -> f64 {
+    match signal_type {
+        SignalType::Unitless => 1.0,
+        SignalType::UnitPerOctave => 1.0,
+        SignalType::UnitUnipolarCv => 10.0,
+        SignalType::UnitBipolarCv => 5.0,
+        SignalType::HalfUnitBipolarCv => 10.0, // -0.5 becomes -5
+        SignalType::FullySaturatedAudio => 10.0,
+        SignalType::AudioOrBipolarCv => 5.0,
+    }
+}
+
 lazy_static! {
     static ref STD_STRING_TYPE: TRef<dyn cpp::Type> = cpp::named_type("std::string");
     static ref VOID_TYPE: TRef<dyn cpp::Type> = cpp::named_type("void");
@@ -55,7 +68,7 @@ pub enum ValueNode {
     // an input or parameter component
     // Name is implied based on the node name!
     //component_name: String,
-    //attribute_name: String,
+    //attribute_name: String
     },
     Generated {
         channel_count_expression: TRef<Expression>,
@@ -308,6 +321,7 @@ enum VCVInputish {
     },
     Input {
         vcv_input_expr: TRef<dyn cpp::Expression>,
+        signal_type: SignalType,
     },
 }
 
@@ -400,6 +414,20 @@ impl VcvPluginCppifier {
         self.new_identifier(&const_name(prefix, postfix))
     }
 
+    fn convert_from_input(&self, expr: CppExprRef, signal_type: &SignalType) -> CppExprRef {
+        match vcv_voltage_multiplier(signal_type) {
+            multiplier if multiplier == 1.0 => expr,
+            multiplier => cpp::infix(expr, "/", cpp::literal_float(multiplier)),
+        }
+    }
+
+    fn convert_to_output(&self, expr: CppExprRef, signal_type: &SignalType) -> CppExprRef {
+        match vcv_voltage_multiplier(signal_type) {
+            multiplier if multiplier == 1.0 => expr,
+            multiplier => cpp::infix(expr, "*", cpp::literal_float(multiplier)),
+        }
+    }
+
     pub fn vcv_module_config_to_cpp(
         &mut self,
         vcvmod: &DevicePrototype,
@@ -472,7 +500,7 @@ impl VcvPluginCppifier {
                         ],
                     ));
                 }
-                DeviceComponent::Input { name } => {
+                DeviceComponent::Input { name, signal_type } => {
                     let number_name = self.new_const_name("IN", &name);
                     let value_node_name = component_attribute_node_name(name, "value");
                     component_number_names.insert(name.clone(), number_name.clone());
@@ -480,6 +508,7 @@ impl VcvPluginCppifier {
                     inputishes.insert(
                         value_node_name.clone(),
                         VCVInputish::Input {
+                            signal_type: *signal_type,
                             vcv_input_expr: cpp::subscript(
                                 vcv_inputs_expr.clone(),
                                 cpp::identifier(&number_name),
@@ -503,6 +532,7 @@ impl VcvPluginCppifier {
                 }
                 DeviceComponent::Output {
                     name,
+                    signal_type: _, // We'll check it later!
                     channel_count_expression,
                     value_expression,
                 } => {
@@ -850,14 +880,17 @@ impl VcvPluginCppifier {
                         ..
                     } => togvm_cpp_expression_context
                         .togvm_expression_to_cpp(channel_count_expression)?,
-                    ValueNode::Input { .. } => match inputishes.get(node_name) {
+                    ValueNode::Input {} => match inputishes.get(node_name) {
                         None => panic!("No inputish for {}", &node_name),
-                        Some(VCVInputish::Input { vcv_input_expr }) => TRef::new(cpp::MethodCall {
-                            object_expression: vcv_input_expr.clone(),
-                            method_name: "getChannels".to_string(),
-                            template_argument_expressions: vec![],
-                            argument_expressions: vec![],
-                        }),
+                        Some(VCVInputish::Input { vcv_input_expr, .. }) => {
+                            TRef::new(cpp::MethodCall {
+                                object_expression: vcv_input_expr.clone(),
+                                method_name: "getChannels".to_string(),
+                                template_argument_expressions: vec![],
+                                argument_expressions: vec![],
+                            })
+                        }
+
                         Some(VCVInputish::Param { .. }) => cpp::literal_int(1),
                     },
                 },
@@ -866,12 +899,18 @@ impl VcvPluginCppifier {
             let value_expr: TRef<dyn cpp::Expression> = match onode.value_node {
                 ValueNode::Input {} => match inputishes.get(node_name) {
                     None => panic!("No inputish for {}", &node_name),
-                    Some(VCVInputish::Input { vcv_input_expr }) => TRef::new(cpp::MethodCall {
-                        object_expression: vcv_input_expr.clone(),
-                        method_name: "getVoltage".to_string(),
-                        template_argument_expressions: vec![],
-                        argument_expressions: vec![CHANNEL_LOOP_VAR.clone()],
-                    }),
+                    Some(VCVInputish::Input {
+                        vcv_input_expr,
+                        signal_type,
+                    }) => self.convert_from_input(
+                        TRef::new(cpp::MethodCall {
+                            object_expression: vcv_input_expr.clone(),
+                            method_name: "getVoltage".to_string(),
+                            template_argument_expressions: vec![],
+                            argument_expressions: vec![CHANNEL_LOOP_VAR.clone()],
+                        }),
+                        signal_type,
+                    ),
                     Some(VCVInputish::Param { vcv_param_expr }) => TRef::new(cpp::MethodCall {
                         object_expression: vcv_param_expr.clone(),
                         method_name: "getValue".to_string(),
@@ -904,7 +943,9 @@ impl VcvPluginCppifier {
         let mut output_statements: Vec<TRef<dyn cpp::Statement>> = vec![];
         for component in &vcvmod.components {
             match &**component {
-                DeviceComponent::Output { name, .. } => {
+                DeviceComponent::Output {
+                    name, signal_type, ..
+                } => {
                     let node_name: &str = &output_value_node_names.get(name).unwrap();
                     let channel_count_varname = channel_count_varnames.get(node_name).unwrap();
                     let node_varname: &str = &node_varnames.get(node_name).unwrap();
@@ -925,10 +966,13 @@ impl VcvPluginCppifier {
                             output_var,
                             "setVoltage",
                             vec![
-                                cpp::methcall(
-                                    cpp::identifier(node_varname),
-                                    "getCurrentValue",
-                                    vec![CHANNEL_LOOP_VAR.clone()],
+                                self.convert_to_output(
+                                    cpp::methcall(
+                                        cpp::identifier(node_varname),
+                                        "getCurrentValue",
+                                        vec![CHANNEL_LOOP_VAR.clone()],
+                                    ),
+                                    signal_type,
                                 ),
                                 CHANNEL_LOOP_VAR.clone(),
                             ],

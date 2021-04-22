@@ -50,6 +50,7 @@
 - [X] Include slug, title, description from RDF
 - [X] Configure parameters (Module::configParam in VCV Rack)
 
+** DONE Properly convert values based on signalType
 ** TODO Implement a filter
 
 Maybe use pffft, since that's what VCV rack uses.

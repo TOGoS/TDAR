@@ -1026,7 +1026,8 @@ might help that a bit.
 ** [2021-04-12] Next steps
 
 - [X] Emit plugin.json for VCV Rack plugins
-- [ ] Fully-implement parameters in VCV Rack
+- [X] Fully-implement parameters in VCV Rack
+- [X] Convert signal levels at I/O
 - [ ] Generate alternate plugin types, probably VST
 - [ ] Research FFT stuff
 
@@ -1074,3 +1075,21 @@ highpass.store(outputs[HPF_OUTPUT].getVoltages(c));
 Maybe for starters I should just use that ~LadderFilter~ class.
 
 What's a ladder filter, anyway?
+
+** [2021-04-21] Play with it
+
+*** TODO Build a proper low/high-pass filter
+
+Low pass value = input(0) * dry + low pass value(-1) * wet
+
+High-pass value = input - low pass value
+
+Should define dry/wet in terms of a half-life of an impulse.
+
+Aside: half-life could in turn be derived from a frequency.
+If I don't want to learn about frequency-domain analysis
+I could pass sine waves through it at different settings to generate a table.
+
+*** TODO Device that turns a single v/oct into multiple + multipliers
+
+*** TODO All-in-one supersaw+filter synth

@@ -1,5 +1,5 @@
 use crate::codegen::vcv;
-use crate::model::device::{DeviceComponent, DevicePrototype};
+use crate::model::device::{DeviceComponent, DevicePrototype, SignalType};
 use crate::model::widget::{PlacedWidget, Widget, WidgetBounds, WidgetPosition};
 use crate::util::TRef;
 use std::collections::HashMap;
@@ -13,15 +13,18 @@ pub fn make_test_device() -> TRef<DevicePrototype> {
     };
 
     device.components.push(TRef::new(DeviceComponent::Input {
+        signal_type: SignalType::UnitUnipolarCv,
         name: "gate".to_string(),
     }));
     device.components.push(TRef::new(DeviceComponent::Input {
+        signal_type: SignalType::UnitPerOctave,
         name: "voct".to_string(),
     }));
 
     device.components.push(TRef::new(DeviceComponent::Output {
         name: "sinout".to_string(),
         channel_count_expression: ex::parse("component:gate.value.count"),
+        signal_type: SignalType::AudioOrBipolarCv,
         value_expression: ex::multiply(
             ex::sine(ex::divide(
                 ex::multiply_list(vec![
@@ -37,7 +40,7 @@ pub fn make_test_device() -> TRef<DevicePrototype> {
     }));
     device.components.push(TRef::new(DeviceComponent::Output {
         name: "sawout".to_string(),
-        // Beh just pass gate through for now lol
+        signal_type: SignalType::AudioOrBipolarCv,
         channel_count_expression: ex::parse("component:gate.value.count"),
         value_expression: ex::multiply(
             ex::subtract(
@@ -67,6 +70,7 @@ pub fn make_test_device() -> TRef<DevicePrototype> {
     }));
     device.components.push(TRef::new(DeviceComponent::Output {
         name: "trigger".to_string(),
+        signal_type: SignalType::AudioOrBipolarCv,
         channel_count_expression: ex::parse("component:gate.value.count"),
         value_expression: ex::and(
             ex::le(

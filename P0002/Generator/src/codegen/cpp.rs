@@ -5,7 +5,7 @@ use crate::util::TRef;
 use std::collections::HashMap;
 use std::io::{Error, ErrorKind};
 
-type CppExprRef = TRef<dyn Expression>;
+pub type CppExprRef = TRef<dyn Expression>;
 
 pub struct FloatLiteral {
     pub literal_value: f64,

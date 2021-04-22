@@ -1,6 +1,6 @@
 use crate::codegen::vcv;
 use crate::expressionparse::parse_expression_from_string as parse_expr;
-use crate::model::device::{DeviceComponent, DevicePrototype};
+use crate::model::device::{DeviceComponent, DevicePrototype, SignalType};
 use crate::model::expression::Expression;
 use crate::model::widget::{PlacedWidget, Widget, WidgetBounds, WidgetPosition};
 use crate::names;
@@ -164,6 +164,22 @@ impl SgBuilding {
             ),
         }
     }
+    fn to_signal_type(&self) -> GenericResult<SignalType> {
+        match self {
+            SgBuilding::External { iri } => match iri.as_str() {
+                names::ST_UNITLESS => Ok(SignalType::Unitless),
+                names::ST_UNIT_PER_OCTAVE => Ok(SignalType::UnitPerOctave),
+                names::ST_UNIT_UNIPOLAR_CV => Ok(SignalType::UnitUnipolarCv),
+                names::ST_UNIT_BIPOLAR_CV => Ok(SignalType::UnitBipolarCv),
+                names::ST_AUDIO_OR_BIPOLAR_CV => Ok(SignalType::AudioOrBipolarCv),
+                _ => error!("Unknown signal type: {}", iri),
+            },
+            _ => error!(
+                "{} cannot be interpreted as a signal type",
+                self.type_name()
+            ),
+        }
+    }
     fn to_device(&self) -> GenericResult<TRef<DevicePrototype>> {
         match self {
             SgBuilding::External { iri } => match iri.as_str() {
@@ -298,12 +314,14 @@ impl FromRdfBuilder for DeviceBuilder {
 
 struct InputBuilder {
     name: Option<String>,
+    signal_type: Option<SignalType>,
     is_polyphonic: bool,
 }
 impl InputBuilder {
     fn new() -> Self {
         Self {
             name: None,
+            signal_type: None,
             is_polyphonic: false,
         }
     }
@@ -313,7 +331,7 @@ impl FromRdfBuilder for InputBuilder {
         match predicate_iri {
             COMPONENT_NAME_IRI => self.name = Some(object.to_string()?),
             IS_POLYPHONIC_IRI => self.is_polyphonic = object.to_bool()?,
-            names::COMPONENT_VALUE_TYPE => soft_todo!("handle component value type on Inputs"),
+            names::COMPONENT_SIGNAL_TYPE => self.signal_type = Some(object.to_signal_type()?),
             _ => return unhandled_predicate!(predicate_iri),
         }
         Ok(())
@@ -326,6 +344,7 @@ impl FromRdfBuilder for InputBuilder {
                     None => "",
                 }
                 .to_string(),
+                signal_type: self.signal_type.unwrap_or(SignalType::Unitless),
             },
         ))))
     }
@@ -356,7 +375,6 @@ impl FromRdfBuilder for ParamBuilder {
         match predicate_iri {
             COMPONENT_NAME_IRI => self.name = Some(object.to_string()?),
             names::DC_TITLE => self.title = Some(object.to_string()?),
-            names::COMPONENT_VALUE_TYPE => soft_todo!("handle component value type on Inputs"),
             names::PARAM_MIN_VALUE => self.min_value = object.to_number()?,
             names::PARAM_MAX_VALUE => self.max_value = object.to_number()?,
             names::PARAM_DEFAULT_VALUE => self.max_value = object.to_number()?,
@@ -386,6 +404,7 @@ impl FromRdfBuilder for ParamBuilder {
 struct OutputBuilder {
     component_type: OutputType,
     name: String,
+    signal_type: Option<SignalType>,
     channel_count_expression: Option<TRef<Expression>>,
     value_expression: Option<TRef<Expression>>,
 }
@@ -394,6 +413,7 @@ impl OutputBuilder {
         Self {
             component_type: component_type,
             name: "".to_string(),
+            signal_type: None,
             channel_count_expression: None,
             value_expression: None,
         }
@@ -404,6 +424,7 @@ impl FromRdfBuilder for OutputBuilder {
         match predicate_iri {
             COMPONENT_NAME_IRI => self.name = object.to_string()?,
             IS_POLYPHONIC_IRI => error(format!("isPolyphonic does not make sense for a {:?} component; set channelCountExpression, instead", self.component_type))?,
+            names::COMPONENT_SIGNAL_TYPE => self.signal_type = Some(object.to_signal_type()?),
             CHANNEL_COUNT_EXPRESSION_IRI => {
                 match self.component_type {
                     OutputType::Output | OutputType::Buffer => {
@@ -424,6 +445,7 @@ impl FromRdfBuilder for OutputBuilder {
             match self.component_type {
                 OutputType::Output => DeviceComponent::Output {
                     name: self.name,
+                    signal_type: self.signal_type.unwrap_or(SignalType::Unitless),
                     channel_count_expression: self.channel_count_expression.unwrap(),
                     value_expression: require_consume(
                         self.value_expression,

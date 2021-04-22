@@ -35,6 +35,7 @@ macro_rules! unsupported_predicate_error {
 }
 fn unhandled_predicate(predicate_iri: &str, class_name: &str) -> GenericResult<()> {
     match predicate_iri {
+        names::DC_TITLE|names::DC_DESCRIPTION => Ok(()),
         names::RDF_TYPE => Ok(()),
         _ => return unsupported_predicate_error!(predicate_iri, class_name),
     }
@@ -426,7 +427,7 @@ impl FromRdfBuilder for OutputBuilder {
                 }
             }
             names::COMPONENT_VALUE_EXPRESSION => self.value_expression = Some(object.to_expression()?),
-            _ => { eprintln!("Warning: unrecognizeed attribute for {:?}: {}", self.component_type, predicate_iri); }
+            _ => return unhandled_predicate!(predicate_iri),
         }
         Ok(())
     }

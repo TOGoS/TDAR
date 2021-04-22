@@ -277,6 +277,206 @@
 	</sgw:components>
 </sgw2:Panel>
 
+<sg:Device rdf:ID="SG2100-P0002-ConstantValueDevice">
+	<dc:description>Emits a constant, configurable value</dc:description>
+	<sgd:components rdf:parseType="Collection">
+		<sgc:Parameter>
+			<sgc:name>value</sgc:name>
+			<dc:title>Value</dc:title>
+			<sgc:minValue>-10</sgc:minValue>
+			<sgc:defaultValue>0</sgc:defaultValue>
+			<sgc:maxValue>10</sgc:maxValue>
+		</sgc:Parameter>
+		<sgc:Output>
+			<sgc:name>out</sgc:name>
+			<sgc:signalType rdf:resource="http://ns.nuke24.net/SynthGen2100/Signal/Analog/Unitless"/>
+			<sgc:channelCountExpression>1</sgc:channelCountExpression>
+			<sgc:valueExpression>component:value.value</sgc:valueExpression>
+		</sgc:Output>
+	</sgd:components>
+</sg:Device>
+
+<sgw2:Panel rdf:ID="SG2100-P0002-ConstantValuePanel">
+	<sgw:bounds>0, 0, 45vcvpx, 380vcvpx</sgw:bounds>
+	<sgw:components rdf:parseType="Collection">
+		<sgwv:ScrewSilver>
+			<sgw:position>22.5vcvpx, 7.5vcvpx</sgw:position>
+		</sgwv:ScrewSilver>
+		<sgwv:ScrewSilver>
+			<sgw:position>22.5vcvpx, 372.5vcvpx</sgw:position>
+		</sgwv:ScrewSilver>
+		
+		<sgw2:InputFrame>
+			<sgw:text>VAL</sgw:text>
+			<sgw:position>22.5vcvpx, 88vcvpx</sgw:position>
+		</sgw2:InputFrame>
+		<sgwv:RoundBlackKnob>
+			<sgw:role>parameter</sgw:role>
+			<sgw:name>value</sgw:name>
+			<sgw:position>22.5vcvpx, 88vcvpx</sgw:position>
+		</sgwv:RoundBlackKnob>
+		
+		<sgw2:OutputFrame>
+			<sgw:text>OUT</sgw:text>
+			<sgw:position>22.5vcvpx, 287vcvpx</sgw:position>
+		</sgw2:OutputFrame>
+		<sgwv:PJ301MPort>
+			<sgw:role>output</sgw:role>
+			<sgw:name>out</sgw:name>
+			<sgw:position>22.5vcvpx, 287vcvpx</sgw:position>
+		</sgwv:PJ301MPort>
+	</sgw:components>	
+</sgw2:Panel>
+
+<sg:Device rdf:ID="SG2100-P0002-SuperSawDevice">
+	<dc:description>Emits a sawtooth wave at a configured frequency</dc:description>
+	<sgd:components rdf:parseType="Collection">
+		<sgc:Input>
+			<sgc:name>gate</sgc:name>
+			<dc:description>Currently does nothing lol</dc:description>
+			<sgc:signalType rdf:resource="http://ns.nuke24.net/SynthGen2100/Signal/Analog/UnitUnipolarCV"/>
+			<sgc:isPolyphonic>true</sgc:isPolyphonic>
+		</sgc:Input>
+		<sgc:Input>
+			<sgc:name>voct</sgc:name>
+			<sgc:signalType rdf:resource="http://ns.nuke24.net/SynthGen2100/Signal/Analog/UnitPerOctave"/>
+			<sgc:isPolyphonic>true</sgc:isPolyphonic>
+		</sgc:Input>
+		<sgc:Input>
+			<sgc:name>detunevoct</sgc:name>
+			<sgc:signalType rdf:resource="http://ns.nuke24.net/SynthGen2100/Signal/Analog/UnitPerOctave"/>
+			<sgc:isPolyphonic>false</sgc:isPolyphonic>
+		</sgc:Input>
+		<sgc:Input>
+			<sgc:name>voiceamplitudefactor</sgc:name>
+			<sgc:signalType rdf:resource="http://ns.nuke24.net/SynthGen2100/Signal/Analog/UnitUnipolarCV"/>
+			<dc:description>Multiplier for amplitude of secondary voices</dc:description>
+			<sgc:isPolyphonic>false</sgc:isPolyphonic>
+		</sgc:Input>
+		
+		<sgc:Buffer>
+			<sgc:name>smoothed-gate</sgc:name>
+			<sgc:channelCountExpression>component:gate.value.count</sgc:channelCountExpression>
+			<sgc:valueExpression>(sg:max component:gate.value (* 0.99 component:smoothed-gate.value.previous))</sgc:valueExpression>
+		</sgc:Buffer>
+		<sgc:Buffer>
+			<sgc:name>basefreq</sgc:name>
+			<sgc:channelCountExpression>component:voct.value.count</sgc:channelCountExpression>
+			<sgc:valueExpression>(* sg:pitch:c4 (sg:exponentiate 2 component:voct.value))</sgc:valueExpression>
+		</sgc:Buffer>
+		<sgc:Buffer>
+			<sgc:name>detunefreq</sgc:name>
+			<dc:description>Frequency multiplier for secondary voices</dc:description>
+			<sgc:channelCountExpression>component:detunevoct.value.count</sgc:channelCountExpression>
+			<sgc:valueExpression>(sg:exponentiate 2 component:detunevoct.value)</sgc:valueExpression>
+		</sgc:Buffer>
+		<sgc:Buffer>
+			<sgc:name>phase0</sgc:name>
+			<sgc:channelCountExpression>component:basefreq.value.count</sgc:channelCountExpression>
+			<sgc:valueExpression>
+				(sg:fdmod (+ component:phase0.value.previous (/ component:basefreq.value sg:sample-rate)) 1)
+			</sgc:valueExpression>
+		</sgc:Buffer>
+		<sgc:Buffer>
+			<sgc:name>phase1</sgc:name>
+			<dc:description>A little higher</dc:description>
+			<sgc:channelCountExpression>component:basefreq.value.count</sgc:channelCountExpression>
+			<sgc:valueExpression>
+				(sg:fdmod (+ component:phase1.value.previous (/ (* component:basefreq.value component:detunefreq.value.first) sg:sample-rate)) 1)
+			</sgc:valueExpression>
+		</sgc:Buffer>
+		<sgc:Buffer>
+			<sgc:name>phase2</sgc:name>
+			<dc:description>A little lower</dc:description>
+			<sgc:channelCountExpression>component:basefreq.value.count</sgc:channelCountExpression>
+			<sgc:valueExpression>
+				(sg:fdmod (+ component:phase2.value.previous (/ (/ component:basefreq.value component:detunefreq.value.first) sg:sample-rate)) 1)
+			</sgc:valueExpression>
+		</sgc:Buffer>
+		<sgc:Output>
+			<sgc:name>out</sgc:name>
+			<sgc:signalType rdf:resource="http://ns.nuke24.net/SynthGen2100/Signal/Analog/AudioOrBipolarCV"/>
+			<sgc:channelCountExpression>component:voct.value.count</sgc:channelCountExpression>
+			<sgc:valueExpression>
+				(* component:smoothed-gate.value
+					(/
+						(+
+							(* 2                                            (- 0.5 component:phase0.value))
+							(* 2 component:voiceamplitudefactor.value.first (- 0.5 component:phase1.value))
+							(* 2 component:voiceamplitudefactor.value.first (- 0.5 component:phase2.value))
+						)
+						3
+					)
+				)
+			</sgc:valueExpression>
+		</sgc:Output>
+	</sgd:components>
+</sg:Device>
+
+<sgw2:Panel rdf:ID="SG2100-P0002-SuperSawPanel">
+	<!-- Bounds are relative to the component's own origin -->
+	<sgw:bounds>0, 0, 45vcvpx, 380vcvpx</sgw:bounds>
+	<sgw:components rdf:parseType="Collection">
+		<sgwv:ScrewSilver>
+			<sgw:position>22.5vcvpx, 7.5vcvpx</sgw:position>
+		</sgwv:ScrewSilver>
+		<sgwv:ScrewSilver>
+			<sgw:position>22.5vcvpx, 372.5vcvpx</sgw:position>
+		</sgwv:ScrewSilver>
+		
+		<sgw2:InputFrame>
+			<sgw:text>GATE</sgw:text>
+			<sgw:position>22.5vcvpx, 43vcvpx</sgw:position>
+		</sgw2:InputFrame>
+		<sgwv:PJ301MPort>
+			<sgw:role>input</sgw:role>
+			<sgw:name>gate</sgw:name>
+			<sgw:position>22.5vcvpx, 43vcvpx</sgw:position>
+		</sgwv:PJ301MPort>
+		
+		<sgw2:InputFrame>
+			<sgw:text>VOCT</sgw:text>
+			<sgw:position>22.5vcvpx, 88vcvpx</sgw:position>
+		</sgw2:InputFrame>
+		<sgwv:PJ301MPort>
+			<sgw:role>input</sgw:role>
+			<sgw:name>voct</sgw:name>
+			<sgw:position>22.5vcvpx, 88vcvpx</sgw:position>
+		</sgwv:PJ301MPort>
+
+		<sgw2:InputFrame>
+			<sgw:text>DET</sgw:text>
+			<sgw:position>22.5vcvpx, 133vcvpx</sgw:position>
+		</sgw2:InputFrame>
+		<sgwv:PJ301MPort>
+			<sgw:role>input</sgw:role>
+			<sgw:name>detunevoct</sgw:name>
+			<sgw:position>22.5vcvpx, 133vcvpx</sgw:position>
+		</sgwv:PJ301MPort>
+
+		<sgw2:InputFrame>
+			<sgw:text>FACT</sgw:text>
+			<sgw:position>22.5vcvpx, 178vcvpx</sgw:position>
+		</sgw2:InputFrame>
+		<sgwv:PJ301MPort>
+			<sgw:role>input</sgw:role>
+			<sgw:name>voiceamplitudefactor</sgw:name>
+			<sgw:position>22.5vcvpx, 178vcvpx</sgw:position>
+		</sgwv:PJ301MPort>
+		
+		<sgw2:OutputFrame>
+			<sgw:text>OUT</sgw:text>
+			<sgw:position>22.5vcvpx, 332vcvpx</sgw:position>
+		</sgw2:OutputFrame>
+		<sgwv:PJ301MPort>
+			<sgw:role>output</sgw:role>
+			<sgw:name>out</sgw:name>
+			<sgw:position>22.5vcvpx, 332vcvpx</sgw:position>
+		</sgwv:PJ301MPort>		
+	</sgw:components>
+</sgw2:Panel>
+
+
 <!-- Define a VCV Rack plugin, which bundles together a device and a widget into a 'model' (VCV's term) -->
 <sgvcv:Plugin>
 	<sgvcv:slug>SG2100-P0002-SimpleOsc-Plugin</sgvcv:slug>
@@ -312,6 +512,20 @@
 			<dc:title>Simpler saw output</dc:title>
 			<sgvcvm:device rdf:resource="#SG2100-P0002-SimplerSawDevice"/>
 			<sgvcvm:panel rdf:resource="#SG2100-P0002-SimplerOscPanel"/>
+		</sgvcv:Model>
+
+		<sgvcv:Model>
+			<sgvcv:slug>SG2100-P0002-ConstantValue</sgvcv:slug>
+			<dc:title>Constant value output</dc:title>
+			<sgvcvm:device rdf:resource="#SG2100-P0002-ConstantValueDevice"/>
+			<sgvcvm:panel rdf:resource="#SG2100-P0002-ConstantValuePanel"/>
+		</sgvcv:Model>
+		
+		<sgvcv:Model>
+			<sgvcv:slug>SG2100-P0002-SuperSaw</sgvcv:slug>
+			<dc:title>Multiple configurably detuned saws</dc:title>
+			<sgvcvm:device rdf:resource="#SG2100-P0002-SuperSawDevice"/>
+			<sgvcvm:panel rdf:resource="#SG2100-P0002-SuperSawPanel"/>
 		</sgvcv:Model>
 	</sgvcvp:models>
 </sgvcv:Plugin>

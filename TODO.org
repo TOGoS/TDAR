@@ -51,6 +51,8 @@
 - [X] Configure parameters (Module::configParam in VCV Rack)
 
 ** DONE Properly convert values based on signalType
+** TODO Default values for inputs
+** TODO Automatically use mono or polyphonic value depending on source node's channel count
 ** TODO Implement a filter
 
 Maybe use pffft, since that's what VCV rack uses.

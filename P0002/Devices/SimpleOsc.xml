@@ -138,6 +138,7 @@
 		</sgc:Buffer>
 		<sgc:Output>
 			<sgc:name>out</sgc:name>
+			<sgc:signalType rdf:resource="http://ns.nuke24.net/SynthGen2100/Signal/Analog/AudioOrBipolarCV"/>
 			<sgc:channelCountExpression>1</sgc:channelCountExpression>
 			<sgc:valueExpression>
 				(sg:sine (* component:phase.value sg:pi 2))
@@ -164,6 +165,7 @@
 		</sgc:Buffer>
 		<sgc:Output>
 			<sgc:name>out</sgc:name>
+			<sgc:signalType rdf:resource="http://ns.nuke24.net/SynthGen2100/Signal/Analog/AudioOrBipolarCV"/>
 			<sgc:channelCountExpression>1</sgc:channelCountExpression>
 			<sgc:valueExpression>
 				(* 2 (- 0.5 component:phase.value))

@@ -11,16 +11,6 @@ use std::io;
 use std::io::ErrorKind;
 use std::rc::Rc;
 
-// TODO: Probably move these all into names.rs
-const COMPONENT_NAME_IRI: &str = "http://ns.nuke24.net/SynthGen2100/Component/name";
-const CHANNEL_COUNT_EXPRESSION_IRI: &str =
-    "http://ns.nuke24.net/SynthGen2100/Component/channelCountExpression";
-const FIRST_IRI: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#first";
-const IS_POLYPHONIC_IRI: &str = "http://ns.nuke24.net/SynthGen2100/Component/isPolyphonic";
-const NIL_IRI: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#nil";
-const REST_IRI: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#rest";
-const VALUE_EXPRESSION_IRI: &str = "http://ns.nuke24.net/SynthGen2100/Component/valueExpression";
-
 #[derive(Debug)]
 enum OutputType {
     Buffer,
@@ -237,7 +227,7 @@ impl SgBuilding {
                 building = &*rest;
                 true
             }
-            SgBuilding::External { iri } if iri == &NIL_IRI => false,
+            SgBuilding::External { iri } if iri == &names::NIL => false,
             _ => {
                 return error(format!(
                     "Got a {} while expecting a list node",
@@ -329,8 +319,8 @@ impl InputBuilder {
 impl FromRdfBuilder for InputBuilder {
     fn set_attr(&mut self, predicate_iri: &str, object: &Rc<SgBuilding>) -> GenericResult<()> {
         match predicate_iri {
-            COMPONENT_NAME_IRI => self.name = Some(object.to_string()?),
-            IS_POLYPHONIC_IRI => self.is_polyphonic = object.to_bool()?,
+            names::COMPONENT_NAME => self.name = Some(object.to_string()?),
+            names::COMPONENT_IS_POLYPHONIC => self.is_polyphonic = object.to_bool()?,
             names::COMPONENT_SIGNAL_TYPE => self.signal_type = Some(object.to_signal_type()?),
             _ => return unhandled_predicate!(predicate_iri),
         }
@@ -373,7 +363,7 @@ impl ParamBuilder {
 impl FromRdfBuilder for ParamBuilder {
     fn set_attr(&mut self, predicate_iri: &str, object: &Rc<SgBuilding>) -> GenericResult<()> {
         match predicate_iri {
-            COMPONENT_NAME_IRI => self.name = Some(object.to_string()?),
+            names::COMPONENT_NAME => self.name = Some(object.to_string()?),
             names::DC_TITLE => self.title = Some(object.to_string()?),
             names::PARAM_MIN_VALUE => self.min_value = object.to_number()?,
             names::PARAM_MAX_VALUE => self.max_value = object.to_number()?,
@@ -422,10 +412,10 @@ impl OutputBuilder {
 impl FromRdfBuilder for OutputBuilder {
     fn set_attr(&mut self, predicate_iri: &str, object: &Rc<SgBuilding>) -> GenericResult<()> {
         match predicate_iri {
-            COMPONENT_NAME_IRI => self.name = object.to_string()?,
-            IS_POLYPHONIC_IRI => error(format!("isPolyphonic does not make sense for a {:?} component; set channelCountExpression, instead", self.component_type))?,
+            names::COMPONENT_NAME => self.name = object.to_string()?,
+            names::COMPONENT_IS_POLYPHONIC => error(format!("isPolyphonic does not make sense for a {:?} component; set channelCountExpression, instead", self.component_type))?,
             names::COMPONENT_SIGNAL_TYPE => self.signal_type = Some(object.to_signal_type()?),
-            CHANNEL_COUNT_EXPRESSION_IRI => {
+            names::COMPONENT_CHANNEL_COUNT_EXPRESSION => {
                 match self.component_type {
                     OutputType::Output | OutputType::Buffer => {
                         self.channel_count_expression = Some(object.to_expression()?);
@@ -435,7 +425,7 @@ impl FromRdfBuilder for OutputBuilder {
                     }
                 }
             }
-            VALUE_EXPRESSION_IRI => self.value_expression = Some(object.to_expression()?),
+            names::COMPONENT_VALUE_EXPRESSION => self.value_expression = Some(object.to_expression()?),
             _ => { eprintln!("Warning: unrecognizeed attribute for {:?}: {}", self.component_type, predicate_iri); }
         }
         Ok(())
@@ -761,8 +751,8 @@ impl ListBuilder {
 impl FromRdfBuilder for ListBuilder {
     fn set_attr(&mut self, predicate_iri: &str, object: &Rc<SgBuilding>) -> GenericResult<()> {
         match predicate_iri {
-            FIRST_IRI => self.first = Some(object.clone()),
-            REST_IRI => self.rest = Some(object.clone()),
+            names::FIRST => self.first = Some(object.clone()),
+            names::REST => self.rest = Some(object.clone()),
             names::RDF_TYPE => {}
             _ => { /* don't care */ }
         }
@@ -874,7 +864,7 @@ impl RdfProcessor<Box<HashMap<String, Rc<SgBuilding>>>> for SgRdfProcessor {
                     &object.to_string()
                 ));
             }
-        } else if pred_iri == FIRST_IRI {
+        } else if pred_iri == names::FIRST {
             self.builders
                 .insert(subject_name.to_string(), Box::new(ListBuilder::new()));
             // It's a dang list

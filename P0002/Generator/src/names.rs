@@ -1,11 +1,15 @@
 // RDF syntax and basic types
 pub const RDF_TYPE: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type";
 pub const BOOLEAN: &str = "http://www.w3.org/2001/XMLSchema#boolean";
+pub const FIRST: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#first";
+pub const NIL: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#nil"; // As in empty list
+pub const REST: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#rest";
 
 // Dublin Core
 pub const DC_TITLE: &str = "http://purl.org/dc/terms/title";
 pub const DC_DESCRIPTION: &str = "http://purl.org/dc/terms/description";
 
+// SynthGen Variables
 pub const SAMPLE_RATE: &str = "http://ns.nuke24.net/SynthGen2100/Variables/SampleRate";
 pub const A4_PITCH: &str = "http://ns.nuke24.net/SynthGen2100/Variables/A4Pitch";
 pub const C4_PITCH: &str = "http://ns.nuke24.net/SynthGen2100/Variables/C4Pitch";
@@ -25,7 +29,14 @@ pub const OUTPUT_COMPONENT: &str = "http://ns.nuke24.net/SynthGen2100/Component/
 pub const INDICATOR_COMPONENT: &str = "http://ns.nuke24.net/SynthGen2100/Component/Indicator";
 
 // Component attriobutes
+pub const COMPONENT_CHANNEL_COUNT_EXPRESSION: &str =
+    "http://ns.nuke24.net/SynthGen2100/Component/channelCountExpression";
+pub const COMPONENT_VALUE_EXPRESSION: &str =
+    "http://ns.nuke24.net/SynthGen2100/Component/valueExpression";
 pub const COMPONENT_SIGNAL_TYPE: &str = "http://ns.nuke24.net/SynthGen2100/Component/signalType";
+pub const COMPONENT_NAME: &str = "http://ns.nuke24.net/SynthGen2100/Component/name";
+pub const COMPONENT_IS_POLYPHONIC: &str =
+    "http://ns.nuke24.net/SynthGen2100/Component/isPolyphonic";
 pub const PARAM_MIN_VALUE: &str = "http://ns.nuke24.net/SynthGen2100/Component/minValue";
 pub const PARAM_MAX_VALUE: &str = "http://ns.nuke24.net/SynthGen2100/Component/maxValue";
 pub const PARAM_DEFAULT_VALUE: &str = "http://ns.nuke24.net/SynthGen2100/Component/defaultValue";

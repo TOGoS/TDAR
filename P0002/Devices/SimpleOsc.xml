@@ -12,7 +12,7 @@
 	xmlns:sgwv="http://ns.nuke24.net/SynthGen2100/Widget/VCV/"
 	xmlns:tvme="http://ns.nuke24.net/TOGVM/Expression/"
 	xmlns:tvmf="http://ns.nuke24.net/TOGVM/Functions/">
-<sg:Device rdf:ID="SG2100P0002SimpleOscDevice">
+<sg:Device rdf:ID="SG2100-P0002-SimpleOscDevice">
 	<dc:description>
 		My first RDF-defined device.
 		Will I ever be able to parse it?
@@ -120,7 +120,7 @@
 	</sgd:components>
 </sg:Device>
 
-<sg:Device rdf:ID="SG2100P0002SimplerOscDevice">
+<sg:Device rdf:ID="SG2100-P0002-SimplerSineDevice">
 	<dc:description>Emits a sine wave at a configured frequency</dc:description>
 	<sgd:components rdf:parseType="Collection">
 		<sgc:Parameter>
@@ -137,7 +137,7 @@
 			</sgc:valueExpression>
 		</sgc:Buffer>
 		<sgc:Output>
-			<sgc:name>sinout</sgc:name>
+			<sgc:name>out</sgc:name>
 			<sgc:channelCountExpression>1</sgc:channelCountExpression>
 			<sgc:valueExpression>
 				(sg:sine (* component:phase.value sg:pi 2))
@@ -146,7 +146,33 @@
 	</sgd:components>
 </sg:Device>
 
-<sgw2:Panel rdf:ID="SG2100P0002SimpleOscPanel">
+<sg:Device rdf:ID="SG2100-P0002-SimplerSawDevice">
+	<dc:description>Emits a sawtooth wave at a configured frequency</dc:description>
+	<sgd:components rdf:parseType="Collection">
+		<sgc:Parameter>
+			<sgc:name>freq</sgc:name>
+			<dc:title>Frequency</dc:title>
+			<sgc:unitPostfix>Hz</sgc:unitPostfix>
+			<sgc:maxValue>10000</sgc:maxValue>
+		</sgc:Parameter>
+		<sgc:Buffer>
+			<sgc:name>phase</sgc:name>
+			<sgc:channelCountExpression>1</sgc:channelCountExpression>
+			<sgc:valueExpression>
+				(sg:fdmod (+ component:phase.value.previous (/ component:freq.value sg:sample-rate)) 1)
+			</sgc:valueExpression>
+		</sgc:Buffer>
+		<sgc:Output>
+			<sgc:name>out</sgc:name>
+			<sgc:channelCountExpression>1</sgc:channelCountExpression>
+			<sgc:valueExpression>
+				(* 2 (- 0.5 component:phase.value))
+			</sgc:valueExpression>
+		</sgc:Output>
+	</sgd:components>
+</sg:Device>
+
+<sgw2:Panel rdf:ID="SG2100-P0002-SimpleOscPanel">
 	<!-- Bounds are relative to the component's own origin -->
 	<sgw:bounds>0, 0, 45vcvpx, 380vcvpx</sgw:bounds>
 	<sgw:components rdf:parseType="Collection">
@@ -221,7 +247,7 @@
 	</sgw:components>
 </sgw2:Panel>
 
-<sgw2:Panel rdf:ID="SG2100P0002SimplerOscPanel">
+<sgw2:Panel rdf:ID="SG2100-P0002-SimplerOscPanel">
 	<sgw:bounds>0, 0, 45vcvpx, 380vcvpx</sgw:bounds>
 	<sgw:components rdf:parseType="Collection">
 		<sgwv:ScrewSilver>
@@ -238,12 +264,12 @@
 		</sgwv:RoundBlackKnob>
 		
 		<sgw2:OutputFrame>
-			<sgw:text>SINE</sgw:text>
+			<sgw:text>OUT</sgw:text>
 			<sgw:position>22.5vcvpx, 287vcvpx</sgw:position>
 		</sgw2:OutputFrame>
 		<sgwv:PJ301MPort>
 			<sgw:role>output</sgw:role>
-			<sgw:name>sinout</sgw:name>
+			<sgw:name>out</sgw:name>
 			<sgw:position>22.5vcvpx, 287vcvpx</sgw:position>
 		</sgwv:PJ301MPort>
 	</sgw:components>
@@ -260,8 +286,8 @@
 			<sgvcv:slug>SG2100-P0002-SimpleOsc</sgvcv:slug>
 			<dc:title>SimpleOsc</dc:title>
 			<dc:description>Crappy oscillator defined by SimpleOsc.xml</dc:description>
-			<sgvcvm:device rdf:resource="#SG2100P0002SimpleOscDevice"/>
-			<sgvcvm:panel rdf:resource="#SG2100P0002SimpleOscPanel"/>
+			<sgvcvm:device rdf:resource="#SG2100-P0002-SimpleOscDevice"/>
+			<sgvcvm:panel rdf:resource="#SG2100-P0002-SimpleOscPanel"/>
 		</sgvcv:Model>
 		
 		<sgvcv:Model>
@@ -273,9 +299,17 @@
 		</sgvcv:Model>
 
 		<sgvcv:Model>
-			<sgvcv:slug>SG2100P0002SimplerOsc</sgvcv:slug>
-			<sgvcvm:device rdf:resource="#SG2100P0002SimplerOscDevice"/>
-			<sgvcvm:panel rdf:resource="#SG2100P0002SimplerOscPanel"/>
+			<sgvcv:slug>SG2100-P0002-SimplerSine</sgvcv:slug>
+			<dc:title>Simpler sine oscillator</dc:title>
+			<sgvcvm:device rdf:resource="#SG2100-P0002-SimplerSineDevice"/>
+			<sgvcvm:panel rdf:resource="#SG2100-P0002-SimplerOscPanel"/>
+		</sgvcv:Model>
+
+		<sgvcv:Model>
+			<sgvcv:slug>SG2100-P0002-SimplerSaw</sgvcv:slug>
+			<dc:title>Simpler saw output</dc:title>
+			<sgvcvm:device rdf:resource="#SG2100-P0002-SimplerSawDevice"/>
+			<sgvcvm:panel rdf:resource="#SG2100-P0002-SimplerOscPanel"/>
 		</sgvcv:Model>
 	</sgvcvp:models>
 </sgvcv:Plugin>

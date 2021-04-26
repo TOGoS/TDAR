@@ -9,10 +9,13 @@
 ** TODO Research Target Platforms
 
 - [X] Manually create a VCV Rack plugin using the SDK
+- [X] Phase plant plugins -- are they just VST plugins?
+  - I don't know if it's documented how to make your own
+  - I think phase plant is the only host that knows how to display them
+- [ ] Generate some audio with [[https://developer.mozilla.org/en-US/docs/Web/API/Web_Audio_API/Using_Web_Audio_API][the web audio API]]
 - [ ] Manually create a VST plugin using the SDK
   - VST2 or VST3; doesn't matter -- whichever is easier
-- [ ] Look at Reason Rack SDK
-- [ ] Phase plant plugins -- are they just VST plugins?
+- [ ] Manuyally create a Reason Rack extension
 
 ** DONE Design Schema (or draft of it, anyway)
 

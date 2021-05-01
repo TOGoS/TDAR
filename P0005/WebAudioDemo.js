@@ -1,9 +1,11 @@
+"use strict";
+
 console.log("Hello from WebAudioDemo.js");
 
 // C-D, matching Ableton Live's layout
 let scaleKeyCodes = [65, 87, 83, 69, 68, 70, 84, 71, 89, 72, 85, 74, 75, 79, 76];
 let keyBindings = {};
-for( index in scaleKeyCodes ) {
+for( let index in scaleKeyCodes ) {
 	keyBindings[scaleKeyCodes[index]] = {type: "note", noteIndex: +index};
 }
 keyBindings[90] = {type: "change-root-note", noteDelta: -12};
@@ -58,7 +60,37 @@ let instrument = {
 		}
 	}
 }
+
+function parseMidiMessage(midiMessage) {
+	switch( midiMessage[0] ) {
+	case 144:
+		return { type: "noteon", noteIndex: midiMessage[1], velocity: midiMessage[2] / 127 };
+	case 128:
+		return { type: "noteoff", noteIndex: midiMessage[1], velocity: midiMessage[2] / 127 };
+	default:
+		return null;
+	}
+}
+
 keyHandler.instrument = instrument;
+
+// To get Web MIDI to work in Firefox, you gotta install:
+// - https://jazz-soft.net/download/Jazz-Plugin/
+// - https://addons.mozilla.org/en-US/firefox/addon/jazz-midi/
+// - https://addons.mozilla.org/en-US/firefox/addon/web-midi-api/
+if( navigator.requestMIDIAccess ) navigator.requestMIDIAccess().then( (midiAccess) => {
+	console.log("Got MIDI access");
+	console.log("There are "+midiAccess.inputs.size+" MIDI inputs");
+	midiAccess.inputs.forEach( (port,key) => {
+		port.onmidimessage = (midiMessage) => {
+			let event = parseMidiMessage(midiMessage.data);
+			console.log("MIDI message "+midiMessage.data+" -> "+event);
+			if( event ) instrument.event(event);
+		}
+	});
+}, (err) => {
+	console.log("Failed to get MIDI access");
+});
 
 
 oscNode.start();

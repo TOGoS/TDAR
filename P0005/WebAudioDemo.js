@@ -2,6 +2,8 @@
 
 console.log("Hello from WebAudioDemo.js");
 
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
 // C-D, matching Ableton Live's layout
 let scaleKeyCodes = [65, 87, 83, 69, 68, 70, 84, 71, 89, 72, 85, 74, 75, 79, 76];
 let keyBindings = {};
@@ -27,7 +29,12 @@ class KeyHandler {
 		console.log(binding);
 		if( binding.type == "note" ) {
 			if( this.instrument ) {
-				this.instrument.event( {type: (isDown ? "noteon" : "noteoff"), noteIndex: this.rootNoteIndex + binding.noteIndex} );
+				this.instrument.event( {
+					type: (isDown ? "noteon" : "noteoff"),
+					noteIndex: this.rootNoteIndex + binding.noteIndex,
+					velocity: 0.5,
+					time: audioCtx.currentTime
+				} );
 			}
 		} else if( binding.type == "change-root-note" ) {
 			this.rootNoteIndex += binding.noteDelta;
@@ -40,26 +47,76 @@ let keyHandler = new KeyHandler(keyBindings);
 window.addEventListener('keydown', e => keyHandler.handleKeyEvent(e, true));
 window.addEventListener('keyup', e => keyHandler.handleKeyEvent(e, false));
 
-const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+class PolySynth {
+	constructor() {
+		this.voices = {};
+		this.noteVoiceIds = {};
+		this.destinations = [];
+		this.nextVoiceId = 1;
+	}
 
-let gainNode = audioCtx.createGain();
-gainNode.gain.setValueAtTime(0, audioCtx.currentTime);
-gainNode.connect(audioCtx.destination);
+	noteOn(freq, vel, time) {
+		let voiceId = this.nextVoiceId;
+		++this.nextVoiceId;
 
-let oscNode = audioCtx.createOscillator();
-oscNode.type = 'square';
-oscNode.frequency.setValueAtTime(440, audioCtx.currentTime);
-oscNode.connect(gainNode);
-let instrument = {
-	event( evt ) {
-		if( evt.type == "noteon" ) {
-			oscNode.frequency.setValueAtTime(440 * Math.pow(2, (evt.noteIndex - 69) / 12), audioCtx.currentTime);
-			gainNode.gain.setValueAtTime(1/16, audioCtx.currentTime);
-		} else if( evt.type == "noteoff" ) {
-			gainNode.gain.setValueAtTime(0, audioCtx.currentTime);
+		let gainNode = audioCtx.createGain();
+		gainNode.gain.setValueAtTime(vel / 16, time);
+		let sustainLevel = vel / 64;
+		gainNode.gain.exponentialRampToValueAtTime(sustainLevel, time + 0.2);
+		gainNode.connect(audioCtx.destination);
+		
+		let oscNode = audioCtx.createOscillator();
+		oscNode.type = 'square';
+		oscNode.frequency.setValueAtTime(freq, time);
+		oscNode.connect(gainNode);
+		oscNode.start();
+
+		let polySynth = this;
+
+		// Not how this will actually work
+		this.voices[voiceId] = {
+			gainNode: gainNode,
+			noteOff(time) {
+				this.gainNode.gain.setValueAtTime(sustainLevel, time);
+				this.gainNode.gain.linearRampToValueAtTime(0, time+ 0.2);
+			},
+			disconnect() {
+				for( let d in polySynth.destinations ) {
+					this.gainNode.disconnect(polySynth.destinations[d]);
+				}
+			}
+		}
+
+		for( let d in this.destinations ) {
+			gainNode.connect(this.destinations[d]);
+		}
+		return voiceId;
+	}
+
+	noteOff(voiceId, time) {
+		let voice = this.voices[voiceId];
+		if( voice ) {
+			voice.noteOff(time);
+			voice.disconnect();
+			delete this.voices[voiceId];
 		}
 	}
+
+	event( evt ) {
+		if( evt.type == "noteon" ) {
+			this.noteOff(this.noteVoiceIds[evt.noteIndex], evt.time);
+			this.noteVoiceIds[evt.noteIndex] = this.noteOn(440 * Math.pow(2, (evt.noteIndex - 69) / 12), evt.velocity, evt.time);
+		} else if( evt.type == "noteoff" ) {
+			this.noteOff(this.noteVoiceIds[evt.noteIndex], evt.time);
+		}
+	}
+	
+	connect(dest) {
+		this.destinations.add(dest);
+	}
 }
+
+let instrument = new PolySynth();
 
 function parseMidiMessage(midiMessage) {
 	switch( midiMessage[0] ) {
@@ -84,6 +141,7 @@ if( navigator.requestMIDIAccess ) navigator.requestMIDIAccess().then( (midiAcces
 	midiAccess.inputs.forEach( (port,key) => {
 		port.onmidimessage = (midiMessage) => {
 			let event = parseMidiMessage(midiMessage.data);
+			event.time = audioCtx.currentTime;
 			console.log("MIDI message "+midiMessage.data+" -> "+event);
 			if( event ) instrument.event(event);
 		}
@@ -91,8 +149,5 @@ if( navigator.requestMIDIAccess ) navigator.requestMIDIAccess().then( (midiAcces
 }, (err) => {
 	console.log("Failed to get MIDI access");
 });
-
-
-oscNode.start();
 
 console.log("Created an AudioContext, w00t");

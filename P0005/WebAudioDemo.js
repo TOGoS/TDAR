@@ -56,12 +56,16 @@ class PolySynth {
 	}
 
 	cleanUp() {
+		let activeVoiceCount = 0;
 		for( let v in this.voices ) {
 			if( this.voices[v].isDone() ) {
 				this.voices[v].disconnect();
 				delete this.voices[v];
+			} else {
+				++activeVoiceCount;
 			}
 		}
+		//console.log("There are "+activeVoiceCount+" active voices");
 	}
 
 	noteOn(freq, vel, time) {
@@ -86,6 +90,7 @@ class PolySynth {
 
 		// Not how this will actually work
 		this.voices[voiceId] = {
+			oscNode: oscNode,
 			gainNode: gainNode,
 			noteOff(time) {
 				this.gainNode.gain.setValueAtTime(this.gainNode.gain.value, time);
@@ -96,6 +101,8 @@ class PolySynth {
 				this.gainNode.gain.value == 0;
 			},
 			disconnect() {
+				this.oscNode.disconnect();
+				this.oscNode.stop();
 				this.gainNode.disconnect();
 			}
 		}
@@ -154,7 +161,7 @@ if( navigator.requestMIDIAccess ) navigator.requestMIDIAccess().then( (midiAcces
 		port.onmidimessage = (midiMessage) => {
 			let event = parseMidiMessage(midiMessage.data);
 			event.time = audioCtx.currentTime;
-			console.log("MIDI message "+midiMessage.data+" -> "+event);
+			//console.log("MIDI message "+midiMessage.data+" -> "+event);
 			if( event ) instrument.event(event);
 		}
 	});

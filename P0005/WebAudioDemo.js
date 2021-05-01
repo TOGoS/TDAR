@@ -55,7 +55,18 @@ class PolySynth {
 		this.nextVoiceId = 1;
 	}
 
+	cleanUp() {
+		for( let v in this.voices ) {
+			if( this.voices[v].isDone() ) {
+				this.voices[v].disconnect();
+				delete this.voices[v];
+			}
+		}
+	}
+
 	noteOn(freq, vel, time) {
+		this.cleanUp();
+
 		let voiceId = this.nextVoiceId;
 		++this.nextVoiceId;
 
@@ -77,13 +88,15 @@ class PolySynth {
 		this.voices[voiceId] = {
 			gainNode: gainNode,
 			noteOff(time) {
-				this.gainNode.gain.setValueAtTime(sustainLevel, time);
-				this.gainNode.gain.linearRampToValueAtTime(0, time+ 0.2);
+				this.gainNode.gain.setValueAtTime(this.gainNode.gain.value, time);
+				this.gainNode.gain.exponentialRampToValueAtTime(0.0001, time + 0.8);
+				this.gainNode.gain.linearRampToValueAtTime(0, time + 0.8);
+			},
+			isDone() {
+				this.gainNode.gain.value == 0;
 			},
 			disconnect() {
-				for( let d in polySynth.destinations ) {
-					this.gainNode.disconnect(polySynth.destinations[d]);
-				}
+				this.gainNode.disconnect();
 			}
 		}
 
@@ -97,7 +110,6 @@ class PolySynth {
 		let voice = this.voices[voiceId];
 		if( voice ) {
 			voice.noteOff(time);
-			voice.disconnect();
 			delete this.voices[voiceId];
 		}
 	}

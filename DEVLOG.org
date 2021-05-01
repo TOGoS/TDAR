@@ -1093,3 +1093,16 @@ I could pass sine waves through it at different settings to generate a table.
 *** TODO Device that turns a single v/oct into multiple + multipliers
 
 *** TODO All-in-one supersaw+filter synth
+** [2021-04-30] P0005/WebAudoDemo
+
+Regarding ~AudioNode#connect~:
+
+#+BEGIN_QUOTE
+It is possible to connect an AudioNode to another AudioNode, which in
+turn connects back to the first AudioNode, creating a cycle. This is
+allowed only if there is at least one DelayNode in the
+cycle. Otherwise, a NotSupportedError exception is thrown. This
+parameter is not allowed if the destination is an AudioParam.
+#+END_QUOTE
+
+Very sensible!  SynthGen2100 does the same!

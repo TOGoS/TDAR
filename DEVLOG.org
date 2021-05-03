@@ -1106,3 +1106,95 @@ parameter is not allowed if the destination is an AudioParam.
 #+END_QUOTE
 
 Very sensible!  SynthGen2100 does the same!
+
+** [2021-05-01] Let's try to build a Reason Rack extension
+
+Here's the guide: https://developer.reasonstudios.com/learning-and-support/get-started
+
+Ugh I have to download Visual Studio.
+
+Tips:
+- Make sure the Microsoft link.exe is on the path, not the MinGW one that comes with Git
+- Seems you need to copy .lib files (e.g. ~kernel32.lib~) into SDK/Tools/Libs/VisualStudio/x64/Testing,
+  because otherwise the linker can't find them (setting ~LIBPATH~ didn't seem to help)
+  - C:\Program Files (x86)\Windows Kits\10\Lib\10.0.19041.0\um\x64\kernel32.lib
+  - C:\Program Files (x86)\Windows Kits\10\Lib\10.0.19041.0\um\x64\uuid.lib
+  - D:\Program Files (x86)\Microsoft Visual Studio\2019\Community\VC\Tools\MSVC\14.28.29910\lib\x64\libcmt.lib
+  - D:\Program Files (x86)\Microsoft Visual Studio\2019\Community\VC\Tools\MSVC\14.28.29910\lib\x64\libcmt.amd64.pdb
+  - D:\Program Files (x86)\Microsoft Visual Studio\2019\Community\VC\Tools\MSVC\14.28.29910\lib\x64\oldnames.lib
+  - D:\Program Files (x86)\Microsoft Visual Studio\2019\Community\VC\Tools\MSVC\14.28.29910\lib\x64\libvcruntime.lib
+  - D:\Program Files (x86)\Microsoft Visual Studio\2019\Community\VC\Tools\MSVC\14.28.29910\lib\x64\libvcruntime.amd64.pdb
+  - C:\Program Files (x86)\Windows Kits\10\Lib\10.0.19041.0\ucrt\x64\libucrt.lib
+
+Copy thonse to
+~D:\apps\JukeboxSDK_420_132_Win\SDK\Tools\Libs\VisualStudio\x64\Testing\~
+and using this .env file seems to do the job:
+
+#+BEGIN_SRC shell
+set Path=C:\Users\dan.stevens\AppData\Local\Microsoft\WindowsApps;^
+D:\Program Files (x86)\Microsoft Visual Studio\2019\Community\VC\Tools\MSVC\14.28.29910\bin\Hostx64\x64
+
+set LIBPATH=C:\Program Files (x86)\Windows Kits\10\Lib\10.0.19041.0\um\x64
+#+END_SRC
+
+Lots of rigamarole to create Reason stuff.
+They want me to register a company in order to make a developer account.
+Well, I did that, but Recon's not launching right.
+
+Let's focus on VST plugins.
+
+And remember that if I ever make a thing for developers to make it easy.
+
+Ehh let's give it a little more try.
+
+#+BEGIN_EXAMPLE
+The Operation could not be completed because a file could not be found.
+#+END_EXAMPLE
+
+[[My account products page]] says that Recon needs to be authorized,
+and to launch Authorizer manually if the link doesn't do anything.
+Well I don't think I have anything called 'Authorizer' on this computer.
+Maybe it's part of Reason?
+So I'm downloading that.
+
+[2021-05-02T22:36:11-05:00] Recon works better after installing Reason 11 Lite.
+
+[2021-05-02T23:06:31-05:00] Tryuing to figure out why building VerySimplerSampler thing doesn't seem to install it.
+
+#+BEGIN_EXAMPLE
+D:\apps\JukeboxSDK_420_132_Win\SDK\Examples\VerySimpleSampler>python
+Python 3.9.4 (tags/v3.9.4:1f2e308, Apr  4 2021, 13:27:16) [MSC v.1928 64 bit (AMD64)] on win32
+Type "help", "copyright", "credits" or "license" for more information.
+>>> import os
+>>> os.path.isdir("C:\\Users\\dan.stevens\\AppData\\Roaming\\Propellerhead Software\\RackExtensions_Dev\\VerySimpleSampler")
+True
+>>> os.path.isdir("C:\\Users\\dan.stevens\\AppData\\Roaming\\Propellerhead Software\\RackExtensions_Dev\\VerySimpleSamplerxx")
+False
+>>> os.path.isdir("C:\\Users\\dan.stevens\\AppData\\Roaming\\Propellerhead Software\\RackExtensions_Dev\\VerySimpleSampler")
+True
+>>> exit()
+
+D:\apps\JukeboxSDK_420_132_Win\SDK\Examples\VerySimpleSampler>dir "C:\Users\dan.stevens\AppData\Roaming\Propellerhead Software\RackExtensions_Dev\VerySimpleSampler"
+ Volume in drive C is Windows
+ Volume Serial Number is 12B8-B5F9
+
+ Directory of C:\Users\dan.stevens\AppData\Roaming\Propellerhead Software\RackExtensions_Dev
+
+File Not Found
+#+END_EXAMPLE
+
+Turns out Python has a cache directory.
+Maybe it's because I installed it from the Windows store, but
+The actual location stuff got copied to was
+
+#+BEGIN_EXAMPLE
+C:\Users\dan.stevens\AppData\Local\Packages\PythonSoftwareFoundation.Python.3.9_qbz5n2kfra8p0\LocalCache\Roaming\Propellerhead Software
+#+END_EXAMPLE
+
+I manually copied that to the real path, restarted Recon,
+and there was VerySimpleSampler.  Yay!
+
+Weirdly, it seems I can use Recon to make tracks using all the standard-edition instruments.
+But it saves as '.recon', which maybe regular Reason won't open.
+And I can't use Recon as a VST.
+And I might need to go through some rigamarole to use my own plugin in Reason Lite.

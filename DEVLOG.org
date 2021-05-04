@@ -1198,3 +1198,22 @@ Weirdly, it seems I can use Recon to make tracks using all the standard-edition 
 But it saves as '.recon', which maybe regular Reason won't open.
 And I can't use Recon as a VST.
 And I might need to go through some rigamarole to use my own plugin in Reason Lite.
+** [2021-05-04] I've been thinking about how the deserialization code is a pain and I don't want to have to maintain it in multiple languages
+
+*** Solution A: Write it once ion strictest language (Rust), 'port' it line-by-line
+
+- Implies simplifying the problem a bit -- schema should be data so that each platform's
+  serialization code only needs to be written once, in a generic way
+
+*** Solution B: Use a simplified syntax and use a web service to translate
+
+- JSON, probably
+- Could use JSON where easy and always save it as JSON-LD,
+  routinely verifying that it is valid,
+  but ignoring the LD parts yourself.
+
+*** Solution C: Punt: Each platform can have its own specialized syntax
+
+- And I'll write conversion utilities as needed
+- Maybe keep the RDF in mind as the conceptual model and keep others close
+  - If keopt close enough, see JSON-LD approach.

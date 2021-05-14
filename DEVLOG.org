@@ -1217,3 +1217,11 @@ And I might need to go through some rigamarole to use my own plugin in Reason Li
 - And I'll write conversion utilities as needed
 - Maybe keep the RDF in mind as the conceptual model and keep others close
   - If keopt close enough, see JSON-LD approach.
+** [2021-05-13] Jack is visiting
+
+Jack:
+- Luke Vibert a.k.a. Wagon Christ, Carrier District, and a bunch of other ones, maybe Amen Andrews
+- You should look up "3Blue1Brown fourier transform"
+- https://www.youtube.com/watch?v=spUNpyF58BY
+
+You should definitely take "Audio Signal Processing for Music Applications" on Coursera, offered by some Barcelona university.

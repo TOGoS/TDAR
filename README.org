@@ -55,8 +55,8 @@ Different prototypes.
 The idea is that each is a completely independent project.
 This way I can go off and experiment and any mess I make is somewhat isolated.
 
-- P0001 was my first messing around in PHP
-- P0002 RDF -> plugin compiler, written in Rust
-- P0003 is a hand-written VCV Rack plugin for experimentation
-- P0004 demonstrates parsing RDF+XML from Rust
-- P0005 WebAudio demo
+- [[./P0001/][P0001]] was my first messing around in PHP
+- [[./P0002/][P0002]] RDF -> plugin compiler, written in Rust
+- [[./P0003/][P0003]] is a hand-written VCV Rack plugin for experimentation
+- [[./P0004/][P0004]] demonstrates parsing RDF+XML from Rust
+- [[./P0005/][P0005]] WebAudio demo

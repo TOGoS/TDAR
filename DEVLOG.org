@@ -1217,6 +1217,7 @@ And I might need to go through some rigamarole to use my own plugin in Reason Li
 - And I'll write conversion utilities as needed
 - Maybe keep the RDF in mind as the conceptual model and keep others close
   - If keopt close enough, see JSON-LD approach.
+
 ** [2021-05-13] Jack is visiting
 
 Jack:
@@ -1225,3 +1226,26 @@ Jack:
 - https://www.youtube.com/watch?v=spUNpyF58BY
 
 You should definitely take "Audio Signal Processing for Music Applications" on Coursera, offered by some Barcelona university.
+** [2021-05-15] Language choice and things to prototype
+
+I've been thinking about the
+web-editor-that's-also-embedded-in-the-vst-etc-plugin component
+Jack and I were were talking about the other night.
+
+It seems like the simplest route might be to do it in C++
+(since the SDKs for most of the plugin APIs are C++-centric)
+and use emscripten or whatever to compile to JavaScript or
+WebAssembly.
+
+So with the goal of eventually having a single codebase for the visual editor,
+here are some prototypey things we could try to build:
+
+*** Drag+drop device / panel editor in JavaScript
+*** C++ VST plugin
+*** Drag+drop demo inside a VCV Rack module
+*** Drag+drop demo inside a VST plugin
+*** Compile Rust program to JS, using Canvas and Audio
+*** Compile C++ program to JS, using Canvas and Audio
+*** A reliable way to use Rust code from within a multi-platform C++ project?
+
+(would want to support all the plugin SDKs and also target JavaScript)

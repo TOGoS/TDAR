@@ -1242,6 +1242,19 @@ here are some prototypey things we could try to build:
 
 *** Drag+drop device / panel editor in JavaScript
 *** C++ VST plugin
+
+Maybe use nanovg?
+
+Maybe see how [[https://github.com/austensatterlee/VOSIMSynth][VOSIMSynth]] does it
+(found on [[https://www.kvraudio.com/forum/viewtopic.php?p=6959671][this thread]]).
+
+#+BEGIN_QUOTE
+The simple API was a big draw for me, especially since I was planning
+on drawing most of it on the fly. Once you get to the point where
+your window and opengl context is set up, nanovg is a pretty smooth
+ride.
+#+END_QUOTE
+
 *** Drag+drop demo inside a VCV Rack module
 *** Drag+drop demo inside a VST plugin
 *** Compile Rust program to JS, using Canvas and Audio
@@ -1249,3 +1262,17 @@ here are some prototypey things we could try to build:
 *** A reliable way to use Rust code from within a multi-platform C++ project?
 
 (would want to support all the plugin SDKs and also target JavaScript)
+** [2021-05-18] What linux distro should I install on an old (but still x64) laptop if I want Jack et al to work?
+
+Jack says:
+
+#+BEGIN_QUOTE
+Ubuntu studio, it uses lxde or something
+
+And you should use "Ubuntu Studio Controls" to start/stop/configure JACK rather than qJACKctl
+
+You may need to find latency/cpu settings that work for you
+
+Also if you want to play audio from non-JACK apps while using JACK
+you must set up JACK--PulseAudio bridge using Ub.Stud. Controls
+#+END_QUOTE

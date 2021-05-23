@@ -1276,3 +1276,65 @@ You may need to find latency/cpu settings that work for you
 Also if you want to play audio from non-JACK apps while using JACK
 you must set up JACK--PulseAudio bridge using Ub.Stud. Controls
 #+END_QUOTE
+** [2021-05-22] Let's try to compile [[https://github.com/austensatterlee/VOSIMSynth][VOSIMSynth]]
+
+*** DONE Uninstall Windows App Store Python 3
+*** DONE Install Python 3 from Python.org
+*** DONE Oops I changed all the date formats in this file, change it back!
+
+Guess I accidentally hit ~C-c C-x C-t~ (org-toggle-time-stamp-overlays).
+Hit it again to change back.  Phew.
+
+*** TODO Install NumPy, SciPy
+*** DONE Install Boost somewhere
+
+"C:\Apps\boost-1.76.0"
+
+*** DONE Install Visual Studio or whatever parts of it are needed
+
+I have Visual Studio 2019 already installed apparently.
+
+*** DONE Try using the precompiled VOSIMSynth-x64.dll
+
+**** DONE In Live 11 (rresult: crashes)
+
+It crashes Live 11.
+I wonder if it's trying to write a file somewhere; that's why another plugin I tried to use always crashed.
+
+**** DONE In VSTHost (rresult: crashes)
+
+I can add the plugin, but it crashes when I try to open the GUI.
+Is there a log I can look at?
+
+What if I make the folder its in writable?  No luck.  Still crashes.
+
+#+BEGIN_EXAMPLE
+Unhandled exception 0xC0000005 at 0000000000000000 writing to 0000000000000000
+
+CS:RIP=33:0000000000000000 SS:RSP=2B:000000000014F768 RBP=0000000000000000
+Flags=0000000000010246 MXCSR=0000000000001FA1
+DS =000000000000002B ES =000000000000002B FS =0000000000000053 GS =000000000000002B
+RAX=00000000000002BC RBX=000000000452E640 RCX=0000000000000000 RDX=0000000000000000
+RSI=0000000000000000 RDI=0000000000060CDC
+R8 =0000000004B77368 R9 =0000000000000000 R10=00000000044D69E0 R11=000000000014F700
+R12=0000000000000113 R13=0000000000060CDC R14=0000000000000000 R15=000000000452E640
+Stack Trace:
+00007FFFE2954BB4 (VOSIMSynth-x64): VSTPluginMain + 0x366a4
+00007FFFE2955134 (VOSIMSynth-x64): VSTPluginMain + 0x36c24
+00007FFFE29196B9 (VOSIMSynth-x64): (file?): (function?)
+00007FF82A615C1D (USER32): CallWindowProcW + 0x3bd
+00007FF82A64D404 (USER32): LoadMenuA + 0x124
+00007FF82A64DA2B (USER32): CallWindowProcA + 0x1b
+0000000140199021 (vsthost): _AfxActivationWndProc + 0x16d
+00007FF82A615C1D (USER32): CallWindowProcW + 0x3bd
+00007FF82A615612 (USER32): DispatchMessageW + 0x1f2
+00000001401AA5D2 (vsthost): AfxInternalPumpMessage + 0x52
+00000001401AA08F (vsthost): CWinThread::Run + 0x6f
+000000014023ABB3 (vsthost): AfxWinMain + 0xab
+0000000140207F17 (vsthost): set_abort_behavior + 0x21b
+00007FF82AA97C24 (KERNEL32): BaseThreadInitThunk + 0x14
+00007FF82BD0D4D1 (ntdll): RtlUserThreadStart + 0x21
+#+END_EXAMPLE
+
+Does VSTHost have a log file somewhere that I can look at?
+Maybe not.  Maybe I'm thinking of VCV Rack.

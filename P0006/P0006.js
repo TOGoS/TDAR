@@ -170,6 +170,9 @@ canv.addEventListener('mousemove', (evt) => {
 });
 
 canv.addEventListener('mousedown', (evt) => {
+	// Prevents the browser from interpreting middle-click as scrolling
+	evt.preventDefault();
+
 	mouseDownWorldPos = getMouseEventWorldPosition(evt);
 	mouseDownButton = evt.button;
 	//console.log("mousedown at clientPos:"+evt.clientX+","+evt.clientY+" worldPos:"+positionToString(mouseDownWorldPos)+" button:"+evt.button);
@@ -180,6 +183,10 @@ canv.addEventListener('mousedown', (evt) => {
 			offsetFromCursor: { x: obj.position.x - mouseDownWorldPos.x, y: obj.position.y - mouseDownWorldPos.y },
 		};
 	});
+});
+
+canv.addEventListener('contextmenu', (evt) => {
+	evt.preventDefault();
 });
 
 scheduleRedraw();

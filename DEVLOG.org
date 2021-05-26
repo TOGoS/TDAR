@@ -1374,3 +1374,10 @@ accordingly:
 
 Probably redrawing the UI would actually just be based on the internal
 representation, which is designed to be close (or identical!) to our standard RDF scheme.
+
+** [2021-05-26] - Thought on writing parts of SG2100 in some DSL
+
+Given that SG2100 Generator is already reading lisp
+and emitting C++ and potentially other languages,
+it wouldn't be super unreasonable to implement parts of SynthGen2100 itself
+in that language.

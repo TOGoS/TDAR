@@ -1338,3 +1338,39 @@ Stack Trace:
 
 Does VSTHost have a log file somewhere that I can look at?
 Maybe not.  Maybe I'm thinking of VCV Rack.
+
+** [2021-05-25]
+
+Added [[./P0006/]] this drag+drop box editor thing.
+
+** [2021-05-26] - Thoughts on implementing the drag+drop editor
+
+- Would be nice to have the 'engine' be written in a way to be easily portable.
+- UI events are translated to actions fed to the engine.
+- Multi-user editing can be done by translating UI events to actions.
+  *all* actions are broadcast to everyone; the server needs no smarts.
+  - They just need a deterministic order -- whatever order the server sends them out?
+  - Might need a way to indicate points in the stream,
+    e.g. to broadcast 'state of the world' events, because anyone
+    using that as a starting point would need to know
+    at which point in the stream that was the state!
+    - Maybe just put a unique randomish ID on each event, and use that as reference
+    - Are Lamport timestamps useful here? https://en.wikipedia.org/wiki/Lamport_timestamp
+- Drag action starts with "lock for drag" action, then drag actions;
+  this way if two users are trying to drag a thing at once,
+  only the one with the lock wins when events are replayed.
+- Have a list of sent-but-not-received events that are replayed on top oif the last
+  shared state from the server for 'latency hiding' (so your own actions are not delayed)
+
+Anyway, all that stuff about multi-user editing is kind of tangential,
+but maybe good to design such that it is possible.
+Connecting/disconnecting devices would be represented as actions/events
+that are passed to the 'engine' in a well-defined order,
+and the engine would update its internal representation(s)
+accordingly:
+- The UI
+- The WebAudio graph
+- Another, internal representation?
+
+Probably redrawing the UI would actually just be based on the internal
+representation, which is designed to be close (or identical!) to our standard RDF scheme.

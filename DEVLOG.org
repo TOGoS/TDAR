@@ -1343,7 +1343,7 @@ Maybe not.  Maybe I'm thinking of VCV Rack.
 
 Added [[./P0006/]] this drag+drop box editor thing.
 
-** [2021-05-26] - Thoughts on implementing the drag+drop editor
+** [2021-05-26] Thoughts on implementing the drag+drop editor
 
 - Would be nice to have the 'engine' be written in a way to be easily portable.
 - UI events are translated to actions fed to the engine.
@@ -1375,9 +1375,20 @@ accordingly:
 Probably redrawing the UI would actually just be based on the internal
 representation, which is designed to be close (or identical!) to our standard RDF scheme.
 
-** [2021-05-26] - Thought on writing parts of SG2100 in some DSL
+** [2021-05-26] Thought on writing parts of SG2100 in some DSL
 
 Given that SG2100 Generator is already reading lisp
 and emitting C++ and potentially other languages,
 it wouldn't be super unreasonable to implement parts of SynthGen2100 itself
 in that language.
+
+** [2021-05-26] Thoughts on the editor UI, delay lines, and I should make a mockup
+
+Signals flow down.  All cables go from up to down.
+Unless there's delay.
+Cables can be color-coded to indicate delay.
+Any going-up cable has some minimum delay (whatever the block size is),
+and should probably flash or something if that's more than what
+the designer said it should have.
+
+Mockup = either super crappy MS paint job or render it with JS+canvas.

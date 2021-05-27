@@ -1,19 +1,41 @@
+<!DOCTYPE html>
 <html>
 <head>
+<meta charset="utf-8"/>
 <title>P0006</title>
+<style>
+p, h2 {
+	margin: 0;
+	padding: 4px 8px;
+}
+</style>
 </head>
-<body>'
+<body style="margin: 0; padding: 0; box-model: border-box; display: flex">
 
+<div id="about" style="position: absolute; zIndex: 1; color: white; background: darkred; border: 4px outset darkred; margin: 4px; padding: 4px; border: 1px solid gray">
 <h2>Dragon Drop Editor</h2>
 
 <p>Click objects to select them.
 Press+drag to move them around.
 Use middle button to drag world relative to the screen.</p>
 
-<canvas id="the-canv" width="512" height="384">
+<p><button onclick="document.getElementById('about').style.display = 'none';">Close</button></p>
+</div>
+
+<canvas style="margin: 0; padding: 0; border: none" id="the-canv" width="100%" height="100%">
 </canvas>
 
 <script type="text/javascript" src="./P0006.js">
+</script>
+
+<script type="text/javascript">
+function fixCanvasSize() {
+	let canv = document.getElementById('the-canv');
+	canv.width = window.innerWidth;
+	canv.height = window.innerHeight;
+}
+window.addEventListener('resize', fixCanvasSize);
+fixCanvasSize();
 </script>
 
 </body>

@@ -172,8 +172,8 @@ function drawObject( object, ctx, position, scale ) {
 
 	let outlineRectW = Math.max(MIN_OUTLINE_SIZE, rectW + 2);
 	let outlineRectH = Math.max(MIN_OUTLINE_SIZE, rectH + 2);
-	let outlineRectX = position.x + (objBounds.minX + objBounds.maxX - outlineRectW) / 2;
-	let outlineRectY = position.y + (objBounds.minY + objBounds.maxY - outlineRectH) / 2;
+	let outlineRectX = position.x + (objBounds.minX*scale + objBounds.maxX*scale - outlineRectW) / 2;
+	let outlineRectY = position.y + (objBounds.minY*scale + objBounds.maxY*scale - outlineRectH) / 2;
 
 	if( object.isSelected ) {
 		outlineRect(ctx, 'white', 2, outlineRectX, outlineRectY, outlineRectW, outlineRectH);
@@ -206,10 +206,11 @@ function drawObjects( objects, ctx, position, scale ) {
 	}
 }
 
+let zoomLevel = 1; // How many screen pixels per world unit?
 let centeredPos = {x:0, y:0};
 
 function canvasToWorldPosition(pos) {
-	return { x: pos.x - canv.width / 2 + centeredPos.x, y: pos.y - canv.height/2 + centeredPos.y };
+	return { x: (pos.x - canv.width / 2) / zoomLevel + centeredPos.x, y: (pos.y - canv.height/2) / zoomLevel + centeredPos.y };
 }
 
 function redraw() {
@@ -217,10 +218,11 @@ function redraw() {
 	ctx.fillRect(0, 0, canv.width, canv.height);
 	hoveredObject = findHoveredObject( objects, getMouseWorldPosition() );
 	//console.log("Hovered object", hoveredObject);
-	drawObjects( objects, ctx, {x:canv.width/2 - centeredPos.x, y:canv.height/2 - centeredPos.y}, 1 );
+	drawObjects( objects, ctx, {x:canv.width/2 - centeredPos.x * zoomLevel, y:canv.height/2 - centeredPos.y * zoomLevel}, zoomLevel );
 	
 	ctx.fillStyle = 'white';
-	ctx.fillText("Cursor client position: "+positionToString(mouseClientPosition)+", world position: "+positionToString(getMouseWorldPosition()), 4, canv.height-20);
+	ctx.fillText("Cursor client position: "+positionToString(mouseClientPosition)+", world position: "+positionToString(getMouseWorldPosition())+" "+
+					 "zoom level: "+zoomLevel, 4, canv.height-20);
 }
 
 function scheduleRedraw() {
@@ -305,7 +307,6 @@ canv.addEventListener('mouseup', (evt) => {
 
 // Either mouse moved, or world moved under it.
 function mousePotentiallyMoved() {
-	scheduleRedraw();
 	// TODO: If multiple selected objects,
 	// dragging should move all of them.
 	if( mouseDownWorldPos != undefined ) {
@@ -331,6 +332,7 @@ function mousePotentiallyMoved() {
 			scheduleRedraw();
 		}
 	}
+	scheduleRedraw();
 }
 
 canv.addEventListener('mousemove', (evt) => {
@@ -342,6 +344,19 @@ canv.addEventListener('resize', (evt) => {
 	mousePotentiallyMoved();
 });
 
+canv.addEventListener('wheel', (evt) => {
+	// Want the mouse position to correspond to the same point it did before
+	let oldWorldPos = getMouseWorldPosition();
+	zoomLevel *= Math.pow(2, -evt.deltaY / 100);
+	let newWorldPos = getMouseWorldPosition();
+	// Fix it lol
+	centeredPos = {
+		x: centeredPos.x + oldWorldPos.x - newWorldPos.x,
+		y: centeredPos.y + oldWorldPos.y - newWorldPos.y,
+	};
+	scheduleRedraw();
+	evt.preventDefault();
+});
 
 canv.addEventListener('mousedown', (evt) => {
 	// Prevents the browser from interpreting middle-click as scrolling

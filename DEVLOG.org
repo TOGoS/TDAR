@@ -1392,3 +1392,83 @@ and should probably flash or something if that's more than what
 the designer said it should have.
 
 Mockup = either super crappy MS paint job or render it with JS+canvas.
+
+** [2021-05-27] Thoughts on naming components and their ports
+
+Okay let's propose something for starters;
+let's say there's a device A that has an input port,
+an output port, and a component B.
+
+Component B itself has an input port and an output port
+and a component C.  Let's say component C is some predefined type,
+so we don't care about its internals.  This is deep enough.
+
+So A has:
+- in0 : Input
+- componentb : ComponentB
+- out0 : Output
+
+And B has:
+- in0 : Input
+- componentc : ComponentC
+- out0 : Output
+
+Now we want to wire things up.  Say that within component A, the input's connected to the input of component B,
+and the output of component B is connected to out0.
+
+For consistency I guess we should consider the input port to itself have an output!
+And the output poirt to have an input.
+In the current schema used by Generator we refer to 'value'.
+But I think that's referriung to the runtime data (number of channels, voltage level),
+so maybe we don't use that here.
+
+What if we said...
+
+- link0 connects in0.out0 to componentb.in0
+- link1 connects componentb.out0 to out0.in0
+
+Notice that even though, from the inside of component B,
+the input port ~in0~ is itself an object with an output port
+(hence ~in0.out0~), from the outside (inside component A),
+we don't see B's ~in0~ as an object; its port(s) just become port(s) on component B.
+Ports can have values and channel counts and maybe other attributes,
+but they don't themselves have ports.
+
+Having written that out, this all seems fine,
+but that example was probably confusing because everything was called "in0" and "out0",
+so let's do another more realistic example.
+
+A synthesizer that takes gate and v/oct signals,
+and has inside it...an ADSR generator and a filter component,
+which takes a signal and a filter frequency.
+I'll keep using 'in0' and 'out0' as conventional names for 'the primary input / output',
+in cases where there isn't an obvious better name.
+
+So inside our ExampleSynth:
+- voct : Input
+- stereodetunevoct : Input
+- gate : Input
+- adsr : ADSR
+- voct0 : Adder      # To produce slightly offset frequencies...
+- voct1 : Subtractor # ...for the left and right channels
+- osc0 : SawtoothGenerator # Left channel
+- osc1 : SawtoothGenerator # Right
+- filter : Filter # Let's say this filter has however many corresponding ins and outs you need
+- out0 : Output # Left channel
+- out1 : Output # Right output
+
+And they are linked as follows:
+- voct.out0 to voct0.in0
+- voct.out0 to voct1.in0
+- stereodetunevoct.out0 to voct0.in1
+- stereodetunevoct.out0 to voct1.in1 # 'in1' and 'subtrahend' might be aliases idklol
+- voct0.out0 to osc0.voct
+- voct1.out0 to osc1.voct
+- osc0.out0 to filter.in0
+- osc1.out0 to filter.in1
+- gate.out0 to adsr.gate
+- asdr.out0 to filter.freq
+- filter.out0 to out0.in0
+- filter.out1 to out1.in0
+
+Seems fine?  Alright, well we can just go with this, then.

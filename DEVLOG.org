@@ -1472,3 +1472,9 @@ And they are linked as follows:
 - filter.out1 to out1.in0
 
 Seems fine?  Alright, well we can just go with this, then.
+
+In the above examples I've been assuming that the name of the port on the outside of a device
+is the same as the name of the port component inside,
+but it wouldn't have to be that way.
+Maybe there could be multiple-port intput/outputs that are configured with a prefix
+like "voct" and then the ports would appear on the outside as "voct0", "voct1", etc.

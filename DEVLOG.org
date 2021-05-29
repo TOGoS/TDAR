@@ -1519,3 +1519,10 @@ but adding a notion of a 'reduced' result means some inner process is bailing an
 
 I also liked the part where computers are too hard to use so he couldn't
 change a superscript in his slides into a subscript.
+
+[2021-05-28T23:46] Googling for "Chicken vs Guile" brought me to
+[[https://www.slant.co/versus/14012/14013/~guile_vs_chicken][this comparison page]], which said that Guile is ranked #2 for "best lisp dialect".
+What is #1?  I wondered.  [[https://racket-lang.org/][Racket]], [[https://www.slant.co/topics/5928/~lisp-dialects#4][apparently]]?
+
+Racket bills itself as "the Language-Oriented Programming Language".
+Maybe it would be worth checking out.

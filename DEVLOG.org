@@ -1526,3 +1526,37 @@ What is #1?  I wondered.  [[https://racket-lang.org/][Racket]], [[https://www.sl
 
 Racket bills itself as "the Language-Oriented Programming Language".
 Maybe it would be worth checking out.
+
+
+[2021-05-29T11:07]
+#+BEGIN_QUOTE
+Carp has a flexible metadata system (inspired by the one in Clojure) 
+#+END_QUOTE
+(https://github.com/carp-lang/Carp/blob/master/docs/Manual.md)
+More reason to look into what all those ~@~s and ~&~s mean.
+How would you indicate static types using lisp syntax?
+
+#+BEGIN_QUOTE
+Carp borrows its looks from Clojure but the runtime semantics are much
+closer to those of ML or Rust. Types are inferred but can be annotated
+for readability using the the keyword (see below).
+#+END_QUOTE
+
+** [2021-05-29] Thoughts on caching results of calculations with only slow-changing inputs
+
+Like parameters and sample rate, in VCV plugins.
+
+- Could have a function like ~process()~, but maybe ~blockProcess()~,
+  that only gets called at the beginning of each 'block'
+  (however many samples we want; maybe 128),
+  and have that do calculations for any value nodes that:
+  - rely only on parameters and/or sample rate
+  - are never sampled using a delay (because their rate will be different)
+- ~blockProcess()~, if it exists, would be automatically called
+  - every $blockSize samples
+  - when sample rate changes (VCV rack provides a callback for this)
+- Putting calculations in ~blockProcess~ instead of regular ~process~ could be either:
+  - Entirely automatic at the expression level
+  - Automatic at the value node level (should be easy to implement)
+  - Explicit at the value node level,
+    with calculationRate="block" or some similar attribute

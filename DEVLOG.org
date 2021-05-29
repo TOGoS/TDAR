@@ -1478,3 +1478,44 @@ is the same as the name of the port component inside,
 but it wouldn't have to be that way.
 Maybe there could be multiple-port intput/outputs that are configured with a prefix
 like "voct" and then the ports would appear on the outside as "voct0", "voct1", etc.
+
+** [2021-05-28] Barn-cleaning thoughts on code generation and lispy stuff
+
+Cleaning shit-straw out of the barn seems to put me in a better mood for thinking about compilers.
+
+Thought 0: Something about generated VCV Rack plugins could just check for parameter
+changes every 128 samples or so.
+
+Thought 0.5: Something something, the C++ generation code is pretty nasty.
+
+Thought 1: I could do like I said I ought to for the text sender and unix pipeline this stuff.
+
+Thought 1.25: Streams could be JSON or RDF+XML, I suppose...but I would need to make parsing the stuff trivial.
+Right now parsing RDF+XML is a big pain.
+
+Thought 1.5: Stuff about representing classes in an abstract way,
+module paths, naming-convention-agnostic symbols...
+
+Thought 1.75: Something something lisp.
+
+Thought 2: It'd be cool to have a lisp dialect where JSON objects are valid literals.
+
+Thoughts 2.5 onwards: Should I make my own lisp interpreter or,
+well, if the interpreter was written in lisp,
+and could compile itself to different targets,
+that'd be cool.
+
+Probably would be good to look at existing lisp dialects, especially Clojure,
+to see if there's any good syntax that I should re-use.
+
+[2021-05-28T22:12] Reading https://www.clojure.org/guides/learn/syntax
+
+[2021-05-28T23:21] Watching https://youtu.be/6mTbuzafcII
+
+Transducers sound a lot like what I was trying to do with PHPipeable,
+including the close call at the end ('the completion operation'; item() is called 'the step operation'),
+but adding a notion of a 'reduced' result means some inner process is bailing and we need to quit
+('early termination'; I just used exceptions, but maybe that's a little different).
+
+I also liked the part where computers are too hard to use so he couldn't
+change a superscript in his slides into a subscript.

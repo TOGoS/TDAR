@@ -61,3 +61,6 @@ This way I can go off and experiment and any mess I make is somewhat isolated.
 - [[./P0004/][P0004]] demonstrates parsing RDF+XML from Rust
 - [[./P0005/][P0005]] WebAudio demo
 - [[./P0006][P0006]] Proof-of-concept drag+drop node editor in JavaScript/canvas
+- P0007 Something about clojure
+- P0008 Attempt to make a VST plugin with the Steinberk VST3 SD
+K

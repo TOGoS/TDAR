@@ -1560,3 +1560,16 @@ Like parameters and sample rate, in VCV plugins.
   - Automatic at the value node level (should be easy to implement)
   - Explicit at the value node level,
     with calculationRate="block" or some similar attribute
+
+** [2021-05-30] Trying to get the VST SDK to work
+
+Finally managed to download CMake (binaries; not source; source is useless because you need CMake to build it!)
+
+The GUI project generator made me a VS project,
+but when I opened it in Visual Studio,
+Visual Studio just kept giving me cryptic "0x80004005" errors.
+Something about a COM call not working or a resource being not there or something.
+
+Maybe I will try following [[https://learnvst.wordpress.com/old-site/the-build-environment/][this guide]]; it recommends MinGW, I think.
+And Codeblocks.
+But that will have to be another day.

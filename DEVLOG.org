@@ -1573,3 +1573,29 @@ Something about a COM call not working or a resource being not there or somethin
 Maybe I will try following [[https://learnvst.wordpress.com/old-site/the-build-environment/][this guide]]; it recommends MinGW, I think.
 And Codeblocks.
 But that will have to be another day.
+** [2021-06-01] Today's thinking on building an editor in Lisp
+
+- Add 'canvas' UI component
+  - Attributes indicating functions to handle mouse clicks, drags, etc
+  - Attributes indicating state variables
+  - Callbacks can send event to device with new program
+    - Program = probably a shared pointer to read-only data structures,
+      or a unique pointer with all the audio buffers allocated
+  - Or can send it to some worker thread that recompiles it
+    - UI thread sends new program to
+    - compiler, which compiles/optimizes, then passes to
+    - device builder, which allocates buffers and gets things ready for processing, and sends to
+    - DSP thread, which switches a pointer
+  - On next 'block update', device switches to new program
+    - Most processing should already be done so that audio processing thread
+      doesn't get bogged down
+  - Maybe the idea of threads with mailboxes should be part of our 'language'
+
+** [2021-06-02] More notes on existing languages
+
+TIL that 'the expression problem' a.k.a. 'the extensibility problem' is what they call
+the problem that I've been thinking about for ages and is why I like to keep my data structures
+free of operations (which is why Ben West wouldn't hire me for his healthcare app startup back in the day).
+I also talked about this when I interviewed at Swan Leap.
+
+https://www.youtube.com/watch?v=kc9HwsxE1OY

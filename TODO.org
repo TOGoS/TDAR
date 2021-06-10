@@ -21,7 +21,7 @@
 
 - [X] Assemble an example instrument file that does something very simple, like emit a sawtooth wave
 
-** DONE Generate VCV Rack module (basic)
+** DONE P0002: Generate VCV Rack module (basic)
 
 - [X] Function generator
 - [X] Lights
@@ -34,7 +34,7 @@
 - [X] Multiple modules
 - [X] Sample rate variable
 
-** DONE Parse RDF [2/2]
+** DONE P0002: Parse RDF [2/2]
 
 *** DONE Basic RDF support
 
@@ -53,16 +53,29 @@
 - [X] Include slug, title, description from RDF
 - [X] Configure parameters (Module::configParam in VCV Rack)
 
-** DONE Properly convert values based on signalType
-** TODO Default values for inputs
-** TODO Automatically use mono or polyphonic value depending on source node's channel count
-** TODO Implement a filter
+** DONE P0002: Properly convert values based on signalType
+** TODO P0002: Default values for inputs
+
+Currently ([2021-06-10]) I think P0002-generated VCV Rack devices
+will read 0 from unconnected inputs.
+
+** TODO P0002: Automatically use mono or polyphonic value depending on source node's channel count
+** TODO Prototype: Come up with a very simple 'standalone executable' format
+
+And probably C++, Rust, etc libraries to implement the protocol.
+
+** TODO Prototype: Implement a filter
 
 Maybe use pffft, since that's what VCV rack uses.
 
-** TODO Export standalone executables
-** TODO Export Reason rack devices?
-** TODO Track source locations while parsing RDF
+George has offered to write a FFT library.
+
+** TODO P0002: Export standalone executables
+
+Some protocol specification needed.
+
+** TODO P0002: Export Reason rack devices?
+** TODO P0002: Track source locations while parsing RDF
 
 So that errors regarding invalid expressions, etc.
 can point back at the corresponding location in the input file.

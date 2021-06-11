@@ -86,7 +86,7 @@ In order to run "choco install" commands, you'll need an admin shell.
 
 *** Visual Studio Code
 
-Has a nice Rust mode!  And other things.
+Has a nice Rust mode!  And an org-mode extension.  And other things.
 
 *** Rust
 
@@ -105,4 +105,13 @@ choco install ffmpeg
 Now you should be able to e.g.
 #+BEGIN_SRC sh
 ffmpeg -i someinputfile.wav someoutputfile.mp3
+#+END_SRC
+
+*** VSTHost
+
+For trying out VST plugins.
+Can be installed with chocolatey:
+
+#+BEGIN_SRC sh
+choco install vsthost
 #+END_SRC

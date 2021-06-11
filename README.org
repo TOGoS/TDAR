@@ -84,6 +84,10 @@ In order to run "choco install" commands, you'll need an admin shell.
 - Ctrl+Shift+enter
 - Pick 'yes'
 
+*** Visual Studio Code
+
+Has a nice Rust mode!  And other things.
+
 *** Rust
 
 **** Installing on Windows

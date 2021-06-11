@@ -64,6 +64,7 @@ This way I can go off and experiment and any mess I make is somewhat isolated.
 - P0007 Something about clojure
 - P0008 Attempt to make a VST plugin with the Steinberg VST3 SD
 - P0009 Concept art and icons
+- P0010 George's Rust waveform generator
 
 ** What do I need to install?
 

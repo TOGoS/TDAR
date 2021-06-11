@@ -86,6 +86,8 @@ I've done it before, in Java and in PHP.
 
 It should also be possible to manually indicate sourceLocations in the input data.
 
+** TODO Have George write a Rust program that generates some waveform (P0010)
+
 ** TODO Rsearch C++ compiler toolchains
 
 Targets:

@@ -85,3 +85,24 @@ which actually shouldn't be too bad.
 I've done it before, in Java and in PHP.
 
 It should also be possible to manually indicate sourceLocations in the input data.
+
+** TODO Rsearch C++ compiler toolchains
+
+Targets:
+- VCV Rack plugins
+  - whatever the VCV Rack SDK provides is sufficient; maybe document what it uses
+- VST Plugins
+  - Official SDK is C++-based?
+  - There's [[https://docs.rs/vst/0.0.2/vst/][a Rust library]] that makes these easy, too.  [[https://bitbucket.org/danstevensjht/rustvstdemo/src/master/][A demonstration]]
+
+*** TODO Figure out CMake
+
+Supposedly CMake makes it easy to make projects
+that can be compiled using different compilers.
+I have always had a lot of trouble with it!
+
+*** TODO Figure out Visual Studio?
+*** TODO Figure out MinGW?  Or MSYS?
+
+Are they even different things?
+The VCV Rack SDK had me install MSYS64.

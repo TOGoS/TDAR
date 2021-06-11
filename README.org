@@ -76,13 +76,27 @@ Some recommended software:
 
 Can be used to install some other tools.
 
-Follow directions on https://chocolatey.org/install to install.
+Follow directions on https://chocolatey.org/install to install.  Briefly:
+
+Run Powershell as administrator
+(hit windows key, type "powershell", pick "run as administrator" option or hit ctrl+shift+enter)
+In Powershell, paste in this command:
+
+#+BEGIN_SRC powershell
+Set-ExecutionPolicy Bypass -Scope Process -Force; [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor 3072; iex ((New-Object System.Net.WebClient).DownloadString('https://chocolatey.org/install.ps1'))
+#+END_SRC
 
 In order to run "choco install" commands, you'll need an admin shell.
 - Hit windows key
 - type "cmd"
 - Ctrl+Shift+enter
 - Pick 'yes'
+
+*** Putty (for Git on Windows)
+
+Get it from chocolatey: ~choco install putty~
+
+*** Git
 
 *** Visual Studio Code
 

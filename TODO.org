@@ -108,3 +108,15 @@ I have always had a lot of trouble with it!
 
 Are they even different things?
 The VCV Rack SDK had me install MSYS64.
+** TODO Prototype: AudioWorkletNode (WebAudio component)
+
+Can it be loaded from the filesystem?  (I ask because something something "only works in secure contexts")
+
+Otherwise, GitLab pages as potential workaround?
+
+Finding: In Firefox 90:
+#+BEGIN_QUOTE
+Cross-Origin Request Blocked: The Same Origin Policy disallows reading the remote resource at file:///D:/stuff/proj/SynthGen2100/P0005/noise-generator.js. (Reason: CORS request not http). [[https://developer.mozilla.org/en-US/docs/Web/HTTP/CORS/Errors/CORSRequestNotHttp][Learn More]]
+#+END_QUOTE
+
+But see instructions for workaround in [[P0005/AudioWorkletDemo.html]]

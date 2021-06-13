@@ -1,0 +1,26 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8"/>
+</head>
+<body>
+
+<p>Hi, and welcome to modulated noise via an audio worklet</p>
+
+<p>If this doesn't work due to an error like</p>
+<blockquote>
+<p>Cross-Origin Request Blocked: The Same Origin Policy disallows reading the remote resource at file:///somethingsomething/noise-generator.js. (Reason: CORS request not http).
+[<a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/CORS/Errors/CORSRequestNotHttp">Learn More</a>]
+</blockquote>
+<p>...this is probably because you're loading from the local filesystem.
+There is a solution.  In Firefox, anyway:</p>
+<ul>
+<li>go to <a href="about:config">about:config</a></li>
+<li>search for <code>privacy.file_unique_origin</code></li>
+<li>set it to false.</li>
+</ul>
+
+<script type="text/javascript" src="./AudioWorkletDemo.js"></script>
+
+</body>
+</html>

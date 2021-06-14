@@ -1599,3 +1599,39 @@ free of operations (which is why Ben West wouldn't hire me for his healthcare ap
 I also talked about this when I interviewed at Swan Leap.
 
 https://www.youtube.com/watch?v=kc9HwsxE1OY
+
+** [2021-06-13] Scheme thoughts, wonderings
+
+*** Some S-expressions + something else syntax
+
+I recall reading an article years ago that was like S-expressions are okay,
+but what we really need is an additional symbol, like the dot, that defines
+a different type of thing, maybe providing metadata or something.
+I forget exactly what it was about.
+
+*** Type information
+
+Racket uses ':' https://docs.racket-lang.org/ts-guide/more.html
+
+e.g. ~(define x : Number 7)~ or ~(define (some-function [some-parameter : Number]) : Number z)~.
+So, generally, no additional level of list is introduced.
+
+It also uses ':' as a prefix like ~(: something type-of-something)~
+
+[[http://wiki.call-cc.org/man/5/Types][Chicken supports something similar]].
+
+
+*** Programmer-defined syntax extensions 
+
+Is it a standard thing?
+
+What do they look like?
+
+** [2021-06-14] Simple command-line audio generator
+
+Do we want headers?
+[[https://en.wikipedia.org/wiki/Au_file_format][The Au format]] is pretty simple and supports float32 and float64 samples,
+among other formats, and arbitrary sample rate and channel count.
+
+Looks like I can use [[http://wiki.call-cc.org/eggref/5/byte-blob][the byte-blob egg]] to stuff ints and floats
+into blobs and write them.

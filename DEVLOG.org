@@ -1635,3 +1635,182 @@ among other formats, and arbitrary sample rate and channel count.
 
 Looks like I can use [[http://wiki.call-cc.org/eggref/5/byte-blob][the byte-blob egg]] to stuff ints and floats
 into blobs and write them.
+
+** [2021-06-14] Thoughts from walk, mostly about consed stuff and transducer-like things
+
+"Sometimes if you've found the rhythm, you've found the song"
+-- Jack Black
+
+*** 0. A text-based PCM format
+
+Because it's more flexible than some binary format, and
+Chicken Scheme doesn't seem to have a built-in way to set stream mode to 'binary'
+on standard output!!!
+
+It would look like this:
+
+#+BEGIN_EXAMPLE
+#SG2100-TEXT-PCM
+# That was the magic, so you know what this format is.
+# A comment line, which is ignored
+channel-count 2
+sample-rate 44100
+sample-data 0.123 0.234 0.124 0.235 # 4 samples, two for each channel
+#+END_EXAMPLE
+
+~sample-data~ must contain N * channel-count samples.
+
+Note that this format is...mosquitto_sub -v compatible!!  Awesome!
+i.e. various information can be passed in with different paths as the first word.
+So it's potentially more than just PCM data, but sample-accurate.  Neat!
+
+*** 1. A-lists are a very natural way to represent RDF
+
+To be more explicit about the meaning of the object,
+it could be wrapped in an RDF object record type.
+That's it.  Just a wrapper.
+You can ask it for the a-list.
+
+*** 2. Transducer-like pattern
+
+I've been thinking about something that is kind of like a transducer, maybe.
+It's also similar to a way I thought of modeling objects in a game world with immutable data structures.
+You have a function that takes value to process, or maybe a list of values, and as the second argument it takes a state.
+This function will return a consed pair of (list-of-outputs . new-state).
+This is nice and symmetrical because it can be used to model inputs, transformers, and outputs!
+
+Input:
+
+#+BEGIN_SRC scheme
+(read-from-file '(dummy-value) file-handle) -> ((some-byte-blob) . file-handle)
+#+END_SRC
+
+Read from a list:
+
+#+BEGIN_SRC scheme
+(read-from-list '(dummy-value) '(foo bar baz)) -> ((foo) . (bar baz)) ; The output is the list lmao!  This one's a no-op.
+#+END_SRC
+
+This list case is the one that inspired the ~(result . state)~ form of the return value.
+Basically: what if we wanted to treat everything like a list?
+Well, just have your transformation generate lists.
+
+Transformer:
+
+#+BEGIN_SRC scheme
+(+1 '(1 2 3) dummy-state) -> ((2 3 4) . file-handle)
+#+END_SRC
+
+Output:
+
+#+BEGIN_SRC scheme
+(write-to-file '("foo" "bar" "baz") file-handle) -> (() . file-handle)
+#+END_SRC
+
+Some considerations:
+
+1. The (outputs . new-state) form is nice because it "looks like a list"
+(and could literally just be the list for the list case),
+but I wonder if the parameter order should be reversed:
+~(function state inputs)~ rather than ~(function inputs state)~, because the
+state-first one is more natural for the input case
+and looks more OO-ey.
+
+2. Need some way to indicate 'reduced'.
+Maybe just a special value in the outputs list.
+
+3. Need some way to indicate 'no more inputs; flush anything you've got pending'.
+Maybe just that same dummy value.
+This is like Clojure's 'reduced', but if we always deal with lists of inputs and outputs,
+doesn't need to wrap anything.
+
+So then things would look like:
+
+#+BEGIN_SRC scheme
+
+;; Input
+(read-from-file file-handle) ; no input values?  No problem!
+;; -> ("some bytes" . file-handle)
+
+;; Input from list
+(read-from-list '(foo bar baz)) ; The input list *is* the state
+;; -> ((foo) (bar baz)) ; Not quite just car if we want to always deal with lists, but close
+
+;; Map
+(+1 dummy-state '(1 2 3))
+;; -> ((2 3 4) . dummy-state)
+
+;; Output
+(write-to-file file-handle '("foo" "bar" "baz"))
+;; -> (() . file-handle
+#+END_SRC
+
+4. Since we can't have the read-from-list just return the list
+(due to the element read needs to be wrapped in a list),
+what if we reverse the pair to match the function arguments?
+
+#+BEGIN_SRC scheme
+;; Input
+(read-from-file file-handle)
+;; -> (file-handle . (some bytes))
+;; Which is the same as (file-handle some bytes)
+#+END_SRC
+
+That's interesting.  Because now ~file-handle~ kind of looks like a function.
+This is maybe cleaner in a way, because we can just ~car~ to get the state, and ~cdr~ to get the outputs.
+If these things are chained...
+
+#+BEGIN_SRC scheme
+(define adder-state 1) ;; Adder's state is the number to add
+
+(define (some-processing-chain reader-state adder-state writer-state)
+  (let* (
+         (read-result (reader.process reader-state))
+         (reader-state1 (car read-result))
+         (bytes (cdr read-result))
+         
+         (add-result (adder.process adder-state bytes))
+         (adder-state-1 (car add-result))
+         (added-bytes (cdr add-result))
+         
+         (write-result (writer.process writer-state added-bytes))
+         (writer-state (car write-result))
+         (write-output (cdr write-result))
+        )
+    (if (contains-end-marker? write-output) ; If input list contains end marker, so must output list!
+        (last-before-end-marker write-output) ; Pseudocode; not wure what some-processing-chain should return
+      (some-processing-chain reader-state1 adder-state1 writer-state1))))
+#+END_SRC
+
+This system avoids the problem of statefulness that some transducers have
+because the transformer itself is a statless function and the state is passed separately.
+
+The zero-argument variation of the function naturally creates an initial state!
+e.g. a reducer that sums all inputs, and we'll call it (for consistency with the previous example)
+~summer.process~, would return ~(0 . ())~ (i.e. ~(0)~) when called with no argument.
+
+Also neat about the syntax is that works out nicely for reducers:
+
+~(summer.process 0 1 2 3 4)~ -> ~(10)~
+~(summer.process 10)~ -> ~(10)~.
+
+The inputs don't have to be varargs; it could be a list.
+But it looks nice and symmetrical when the inputs and outputs are the same format
+(~(state v1 v2 v3 v4)~, which in the case of the input looks like a function call!)
+
+5. Does this work with [[https://wiki.call-cc.org/eggref/5/srfi-197#srfi-197-pipeline-operators][piping]]?
+
+lolidk.
+
+**** TODO revisit this later, try to write a generic danducer combinator
+
+*** 3. I should take my since Jen devlog and put it in some subfolder
+
+It could just be its own prototype folder,
+since that's a framework that already exists,
+so won't contribute to root-folder pollution.
+
+*** 4. I was thinking about RDF because I was thinking about having a ticket system that uses TEF
+
+It would be relatively simple to have a scheme program read in those lines and transform it
+to a bunch of a-list S-expressions.

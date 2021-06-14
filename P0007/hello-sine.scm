@@ -6,8 +6,7 @@
 (define au-header-length 24)
 (define f32-au-format-id 6)
 (define sample-rate 44100)
-(define channel-count 1)
-;;(define stdout (standard-output-port))
+(define channel-count 2)
 
 (define (make-au-header sample-rate channel-count)
   (let* ((words (list
@@ -31,15 +30,8 @@
 
 (define (sinegen t)
   (list
-   ;; (* 0.1 (sin (* t 339 2pi)))
+   (* 0.1 (sin (* t 339 2pi)))
    (* 0.1 (sin (* t 441 2pi)))))
-
-;;(define a-counter 0)
-
-;;(define (sinegen t)
-;;  (set! a-counter (+ a-counter 1))
-;;  (list
-;;   (* 0.1 (sin (/ a-counter 100000)))))
 
 ;; Writing to out.au instead of stdout
 ;; Because I don't know how to put stdout into binary mode!

@@ -1814,3 +1814,15 @@ so won't contribute to root-folder pollution.
 
 It would be relatively simple to have a scheme program read in those lines and transform it
 to a bunch of a-list S-expressions.
+*** 5. More thoughts on danducers
+
+The state and data should be grouped together moreso than state + inputs/outputs,
+since the function+state forms a function.
+
+~((function . state) . (inputs))~ rather than ~(function . (state . inputs))~
+
+This way state can wrap other states more elegantly.
+
+*** 6. Define chaining danducers as a binary operation
+
+Then define list based on that.

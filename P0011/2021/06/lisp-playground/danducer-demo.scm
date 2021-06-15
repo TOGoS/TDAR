@@ -2,33 +2,85 @@
 ;; State can be anything.
 
 (define (combine-danducers dda ddb)
-  (lambda (state inputs)
+  (lambda (#!optional
+	   (state (cons (default-danducer-state dda) (default-danducer-state ddb)))
+	   (inputs '()))
     (let* ((astate (car state))
 	   (bstate (cdr state))
 	   (aresult (dda astate inputs))
 	   (bresult (ddb bstate (cdr aresult))))
-      (values (cons (car aresult) (car bresult)) (cdr bresult)))))
+      (cons (cons (car aresult) (car bresult)) (cdr bresult)))))
 
+(define (default-danducer-state ducer)
+  (let ((result (ducer)))
+    (if (null? (cdr result))
+	(car result)
+	(error "Got output from danducer while just trying to get initial state"))))
+
+(define (default-danducer-states ducers)
+  (if (null? ducers)
+      '()
+      (cons (default-danducer-state (car ducers)) (default-danducer-states (cdr ducers)))))
+
+;; Creates a function that will apply each element of ducer in order
+;; The state of the chain is a list containing the state of each sub-ducer
 (define (chain-danducers ducers)
-  (if (eq? '() ducers)
-      (lambda (state inputs) (cons state inputs))
+  (if (null? ducers)
+      ;; A chain of zero is the identity danducer!
+      (lambda (#!optional
+	       (state '())
+	       (inputs '()))
+	(cons state inputs))
       (combine-danducers (car ducers) (chain-danducers (cdr ducers)))))
-      
+
+;; Map, but stops at #!eof and includes it in output
+(define (map-until-eof xform inputs)
+  (if (null? inputs) '()
+      (let ((next (car inputs)))
+	(if (eq? #!eof next)
+	    (list #!eof)
+	    (cons (xform next) (map-until-eof xform (cdr inputs)))))))
 
 (import (chicken io))
-(define (read-line-dd port _) (cons port (list (read-line port))))
+(define (read-line-dd #!optional
+		      (port (current-input-port))
+		      (inputs '()))
+  (cons port (map-until-eof (lambda (ignored) (read-line port)) inputs)))
 
 (import (chicken string))
-(define (append-gunk-dd gunk items) (cons gunk (map (lambda (x) (conc x gunk)) items)))
+(define (append-gunk-dd #!optional
+			(gunk "...gunk!")
+			(items '()))
+  (cons gunk (map-until-eof (lambda (x) (conc x gunk)) items)))
 
-(define (write-line-dd port lines)
-  (if (eq? '() lines)
+(define (write-line-dd #!optional
+		       (port (current-output-port))
+		       (lines '()))
+  (if (null? lines)
       (cons port '())
-      (begin
-	(write-line (car lines) port)
-	(write-line-dd port (cdr lines)))))
-
+      (let ((next-input (car lines)))
+	(if (eq? #!eof next-input)
+	    (cons port '(#!eof))
+	    (begin
+	      (write-line (car lines) port)
+	      (write-line-dd port (cdr lines)))))))
 
 (define read+gunk (chain-danducers (list read-line-dd append-gunk-dd write-line-dd)))
 
-(read+gunk (list (current-input-port) "-wopr" (current-output-port)) '())
+;;(let ((read+gunk-state (read+gunk)))
+;;  (read+gunk read+gunk-state '()))
+
+(define (run-danducer-until-eof danducer
+				#!optional
+				(state (default-danducer-state danducer))
+				(input-values '(#f)))
+  (let ((result (danducer state input-values)))
+    (if (memq #!eof (cdr result))
+	'()
+	(run-danducer-until-eof danducer (car result)))))
+
+;; (read+gunk (list (default-danducer-state read-line-dd) (default-danducer-state append-gunk-dd) (default-danducer-state write-line-dd)) '(#t #t #!eof))
+;; (read+gunk (default-danducer-state read+gunk) '(#t #t #!eof))
+
+(run-danducer-until-eof read+gunk)
+

@@ -1826,3 +1826,86 @@ This way state can wrap other states more elegantly.
 *** 6. Define chaining danducers as a binary operation
 
 Then define list based on that.
+
+** [2021-06-15] Work on Danducers
+
+Proof-of-concept in [[./2021/06/lisp-playground/danducer-demo.scm]].
+
+*** DONE Handle zero and one argument cases
+
+*** DONE Q: How to do default arguments in Chicken scheme?
+
+Q: Using ~#!optional (name default)~, like so:
+
+#+BEGIN_EXAMPLE
+#;3> (define (foo #!optional (bar 'the-bar)) (print "The bar is " bar))
+#;4> (foo 123)
+The bar is 123
+#;5> (foo)
+The bar is the-bar
+#+END_EXAMPLE
+
+*** DONE Why "Error: `#!optional' argument marker in wrong context: (#!optional (port (current-input-port)) #!optional (inputs (quote ())))"?
+
+Just specify ~#!optional~ once.
+Everything after that (until another keyword, like ~#!rest~) is optional.
+
+*** NOTE Chicken scheme has [[http://wiki.call-cc.org/eggref/5/coops][a COOPS implementation]], which includes multimethods
+
+*** DONE Q: Are multimethods as cool as multiple dispatch functions?
+
+Maybe [[https://pestilenz.org/~ckeen/blog/posts/oo-in-scheme.html][this article]] can help answer that question
+
+#+BEGIN_QUOTE
+Java and C++ also take information hiding to the extreme. Not only the
+object's state is hidden behind walls but also the state manipulating
+code, which is called methods. What this means in practise is that you
+need to assign a method to an object while planning your
+abstractions. In most cases this works well. In others it will become
+a deliberate design decision where to put a particular method.
+#+END_QUOTE
+
+I suspect this is [[https://www.answers.com/Q/What_is_it_called_when_an_author_gives_clues_to_what%27s_going_to_happen][foreshadowing]],
+and that in Scheme this is *not* the case,
+which is what I want.
+
+*excitement builds*
+
+(note that this is a curiosity unrelated to what I was trying to do)
+
+#+BEGIN_QUOTE
+As you can see coops' classes only hold on to their precious
+state. Methods are defined separately from their classes. So for our
+human example we declare a generic function called have-sex! and
+define the methods for each class combination we want to imagine
+separately!
+#+END_QUOTE
+
+Fuckin' nice!
+
+#+BEGIN_SRC scheme
+(define-method (have-sex! (a <male>) (b <female>)) ...)
+#+END_SRC
+
+#+BEGIN_QUOTE
+So you can see here that we can provide sex recipes independently to the kind (and number) of participants.
+We could even change and extend our repertoire later should the need arise.
+#+END_QUOTE
+
+This is awesome.  And I think answers my question,
+so I can get back to my original task of improving the danducer demo.
+
+*** How do Danducers relate to transducers?
+
+Well, what's a transducer, anyway?
+
+#+BEGIN_QUOTE
+Transducers are funny "objects" that receive values, one by one, and for each value "in" can return zero or more values "out".
+#+END_QUOTE
+(https://www.astrecipes.net/blog/2016/11/24/transducers-how-to/)
+
+So Danducers serve a similar purpose, but:
+- State is passed and returned explicitly - no mutability is required
+- Multiple inputs can be provided at once (for some potential efficiency gains)
+- They are chained externally instead of wrapping the next in the chain
+- no 'reduced' variation on values; instead there is an atomic marker value (I'm using #!eof)

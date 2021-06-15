@@ -31,4 +31,4 @@
 
 (define read+gunk (chain-danducers (list read-line-dd append-gunk-dd write-line-dd)))
 
-(read+gunk (list (current-input-port) "-wopr" '()) '())
+(read+gunk (list (current-input-port) "-wopr" (current-output-port)) '())

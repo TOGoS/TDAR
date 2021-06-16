@@ -1951,3 +1951,21 @@ How does a danducer include eof in the output, then?
 Maybe we invent a record type that represents a concatenation of sequences,
 which can themselves be lists, vectors, other concatenations, or ~#!eof~.
 Yeah that sounds good.  Okay cool.
+
+** [2021-06-16] sgtaconv
+
+Since I couldn't figure out how to get Chicken to reopen stdout in binary mode
+(but in the future maybe try ~setmode~ or opening "CONS"),
+so I changed ~hello-sine.scm~ to output a text format,
+and wrote a C program, ~sgtaconv.c~, that converts it to Au.
+
+For the future:
+- Don't write any more C programs.
+  C++ or Rust would have been more plesant to work in.
+- Might be able to get chicken to open the fake file called "CONS"
+  in binary mode and write to that
+- Might be able to inline a call to ~setmode~, which is how
+  sgtaconv does it.
+
+A precompiled for Windows x64 build of sgraconv is available here:
+[[http://piccouch.nuke24.net/uri-res/raw/urn:bitprint:ATG3MV3IHJ72W5SD5J3CI3LSNQXHUBOD.WKMJUUZKOB4ATBMVTGFG3E6G653GTFOVK3EQKLQ/sgtaconv.exe][sgtaconv.exe]].

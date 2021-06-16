@@ -1,5 +1,10 @@
 ;; A danducer is a function that takes (state . inputs) and returns (state . outputs)
 ;; State can be anything.
+;; Input/output lists are optionally terminated #!eof instead of (),
+;; where the latter indicates 'no more values',
+;; and the current function must also terminat their output with #!eof.
+
+(define (eof? v) (eq? #!eof v))
 
 (define (combine-danducers dda ddb)
   (lambda (#!optional
@@ -33,13 +38,22 @@
 	(cons state inputs))
       (combine-danducers (car ducers) (chain-danducers (cdr ducers)))))
 
-;; Map, but stops at #!eof and includes it in output
+;; x y     -> (x . y)
+;; #!eof y -> #eof
+(define (cons-unless-eof a b)
+  (if (eof? a) a (cons a b)))
+
+;; Map, but treates #!eof results as the #!eof terminator
 (define (map-until-eof xform inputs)
-  (if (null? inputs) '()
-      (let ((next (car inputs)))
-	(if (eq? #!eof next)
-	    (list #!eof)
-	    (cons (xform next) (map-until-eof xform (cdr inputs)))))))
+  (cond
+   ((null? inputs) '())
+   ((eof? inputs) #!eof)
+   (#t (cons-unless-eof (xform (car inputs)) (map-until-eof xform (cdr inputs))))))
+(define (terminator list)
+  (cond
+   ((null? list) '())
+   ((eof? list) #!eof)
+   (#t (terminator (cdr list)))))
 
 (import (chicken io))
 (define (read-line-dd #!optional
@@ -56,14 +70,12 @@
 (define (write-line-dd #!optional
 		       (port (current-output-port))
 		       (lines '()))
-  (if (null? lines)
-      (cons port '())
-      (let ((next-input (car lines)))
-	(if (eq? #!eof next-input)
-	    (cons port '(#!eof))
-	    (begin
-	      (write-line (car lines) port)
-	      (write-line-dd port (cdr lines)))))))
+  (cond
+   ((null? lines) (cons port '()))
+   ((eof? lines) (cons port #!eof))
+   (#t (begin
+	 (write-line (car lines) port)
+	 (write-line-dd port (cdr lines))))))
 
 (define read+gunk (chain-danducers (list read-line-dd append-gunk-dd write-line-dd)))
 
@@ -75,7 +87,7 @@
 				(state (default-danducer-state danducer))
 				(input-values '(#f)))
   (let ((result (danducer state input-values)))
-    (if (memq #!eof (cdr result))
+    (if (eof? (terminator (cdr result)))
 	'()
 	(run-danducer-until-eof danducer (car result)))))
 
@@ -83,4 +95,3 @@
 ;; (read+gunk (default-danducer-state read+gunk) '(#t #t #!eof))
 
 (run-danducer-until-eof read+gunk)
-

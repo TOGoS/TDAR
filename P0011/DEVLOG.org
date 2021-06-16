@@ -1909,3 +1909,45 @@ So Danducers serve a similar purpose, but:
 - Multiple inputs can be provided at once (for some potential efficiency gains)
 - They are chained externally instead of wrapping the next in the chain
 - no 'reduced' variation on values; instead there is an atomic marker value (I'm using #!eof)
+
+*** Hmm, maybe #!eof should be a list terminator, like (), instead of being an item
+
+Nice symmetry between ~#!eof~ and ~()~, then.
+Might simplify the mapping code?
+Don't have to search for #!eof.  You either have a pair, null, or #!eof.
+
+This would also mean that if you really want to, you could pass #!eof as an item
+and process it.
+
+Finding (from [[./2021/06/lisp-playground/danducer-eof-terminator.scm]]):
+
+This did seem to simplify the code slightly?
+Checks for () or #!eof got flattened.
+
+One complication is that ~map-until-eof~, used by ~read-line-dd~,
+had to be modified to return ~#!eof~ rather than ~(#!eof . ())~
+when the mapping function returns ~#!eof~
+
+Another downside is if I wanted to pass in a vector of inputs
+instead of a list, there would be no way to represent that
+alternate terminator, since vectors don't have a terminator.
+
+
+An alternative would be to have my own eof marker
+that is just ~(#!eof . ())~.
+If I enforce that it is always that specific object,
+I can pretend that itself is the terminator,
+but functions to print lists will still work nicely,
+and it would still work with vectors.
+But really!  The eof is out-of-band data.
+I don't like having it be an item in the list.
+I don't like the possibility of having something come after it!
+
+Maybe if I'me using vectors I just say that ~#!eof~
+is passed instead of the vector.
+Can't stick ~#!eof~ in an ~f32vector~, anyway!
+Might need two calls.
+How does a danducer include eof in the output, then?
+Maybe we invent a record type that represents a concatenation of sequences,
+which can themselves be lists, vectors, other concatenations, or ~#!eof~.
+Yeah that sounds good.  Okay cool.

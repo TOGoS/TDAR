@@ -88,7 +88,7 @@ It should also be possible to manually indicate sourceLocations in the input dat
 
 ** TODO Have George write a Rust program that generates some waveform (P0010)
 
-** TODO Rsearch C++ compiler toolchains
+** TODO Research C++ compiler toolchains
 
 Targets:
 - VCV Rack plugins
@@ -120,3 +120,6 @@ Cross-Origin Request Blocked: The Same Origin Policy disallows reading the remot
 #+END_QUOTE
 
 But see instructions for workaround in [[P0005/AudioWorkletDemo.html]]
+** TODO Research: How does Sausage Fattener work?
+
+Some guy [[https://youtu.be/_AOO0WQAmGA][remade it as an M4L device]] ([[wherever-files.nuke24.net/uri-res/raw/urn:bitprint:ZU6N6H4OKSDPRJFJLX6YQBFUIMMI3ZLD.6S2GZ6V32TES4VMVL2UX3IPLCR7EPJPJZFORXIY/LKJ-Sausage_Fattener.adg][direct link]]) so we can study it.

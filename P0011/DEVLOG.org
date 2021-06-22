@@ -1969,3 +1969,93 @@ For the future:
 
 A precompiled for Windows x64 build of sgraconv is available here:
 [[http://piccouch.nuke24.net/uri-res/raw/urn:bitprint:ATG3MV3IHJ72W5SD5J3CI3LSNQXHUBOD.WKMJUUZKOB4ATBMVTGFG3E6G653GTFOVK3EQKLQ/sgtaconv.exe][sgtaconv.exe]].
+
+** [2021-06-20] Drive thoughts on 'the language'
+
+*** 1. Use the RDF-based language as your 'self-hosting thingamabob'
+
+Scheme or whatever secondary.  You can compile scheme to the RDF language,
+but center the RDF structures, and start any code-generation based on that
+(which I'm already doing!).
+
+This means that it might be most expedient to use the existing Rust infrastructure
+rather than trying to write things in, like, Chicken Scheme or whatever.
+
+*** 2. RDF is the central data type in this language, and stuff about multimethods
+
+Or at least really easy to deal with.
+Similar to how lists are central in lisp, and 'objects' in JavaScript,
+RDF objects would be central to this language, representing both the data
+and the code that operates on it.
+Lists and dictionaries can of course be represented with RDF!
+
+*** 2.1. How to implement multiple dispatch
+
+- Functions that take a single 'arguments' argument to simplify things a little
+- You have a linked list of implementations for a given function (probably identified with a 'long name')
+  - Each node has a guard to determine if this function applies to the given input
+  - First item in the list that matches is the one that's used
+    - So most generic define at the end of the list,
+      then prepend more and more specific cases
+- Built in multiple phases:
+  - Phase 1: The library defining the function provides its implementation
+  - Phase 2: Everyone else pollutes the global multimethod list with their suggestions
+  - Phase 3: Global list is immutable, but you can still build your own multimethod lists
+    and pass them around explicitly!
+
+*** 2.2. Function argument (and return value!) objects
+
+Functions take a single input and ~maybe~ produce a single output.
+That single value will generally be an 'arguments' object.
+Single return values are an arguments with a single positional value.
+
+as a single object; each function has one argument and can return one result,
+but they are usually of type 'arguments', which is a list of positional arguments and
+a dictionary of named ones)
+
+*** 3. Functions take a single argument and return a single value
+
+Fits in nicely with transducing/danducing
+(danducers take 'an input' and produce 'an output').
+
+Maybe you don't really need side-effects, you just need output
+(unless doing stuff like writing a file and then reading back the same file).
+
+So pretty much everything we want to do we can represent as a transducer.
+
+*** 3.1. The nice thing about RDF
+
+Vs Lisp, we have more information at compile-time because we can throw whatever metadata we want right into the object model.
+
+In Lisp, 'there's no syntax' until it comes time to represent something.
+Then you come up with an ad-hoc syntax for everything.
+That's why I invented TOGVM.  No syntax, but more obvious how to represent data!
+
+** [2021-06-22] Chicken notes
+
+Stuff I've learned while using Chicken for testing
+
+*** let[*]-values
+
+#+BEGIN_SRC scheme
+(let-values (((x y) (values 'ecks 'why))
+             ((z w) (apply values '(zee double-ewe)))) ;; (apply values LIST) to convert a list to its components
+   (print x ", " y ", " z ", " w))
+#+END_SRC
+
+*** You can convert strings to character lists
+
+#+BEGIN_SRC scheme
+(string->list "foo")
+#+END_SRC
+
+This is [[http://wiki.call-cc.org/man/5/Module%20scheme#characters][basic scheme stuff]].
+
+Chicken, at least by default, treats strings as ASCII,
+so you can use strings for binary data and not be thrown off by multi-byte characters.
+
+*** DuckDuckGo sucks at searching the Chicken manual
+
+Best if you know an identifier and can then search for it on [[http://wiki.call-cc.org/][wiki.call-cc.org]].
+
+But searching for generic stuff like "how to get a character from a string"?  Hard.

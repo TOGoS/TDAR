@@ -2059,3 +2059,24 @@ so you can use strings for binary data and not be thrown off by multi-byte chara
 Best if you know an identifier and can then search for it on [[http://wiki.call-cc.org/][wiki.call-cc.org]].
 
 But searching for generic stuff like "how to get a character from a string"?  Hard.
+** [2021-06-24] Further attempts at outputting binary data to STDOUT from Chicken Scheme
+
+*** Can I get around STDOUT being opened in text mode by writing to "CON"?
+
+No, because CON will write directly to the console, bypassing any pipes, redirects, etc,
+which is the whole point of writing to STDOUT!
+
+*** Okay, is there a simple way to just change the binary mode of stdout?
+
+Yes!  This function seems to do the job:
+
+#+BEGIN_SRC scheme
+(define (switch-stdout-to-binary-mode!)
+  (foreign-code #<<EOS
+
+#ifdef _WIN32
+  setmode(fileno(stdout), 32768); // O_BINARY = 32768
+#endif
+EOS
+  ))
+#+END_SRC

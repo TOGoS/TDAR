@@ -6,3 +6,6 @@ hello-sine.sgta:
 
 hello-sine.au: hello-sine.sgta sgtaconf.exe
 	sgtaconv.exe <hello-sine.sgta >hello-sine.au
+
+binout.exe:
+	csc binout.csc

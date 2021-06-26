@@ -1,0 +1,87 @@
+#+TITLE: SynthGen Text Audio (SGTA)
+
+SGTA is a text-based format for multi-channel floating-point audio sample data or other events.
+It is designed to be very simple, so that you can roll your own library in a new language
+in a matter of minutes (if the language is not too hard).
+
+** SGTA/1.0
+
+The simplest-possible format.
+Sample data is provided as text representations of floating-point numbers,
+which is not efficient, but it is simple, and good enough for offline rendering or light use.
+
+Lines are terminated by the newline character.
+Carriage returns and other whitespace characters (space, tab) may be present at the beginning or end of a line but will be ignored.
+
+Each line may be:
+- Empty (all whitespace)
+- A stream directive (starting with "#" + non-whitespace + anything)
+- A comment ("#" + whitespace + anything)
+- A command, which is a sequence of whitespace-separated words
+
+*** Stram directives
+
+- "#!" + anything :: Ignored for compatibility with shebang lines.
+- "#SGTA/1.0" :: Protocol/version marker.
+  A stream can be 'upgraded' if needed by emitting a new protocol marker.
+- "#SGTA/1." + any other number ::
+  For 1.0 parsers, this hints that there may be unrecognizable commands
+  that should be ignored.
+
+Any other directives encountered are errors.
+
+Until a protocol/version directive is encountered, anything goes.
+i.e. implementations can make whatever assumptions they want.
+This is useful for being able to cherry-pick lines of data, e.g. using grep,
+and pass directly to a processor.
+
+*** Commands
+
+- "sample-rate" <samples/second> ::
+  Indicate sample rate
+- "channel-count" <nchannels> ::
+  Indicate number of channels
+- "sample-data" <s0> <s1> <s2> ... ::
+  Provide sample data - must be some multiple of channel-count channels
+- "sample-data/channels" <channel-list> ::
+  Provide sample data for certain channels.
+  All other channels repeat their previous value.
+- "sample-data/none" <nsamples> ::
+  Pass time without providing sample data; each channel repeats its previous value.
+
+Any other command from an SGTA/1.x stream can be safely ignored.
+
+A channel's 'previous value' is whatever the last value provided for the channel was,
+and defaults to zero.
+
+** SGTA/1.x
+
+Anything that defines new commands that can be safely ignored.
+
+** SGTA/2.0
+
+Adds the "#CHUNK" directive to allow binary sample data, or other things.
+
+*** Directives
+
+- "#CHUNK" <byte-count> <command> <command-arguments> ... ::
+  Provide byte-count bytes of binary data starting on the following line.
+  Meaning of the data is indicated by command and command-arguments.
+  Chunk data may be followed by any whitespace and must be followed by a newline character.
+- "#ENDCHUNK" [--crc32 <crc>] :: Verify that chunk data has ended; may be ignored
+
+*** Chunk commands
+
+(these don't make sense as 'normal' commands, as they operate on chunk data)
+
+- "sample-data/f32le" ::
+  Interprets chunk data as a series of 32-bit IEEE 754-encoded floating point numbers, little-endian (x86's native format).
+- "sample-data/f32be" ::
+  Interprets chunk data as a series of 32-bit IEEE 754-encoded floating point numbers, big-endian.
+- "sample-data/channels/f32le" <channel-list> ::
+  Channel-limited version
+- "sample-data/channels/f32be" <channel-list> ::
+  Channel-limited version
+
+Little/big-endian variants are provided so that processes on the same
+architecture can communicate without having to convert between in-memory and on-the-wire formats.

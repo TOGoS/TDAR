@@ -2080,3 +2080,113 @@ Yes!  This function seems to do the job:
 EOS
   ))
 #+END_SRC
+
+** [2021-06-25] Some basic research on JACK and VST APIs
+
+https://github.com/jackaudio/example-clients/blob/master/simple_client.c
+
+This tells me that JACK process callbacks take a number of frames,
+and then there are various sample buffers, each of which is nframes samples,
+which is very sensible and unsurprising.
+So if I created a simplified audio plugin API it would map to JACK pretty easily, it seems.
+
+Now I'm trying to figure out the general shape of the VST plugin API.
+Looks like they use the same documentation page generator:
+https://steinbergmedia.github.io/vst3_doc/vstinterfaces/classSteinberg_1_1Vst_1_1IPlugInterfaceSupport.html
+
+Aha, on to something: [[https://steinbergmedia.github.io/vst3_doc/vstinterfaces/classSteinberg_1_1Vst_1_1IAudioProcessor.html#a6b98eb31cf38ba96a28b303c13c64e13][IAudioProcessor#process]]:
+
+#+BEGIN_QUOTE
+The Process call, where all information (parameter changes, event,
+audio buffer) are passed.
+#+END_QUOTE
+
+#+BEGIN_QUOTE
+The silence flag is set when every sample of the according buffer has the value '0'. It is intended to be used as help for optimizations allowing a plug-in to reduce processing activities. But even if this flag is set for a channel, the channel buffers must still point to valid memory! This flag is optional. A host is free to support it or not.
+#+END_QUOTE
+
+This is cool because I was also planning to do this, and actually
+the Factorio map generator has similar flags on input buffers
+when the data represents a regular grid, because some operations optimize that case.
+
+tl;dr: Looks like the VST API also passes samples from multiple channels non-interleaved;
+i.e. data from each channel gets its own buffer.  Very sensible and non-surprising.
+
+Looks like the VST argument to process, ProcessData, contains input buffers, output buffers,
+and also input and output buffers for parameter changes and events,
+which is very similar to what I was thinking for my API, except that
+I was considering handling non-sample events (which would also encompass parameter changes;
+really anything that's not sample data, which is special because the sample
+data also represents time passing and the input and outputs have to match up)
+as a separate method on the component.
+
+Something like
+
+C++ version:
+
+#+BEGIN_SRC C++
+class ProcessingNode {
+	virtual std::vector<Event> handleEvent(const Event &e);
+	virtual std::vector<Event> handleSamples(const SampleBuffers &inputBuffers, SampleBuffers &outputBuffers);
+}
+
+#+END_SRC
+
+Almost equivalent (doesn't force output sample chunks to match input ones) Danducer version:
+
+#+BEGIN_SRC
+(State, List<InputEvent|SampleBuffers>, end?) -> (newState, outputEvents: List<OutputEvent|SampleBuffers>, end?)
+#+END_SRC
+
+So uh, what if I want to emit an event halfway through the sample buffer?
+What if events had, say, a
+
+#+BEGIN_QUOTE
+int32 [[https://steinbergmedia.github.io/vst3_doc/vstinterfaces/structSteinberg_1_1Vst_1_1Event.html#a9b2081be7783cb98c534aa1ff955ac5c][sampleOffset]] : sample frames related to the current block start sample position
+#+END_QUOTE
+
+Way ahead of me, Steinberg.
+
+And it looks like one reason VST separates events from parameter changes
+is that parameter values can be continuous, and [[https://steinbergmedia.github.io/vst3_doc/vstinterfaces/classSteinberg_1_1Vst_1_1IParamValueQueue.html][IParamValueQueue]] actually represents
+the changes within the block.
+
+I think my plan for simplified plugin API (ah, it needs a name, how about SGSPAPI)
+was to, for anything you want to vary continuously, have that be represented
+as a sample-rate input channel within the plugin.
+
+
+** [2021-06-26] Extension to SGTA to incldue binary data
+
+e.g. audio samples, or maybe you want to embed some images
+or like whatever.
+
+How about "#CHUNK"
+('#' followed immediately by a non-whitespace character meaning a special directive to the parser)
+followed by number of bytes and role.
+
+#+BEGIN_SRC 
+#CHUNK 1024 audio-data
+....1024 bytes of audio data, followed by whitespace
+#ENDCHUNK --crc32 1234567
+#+END_SRC
+
+"#ENDCHUNK" is just there as an extra check, and crc being optional
+
+Role is used to decide what to do with it, and can have arguments, just like a command.
+The binary data might be thought of as being passed as the last argument to the command,
+though in the implementation it might not be so general;
+e.g. we know that samples can be passed to sample-data in nchannels*samplesize chunks;
+so a large !CHUNK of sample data could be streamed incrementally.
+i.e. "#CHUNK" does not imply that the entire chunk must actually be loaded into memory
+before it is processed.
+
+Yeah, yeah, cool.  Now we have yet another container format,
+and SGTA is a little more complicated.
+
+Orthogonal thought:
+- audio-data/none <sample count> :: Time passes, but no sample data
+- audio-data/channels <comma-separated-channel-numbers> ::
+  Provide audio data only for some channels; the rest are implied to repeat their last-specified value, or zero.
+
+[2021-06-26T10:35:24] Wrote this up in [[../P0012/SGTA.org]].

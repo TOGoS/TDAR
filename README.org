@@ -66,6 +66,7 @@ This way I can go off and experiment and any mess I make is somewhat isolated.
 - P0009 :: Concept art and icons
 - P0010 :: George's Rust waveform generator
 - P0011 :: Dan's development journal / notes
+- [[./P0012/SGTA.org][P0012]] :: SynthGen Text Audio (SGTA) format spec
 
 ** What do I need to install?
 

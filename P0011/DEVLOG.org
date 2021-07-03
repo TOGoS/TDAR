@@ -2190,3 +2190,139 @@ Orthogonal thought:
   Provide audio data only for some channels; the rest are implied to repeat their last-specified value, or zero.
 
 [2021-06-26T10:35:24] Wrote this up in [[../P0012/SGTA.org]].
+
+** [2021-07-03] VCV Rack stuff
+
+*** Do way SVG panel
+
+Okay, I want to not need an actual SVG file for a panel.
+
+~Rack-SDK/include/window.hpp~ says:
+
+#+BEGIN_SRC C++
+struct Svg {
+	NSVGimage* handle = NULL;
+	/** Don't call this directly but instead use `APP->window->loadSvg()` */
+	void loadFile(const std::string& filename);
+	~Svg();
+	/** Use `APP->window->loadSvg()` instead. */
+	DEPRECATED static std::shared_ptr<Svg> load(const std::string& filename);
+};
+#+END_SRC
+
+Okay, so I just have to figure out how to make an NSVGimage.
+For that I guess we look at [[https://github.com/memononen/nanosvg/blob/master/src/nanosvg.h][nanosvg.h]] from the Nano SVG project.
+
+It's just a width, a height, and a list of shapes.  Okay, that's simple enough.
+
+#+BEGIN_SRC C++
+typedef struct NSVGimage
+{
+	float width;				// Width of the image.
+	float height;				// Height of the image.
+	NSVGshape* shapes;			// Linked list of shapes in the image.
+} NSVGimage;
+#+END_SRC
+
+So how to define shapes?
+
+#+BEGIN_SRC C++
+typedef struct NSVGshape
+{
+	char id[64];				// Optional 'id' attr of the shape or its group
+	NSVGpaint fill;				// Fill paint
+	NSVGpaint stroke;			// Stroke paint
+	float opacity;				// Opacity of the shape.
+	float strokeWidth;			// Stroke width (scaled).
+	float strokeDashOffset;		// Stroke dash offset (scaled).
+	float strokeDashArray[8];			// Stroke dash array (scaled).
+	char strokeDashCount;				// Number of dash values in dash array.
+	char strokeLineJoin;		// Stroke join type.
+	char strokeLineCap;			// Stroke cap type.
+	float miterLimit;			// Miter limit
+	char fillRule;				// Fill rule, see NSVGfillRule.
+	unsigned char flags;		// Logical or of NSVG_FLAGS_* flags
+	float bounds[4];			// Tight bounding box of the shape [minx,miny,maxx,maxy].
+	NSVGpath* paths;			// Linked list of paths in the image.
+	struct NSVGshape* next;		// Pointer to next shape, or NULL if last element.
+} NSVGshape;
+#+END_SRC
+
+And I suppose I can use this code that parses a rounded rectangle as an example:
+
+#+BEGIN_SRC C++
+static void nsvg__parseRect(NSVGparser* p, const char** attr)
+{
+	float x = 0.0f;
+	float y = 0.0f;
+	float w = 0.0f;
+	float h = 0.0f;
+	float rx = -1.0f; // marks not set
+	float ry = -1.0f;
+	int i;
+
+	for (i = 0; attr[i]; i += 2) {
+		if (!nsvg__parseAttr(p, attr[i], attr[i + 1])) {
+			if (strcmp(attr[i], "x") == 0) x = nsvg__parseCoordinate(p, attr[i+1], nsvg__actualOrigX(p), nsvg__actualWidth(p));
+			if (strcmp(attr[i], "y") == 0) y = nsvg__parseCoordinate(p, attr[i+1], nsvg__actualOrigY(p), nsvg__actualHeight(p));
+			if (strcmp(attr[i], "width") == 0) w = nsvg__parseCoordinate(p, attr[i+1], 0.0f, nsvg__actualWidth(p));
+			if (strcmp(attr[i], "height") == 0) h = nsvg__parseCoordinate(p, attr[i+1], 0.0f, nsvg__actualHeight(p));
+			if (strcmp(attr[i], "rx") == 0) rx = fabsf(nsvg__parseCoordinate(p, attr[i+1], 0.0f, nsvg__actualWidth(p)));
+			if (strcmp(attr[i], "ry") == 0) ry = fabsf(nsvg__parseCoordinate(p, attr[i+1], 0.0f, nsvg__actualHeight(p)));
+		}
+	}
+
+	if (rx < 0.0f && ry > 0.0f) rx = ry;
+	if (ry < 0.0f && rx > 0.0f) ry = rx;
+	if (rx < 0.0f) rx = 0.0f;
+	if (ry < 0.0f) ry = 0.0f;
+	if (rx > w/2.0f) rx = w/2.0f;
+	if (ry > h/2.0f) ry = h/2.0f;
+
+	if (w != 0.0f && h != 0.0f) {
+		nsvg__resetPath(p);
+
+		if (rx < 0.00001f || ry < 0.0001f) {
+			nsvg__moveTo(p, x, y);
+			nsvg__lineTo(p, x+w, y);
+			nsvg__lineTo(p, x+w, y+h);
+			nsvg__lineTo(p, x, y+h);
+		} else {
+			// Rounded rectangle
+			nsvg__moveTo(p, x+rx, y);
+			nsvg__lineTo(p, x+w-rx, y);
+			nsvg__cubicBezTo(p, x+w-rx*(1-NSVG_KAPPA90), y, x+w, y+ry*(1-NSVG_KAPPA90), x+w, y+ry);
+			nsvg__lineTo(p, x+w, y+h-ry);
+			nsvg__cubicBezTo(p, x+w, y+h-ry*(1-NSVG_KAPPA90), x+w-rx*(1-NSVG_KAPPA90), y+h, x+w-rx, y+h);
+			nsvg__lineTo(p, x+rx, y+h);
+			nsvg__cubicBezTo(p, x+rx*(1-NSVG_KAPPA90), y+h, x, y+h-ry*(1-NSVG_KAPPA90), x, y+h-ry);
+			nsvg__lineTo(p, x, y+ry);
+			nsvg__cubicBezTo(p, x, y+ry*(1-NSVG_KAPPA90), x+rx*(1-NSVG_KAPPA90), y, x+rx, y);
+		}
+
+		nsvg__addPath(p, 1);
+
+		nsvg__addShape(p);
+	}
+}
+#+END_SRC
+
+And rather than calling all those methods on the parser,
+I can just work with the structures directly.
+
+[2021-07-03T14:54:34-05:00] Alright, this [[../P0003/src/SG2100P0003M1.cpp][did the job]]:
+
+#+BEGIN_SRC C++
+std::shared_ptr<Svg> makeBlankPanelSvg(float width, float height) {
+	NSVGimage *image = new NSVGimage;
+	image->width = width;
+	image->height = height;
+	image->shapes = nullptr; // No shapes lmao
+	
+	Svg *svg = new Svg;
+	svg->handle = image;
+	return std::shared_ptr<Svg>(svg);
+}
+
+std::shared_ptr<Svg> m1PanelSvg = makeBlankPanelSvg(90, 380);
+#+END_SRC

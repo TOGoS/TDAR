@@ -31,10 +31,13 @@ struct SG2100P0003Module1 : Module {
 #include "../../P0002/VCVPluginTemplate/src/sg2100/vcv/helpers.hpp"
 #include "../../P0002/VCVPluginTemplate/src/sg2100/vcv/PortFrame.hpp"
 
+extern std::shared_ptr<Svg> m1PanelSvg; // Actually intern lol
+
 struct SG2100P0003Module1Widget : ModuleWidget {
 	SG2100P0003Module1Widget(SG2100P0003Module1* module) {
 		setModule(module);
-		setPanel(APP->window->loadSvg(asset::plugin(pluginInstance, "res/SG2100P0003Panel1.svg")));
+		//setPanel(APP->window->loadSvg(asset::plugin(pluginInstance, "res/SG2100P0003Panel1.svg")));
+		setPanel(m1PanelSvg);
 
 		addChild(createWidget<ScrewSilver>(Vec(RACK_GRID_WIDTH, 0)));
 		addChild(createWidget<ScrewSilver>(Vec(box.size.x - 2 * RACK_GRID_WIDTH, 0)));
@@ -55,5 +58,17 @@ struct SG2100P0003Module1Widget : ModuleWidget {
 	}
 };
 
+std::shared_ptr<Svg> makeBlankPanelSvg(float width, float height) {
+	NSVGimage *image = new NSVGimage;
+	image->width = width;
+	image->height = height;
+	image->shapes = nullptr; // No shapes lmao
+	
+	Svg *svg = new Svg;
+	svg->handle = image;
+	return std::shared_ptr<Svg>(svg);
+}
+
+std::shared_ptr<Svg> m1PanelSvg = makeBlankPanelSvg(90, 380);
 
 Model* modelSG2100P0003M1 = createModel<SG2100P0003Module1, SG2100P0003Module1Widget>("SG2100-P0003-M1");

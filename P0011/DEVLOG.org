@@ -2399,3 +2399,6 @@ Q: Oh hey what's going on here (~nsvg__addShape~):
 I thought fill color and opacity were separate?!  Maybe they are...redundant, and I need to fill that 0xFF in.
 
 OH YEAH MY THING HAS A SOLID BACKGROUND!
+
+*** TODO Move panel-generation logic into a namespaced C++ library
+*** TODO P0002-generated panels should make their own backgrounds

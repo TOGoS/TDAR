@@ -2326,3 +2326,76 @@ std::shared_ptr<Svg> makeBlankPanelSvg(float width, float height) {
 
 std::shared_ptr<Svg> m1PanelSvg = makeBlankPanelSvg(90, 380);
 #+END_SRC
+
+Alright cool, progress made!  Now to give it a background!
+
+[2021-07-03T16:00:58-05:00] I've been working on it.  Created NSVGshape, NSVGpath, etc, but nothing's showing up.
+
+*** Prototype (VCV Rack module)
+
+Googling for how to write to Rack's log led me to [[https://vcvrack.com/Prototype][the Prototype module]], which...well, I want to also build something similar,
+except instead of Lua / JavaScript, it would use a node graph.
+- Notably, to amortize interpretation cost, Prototype (by default) processes 32 samples at a time.
+- Oh, and it supports pure data patches?  Interesting.
+- And what's this [[Vult]] thing...
+
+*** Anyway, back to logging
+
+Aha, here's the key: https://github.com/VCVRack/Rack/blob/a5fc58910bcdfdd6babd77bafad7bbe142ac939a/src/logger.cpp
+
+I think
+#+BEGIN_SRC C++
+rack::logger::log(Level level, const char* filename, int line, const char* format, ...)
+#+END_SRC
+
+is the method I'm supposed to use.
+Oh, and looking at [[https://github.com/VCVRack/Rack/blob/v1/include/logger.hpp][logger.hpp]], I see there are shortcuts:
+
+#+BEGIN_SRC C++
+/** Example usage:
+	DEBUG("error: %d", errno);
+will print something like
+	[0.123 debug myfile.cpp:45] error: 67
+*/
+#define DEBUG(format, ...) rack::logger::log(rack::logger::DEBUG_LEVEL, __FILE__, __LINE__, format, ##__VA_ARGS__)
+#define INFO(format, ...) rack::logger::log(rack::logger::INFO_LEVEL, __FILE__, __LINE__, format, ##__VA_ARGS__)
+#define WARN(format, ...) rack::logger::log(rack::logger::WARN_LEVEL, __FILE__, __LINE__, format, ##__VA_ARGS__)
+#define FATAL(format, ...) rack::logger::log(rack::logger::FATAL_LEVEL, __FILE__, __LINE__, format, ##__VA_ARGS__)
+#+END_SRC
+
+And using that...
+
+#+BEGIN_EXAMPLE
+[0.071 debug src/SG2100P0003M1.cpp:151] Shape path bounds: 0.000000,0.000000,90.000000,380.000000
+#+END_EXAMPLE
+
+So at least now I know it's not the bounds that are wrong.
+Hmm, maybe the shape needs ~NSVG_FLAGS_VISIBLE~ set.
+Mmh, that didn't fix it.
+
+[16:30] Oh, was I setting ~npts~ on my path wrongly?
+It doesn't seem to make a difference what I set it to.
+I set it to 9000 and nothing crashes.
+As if it's totally ignoring my path.
+
+
+Q: If I set the path to some random pointer does it crash?
+
+A: Yes.  So it's not *totally* ignoring path.
+   Just the points.  :?
+
+
+Q: Am I calculating npts wrong?
+
+A: Well, based on things like ~res->pts = (float*)malloc(p->npts*2*sizeof(float));~,
+it would seem that it is the number of x,y coordinates in the list.
+
+Q: Oh hey what's going on here (~nsvg__addShape~):
+
+#+BEGIN_SRC C++
+		shape->fill.color |= (unsigned int)(attr->fillOpacity*255) << 24;
+#+END_SRC
+
+I thought fill color and opacity were separate?!  Maybe they are...redundant, and I need to fill that 0xFF in.
+
+OH YEAH MY THING HAS A SOLID BACKGROUND!

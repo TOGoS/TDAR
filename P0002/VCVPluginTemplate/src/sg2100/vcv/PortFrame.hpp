@@ -1,10 +1,12 @@
+#include <rack.hpp>
+
 namespace sg2100 { namespace vcv {
 
-struct PortFrame : TransparentWidget {
+struct PortFrame : rack::TransparentWidget {
 	NVGcolor bgColor;
 	std::string labelText;
 	NVGcolor labelTextColor;
-	std::shared_ptr<Font> font;
+	std::shared_ptr<rack::Font> font;
 
 	static NVGcolor defaultInBgColor() {
 		return nvgRGBA(0x00, 0x00, 0x00, 0x00);
@@ -22,9 +24,9 @@ struct PortFrame : TransparentWidget {
 	PortFrame(NVGcolor bgColor, const std::string &labelText, const NVGcolor labelTextColor)
 		: bgColor(bgColor)
 		, labelText(labelText), labelTextColor(labelTextColor)
-		, font(APP->window->loadFont(asset::system("res/fonts/DejaVuSans.ttf")))
+		, font(APP->window->loadFont(rack::asset::system("res/fonts/DejaVuSans.ttf")))
 	{
-		this->box.size = Vec(30, 50);
+		this->box.size = rack::math::Vec(30, 50);
 	}
 
 	void draw(const DrawArgs &args) override {

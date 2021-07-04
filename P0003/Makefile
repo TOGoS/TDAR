@@ -11,7 +11,8 @@ CXXFLAGS +=
 LDFLAGS +=
 
 # Add .cpp files to the build
-SOURCES += $(wildcard src/*.cpp)
+# HACK!  Until I find a better way to pull in that stuff as a library
+SOURCES += $(wildcard src/*.cpp) $(shell find ../P0002/VCVPluginTemplate/src/sg2100 -name '*.cpp')
 
 # Add files to the ZIP package when running `make dist`
 # The compiled plugin and "plugin.json" are automatically added.

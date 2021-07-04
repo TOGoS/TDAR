@@ -190,13 +190,144 @@ struct SG2100P0003M2Widget : rack::app::ModuleWidget {
 	}
 };
 
+
+// Based on TRCFilter from Rack-SDK/include/dsp/filter.hpp
+struct MAFilter2 {
+	float c = 0.f;
+	float inputValue;
+	float lowPassValue;
+
+	MAFilter2() {
+		reset();
+	}
+
+	void reset() {
+		inputValue = 0.f;
+		lowPassValue = 0.f;
+		c = 0;
+	}
+
+	/** Sets the cutoff angular frequency in radians.
+	*/
+	void setCutoff(float r) {
+		r = std::max(r, 1/4294967296.0f);
+		c = 2.f / r;
+	}
+	/** Sets the cutoff frequency.
+	`f` is the ratio between the cutoff frequency and sample rate, i.e. f = f_c / f_s
+	*/
+	void setCutoffFreq(float f) {
+		setCutoff(2.f * M_PI * f);
+	}
+	void process(float x) {
+		float newLp = (x + inputValue - lowPassValue * (1 - c)) / (1 + c);
+		
+		inputValue = x;
+		lowPassValue = newLp;
+	}
+	float getLowPassValue() {
+		return lowPassValue;
+	}
+	float getHighPassValue() {
+		return inputValue - lowPassValue;
+	}
+};
+
+
+
+/** Moviong-average-based filter, take 2 */
+struct SG2100P0003M3 : rack::Module {
+	enum ParamIds {
+		PARAM_LOWPASS_FREQ,
+		PARAM_HIGHPASS_FREQ,
+		PARAM_FREQUENCY_MULTIPLIER,
+		PARAM_AMPLIFICATION,
+		NUM_PARAMS
+	};
+	enum InputIds {
+		IN_AUDIO,
+		NUM_INPUTS
+	};
+	enum OutputIds {
+		OUT_AUDIO,
+		NUM_OUTPUTS
+	};
+	enum LightIds {
+		NUM_LIGHTS
+	};
+
+	MAFilter2 lowPassFilter;
+	MAFilter2 highPassFilter;
+
+	SG2100P0003M3() {
+		config(NUM_PARAMS, NUM_INPUTS, NUM_OUTPUTS, NUM_LIGHTS);
+		configParam(PARAM_LOWPASS_FREQ, 0.0, 10000.0, 0.0, "Low-pass freq", "Hz");
+		configParam(PARAM_HIGHPASS_FREQ, 0.0, 10000.0, 0.0, "High-pass freq", "Hz");
+		configParam(PARAM_AMPLIFICATION, 0.0, 1000.0, 0.1, "Amplification", "");
+	}
+
+	uint8_t blockSampleOffset = 0;
+
+	void initBlock(float sampleRate) {
+		lowPassFilter .setCutoffFreq(params[PARAM_LOWPASS_FREQ].getValue() / sampleRate);
+		highPassFilter.setCutoffFreq(params[PARAM_HIGHPASS_FREQ].getValue() / sampleRate);
+		outputs[OUT_AUDIO].setChannels(1);
+	}
+	
+	void process(const ProcessArgs &args) override {
+		if( blockSampleOffset == (uint8_t)0 ) {
+			initBlock(args.sampleRate);
+		}
+
+		float in = inputs[IN_AUDIO].getVoltageSum();
+		lowPassFilter.process(in);
+		float lowPassed = lowPassFilter.getLowPassValue();
+		highPassFilter.process(lowPassed);
+		float bandPassed = highPassFilter.getHighPassValue();
+		outputs[OUT_AUDIO].setVoltage(bandPassed * params[PARAM_AMPLIFICATION].getValue());
+		
+		++this->blockSampleOffset;
+	}
+
+	void onSampleRateChange() override {
+		blockSampleOffset = 0; // This will force an initBlock on next process()
+	}
+};
+
+struct SG2100P0003M3Widget : rack::app::ModuleWidget {
+	SG2100P0003M3Widget(SG2100P0003M3* module) {
+		const float centerX = 45/2;
+		namespace rcl = rack::componentlibrary;
+		
+		setModule(module);
+		setPanel(m2PanelSvg);
+
+		addChild(createWidget<rcl::ScrewSilver>(Vec(RACK_GRID_WIDTH, 0)));
+		addChild(createWidget<rcl::ScrewSilver>(Vec(box.size.x - 2 * RACK_GRID_WIDTH, RACK_GRID_HEIGHT - RACK_GRID_WIDTH)));
+
+		addParam(createParamCentered<rcl::RoundBlackKnob>(Vec(centerX, 45), module, SG2100P0003M3::PARAM_LOWPASS_FREQ));
+		addParam(createParamCentered<rcl::RoundBlackKnob>(Vec(centerX, 90), module, SG2100P0003M3::PARAM_HIGHPASS_FREQ));
+		addParam(createParamCentered<rcl::RoundBlackKnob>(Vec(centerX, 180), module, SG2100P0003M3::PARAM_AMPLIFICATION));
+
+		using PortFrame = sg2100::vcv::PortFrame;
+
+		addInput(createInputCentered<rcl::PJ301MPort>(Vec(centerX,250), module, SG2100P0003M2::IN_AUDIO));
+		
+		// Maybe this will work?
+		addChild(sg2100::vcv::centerWidget(Vec(centerX,332), new PortFrame(PortFrame::defaultOutBgColor(), "Out", PortFrame::defaultOutTextColor())));
+		addOutput(createOutputCentered<rcl::PJ301MPort>(Vec(centerX,332), module, SG2100P0003M3::OUT_AUDIO));
+	}
+};
+
 float opacity = 0.75;
 
 std::shared_ptr<Svg> m1PanelSvg = sg2100::vcv::makeBlankPanelSvg(90, 380, sg2100::vcv::nsvg::encodeArgb(opacity, 0.30, 0.15, 0.15));
 std::shared_ptr<Svg> m2PanelSvg = sg2100::vcv::makeBlankPanelSvg(45, 380, sg2100::vcv::nsvg::encodeArgb(opacity, 0.25, 0.25, 0.15));
+std::shared_ptr<Svg> m3PanelSvg = sg2100::vcv::makeBlankPanelSvg(45, 380, sg2100::vcv::nsvg::encodeArgb(opacity, 0.25, 0.20, 0.15));
 
 rack::Model* modelSG2100P0003M1 = createModel<SG2100P0003M1, SG2100P0003M1Widget>("SG2100-P0003-M1");
 rack::Model* modelSG2100P0003M2 = createModel<SG2100P0003M2, SG2100P0003M2Widget>("SG2100-P0003-M2");
+rack::Model* modelSG2100P0003M3 = createModel<SG2100P0003M3, SG2100P0003M3Widget>("SG2100-P0003-M3");
 
 rack::Plugin* pluginInstance;
 
@@ -206,6 +337,7 @@ void init(Plugin* p) {
 	// Add modules here
 	p->addModel(modelSG2100P0003M1);
 	p->addModel(modelSG2100P0003M2);
+	p->addModel(modelSG2100P0003M3);
 
 	// Any other plugin initialization may go here.
 	// As an alternative, consider lazy-loading assets and lookup tables when your module is created to reduce startup times of Rack.

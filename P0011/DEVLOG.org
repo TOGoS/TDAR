@@ -2403,7 +2403,7 @@ OH YEAH MY THING HAS A SOLID BACKGROUND!
 *** DONE Move panel-generation logic into a namespaced C++ library
 *** DONE Bad moving-average filter
 
-*** TODO Working moving-average filter
+*** DONE Working moving-average filter
 
 See [[https://github.com/VCVRack/Rack/blob/v1/include/dsp/filter.hpp][Rack-SDK/include/dsp/filter.hpp]] for presumably a working version.
 

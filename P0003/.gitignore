@@ -3,4 +3,5 @@
 /plugin.so
 /plugin.dylib
 /plugin.dll
+/src/ext-libs.cpp
 .DS_Store

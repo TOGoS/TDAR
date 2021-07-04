@@ -18,7 +18,12 @@
       "name": "SG2100 P0003 Module 1",
       "description": "Demonstration VCV module",
       "tags": []
+    },
+    {
+      "slug": "SG2100-P0003-M2",
+      "name": "SG2100 P0003 Module 2",
+      "description": "Moving-average bandpass filter",
+      "tags": []
     }
   ]
 }
-

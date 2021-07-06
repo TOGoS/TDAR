@@ -2408,3 +2408,18 @@ OH YEAH MY THING HAS A SOLID BACKGROUND!
 See [[https://github.com/VCVRack/Rack/blob/v1/include/dsp/filter.hpp][Rack-SDK/include/dsp/filter.hpp]] for presumably a working version.
 
 *** TODO P0002-generated panels should make their own backgrounds
+
+** [2021-07-05] Some to-do ideas
+
+Just ideas.  Here for posterity and to get them out of my timelog file.
+
+- [ ] SG2100: Model for sharing device data between threads
+  - Because maybe UI or parameter changes are in separate thread from processing!
+  - As they seem to be with VST plugins
+  - Maybe use an internal pub/sub model; every device has an implicit MQTT server, basically
+- [ ] SG2100: Make a translucent device with visible components inside lmao
+  - No srsly that'd be cool; maybe not the thing to do right away tho
+- [ ] SG2100: Define base C++ class for modular plugins
+- [ ] SG2100: Make a screen on a VCV Rack device and like draw some pixels
+  or something simple on it
+- [ ] SG2100: Come up with language for drawing on screen

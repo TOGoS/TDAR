@@ -2423,3 +2423,12 @@ Just ideas.  Here for posterity and to get them out of my timelog file.
 - [ ] SG2100: Make a screen on a VCV Rack device and like draw some pixels
   or something simple on it
 - [ ] SG2100: Come up with language for drawing on screen
+
+** Meeting agenda
+
+- Meething schedule?  Maybe monthly?
+- Get George a better job
+  - Maybe we build things in SG2100 using tech that employers like
+- Presentations?  Pick something cool and talk about it.
+- Decision-making process?
+  - e.g. how to sell things, who to invite to the Slack

@@ -192,11 +192,8 @@
 	  ((not (eq? #f evaller)) (evaller expr ctx))
 	  ((#t (error "Unsupported expression type for eval" type))))))
 
-(define demo-expressions
-  (list
-   (togvm-literal-number 5)
-   (togvm-funcapp 'http://ns.nuke24.net/TOGVM/Functions/Add (list (togvm-literal-number 5) (togvm-literal-number 8)))))
 
-(for-each (lambda (expression)
-	    (print "(eval " expression ")\n-> " (togvm-eval expression #:ctx-placeholder)))
-	  demo-expressions)
+(define togvm-default-ctx #:ctx-placeholder)
+(assert (equal? 5 (togvm-eval (togvm-literal-number 5) togvm-default-ctx)))
+(assert (equal? 5 (togvm-eval (togvm-literal-number "5") togvm-default-ctx)))
+(assert (equal? 13 (togvm-eval (togvm-funcapp 'http://ns.nuke24.net/TOGVM/Functions/Add (list (togvm-literal-number 5) (togvm-literal-number 8))) togvm-default-ctx)))

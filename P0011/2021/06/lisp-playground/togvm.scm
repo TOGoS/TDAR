@@ -16,6 +16,7 @@
 ;;   with thes simple representation of the value being in http://www.w3.org/1999/02/22-rdf-syntax-ns#value
 ;;   (see https://www.w3.org/TR/rdf-primer/#rdfvalue)
 
+(import (chicken string))
 (import (chicken format)) ;; For fprintf, used by rdf-object printer
 
 ;; RDF terms
@@ -27,6 +28,7 @@
 ;; TOGVM terms
 (define togvm-funcapp-type 'http://ns.nuke24.net/TOGVM/Expression/FunctionApplication)
 (define togvm-literal-number-type 'http://ns.nuke24.net/TOGVM/Expression/LiteralNumber)
+(define togvm-literal-string-type 'http://ns.nuke24.net/TOGVM/Expression/LiteralString)
 (define togvm-literal-value-attr 'http://ns.nuke24.net/TOGVM/Expression/literalValue)
 (define togvm-arguments-type 'http://ns.nuke24.net/TOGVM/Arguments)
 (define togvm-named-value 'http://ns.nuke24.net/TOGVM/NamedValue)
@@ -82,6 +84,11 @@
    (cons rdf-type-attr togvm-literal-number-type)
    (cons togvm-literal-value-attr number)))
 
+(define (togvm-literal-string string)
+  (rdf-obj
+   (cons rdf-type-attr togvm-literal-string-type)
+   (cons togvm-literal-value-attr string)))
+
 (define (togvm-funcapp funcname arg-expressions)
   (if (symbol? funcname)
       (rdf-obj
@@ -127,8 +134,13 @@
   (assert-arguments-object arg "togvm-add")
   (values->togvm-arg (apply + (togvm-arguments->positional-values arg))))
 
+(define (togvm-concat arg)
+  (assert-arguments-object arg "togvm-concat")
+  (values->togvm-arg (apply conc (togvm-arguments->positional-values arg))))
+
 (define togvm-function-implementations
   (list
+   (cons 'http://ns.nuke24.net/TOGVM/Functions/Concatenate togvm-concat)
    (cons 'http://ns.nuke24.net/TOGVM/Functions/Add togvm-add)))
 
 (define (togvm-apply-function func arg)
@@ -181,9 +193,14 @@
      ((string? value) (string->number value))
      (error "Don't know how to treat literal as number" value))))
 
+(define (togvm-eval-literal-string expr ctx)
+  (let ((value (rdf-get-attr togvm-literal-value-attr expr)))
+    (->string value)))
+
 (define eval-functions-by-type
   (list
    (cons togvm-literal-number-type togvm-eval-literal-number)
+   (cons togvm-literal-string-type togvm-eval-literal-string)
    (cons togvm-funcapp-type togvm-eval-function-application)))
 
 (define (togvm-eval expr ctx)
@@ -199,3 +216,4 @@
 (assert (equal? 5 (togvm-eval (togvm-literal-number 5) togvm-default-ctx)))
 (assert (equal? 5 (togvm-eval (togvm-literal-number "5") togvm-default-ctx)))
 (assert (equal? 13 (togvm-eval (togvm-funcapp 'http://ns.nuke24.net/TOGVM/Functions/Add (list (togvm-literal-number 5) (togvm-literal-number 8))) togvm-default-ctx)))
+(assert (equal? "abc" (togvm-eval (togvm-funcapp 'http://ns.nuke24.net/TOGVM/Functions/Concatenate (list (togvm-literal-string "a") (togvm-literal-string "b") (togvm-literal-string "c"))) togvm-default-ctx)))

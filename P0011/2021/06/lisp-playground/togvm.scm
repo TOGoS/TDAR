@@ -9,10 +9,12 @@
 
 
 ;; Scheme representations of RDF/TOGVM data types:
-;; - RDF object (currently just an alist) = the subject of the RDF
-;; - A symbol = a URI reference, or a variable
-;; - A number or string = itself
-;; - #t / #f = themself
+;; - rdf-object records represent the subject described by the alist inside the object
+;; - symbols represent the thing named by the symbol
+;; - strings, numbers, #t, and #f represent themselves
+;; - 'complex atomic values' (e.g. strings with language or datatype attached) can be represented using RDF,
+;;   with thes simple representation of the value being in http://www.w3.org/1999/02/22-rdf-syntax-ns#value
+;;   (see https://www.w3.org/TR/rdf-primer/#rdfvalue)
 
 (import (chicken format)) ;; For fprintf, used by rdf-object printer
 

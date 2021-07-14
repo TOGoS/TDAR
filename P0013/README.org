@@ -1,0 +1,6 @@
+
+Cloned from https://github.com/emilk/egui_template/ @ 206078aeb2fbde9059e7561dbd5c798964dfadb0.
+
+Would've made a subtree but didn't want to pull in the megabytes of generated wasm that egui_template contains.
+
+I refrained from including ~docs/~ ~.github/~, and all the ~.sh~ scripts.

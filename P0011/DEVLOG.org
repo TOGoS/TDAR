@@ -2432,3 +2432,48 @@ Just ideas.  Here for posterity and to get them out of my timelog file.
 - Presentations?  Pick something cool and talk about it.
 - Decision-making process?
   - e.g. how to sell things, who to invite to the Slack
+
+** [2021-07-14] egui
+
+I might try https://github.com/emilk/egui.
+
+*** Running the example/template app
+
+#+BEGIN_EXAMPLE
+P0013> cargo run
+
+  Downloaded ab_glyph_rasterizer v0.1.4
+  Downloaded adler v1.0.2
+  Downloaded eframe v0.13.1
+error: failed to parse manifest at `C:\Users\dan.stevens\.cargo\registry\src\github.com-1ecc6299db9ec823\eframe-0.13.1\Cargo.toml`
+
+Caused by:
+  feature `resolver` is required
+
+  this Cargo does not support nightly features, but if you
+  switch to nightly channel you can add
+  `cargo-features = ["resolver"]` to enable this feature
+#+END_EXAMPLE
+
+Hmm, maybe I need to update Cargo?
+
+[2021-07-14T17:22:26-05:00] Running ~rustup update~.
+
+[2021-07-14T17:45:37-05:00] It has completeed.  Now can I ~cargo run~?
+
+It is installing several screenfulls of dependencies.
+
+[2021-07-14T17:46:30-05:00] And has now popped up a window.  Looks good.
+
+*** Further research
+
+egui might be more than I really need.
+Its [[https://github.com/emilk/egui#integrations][list of backends]] hints at further 'low level GUI library' research.
+
+Look into:
+- [[https://github.com/rust-windowing/winit][winit]] :: 'Cross-platform window creation and management in Rust'
+  - Maybe the VST plugin could use this?
+- [[https://serde.rs/#data-formats][serde]] :: A serialization framework that supports a bunch of different data formats; I wonder if it would make sense to have a RDf+XML one?
+- [[https://github.com/not-fl3/miniquad][miniquad]] :: 'safe and cross-platform rendering library focused on portability and low-end platforms support'
+- [[https://crates.io/crates/glium][glium]] :: A no-longer-maintained OpenGL library, usedd by [[https://crates.io/crates/egui_glium][egui_glium]],
+     which is currently (according to the README) the native backend used by [[https://github.com/emilk/egui/tree/master/eframe][eframe]].

@@ -1,0 +1,5 @@
+/target
+/setup_web.sh
+/start_server.sh
+/check.sh
+/build_web.sh

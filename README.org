@@ -67,6 +67,7 @@ This way I can go off and experiment and any mess I make is somewhat isolated.
 - P0010 :: George's Rust waveform generator
 - P0011 :: Dan's development journal / notes
 - [[./P0012/SGTA.org][P0012]] :: SynthGen Text Audio (SGTA) format spec
+- [[./P0013][P0013]] :: Dan's trial of the [[https://github.com/emilk/egui][egui]] Rust GUI library
 
 ** What do I need to install?
 

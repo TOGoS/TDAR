@@ -15,9 +15,17 @@
 ;; - 'complex atomic values' (e.g. strings with language or datatype attached) can be represented using RDF,
 ;;   with thes simple representation of the value being in http://www.w3.org/1999/02/22-rdf-syntax-ns#value
 ;;   (see https://www.w3.org/TR/rdf-primer/#rdfvalue)
+;;
+;; Unlike in scheme, references/symbols always represent the concept named by the symbol,
+;; not only when used in an expression context, but also when passed as values.
+;; In this way they can be used to lazily represent some data.
+;; To represent the idea of the name itself, we'll just use strings for now,
+;; though maybe there should be a separate 'symbol' type,
+;; or maybe dedicated togvm-specific types for both symbols and references.
 
 (import (chicken string))
 (import (chicken format)) ;; For fprintf, used by rdf-object printer
+(import symbol-utils) ;; For ->symbol
 
 ;; RDF terms
 (define rdf-type-attr 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type)
@@ -28,12 +36,15 @@
 ;; TOGVM terms
 (define togvm-funcapp-type 'http://ns.nuke24.net/TOGVM/Expression/FunctionApplication)
 (define togvm-literal-number-type 'http://ns.nuke24.net/TOGVM/Expression/LiteralNumber)
+(define togvm-literal-rdf-object-type 'http://ns.nuke24.net/X-TOGVM/Expression/LiteralRDFObject)
 (define togvm-literal-string-type 'http://ns.nuke24.net/TOGVM/Expression/LiteralString)
 (define togvm-literal-value-attr 'http://ns.nuke24.net/TOGVM/Expression/literalValue)
 (define togvm-arguments-type 'http://ns.nuke24.net/TOGVM/Arguments)
 (define togvm-named-value 'http://ns.nuke24.net/TOGVM/NamedValue)
 (define togvm-arguments-positional-arguments-attr 'http://ns.nuke24.net/TOGVM/Arguments/positionalArguments) ; A list of values
 (define togvm-arguments-named-arguments-attr 'http://ns.nuke24.net/TOGVM/Arguments/namedArguments) ; A list of NamedValue objects
+
+(define togvm-rdf-get-first-attr-value-func 'http://ns.nuke24.net/X-TOGVM/Functions/GetFirstRDFAttributeValue)
 
 (define-record-type rdf-object (make-rdf-object attribute-alist) rdf-object? (attribute-alist rdf-object-attribute-alist))
 (set-record-printer! rdf-object (lambda (obj out) (fprintf out "#,(rdf-object ~S)" (rdf-object-attribute-alist obj))))
@@ -48,7 +59,7 @@
 (define (rdf-get-attr attr obj #!optional (default #f))
   (if (rdf-object? obj)
       (alist-ref attr (rdf-object-attribute-alist obj) eq? default)
-      #f))
+      default))
 
 
 (define (assert-arguments-object obj ctx)
@@ -83,6 +94,12 @@
   (rdf-obj
    (cons rdf-type-attr togvm-literal-number-type)
    (cons togvm-literal-value-attr number)))
+
+;; obj could be a symbol, string, or number!
+(define (togvm-literal-rdf-object obj)
+  (rdf-obj
+   (cons rdf-type-attr togvm-literal-rdf-object-type)
+   (cons togvm-literal-value-attr obj)))
 
 (define (togvm-literal-string string)
   (rdf-obj
@@ -138,9 +155,23 @@
   (assert-arguments-object arg "togvm-concat")
   (values->togvm-arg (apply conc (togvm-arguments->positional-values arg))))
 
+(define (togvm-get-first-rdf-attribute-value arg)
+  (assert-arguments-object arg "togvm-get-first-rdf-attribute-value")
+  (let* ((args (togvm-arguments->positional-values arg))
+	 (obj (car args)) ;; TODO: Validate arguments - there must be two!
+	 (attr-name (car (cdr args)))
+	 (default-value #f)) ;; Might want to allow specification by some named argument
+    (if (not (rdf-object? obj)) (error "First argument to GetFirstRDFAttributeValue must be an RDF object"))
+    (if (not (or (symbol? attr-name) (string? attr-name))) (error "Second argument to GetFirstRDFAttributeValue must be a string or symbol naming an attribute"))
+    (values->togvm-arg (rdf-get-attr (->symbol attr-name) obj default-value))))
+    
+  
+    
+
 (define togvm-function-implementations
   (list
    (cons 'http://ns.nuke24.net/TOGVM/Functions/Concatenate togvm-concat)
+   (cons togvm-rdf-get-first-attr-value-func togvm-get-first-rdf-attribute-value)
    (cons 'http://ns.nuke24.net/TOGVM/Functions/Add togvm-add)))
 
 (define (togvm-apply-function func arg)
@@ -155,7 +186,8 @@
 (define (get-togvm-function-application-function expr ctx)
   (let ((funclit (rdf-get-attr 'http://ns.nuke24.net/TOGVM/Expression/FunctionApplication/function expr)))
     (if (symbol? funclit)
-	(get-togvm-function-implementation funclit ctx)
+	(let ((func (get-togvm-function-implementation funclit ctx)))
+	  (if func func (error "No function implementation found for" funclit)))
 	(error "Function application does not indicate 'function'" expr))))
 
 ;; So, uh, what does an arguments object look like
@@ -197,10 +229,14 @@
   (let ((value (rdf-get-attr togvm-literal-value-attr expr)))
     (->string value)))
 
+(define (togvm-eval-literal-rdf-object expr ctx)
+  (rdf-get-attr togvm-literal-value-attr expr))
+
 (define eval-functions-by-type
   (list
    (cons togvm-literal-number-type togvm-eval-literal-number)
    (cons togvm-literal-string-type togvm-eval-literal-string)
+   (cons togvm-literal-rdf-object-type togvm-eval-literal-rdf-object)
    (cons togvm-funcapp-type togvm-eval-function-application)))
 
 (define (togvm-eval expr ctx)
@@ -217,3 +253,4 @@
 (assert (equal? 5 (togvm-eval (togvm-literal-number "5") togvm-default-ctx)))
 (assert (equal? 13 (togvm-eval (togvm-funcapp 'http://ns.nuke24.net/TOGVM/Functions/Add (list (togvm-literal-number 5) (togvm-literal-number 8))) togvm-default-ctx)))
 (assert (equal? "abc" (togvm-eval (togvm-funcapp 'http://ns.nuke24.net/TOGVM/Functions/Concatenate (list (togvm-literal-string "a") (togvm-literal-string "b") (togvm-literal-string "c"))) togvm-default-ctx)))
+(assert (equal? "bar" (togvm-eval (togvm-funcapp togvm-rdf-get-first-attr-value-func (list (togvm-literal-rdf-object (rdf-obj '(http://ns.example.com/Foo . "bar"))) (togvm-literal-string "http://ns.example.com/Foo"))) togvm-default-ctx)))

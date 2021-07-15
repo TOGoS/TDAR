@@ -2484,3 +2484,50 @@ Look into these Rust libraries:
     - Maybe read [[http://www.musicdsp.org/files/Audio-EQ-Cookbook.txt][the Audio EQ Cookbook]].  If you can find it.  That link gives a 404.
       - Maybe [[https://www.w3.org/TR/audio-eq-cookbook/][this page on w3.org]].
       - Alright I don't know what any of that means.  Forget it.  Unless Jack or George can explain it to me.
+- [[https://nannou.cc/][nannou]] :: 'Nannou aims to give equal priority to a full suite of creative I/O including graphics,
+  multi-windowing, audio, lasers, lighting [[https://guide.nannou.cc/why_nannou.html#goals][and more]].'
+  - Uses [[https://github.com/gfx-rs/wgpu-rs][wgpu-rs]] for drawing
+  - Includes stuff about OSC and DMX.  Mentions lack of MIDI API but links to [[https://crates.io/crates/midir][midir]].  midir mentions Jack (Linux, macOS).
+- [[https://crates.io/crates/wgpu][wgpu]] :: 'an idiomatic Rust wrapper over wgpu-core. It's designed to be suitable for
+  general purpose graphics and computation needs of Rust community.'
+  - Appears that egui uses wgpu combined with winit for the 'wgpu' backend.
+
+Other libraries to note:
+- [[https://github.com/RustAudio/rust-jack][rust-jack]] :: On Windows you'll need to  ~#[link(name = "C:/Program Files/JACK2/lib/libjack64")]~, yuck!
+  But we could automate around that if we had to.
+- [[https://github.com/nannou-org/gantz][gantz]] ::
+  #+BEGIN_QUOTE
+  A crate for creating and evaluating executable directed graphs at runtime.
+  In other words, gantz allows users to compose programs described by interconnected nodes on the fly.
+  
+  Gantz is inspired by a desire for a more flexible, high-performance, open-source alternative to graphical programming environments such as Max/MSP, Touch Designer, Houdini and others. Named after gantz graf.
+  #+END_QUOTE
+  Hey that's what we were going to build!
+
+** [2021-07-15] Update on Rust UI putzing
+
+Ugh I don't think I like egui.
+I can't figure out how custom widgets are supposed to work.
+I just want to pop up a window and draw on it.
+I don't need layouts or widgets or whatever.
+Probably I should look into libraries more geared towards games.
+
+winit and wgpu-rs seem like maybe the barebones foundation that other libraries use.
+
+Though on first glance I do like [[https://guide.nannou.cc/tutorials/basics/anatomy-of-a-nannou-app.html][the app model that Nannou uses]].
+You have a Model that gets updated by events, and a function to draw to a window.
+Very similar to what I want to do!
+
+But the framework I would make would also provide room for multi-threading,
+like having audio processing be in a separate thread from drawing the UI,
+so the UI and audio processing threads would have to communicate
+by passing messages through a queue, I suppose.
+This is what I was envisioning for modeling device <-> panel communication in SG2100,
+using an MQTT-like message format (which is also fairly OSC-compatible).
+
+Well if I can get
+- Audio output and
+- Graphics output
+
+then I could build a basic foundation at least,
+and think about support for JACK, gantz, etc later.

@@ -2470,10 +2470,17 @@ It is installing several screenfulls of dependencies.
 egui might be more than I really need.
 Its [[https://github.com/emilk/egui#integrations][list of backends]] hints at further 'low level GUI library' research.
 
-Look into:
+Look into these Rust libraries:
 - [[https://github.com/rust-windowing/winit][winit]] :: 'Cross-platform window creation and management in Rust'
   - Maybe the VST plugin could use this?
 - [[https://serde.rs/#data-formats][serde]] :: A serialization framework that supports a bunch of different data formats; I wonder if it would make sense to have a RDf+XML one?
 - [[https://github.com/not-fl3/miniquad][miniquad]] :: 'safe and cross-platform rendering library focused on portability and low-end platforms support'
 - [[https://crates.io/crates/glium][glium]] :: A no-longer-maintained OpenGL library, usedd by [[https://crates.io/crates/egui_glium][egui_glium]],
      which is currently (according to the README) the native backend used by [[https://github.com/emilk/egui/tree/master/eframe][eframe]].
+- [[https://github.com/ggez/ggez][ggez]] :: Good Game EZ
+- [[https://crates.io/crates/rodio][rodio]] :: Audio playback library, with built-in support for loading Flac, WAV, MP#, and [Ogg?] Vorbis.
+  Rodio's 'sources' kind of look like the audio clips I had in mind for my infinite generative sequencer thing.
+  - What's a [[https://github.com/RustAudio/rodio/blob/master/src/source/blt.rs][Blt filter]]?
+    - Maybe read [[http://www.musicdsp.org/files/Audio-EQ-Cookbook.txt][the Audio EQ Cookbook]].  If you can find it.  That link gives a 404.
+      - Maybe [[https://www.w3.org/TR/audio-eq-cookbook/][this page on w3.org]].
+      - Alright I don't know what any of that means.  Forget it.  Unless Jack or George can explain it to me.

@@ -1,0 +1,90 @@
+#+TITLE: Devlog for Rust VST Demo
+
+I am using https://rust.audio/articles/vst-tutorial/
+
+** Rust VST Q&A
+
+*** What's a 'cdylib', and how is it different from a 'dylib'?
+
+A: cdylibs include Rust support code and are therefore larger, but have a C-like interface.
+
+*** Can VSTs generate MIDI?
+
+Yes, but they can't *only* generate MIDI.
+i.e. Live will not let you chain a MIDI-generating VST directly to an instrument,
+though you can make it work by using another track.
+
+https://forum.juce.com/t/possible-midi-only-vst-for-use-in-ableton-live/2711/5
+
+
+Also from that page:
+
+#+BEGIN_QUOTE
+A possible workaround would be to create only the interface with
+visual objects and link them to a JS Max object, that allows you to
+code in JavaScript (also ridiculously easy for a C++ coder).
+#+END_QUOTE
+
+I should try that sometime.
+
+*** How can I make a GUI for my Rust VST plugin?
+
+Maybe use ~rust-vst-gui~?  https://github.com/vanderlokken/rust-vst-gui/blob/master/examples/synth.rs
+That looks to work with the same ~vst~ framework, so that's good.
+
+*** I can play my instrument in Live but not in VSTHost
+
+e.g. v0.0.3
+
+I think I need a MIDI in port.  Synth1 has one and I can play it in VSTHost.
+
+Let's read [[https://docs.rs/vst/0.2.1/vst/][the vst docs]].
+
+That didn't help.
+But looking at the [[https://github.com/resamplr/rust-noise-vst-tutorial/blob/master/src/lib.rs][source code]] of the latest version of the tutorial
+I noticed that they implement ~can_do~.
+Adding that made VSTHost recognize that my device accepts MIDI events.  Yay!
+This is 0.0.4.
+
+*** How is VST plugin state saved?
+
+A: Let's look at ~vst.rs/src/plugin.rs~
+
+Maybe 'presets' have something to do with it?
+
+#+BEGIN_SRC rust
+    /// If `preset_chunks` is set to true in plugin info, this should return the raw chunk data for
+    /// the current preset.
+    fn get_preset_data(&self) -> Vec<u8> {
+        Vec::new()
+    }
+#+END_SRC
+
+Hmm, and what does ~Info#preset_chunks~ have to say?
+
+#+BEGIN_SRC rust
+    /// Indicates that preset data is handled in formatless chunks.
+    ///
+    /// If false, host saves and restores plugin by reading/writing parameter data. If true, it is
+    /// up to the plugin to manage saving preset data by implementing the
+    /// `{get, load}_{preset, bank}_chunks()` methods. Default is `false`.
+    pub preset_chunks: bool,
+#+END_SRC
+
+A-ha!  So if I wanted to, I could save much more complex information
+than just a list of float32 parameter values.  Interesting!
+
+** Attempting to add a GUI
+
+Started looking at https://github.com/gabdube/native-windows-gui
+(and even made a PR to fix that master wasn't compiling),
+but
+1. was having a hard time figuring out how to create an NWG window based on a c_void
+2. it wouldn't be cross-platform
+
+So maybe I'll check out https://github.com/antonok-edm/ampli-fe
+
+[2021-01-28T16:30] So the problem with ampli-fe is it just crashes lol.
+
+I'm never going to use a mac so I don't really care about cross-platform.
+

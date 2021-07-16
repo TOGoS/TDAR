@@ -17,11 +17,6 @@
   - VST2 or VST3; doesn't matter -- whichever is easier
 - [ ] Manuyally create a Reason Rack extension
 
-- [ ] Create a functional GUI app in Rust
-- [ ] Add GUI to VST plugin
-- [ ] Extend VST plugin to support different temperaments
-  - Write a crate which parses Scala .scl and .kbm files
-
 ** DONE Design Schema (or draft of it, anyway)
 
 - [X] Assemble an example instrument file that does something very simple, like emit a sawtooth wave
@@ -136,3 +131,8 @@ And look at its code, too.
 ** TODO Inspiration: Read about / mess with [[https://github.com/modlfo/vult][Vult]]
 
 It's supported by the Prototype module.
+** TODO Create a functional GUI app in Rust (Jack)
+** TODO Add GUI to VST plugin (Jack)
+** TODO Extend VST plugin to support different temperaments (Jack)
+
+Write a crate which parses Scala .scl and .kbm files

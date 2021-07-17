@@ -2531,3 +2531,21 @@ Well if I can get
 
 then I could build a basic foundation at least,
 and think about support for JACK, gantz, etc later.
+
+** [2021-07-15] meeting notes
+
+Jack:
+- looking for something to do.
+- could try to extend Rust VST Demo
+  - a GUI
+  - different temperments
+
+Dan:
+- Project needs momentum.
+  Currently we have none.
+  If you can build anything, do it.
+
+Ended up adding a few [[../TODO.org][to-do items]] for Jack:
+- Create a functional GUI app in Rust
+- Add GUI to VST plugin
+- Extend VST plugin to support different temperaments

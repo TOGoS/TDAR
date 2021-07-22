@@ -136,3 +136,4 @@ It's supported by the Prototype module.
 ** TODO Extend VST plugin to support different temperaments (Jack)
 
 Write a crate which parses Scala .scl and .kbm files
+** TODO Research: A N2R backend that stores files in IPFS

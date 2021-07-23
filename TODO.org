@@ -56,7 +56,7 @@
 ** DONE P0002: Properly convert values based on signalType
 ** DONE P0002: Generated panels should make their own backgrounds (see P0003)
 ** DONE P0002: Remove unneeded files from VCVPluginTemplate
-** TODO P0002: Properly handle VCV rack panels whose bounds do not start at 0,0
+** DONE P0002: Properly handle VCV rack panels whose bounds do not start at 0,0
 
 e.g.
 #+BEGIN_SRC xml

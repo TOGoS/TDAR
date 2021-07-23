@@ -6,6 +6,14 @@ pub struct WidgetPosition {
     pub x: f32,
     pub y: f32,
 }
+impl WidgetPosition {
+    pub fn scale(&self, scale: f64) -> WidgetPosition {
+        return WidgetPosition {
+            x: (self.x as f64 * scale) as f32,
+            y: (self.y as f64 * scale) as f32,
+        };
+    }
+}
 
 #[derive(Debug, PartialEq)]
 pub struct WidgetBounds {

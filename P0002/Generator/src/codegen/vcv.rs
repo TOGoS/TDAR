@@ -1263,8 +1263,14 @@ impl VcvPluginCppifier {
             ],
         ));
 
+        // VCV Rack expects panels' top-left corner to be at 0,0.
+        // In order to make it so, just shift everything so that the panel bounds' actual top-left coordinate
+        // ends up at 0,0:
+
+        let shift = bounds.top_left().scale(-1f64);
+
         self.collect_widget_init_statements(
-            &WidgetPosition { x: 0.0, y: 0.0 },
+            &shift,
             widget,
             &component_ids,
             &mut init_statements,

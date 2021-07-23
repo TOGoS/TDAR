@@ -6,111 +6,9 @@
 
 using namespace rack;
 
-//// MyModule
-
-#define FOREACH_CHANNEL(CVAR,CCOUNT) for( int CVAR=CCOUNT-1; CVAR >= 0; --CVAR )
-
-struct MyModule : Module {
-	enum ParamIds {
-		NUM_PARAMS
-	};
-	enum InputIds {
-		GATE,
-		NUM_INPUTS
-	};
-	enum OutputIds {
-		OUT0,
-		NUM_OUTPUTS
-	};
-	enum LightIds {
-		CHANNEL0_LIGHT,
-		CHANNEL1_LIGHT,
-		CHANNEL2_LIGHT,
-		CHANNEL3_LIGHT,
-		CHANNEL4_LIGHT,
-		NUM_LIGHTS
-	};
-
-	struct ConstructionParams {
-	};
-	
-	MyModule(const ConstructionParams& params) {
-		config(NUM_PARAMS, NUM_INPUTS, NUM_OUTPUTS, NUM_LIGHTS);
-	}
-
-	static constexpr float pi = std::acos(0.0) * 2;
-	static constexpr float two_pi = std::acos(0.0) * 4;
-
-	sg2100::ValueNode<float,rack::engine::PORT_MAX_CHANNELS,2> gateNode;
-	sg2100::ValueNode<float,rack::engine::PORT_MAX_CHANNELS,1> triggerNode;
-	sg2100::ValueNode<long,rack::engine::PORT_MAX_CHANNELS,1> noteclockNode;
-	sg2100::ValueNode<float,rack::engine::PORT_MAX_CHANNELS,1> out0Node;
-
-	float subsampleOffsets[3] = {-0.33, 0, 0.33};
-	
-	void process(const ProcessArgs& args) override {
-		// Step all nodes forward one sample
-		gateNode.step();
-		triggerNode.step();
-		noteclockNode.step();
-
-		// Update node values.
-		// Different nodes may have different channel counts, so they each get their own loop
-		int gateChannelCount = inputs[GATE].getChannels();
-		FOREACH_CHANNEL(channel,gateChannelCount) gateNode.setCurrentValue(channel, inputs[GATE].getVoltage(channel));
-		int triggerChannelCount = gateChannelCount;
-		FOREACH_CHANNEL(channel,triggerChannelCount) triggerNode.setCurrentValue(channel, gateNode.getValue(channel, 0) > 0 && gateNode.getValue(channel, 1) <= 0 ? 1 : 0);
-		int noteclockChannelCount = triggerChannelCount;
-		FOREACH_CHANNEL(channel,noteclockChannelCount) noteclockNode.setCurrentValue(channel, triggerNode.getValue(channel, 0) > 0 ? 0 : noteclockNode.getValue(channel, 1) + 1);
-		int out0ChannelCount = noteclockChannelCount;
-		FOREACH_CHANNEL(channel,out0ChannelCount) out0Node.setCurrentValue(channel, sg2100::Oversampler::average(subsampleOffsets, 3, [this,channel,args](float subsampleOffset) {
-			float phase = (noteclockNode.getValue(channel, 0) + subsampleOffset) * 440.f / args.sampleRate;
-			return std::sin(phase * two_pi) * gateNode.getValue(channel, 0);
-		}));
-		
-		// Update outputs
-		outputs[OUT0].setChannels(out0ChannelCount);
-		FOREACH_CHANNEL(channel,out0ChannelCount) outputs[OUT0].setVoltage(out0Node.getValue(channel, 0), channel);
-
-		// For debuggin' -- not expecting Generator to emit this stuff
-		lights[CHANNEL0_LIGHT].setBrightness(gateNode.getValue(0, 0));
-		lights[CHANNEL1_LIGHT].setBrightness(gateNode.getValue(1, 0));
-		lights[CHANNEL2_LIGHT].setBrightness(gateNode.getValue(2, 0));
-		lights[CHANNEL3_LIGHT].setBrightness(gateNode.getValue(3, 0));
-		lights[CHANNEL4_LIGHT].setBrightness(gateNode.getValue(4, 0));
-	}
-};
-
-struct MyModuleWidget : ModuleWidget {
-	struct ConstructionParams {
-		std::string panelSvgPath;
-	};
-	MyModuleWidget(MyModule* module, const ConstructionParams &params) {
-		setModule(module);
-		setPanel(APP->window->loadSvg(asset::plugin(pluginInstance, params.panelSvgPath)));
-
-		// Screws to make sure our device doesn't fall off the rack
-		addChild(createWidget<ScrewSilver>(Vec(RACK_GRID_WIDTH, 0)));
-		addChild(createWidget<ScrewSilver>(Vec(box.size.x - 2 * RACK_GRID_WIDTH, 0)));
-		addChild(createWidget<ScrewSilver>(Vec(RACK_GRID_WIDTH, RACK_GRID_HEIGHT - RACK_GRID_WIDTH)));
-		addChild(createWidget<ScrewSilver>(Vec(box.size.x - 2 * RACK_GRID_WIDTH, RACK_GRID_HEIGHT - RACK_GRID_WIDTH)));
-
-		addChild(createLightCentered<MediumLight<RedLight>>(mm2px(Vec(5, 93)), module, MyModule::CHANNEL0_LIGHT));
-		addChild(createLightCentered<MediumLight<RedLight>>(mm2px(Vec(10, 93)), module, MyModule::CHANNEL1_LIGHT));
-		addChild(createLightCentered<MediumLight<RedLight>>(mm2px(Vec(15, 93)), module, MyModule::CHANNEL2_LIGHT));
-		addChild(createLightCentered<MediumLight<RedLight>>(mm2px(Vec(20, 93)), module, MyModule::CHANNEL3_LIGHT));
-		addChild(createLightCentered<MediumLight<RedLight>>(mm2px(Vec(25, 93)), module, MyModule::CHANNEL4_LIGHT));
-
-		addInput(createInputCentered<PJ301MPort>(mm2px(Vec(15.24, 77.478)), module, MyModule::GATE));
-		addOutput(createOutputCentered<PJ301MPort>(mm2px(Vec(20, 108.713)), module, MyModule::OUT0));
-	}
-};
-
-
 //// Models
 
-
-Model *myModel1 = sg2100::createVcvModel<MyModule, MyModuleWidget>("SG2100TPModel1", {}, {"res/MyModule.svg"});
+// (plugin template has none)
 
 //// Plugin
 
@@ -124,7 +22,8 @@ void init(Plugin* p) {
 	pluginInstance = p;
 
 	// Add modules here
-	p->addModel(myModel1);
+
+	// (plugin template has no models)
 
 	// Any other plugin initialization may go here.
 	// As an alternative, consider lazy-loading assets and lookup tables when your module is created to reduce startup times of Rack.

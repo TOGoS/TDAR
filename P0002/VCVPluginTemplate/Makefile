@@ -23,5 +23,14 @@ src/ext-libs.cpp: $(shell find src/sg2100)
 DISTRIBUTABLES += res
 DISTRIBUTABLES += $(wildcard LICENSE*)
 
+# Res might not exist due to being empty.
+# Therefore, always mkdir -p it before running any other Make rules
+# which might assume it exists.
+.PHONY: pre-build-stuff
+pre-build-stuff:
+	mkdir -p res
+
+-include pre-build-stuff
+
 # Include the Rack plugin Makefile framework
 include $(RACK_DIR)/plugin.mk

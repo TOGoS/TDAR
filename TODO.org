@@ -54,7 +54,7 @@
 - [X] Configure parameters (Module::configParam in VCV Rack)
 
 ** DONE P0002: Properly convert values based on signalType
-** TODO P0002: Generated panels should make their own backgrounds (see P0003)
+** DONE P0002: Generated panels should make their own backgrounds (see P0003)
 ** TODO P0002: Default values for inputs
 
 Currently ([2021-06-10]) I think P0002-generated VCV Rack devices

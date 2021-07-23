@@ -6,7 +6,7 @@ use crate::codegen::cpp::{
     self, ComponentValueCppifierPtr, CppExprRef, TogvmCppExpressionContext, TogvmCppableFunction,
 };
 use crate::model::device::{DeviceComponent, DevicePrototype, SignalType};
-use crate::model::widget::{Widget, WidgetPosition};
+use crate::model::widget::{Widget, WidgetBounds, WidgetPosition};
 use crate::util::TRef;
 use std::collections::{HashMap, HashSet};
 
@@ -1226,16 +1226,39 @@ impl VcvPluginCppifier {
         component_ids: &HashMap<String, TRef<dyn cpp::Expression>>,
         class_name_suggestion: &str,
     ) -> io::Result<cpp::ClassDefinition> {
+        let bounds: &WidgetBounds = match widget {
+            Widget::Panel { bounds, .. } => Ok(bounds),
+            _ => compile_error!(
+                "Top-level widget must be a panel so we can derive its bounds; got a {}",
+                widget.type_name()
+            ),
+        }?;
+
         let mut init_statements: Vec<TRef<dyn cpp::Statement>> = vec![];
         init_statements.push(cpp::funcall_stmt(
             "setModule",
             vec![cpp::identifier("module")],
         ));
-        init_statements.push(cpp::statement(&format!(
-            // TODO Make a proper cpp::LiteralString class
-            "setPanel(APP->window->loadSvg(asset::plugin(pluginInstance, \"{}\")));",
-            "res/3GridBlank.svg" // TODO: Generate an SVG based on panel width
-        )));
+        init_statements.push(cpp::funcall_stmt(
+            "setPanel",
+            vec![
+                // sg2100::vcv::makeBlankPanelSvg(90, 380, sg2100::vcv::nsvg::encodeArgb(opacity, 0.30, 0.15, 0.15))
+                cpp::funcall(
+                    "sg2100::vcv::makeBlankPanelSvg",
+                    vec![
+                        cpp::literal_float(bounds.size().x as f64),
+                        cpp::literal_float(bounds.size().y as f64),
+                        cpp::funcall("sg2100::vcv::nsvg::encodeArgb", vec![
+                            // TODO: Configurable panel color, or use class or something
+                            cpp::literal_float(1.0),
+                            cpp::literal_float(0.6),
+                            cpp::literal_float(0.8),
+                            cpp::literal_float(0.7)
+                        ])
+                    ],
+                ),
+            ],
+        ));
 
         self.collect_widget_init_statements(
             &WidgetPosition { x: 0.0, y: 0.0 },
@@ -1300,6 +1323,7 @@ impl VcvPluginCppifier {
             cpp::quoted_include("sg2100/ValueNode.hpp"),
             cpp::quoted_include("sg2100/vcv/PortFrame.hpp"),
             cpp::quoted_include("sg2100/vcv/helpers.hpp"),
+            cpp::quoted_include("sg2100/vcv/nsvg.hpp"),
         ];
 
         let mut plugin_init_statements: Vec<TRef<dyn cpp::Statement>> =

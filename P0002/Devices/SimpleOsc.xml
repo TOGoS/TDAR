@@ -415,7 +415,7 @@
 
 <sgw2:Panel rdf:ID="SG2100-P0002-SuperSawPanel">
 	<!-- Bounds are relative to the component's own origin -->
-	<sgw:bounds>0, 0, 45vcvpx, 380vcvpx</sgw:bounds>
+	<sgw:bounds>-45vcvpx, 0, 45vcvpx, 380vcvpx</sgw:bounds>
 	<sgw:components rdf:parseType="Collection">
 		<sgwv:ScrewSilver>
 			<sgw:position>22.5vcvpx, 7.5vcvpx</sgw:position>

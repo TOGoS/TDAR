@@ -1,8 +1,10 @@
 #include <cmath>
-#include "plugin.hpp"
+#include <rack.hpp>
 #include "sg2100/createvcvmodel.hpp"
 #include "sg2100/Oversampler.hpp"
 #include "sg2100/ValueNode.hpp"
+
+using namespace rack;
 
 //// MyModule
 
@@ -93,20 +95,6 @@ struct MyModuleWidget : ModuleWidget {
 		addChild(createWidget<ScrewSilver>(Vec(RACK_GRID_WIDTH, RACK_GRID_HEIGHT - RACK_GRID_WIDTH)));
 		addChild(createWidget<ScrewSilver>(Vec(box.size.x - 2 * RACK_GRID_WIDTH, RACK_GRID_HEIGHT - RACK_GRID_WIDTH)));
 
-		
-		//addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(15.24, 46.063)), module, MyModule::PITCH_PARAM));
-
-		//addInput(createInputCentered<PJ301MPort>(mm2px(Vec(15.24, 77.478)), module, MyModule::PITCH_INPUT));
-		//addInput(createInputCentered<PJ301MPort>(mm2px(Vec(15.24, 60.478)), module, MyModule::RESET_INPUT));
-
-		//addOutput(createOutputCentered<PJ301MPort>(mm2px(Vec(box.size.x * 1.f / 3.f, 108.713)), module, MyModule::LEFT_OUTPUT));
-		//addOutput(createOutputCentered<PJ301MPort>(mm2px(Vec(box.size.x * 2.f / 3.f, 108.713)), module, MyModule::RIGHT_OUTPUT));
-
-		//addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(15, 80)), module, MyModule::STEREO_DETUNE_PARAM));
-
-		//addOutput(createOutputCentered<PJ301MPort>(mm2px(Vec(10, 108.713)), module, MyModule::LEFT_OUTPUT));
-		//addOutput(createOutputCentered<PJ301MPort>(mm2px(Vec(20, 108.713)), module, MyModule::RIGHT_OUTPUT));
-
 		addChild(createLightCentered<MediumLight<RedLight>>(mm2px(Vec(5, 93)), module, MyModule::CHANNEL0_LIGHT));
 		addChild(createLightCentered<MediumLight<RedLight>>(mm2px(Vec(10, 93)), module, MyModule::CHANNEL1_LIGHT));
 		addChild(createLightCentered<MediumLight<RedLight>>(mm2px(Vec(15, 93)), module, MyModule::CHANNEL2_LIGHT));
@@ -123,7 +111,6 @@ struct MyModuleWidget : ModuleWidget {
 
 
 Model *myModel1 = sg2100::createVcvModel<MyModule, MyModuleWidget>("SG2100TPModel1", {}, {"res/MyModule.svg"});
-//Model *secondModuleModel = createMyModel<MyModule, MyModuleWidget>("MySecondModule", "res/MyAlternateModule.svg");
 
 //// Plugin
 
@@ -138,7 +125,6 @@ void init(Plugin* p) {
 
 	// Add modules here
 	p->addModel(myModel1);
-	//p->addModel(secondModuleModel);
 
 	// Any other plugin initialization may go here.
 	// As an alternative, consider lazy-loading assets and lookup tables when your module is created to reduce startup times of Rack.

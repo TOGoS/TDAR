@@ -1,5 +1,7 @@
+#include <rack.hpp>
 #include <string>
-#include "plugin.hpp"
+
+using namespace rack;
 
 namespace sg2100 {
 

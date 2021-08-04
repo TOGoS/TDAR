@@ -2539,6 +2539,7 @@ Ended up adding a few [[../TODO.org][to-do items]] for Jack:
 - Create a functional GUI app in Rust
 - Add GUI to VST plugin
 - Extend VST plugin to support different temperaments
+
 ** [2021-08-05] RDF parsing, for lack of a better task
 
 Okay so I want to have a TOGVM representation of a program that 'parses RDF',
@@ -3013,6 +3014,28 @@ Call Stack (most recent call first):
 #+END_EXAMPLE
 
 So maybe not.
+
+** [2021-08-04] Reason Rack plugin
+
+I managed to compile VerySimpleSampler a while back.
+
+I'd like to make my own plugin, from scratch if possible,
+to learn how it all works.
+There's Lua and raster graphics in here.  Very complicated.
+
+The documentation in the SDK seems pretty limited, so I'm also looking at
+https://developer.reasonstudios.com/documentation/rack-extension-sdk/4.2.0/jukebox-readme#_creating_a_new_project
+
+I've imported CustomDisplayDevice into P0015, written a ~.env.bat~ and
+a ~make.bat~, fixed ~build45.py~ to use a JUKEBOX_SDK_DIR environment
+variable instead of hard-coding it, and have deleted everything that doesn't
+seem necessary for building, including ~GUI2D~, which I'm guessing is
+the input to the designer thingy.
+
+The original, bloated commit is ~53de4589fdffdb35e0ff519420db0e6041fafe6e~.
+
+The cleaned-up one, which I got down to 25KB (by having ~make.bat~ import GUI/Output/*.png
+from the SDK instead of storing in the repo) is ~c7c670a75e443287ae662d7970107f75d2d1cd95~.
 
 ** [2021-08-18] Thoughts on branching strategy
 

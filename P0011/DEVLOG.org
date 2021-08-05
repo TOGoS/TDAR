@@ -2549,3 +2549,58 @@ Ended up adding a few [[../TODO.org][to-do items]] for Jack:
 - Create a functional GUI app in Rust
 - Add GUI to VST plugin
 - Extend VST plugin to support different temperaments
+** [2021-08-05] RDF parsing, for lack of a better task
+
+Okay so I want to have a TOGVM representation of a program that 'parses RDF',
+because it's annoying to rewrite that stuff in each language in which I want
+to use it.
+
+What does it mean to 'parse RDF'?
+
+Well, if we have an RDFObject type, then it could just mean taking a character stream as input
+and outputting a sequence of RDFObjects.
+
+Alternatively it could mean outputting a stream of [source, ]subject, predicate object tuples (see [[https://www.w3.org/TR/n-quads/][N-quads]]).
+This is more in the spirit of RDF, but since I'm generally working with the objects
+let's have the XML+RDF parser go straight to objects.  Unless going through quads is easier somehow,
+since I'll probably need a quads -> RDFObject transformer also.
+
+So, let's see, what would the pipeline steps be for parsing RDF+XML?
+
+Where 'XMLToken' = XMLPrologStart|XMLPrologEnd|XMLTagStart|XMLTagEnd|XMLAttribute|XMLText
+
+Each XML token knows its source location, which has a file URI and line/column number.
+
+(Character) -tokenize> (XMLToken) -namespace> (XMLToken (namespaces resolved)) -construct> (RDFObject)
+
+I should use an existing language to prototype those functions,
+then translate.  Preferrably something with ADTs.
+Julia vs Racket?  Racket docs call Typed Racket 'Racket's typed sister', whereas Julia docs do not
+talk about the types being a separate thing, so I think let's say Julia.
+Of course I could do it in scheme and then translate that code to TOGVM...
+Ah, whatever, let's 
+
+*** [2021-08-05] Julia notes
+
+'*' is the string concatenation operator!
+
+#+BEGIN_SRC julia
+"foo" * "bar" == "foobar"
+#+END_SRC
+
+*** I/O
+
+https://docs.julialang.org/en/v1/manual/running-external-programs/
+
+#+BEGIN_QUOTE
+Instead of immediately running the command, backticks create a Cmd
+object to represent the command. You can use this object to connect
+the command to others via pipes, run it, and read or write to it.
+#+END_QUOTE
+
+I like the sound of that.
+
+It sounds like Julia's got pretty good built-in facilities for spawning and managing child processes.
+I wonder if it solves the zombie problem that I always end up with when writing bash scripts,
+i.e. one process will keep running after the parent quits.
+

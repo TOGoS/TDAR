@@ -2604,3 +2604,41 @@ It sounds like Julia's got pretty good built-in facilities for spawning and mana
 I wonder if it solves the zombie problem that I always end up with when writing bash scripts,
 i.e. one process will keep running after the parent quits.
 
+** [2021-08-08] MVP thoughts from walk with George
+
+*** Why buy software?
+
+For people to want to buy your product, I think making it simple and intuitive
+is much more important than cramming in features!
+
+- Lots of open-source software can already do what we want to do
+- But when you try to run a program and can't get it to &!&@#(ng work, that's a huge turn-off.
+- Difference betwen open-source and paid software is user-friendliness, polish, seamless integrations.
+
+*** MVP ideas
+
+- My idea for an MVP is some Reason Rack extensions
+  that are relatively simple-to-use mostly-in-one instruments / effects.
+
+- George was thinking about a tool to trigger music for video games based on context,
+  which might be more of a sequencer thing
+
+- I also want to build a sequencer that allows alternate paths, fading in and out,
+  and basically provides a way to create a mix from other clips without having
+  to actually export an audio file.
+  - Mixes would reference clips by hash so they can always be found
+  - The player is free and has web and phone-app players
+  - Tool to create mixes maybe costs some money
+    - More advanced version of tool maybe allows some recording/synthesis in-app.
+  - I have a long-standing interest in glorified playlist players,
+    e.g. www.nuke24.net/projects/Playlister/
+
+*** SynthGen the business vs SynthGen2100 the language/framework/system thing
+
+SynthGen2100 the programming language and SynthGen the business don't need to be one and the same.
+If we want to try to build some quick money-making apps,
+it's fine to go and do things completely unrelated to SynthGen2100.
+
+Nice if we can build up the framework and make use of it, of course!
+And we should avoid putting too much time and effort into side-projects
+if that can't be folded into the core.

@@ -134,3 +134,53 @@ Can be installed with chocolatey:
 #+BEGIN_SRC sh
 choco install vsthost
 #+END_SRC
+*** Rack SDK
+
+Relies on mingw, which I think can be installed with ~choco~
+
+https://vcvrack.com/manual/Building#setting-up-your-development-environment
+
+#+BEGIN_QUOTE
+Install MSYS2 and launch the MinGW 64-bit shell from the Start menu, not the default MSYS shell.
+Update the package manager itself:
+
+#+BEGIN_SRC sh
+pacman -Syu
+#+END_SRC
+
+Then restart the shell and install packages.
+
+#+BEGIN_SRC sh
+pacman -Su git wget make tar unzip zip mingw-w64-x86_64-gcc mingw-w64-x86_64-gdb mingw-w64-x86_64-cmake autoconf automake mingw-w64-x86_64-libtool mingw-w64-x86_64-jq python
+#+END_SRC
+#+END_QUOTE
+
+The version of MinGW installed by choco seems to be missing 'jq', which you can install like so:
+
+#+BEGIN_QUOTE
+pacman -S mingw-w64-x86_64-jq
+#+END_QUOTE
+
+In my experience, ~jq~ gets installed to ~/mingw64/bin~, which for some reason is not on the path in the MinGW shell by default.
+I added a section to my ~.env.sh~ (which I ~.~ into my MinGW environment every time in order to initialize various variables),
+which then looks like so:
+
+#+BEGIN_SRC sh
+export cargo_exe="/c/Users/TOGoS/.cargo/bin/cargo"
+export java_exe="/c/Program Files (x86)/Common Files/Oracle/Java/javapath/java"
+export RACK_DIR="/d/apps/Rack-SDK"
+
+pathprepend() {
+    for ((i=$#; i>0; i--));
+    do
+        ARG=${!i}
+        if [ -d "$ARG" ] && [[ ":$PATH:" != *":$ARG:"* ]]; then
+            PATH="$ARG${PATH:+":$PATH"}"
+        fi
+    done
+}
+
+# For some reason /mingw64/bin isn't in the path already?
+# Then add it.
+pathprepend /mingw64/bin
+#+END_SRC

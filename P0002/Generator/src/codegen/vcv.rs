@@ -6,7 +6,7 @@ use crate::codegen::cpp::{
     self, ComponentValueCppifierPtr, CppExprRef, TogvmCppExpressionContext, TogvmCppableFunction,
 };
 use crate::model::device::{DeviceComponent, DevicePrototype, SignalType};
-use crate::model::widget::{Widget, WidgetPosition};
+use crate::model::widget::{Widget, WidgetBounds, WidgetPosition};
 use crate::util::TRef;
 use std::collections::{HashMap, HashSet};
 
@@ -1226,19 +1226,51 @@ impl VcvPluginCppifier {
         component_ids: &HashMap<String, TRef<dyn cpp::Expression>>,
         class_name_suggestion: &str,
     ) -> io::Result<cpp::ClassDefinition> {
+        let bounds: &WidgetBounds = match widget {
+            Widget::Panel { bounds, .. } => Ok(bounds),
+            _ => compile_error!(
+                "Top-level widget must be a panel so we can derive its bounds; got a {}",
+                widget.type_name()
+            ),
+        }?;
+
         let mut init_statements: Vec<TRef<dyn cpp::Statement>> = vec![];
         init_statements.push(cpp::funcall_stmt(
             "setModule",
             vec![cpp::identifier("module")],
         ));
-        init_statements.push(cpp::statement(&format!(
-            // TODO Make a proper cpp::LiteralString class
-            "setPanel(APP->window->loadSvg(asset::plugin(pluginInstance, \"{}\")));",
-            "res/3GridBlank.svg" // TODO: Generate an SVG based on panel width
-        )));
+        init_statements.push(cpp::funcall_stmt(
+            "setPanel",
+            vec![
+                // sg2100::vcv::makeBlankPanelSvg(90, 380, sg2100::vcv::nsvg::encodeArgb(opacity, 0.30, 0.15, 0.15))
+                cpp::funcall(
+                    "sg2100::vcv::makeBlankPanelSvg",
+                    vec![
+                        cpp::literal_float(bounds.size().x as f64),
+                        cpp::literal_float(bounds.size().y as f64),
+                        cpp::funcall(
+                            "sg2100::vcv::nsvg::encodeArgb",
+                            vec![
+                                // TODO: Configurable panel color, or use class or something
+                                cpp::literal_float(1.0),
+                                cpp::literal_float(0.6),
+                                cpp::literal_float(0.8),
+                                cpp::literal_float(0.7),
+                            ],
+                        ),
+                    ],
+                ),
+            ],
+        ));
+
+        // VCV Rack expects panels' top-left corner to be at 0,0.
+        // In order to make it so, just shift everything so that the panel bounds' actual top-left coordinate
+        // ends up at 0,0:
+
+        let shift = bounds.top_left().scale(-1f64);
 
         self.collect_widget_init_statements(
-            &WidgetPosition { x: 0.0, y: 0.0 },
+            &shift,
             widget,
             &component_ids,
             &mut init_statements,
@@ -1293,13 +1325,14 @@ impl VcvPluginCppifier {
 
         let includes: Vec<TRef<dyn cpp::Statement>> = vec![
             // cpp::angled_include("algorithm"), // C++17 has clamp, but VCV uses C++11
-            cpp::quoted_include("plugin.hpp"),
+            cpp::angled_include("rack.hpp"),
             cpp::quoted_include("sg2100/createvcvmodel.hpp"),
             cpp::quoted_include("sg2100/constants.hpp"),
             cpp::quoted_include("sg2100/math.hpp"),
             cpp::quoted_include("sg2100/ValueNode.hpp"),
             cpp::quoted_include("sg2100/vcv/PortFrame.hpp"),
             cpp::quoted_include("sg2100/vcv/helpers.hpp"),
+            cpp::quoted_include("sg2100/vcv/nsvg.hpp"),
         ];
 
         let mut plugin_init_statements: Vec<TRef<dyn cpp::Statement>> =
@@ -1381,6 +1414,17 @@ impl VcvPluginCppifier {
 
         let mut statements: Vec<TRef<dyn cpp::Statement>> = vec![];
         statements.push(cpp::stmt_group(includes, 0));
+        statements.push(cpp::stmt_group(
+            vec![
+                cpp::line_comment("Would actually prefer not to use namespace rack,"),
+                cpp::line_comment("but that's how the example was written,"),
+                cpp::line_comment(
+                    "and we're stuck with it until I go through and qualify all the names",
+                ),
+                cpp::statement("using namespace rack;"),
+            ],
+            0,
+        ));
         statements.append(&mut classes);
         statements.push(TRef::new(plugin_instance_global));
         statements.push(TRef::new(plugin_init_function));

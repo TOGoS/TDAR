@@ -54,7 +54,20 @@
 - [X] Configure parameters (Module::configParam in VCV Rack)
 
 ** DONE P0002: Properly convert values based on signalType
-** TODO P0002: Generated panels should make their own backgrounds (see P0003)
+** DONE P0002: Generated panels should make their own backgrounds (see P0003)
+** DONE P0002: Remove unneeded files from VCVPluginTemplate
+** DONE P0002: Properly handle VCV rack panels whose bounds do not start at 0,0
+
+e.g.
+#+BEGIN_SRC xml
+<sgw2:Panel rdf:ID="SG2100-P0002-SuperSawPanel">
+	<!-- Bounds are relative to the component's own origin -->
+	<sgw:bounds>-45vcvpx, 0, 45vcvpx, 380vcvpx</sgw:bounds>
+	<sgw:components rdf:parseType="Collection">
+	...
+</sgw2:Panel>
+#+END_SRC
+
 ** TODO P0002: Default values for inputs
 
 Currently ([2021-06-10]) I think P0002-generated VCV Rack devices

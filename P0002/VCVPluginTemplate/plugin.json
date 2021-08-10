@@ -1,31 +1,11 @@
 {
   "slug": "SG2100TPSlug",
-  "name": "SG2100TPName",
+  "name": "SynthGen2100 P0002 VCV Template Plugin",
   "version": "1.0.1",
   "license": "MIT",
-  "brand": "SG2100",
-  "author": "SG2100TPAuthorName",
-  "authorEmail": "SG2100TPAuthorEmail",
-  "authorUrl": "SG2100TPAuthorURL",
-  "pluginUrl": "SG2100TPURL",
-  "manualUrl": "SG2100TPManualURL",
-  "sourceUrl": "SG2100TPSourceURL",
-  "donateUrl": "SG2100TPDonateURL",
-  "changelogUrl": "SG2100TPChangelogURL",
-  "modules": [
-    {
-      "slug": "SG2100TPModel1",
-      "name": "SG2100TPModel1Name",
-      "description": "SG2100TPModel1Description",
-      "tags": [
-        "SG2100TPModel1Tag1",
-        "SG2100TPModel1Tag2"
-      ]
-    },
-    {
-      "slug": "SG2100P0002DemoModel",
-      "name": "SG2100 P0002 Demo Model",
-      "description": "This one is known to kinda work"
-    }
-  ]
+  "brand": "SynthGen2100",
+  "author": "TOGoS",
+  "authorEmail": "no.spam.today@mailinator.com",
+  "authorUrl": "http://www.nuke24.net/",
+  "modules": []
 }

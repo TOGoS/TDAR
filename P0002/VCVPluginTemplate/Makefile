@@ -11,12 +11,26 @@ CXXFLAGS +=
 LDFLAGS +=
 
 # Add .cpp files to the build
-SOURCES += $(wildcard src/*.cpp)
+SOURCES += $(wildcard src/*.cpp) src/ext-libs.cpp
+
+# A bit of a hack for until I come with a more systematic way
+# to bundle depended-on C++ files:
+src/ext-libs.cpp: $(shell find src/sg2100)
+	find src/sg2100 -name '*.cpp' -printf "#include \"../%p\"" >"$@"
 
 # Add files to the ZIP package when running `make dist`
 # The compiled plugin and "plugin.json" are automatically added.
 DISTRIBUTABLES += res
 DISTRIBUTABLES += $(wildcard LICENSE*)
+
+# Res might not exist due to being empty.
+# Therefore, always mkdir -p it before running any other Make rules
+# which might assume it exists.
+.PHONY: pre-build-stuff
+pre-build-stuff:
+	mkdir -p res
+
+-include pre-build-stuff
 
 # Include the Rack plugin Makefile framework
 include $(RACK_DIR)/plugin.mk

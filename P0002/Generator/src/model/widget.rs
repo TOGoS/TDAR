@@ -6,6 +6,14 @@ pub struct WidgetPosition {
     pub x: f32,
     pub y: f32,
 }
+impl WidgetPosition {
+    pub fn scale(&self, scale: f64) -> WidgetPosition {
+        return WidgetPosition {
+            x: (self.x as f64 * scale) as f32,
+            y: (self.y as f64 * scale) as f32,
+        };
+    }
+}
 
 #[derive(Debug, PartialEq)]
 pub struct WidgetBounds {
@@ -15,19 +23,19 @@ pub struct WidgetBounds {
     pub y1: f32,
 }
 impl WidgetBounds {
-    fn top_left(&self) -> WidgetPosition {
+    pub fn top_left(&self) -> WidgetPosition {
         WidgetPosition {
             x: self.x0,
             y: self.y0,
         }
     }
-    fn bottom_right(&self) -> WidgetPosition {
+    pub fn bottom_right(&self) -> WidgetPosition {
         WidgetPosition {
             x: self.x1,
             y: self.y1,
         }
     }
-    fn size(&self) -> WidgetPosition {
+    pub fn size(&self) -> WidgetPosition {
         WidgetPosition {
             x: self.x1 - self.x0,
             y: self.y1 - self.y0,
@@ -85,10 +93,6 @@ pub enum Widget {
         class_name: String,
     },
     Panel {
-        // TODO: Indicate bounds instead of size
-        // so that arbitrrary origin can be used
-        // VCV likes 0,0 to be the top-left corner, but we don't
-        // need to limit ourselves that way!
         bounds: WidgetBounds,
         widgets: Vec<PlacedWidget>,
     },

@@ -2642,3 +2642,153 @@ it's fine to go and do things completely unrelated to SynthGen2100.
 Nice if we can build up the framework and make use of it, of course!
 And we should avoid putting too much time and effort into side-projects
 if that can't be folded into the core.
+** [2021-08-10] Compiling C++
+
+https://www.reddit.com/r/Cplusplus/comments/lkxliu/which_compiler_should_i_use_for_c_coding/
+
+#+BEGIN_QUOTE
+[Code::Blocks, which uses MinGW] is the best option for install and forget.
+If you don't mind extra configuration then VS Code is another good one
+that can be setup with C++ extensions for language support and the Microsoft compiler for C++.
+#+END_QUOTE
+
+...hours later...
+
+[2021-08-10T13:07:27-05:00] Okay let's try to follow https://developer.steinberg.help/display/VST/Building+the+examples+included+in+the+SDK
+
+#+BEGIN_SRC bat
+mkdir again-build-take2
+cd again-build-take2
+C:\apps\cmake-3.20.3-windows-x86_64\bin\cmake.exe -G "MSYS Makefiles" D:\apps\vst-sdk_3.7.2_build-28_2021-03-30\VST_SDK\VST3_SDK\public.sdk\samples\vst\again
+#+END_SRC
+
+#+BEGIN_EXAMPLE
+CMake Warning (dev) in CMakeLists.txt:
+  No project() command is present.  The top-level CMakeLists.txt file must
+  contain a literal, direct call to the project() command.  Add a line of
+  code such as
+
+    project(ProjectName)
+
+  near the top of the file, but after cmake_minimum_required().
+
+  CMake is pretending there is a "project(Project)" command on the first
+  line.
+This warning is for project developers.  Use -Wno-dev to suppress it.
+
+CMake Error: CMake was unable to find a build program corresponding to "MSYS Makefiles".  CMAKE_MAKE_PROGRAM is not set.  You probably need to select a different build tool.
+CMake Error: CMake was unable to find a build program corresponding to "MSYS Makefiles".  CMAKE_MAKE_PROGRAM is not set.  You probably need to select a different build tool.
+CMake Error: CMAKE_C_COMPILER not set, after EnableLanguage
+CMake Error: CMAKE_CXX_COMPILER not set, after EnableLanguage
+CMake Error: CMAKE_AR was not found, please set to archive program.
+CMake Warning (dev) in CMakeLists.txt:
+  No cmake_minimum_required command is present.  A line of code such as
+
+    cmake_minimum_required(VERSION 3.20)
+
+  should be added at the top of the file.  The version specified may be lower
+  if you wish to support older CMake versions for this project.  For more
+  information run "cmake --help-policy CMP0000".
+This warning is for project developers.  Use -Wno-dev to suppress it.
+
+-- Configuring incomplete, errors occurred!
+#+END_EXAMPLE
+
+Ugh, why not.  "MSYS Makefiles" was listed fom ~cmake --help~.  Alright let's try "MinGW Makefiles":
+
+#+BEGIN_SRC bat
+C:\apps\cmake-3.20.3-windows-x86_64\bin\cmake.exe -G "MinGW Makefiles" D:\apps\vst-sdk_3.7.2_build-28_2021-03-30\VST_SDK\VST3_SDK\public.sdk\samples\vst\again
+#+END_SRC
+
+#+BEGIN_EXAMPLE
+CMake Warning (dev) in CMakeLists.txt:
+  No project() command is present.  The top-level CMakeLists.txt file must
+  contain a literal, direct call to the project() command.  Add a line of
+  code such as
+
+    project(ProjectName)
+
+  near the top of the file, but after cmake_minimum_required().
+
+  CMake is pretending there is a "project(Project)" command on the first
+  line.
+This warning is for project developers.  Use -Wno-dev to suppress it.
+
+-- The C compiler identification is GNU 10.3.0
+-- The CXX compiler identification is GNU 10.3.0
+-- Detecting C compiler ABI info
+-- Detecting C compiler ABI info - done
+-- Check for working C compiler: C:/tools/msys64/mingw64/bin/gcc.exe - skipped
+-- Detecting C compile features
+-- Detecting C compile features - done
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: C:/tools/msys64/mingw64/bin/g++.exe - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+CMake Warning (dev) in CMakeLists.txt:
+  No cmake_minimum_required command is present.  A line of code such as
+
+    cmake_minimum_required(VERSION 3.20)
+
+  should be added at the top of the file.  The version specified may be lower
+  if you wish to support older CMake versions for this project.  For more
+  information run "cmake --help-policy CMP0000".
+This warning is for project developers.  Use -Wno-dev to suppress it.
+
+-- Configuring done
+-- Generating done
+-- Build files have been written to: C:/Users/dan.stevens/stuff/proj/SynthGen2100/P0011/2021/08/again-build-take2
+#+END_EXAMPLE
+
+Better!
+
+But ~mingw32-make~ doesn't *do* anything.
+
+Maybe I was supposed to run this for the whole SDK, not just for that one sample folder.
+
+Let's begin again.
+
+#+BEGIN_SRC bat
+rm CMakeCache.txt
+rm -rf CMakeFiles
+C:\apps\cmake-3.20.3-windows-x86_64\bin\cmake.exe -G "MinGW Makefiles" D:\apps\vst-sdk_3.7.2_build-28_2021-03-30\VST_SDK\VST3_SDK
+#+END_SRC
+
+Hmm, didn't like that.
+
+#+BEGIN_EXAMPLE
+-- [SMTG] SMTG_PLUGIN_TARGET_PATH is set to: C:/Program Files/Common Files/VST3
+-- The C compiler identification is GNU 10.3.0
+-- The CXX compiler identification is GNU 10.3.0
+-- Detecting C compiler ABI info
+-- Detecting C compiler ABI info - done
+-- Check for working C compiler: C:/tools/msys64/mingw64/bin/gcc.exe - skipped
+-- Detecting C compile features
+-- Detecting C compile features - done
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: C:/tools/msys64/mingw64/bin/g++.exe - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- [SMTG] CMAKE_SOURCE_DIR is set to: D:/apps/vst-sdk_3.7.2_build-28_2021-03-30/VST_SDK/VST3_SDK
+-- [SMTG] CMAKE_CURRENT_LIST_DIR is set to: D:/apps/vst-sdk_3.7.2_build-28_2021-03-30/VST_SDK/VST3_SDK
+-- Found EXPAT: C:/tools/msys64/mingw64/lib/libexpat.dll.a (found version "2.4.1")
+-- [SMTG] SMTG_VSTGUI_ROOT is set to: D:/apps/vst-sdk_3.7.2_build-28_2021-03-30/VST_SDK/VST3_SDK
+-- [SMTG] SMTG_AAX_SDK_PATH is not set. If you need it, please download the AAX SDK!
+-- Looking for C++ include stdatomic.h
+-- Looking for C++ include stdatomic.h - not found
+CMake Error at vstgui4/vstgui/standalone/cmake/modules/vstgui_add_executable.cmake:49 (target_link_libraries):
+  Cannot specify link libraries for target "VST3Inspector" which is not built
+  by this project.
+Call Stack (most recent call first):
+  public.sdk/samples/vst-hosting/inspectorapp/CMakeLists.txt:42 (vstgui_add_executable)
+
+
+-- Configuring incomplete, errors occurred!
+See also "C:/Users/dan.stevens/stuff/proj/SynthGen2100/P0011/2021/08/again-build-take2/CMakeFiles/CMakeOutput.log".
+See also "C:/Users/dan.stevens/stuff/proj/SynthGen2100/P0011/2021/08/again-build-take2/CMakeFiles/CMakeError.log".
+#+END_EXAMPLE
+
+Arne_Scheffler [[https://forums.steinberg.net/t/cmake-configuration-error-for-beginner/721459/14][recommends]] ~git clone --recursive https://github.com/steinbergmedia/vst3sdk.git~ rather than downloading the zip file.
+Guess I'll try that later.  Now I have a meeting.

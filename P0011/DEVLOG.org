@@ -2652,7 +2652,7 @@ If you don't mind extra configuration then VS Code is another good one
 that can be setup with C++ extensions for language support and the Microsoft compiler for C++.
 #+END_QUOTE
 
-...hours later...
+*** Attempt to ocmpile VST3 samples
 
 [2021-08-10T13:07:27-05:00] Okay let's try to follow https://developer.steinberg.help/display/VST/Building+the+examples+included+in+the+SDK
 
@@ -2792,3 +2792,35 @@ See also "C:/Users/dan.stevens/stuff/proj/SynthGen2100/P0011/2021/08/again-build
 
 Arne_Scheffler [[https://forums.steinberg.net/t/cmake-configuration-error-for-beginner/721459/14][recommends]] ~git clone --recursive https://github.com/steinbergmedia/vst3sdk.git~ rather than downloading the zip file.
 Guess I'll try that later.  Now I have a meeting.
+
+*** Attempt to ocmpile VST3 samples, take 2
+
+#+BEGIN_SRC bat
+git clone --recursive https://github.com/steinbergmedia/vst3sdk.git D:\apps\vst3sdk
+#+END_SRC
+
+[2021-08-11T19:25:37-05:00] Alright, that's running.
+Will this turn out better than those dumb zip files?
+
+[2021-08-12T13:08:58-05:00] [[https://github.com/steinbergmedia/vst3sdk/][The SDK README]] says it requires "MSVC 2019",
+which I do have installed, so I guess for starters I'll try to use that.
+
+#+BEGIN_SRC bat
+mkdir D:\apps\vst3sdk-build-take1
+cd D:\apps\vst3sdk-build-take1
+C:\apps\cmake-3.20.3-windows-x86_64\bin\cmake.exe -G "Visual Studio 16 2019" -A x64 ..\vst3sdk
+#+END_SRC
+
+The final step I had to run as administrator
+because it wanted to write to the VST directory
+(~C:\Program Files\Common Files\VST3~):
+
+#+BEGIN_SRC bat
+C:\apps\cmake-3.20.3-windows-x86_64\bin\cmake.exe --build .
+#+END_SRC
+
+And holy crap, I finally got a VST3 plugin with a GUI
+to show up in Live!
+
+#+CAPTION: VST3 AGain in Live 11, complete with its own GUI
+[[http://picture-files.nuke24.net/uri-res/raw/urn:bitprint:TL52LDSDQOJQKEQWLKDDEZMX6X37LFTG.FKDV3PEN2QD77EXN7VOBK4D7QKSSBMQJHTIIFJA/VST3Again.png]]

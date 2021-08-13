@@ -3004,3 +3004,21 @@ cmake --build C:\Users\dan.stevens\stuff\proj\SynthGen2100\P0008\P0008B\buil4
 That appears to have worked.
 
 I'll make a ~p0008b~ branch to commit this stuff and horse around with it further.
+
+**** Can I use MinGW instead of MSVC?
+
+#+BEGIN_SRC bat
+cmake -S C:\Users\dan.stevens\stuff\proj\SynthGen2100\P0008\P0008B -B C:\Users\dan.stevens\stuff\proj\SynthGen2100\P0008\P0008B\buil6 -G "MinGW Makefiles" -D SMTG_CREATE_PLUGIN_LINK=0
+#+END_SRC
+
+Results in:
+
+#+BEGIN_EXAMPLE
+CMake Error at D:/apps/vst3sdk/vstgui4/vstgui/standalone/cmake/modules/vstgui_add_executable.cmake:49 (target_link_libraries):
+  Cannot specify link libraries for target "VST3Inspector" which is not built
+  by this project.
+Call Stack (most recent call first):
+  D:/apps/vst3sdk/public.sdk/samples/vst-hosting/inspectorapp/CMakeLists.txt:46 (vstgui_add_executable)
+#+END_EXAMPLE
+
+So maybe not.

@@ -2642,7 +2642,7 @@ it's fine to go and do things completely unrelated to SynthGen2100.
 Nice if we can build up the framework and make use of it, of course!
 And we should avoid putting too much time and effort into side-projects
 if that can't be folded into the core.
-** [2021-08-10] Compiling C++
+** [2021-08-10] Compiling C++ VST plugins using the Steinberg VST3 SDK
 
 https://www.reddit.com/r/Cplusplus/comments/lkxliu/which_compiler_should_i_use_for_c_coding/
 
@@ -2652,7 +2652,7 @@ If you don't mind extra configuration then VS Code is another good one
 that can be setup with C++ extensions for language support and the Microsoft compiler for C++.
 #+END_QUOTE
 
-*** Attempt to ocmpile VST3 samples
+*** First attempt to ocmpile VST3 samples
 
 [2021-08-10T13:07:27-05:00] Okay let's try to follow https://developer.steinberg.help/display/VST/Building+the+examples+included+in+the+SDK
 
@@ -2793,7 +2793,7 @@ See also "C:/Users/dan.stevens/stuff/proj/SynthGen2100/P0011/2021/08/again-build
 Arne_Scheffler [[https://forums.steinberg.net/t/cmake-configuration-error-for-beginner/721459/14][recommends]] ~git clone --recursive https://github.com/steinbergmedia/vst3sdk.git~ rather than downloading the zip file.
 Guess I'll try that later.  Now I have a meeting.
 
-*** Attempt to ocmpile VST3 samples, take 2
+*** Second attempt to ocmpile VST3 samples
 
 #+BEGIN_SRC bat
 git clone --recursive https://github.com/steinbergmedia/vst3sdk.git D:\apps\vst3sdk
@@ -2824,3 +2824,183 @@ to show up in Live!
 
 #+CAPTION: VST3 AGain in Live 11, complete with its own GUI
 [[http://picture-files.nuke24.net/uri-res/raw/urn:bitprint:TL52LDSDQOJQKEQWLKDDEZMX6X37LFTG.FKDV3PEN2QD77EXN7VOBK4D7QKSSBMQJHTIIFJA/VST3Again.png]]
+
+*** TODO See if you can build it with MinGW (theoretically just pass a different option to CMake)
+*** TODO See if you can get a plugin to compile outside of the SDK folder
+
+**** Attempt #1
+
+e.g. let's copy AGain.
+
+#+BEGIN_EXAMPLE
+mkdir C:\Users\dan.stevens\stuff\proj\SynthGen2100\P0008
+cp -r D:\apps\vst3sdk\public.sdk\samples\vst\again C:\Users\dan.stevens\stuff\proj\SynthGen2100\P0008\
+#+END_EXAMPLE
+
+And then to build it...
+
+#+BEGIN_EXAMPLE
+mkdir C:\Users\dan.stevens\stuff\proj\SynthGen2100\P0008\build\again
+cd C:\Users\dan.stevens\stuff\proj\SynthGen2100\P0008\build\again
+C:\apps\cmake-3.20.3-windows-x86_64\bin\cmake.exe -G "Visual Studio 16 2019" ..\..\again
+#+END_EXAMPLE
+
+And as administrator:
+
+#+BEGIN_EXAMPLE
+cd C:\Users\dan.stevens\stuff\proj\SynthGen2100\P0008\build\again
+C:\apps\cmake-3.20.3-windows-x86_64\bin\cmake.exe --build .
+#+END_EXAMPLE
+
+That didn't seem to do anything.
+I think the VST documentation said something about if you're trying to compile
+something outside of the SDK directory, so I guess I should go find that.
+
+Or maybe I just need to say ~-A x64~ when I cmake to create build directory.
+I'll try that first.
+
+**** Attempt #2
+
+#+BEGIN_EXAMPLE
+mkdir C:\Users\dan.stevens\stuff\proj\SynthGen2100\P0008\build\again.take2
+cd C:\Users\dan.stevens\stuff\proj\SynthGen2100\P0008\build\again.take2
+C:\apps\cmake-3.20.3-windows-x86_64\bin\cmake.exe -G "Visual Studio 16 2019" -A x64 ..\..\again
+#+END_EXAMPLE
+
+As admin:
+
+#+BEGIN_EXAMPLE
+cd C:\Users\dan.stevens\stuff\proj\SynthGen2100\P0008\build\again.take2
+C:\apps\cmake-3.20.3-windows-x86_64\bin\cmake.exe --build .
+#+END_EXAMPLE
+
+Nope, nothing.
+
+I should really put cmake on my path.
+I might also be able to do some of these things with single commands instead of having to actually ~cd~ into the directory.
+I'll go into P0008 for that.
+
+I might need to read up on how CMake works.
+
+**** Attempt #3
+
+I used the VST3 SDK Project Generator, which said...
+
+#+BEGIN_EXAMPLE
+C:\Apps\cmake-3.20.3-windows-x86_64\bin\cmake.exe D:\apps\vst-sdk_3.7.2_build-28_2021-03-30\VST_SDK\VST3_Project_Generator\Windows\Resources\GenerateVST3Plugin.cmake -DSMTG_VST3_SDK_SOURCE_DIR_CLI="D:/apps/vst3sdk" -DSMTG_GENERATOR_OUTPUT_DIRECTORY_CLI="C:/Users/dan.stevens/stuff/proj/SynthGen2100/P0008/p0008b" -DSMTG_PLUGIN_NAME_CLI="P0008B" -DSMTG_PLUGIN_CATEGORY_CLI="Instrument" -DSMTG_CMAKE_PROJECT_NAME_CLI="P0008B" -DSMTG_PLUGIN_BUNDLE_NAME_CLI="P0008B" -DSMTG_PLUGIN_IDENTIFIER_CLI="net.nuke24.sg2100.p0008.b" -DSMTG_MACOS_DEPLOYMENT_TARGET_CLI="10.12" -DSMTG_VENDOR_NAME_CLI="" -DSMTG_VENDOR_HOMEPAGE_CLI="" -DSMTG_VENDOR_EMAIL_CLI="" -DSMTG_PREFIX_FOR_FILENAMES_CLI="" -DSMTG_VENDOR_NAMESPACE_CLI="sg2100__p0008__b" -DSMTG_PLUGIN_CLASS_NAME_CLI="P0008B" -DSMTG_ENABLE_VSTGUI_SUPPORT_CLI=ON -P "D:\apps\vst-sdk_3.7.2_build-28_2021-03-30\VST_SDK\VST3_Project_Generator\Windows\Resources\GenerateVST3Plugin.cmake"
+==================================================
+
+ Steinberg Media Technologies GmbH
+ VST3 Project Generator
+
+==================================================
+
+-- Found Git: C:/Program Files/Git/cmd/git.exe (found version "2.23.0.windows.1") 
+-- SMTG_CMAKE_SCRIPT_DIR           : D:/apps/vst-sdk_3.7.2_build-28_2021-03-30/VST_SDK/VST3_Project_Generator/Windows/Resources
+-- SMTG_ENABLE_VSTGUI_SUPPORT      : ON
+-- SMTG_GENERATOR_OUTPUT_DIRECTORY : C:/Users/dan.stevens/stuff/proj/SynthGen2100/P0008/p0008b
+-- SMTG_TEMPLATE_FILES_PATH        : D:/apps/vst-sdk_3.7.2_build-28_2021-03-30/VST_SDK/VST3_Project_Generator/Windows/Resources/cmake/templates
+-- SMTG_VST3_SDK_SOURCE_DIR        : D:/apps/vst3sdk
+
+-- SMTG_VENDOR_NAME            : My Plug-in Company
+-- SMTG_VENDOR_HOMEPAGE        : https://www.mycompanyname.com
+-- SMTG_VENDOR_EMAIL           : info@mycompanyname.com
+-- SMTG_SOURCE_COPYRIGHT_HEADER: Copyright(c) 2021 My Plug-in Company.
+-- SMTG_PLUGIN_NAME            : P0008B
+-- SMTG_PREFIX_FOR_FILENAMES   : e.g. myplugincontroller.h
+-- SMTG_PLUGIN_IDENTIFIER      : net.nuke24.sg2100.p0008.b, used e.g. in Info.plist
+-- SMTG_PLUGIN_BUNDLE_NAME     : P0008B
+
+-- SMTG_CMAKE_PROJECT_NAME     : e.g. P0008B will output P0008B.vst3
+-- SMTG_VENDOR_NAMESPACE       : e.g. namespace sg2100__p0008__b {...}
+-- SMTG_PLUGIN_CLASS_NAME      : e.g. class P0008BProcessor : public AudioEffect {...}
+-- SMTG_PLUGIN_CATEGORY        : Instrument
+-- SMTG_MACOS_DEPLOYMENT_TARGET: 10.12
+
+-- SMTG_Processor_UUID         : 0x581310ED, 0xA0145A8B, 0xAE43E5CC, 0xEE020C34
+-- SMTG_Controller_UUID        : 0x0F5EA778, 0x4BFF52FF, 0x9C3F97CB, 0xCC2CC65C
+
+-- Configured: C:/Users/dan.stevens/stuff/proj/SynthGen2100/P0008/p0008b/P0008B/CMakeLists.txt
+-- Configured: C:/Users/dan.stevens/stuff/proj/SynthGen2100/P0008/p0008b/P0008B/resource/Info.plist
+-- Copied    : C:/Users/dan.stevens/stuff/proj/SynthGen2100/P0008/p0008b/P0008B/resource/581310EDA0145A8BAE43E5CCEE020C34_snapshot.png
+-- Copied    : C:/Users/dan.stevens/stuff/proj/SynthGen2100/P0008/p0008b/P0008B/resource/581310EDA0145A8BAE43E5CCEE020C34_snapshot_2.0x.png
+-- Configured: C:/Users/dan.stevens/stuff/proj/SynthGen2100/P0008/p0008b/P0008B/resource/myplugineditor.uidesc
+-- Configured: C:/Users/dan.stevens/stuff/proj/SynthGen2100/P0008/p0008b/P0008B/resource/win32resource.rc
+-- Configured: C:/Users/dan.stevens/stuff/proj/SynthGen2100/P0008/p0008b/P0008B/source/version.h
+-- Configured: C:/Users/dan.stevens/stuff/proj/SynthGen2100/P0008/p0008b/P0008B/source/myplugincids.h
+-- Configured: C:/Users/dan.stevens/stuff/proj/SynthGen2100/P0008/p0008b/P0008B/source/myplugincontroller.cpp
+-- Configured: C:/Users/dan.stevens/stuff/proj/SynthGen2100/P0008/p0008b/P0008B/source/myplugincontroller.h
+-- Configured: C:/Users/dan.stevens/stuff/proj/SynthGen2100/P0008/p0008b/P0008B/source/mypluginentry.cpp
+-- Configured: C:/Users/dan.stevens/stuff/proj/SynthGen2100/P0008/p0008b/P0008B/source/mypluginprocessor.cpp
+-- Configured: C:/Users/dan.stevens/stuff/proj/SynthGen2100/P0008/p0008b/P0008B/source/mypluginprocessor.h
+
+C:\Apps\cmake-3.20.3-windows-x86_64\bin\cmake.exe -G "Visual Studio 16 2019" -S "C:/Users/dan.stevens/stuff/proj/SynthGen2100/P0008/p0008b\P0008B" -B "C:/Users/dan.stevens/stuff/proj/SynthGen2100/P0008/p0008b\P0008B\build" -DSMTG_ADD_VSTGUI=ON 
+-- Selecting Windows SDK version 10.0.19041.0 to target Windows 10.0.18362.
+-- The C compiler identification is MSVC 19.28.29914.0
+-- The CXX compiler identification is MSVC 19.28.29914.0
+-- Detecting C compiler ABI info
+-- Detecting C compiler ABI info - done
+-- Check for working C compiler: D:/Program Files (x86)/Microsoft Visual Studio/2019/Community/VC/Tools/MSVC/14.28.29910/bin/Hostx64/x64/cl.exe - skipped
+-- Detecting C compile features
+-- Detecting C compile features - done
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: D:/Program Files (x86)/Microsoft Visual Studio/2019/Community/VC/Tools/MSVC/14.28.29910/bin/Hostx64/x64/cl.exe - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- [SMTG] SMTG_PLUGIN_TARGET_PATH is set to: C:/Program Files/Common Files/VST3
+-- [SMTG] CMAKE_SOURCE_DIR is set to: C:/Users/dan.stevens/stuff/proj/SynthGen2100/P0008/p0008b/P0008B
+-- [SMTG] CMAKE_CURRENT_LIST_DIR is set to: D:/apps/vst3sdk
+-- [SMTG] Disable all VST3 samples
+-- Could NOT find EXPAT (missing: EXPAT_LIBRARY) (found version "2.4.1")
+-- VSTGUI will use the embedded Expat package!
+-- [SMTG] SMTG_VSTGUI_ROOT is set to: D:/apps/vst3sdk
+-- [SMTG] SMTG_AAX_SDK_PATH is not set. If you need it, please download the AAX SDK!
+-- Looking for C++ include stdatomic.h
+-- Looking for C++ include stdatomic.h - not found
+-- [SMTG] Setup running validator for P0008B
+-- Configuring done
+-- Generating done
+-- Build files have been written to: C:/Users/dan.stevens/stuff/proj/SynthGen2100/P0008/p0008b/P0008B/build
+#+END_EXAMPLE
+
+and opened Visual Studio.
+
+[2021-08-12T22:13:40-05:00]
+I moved some folders around and CMake didn't like that,
+so I created a new build directory like so:
+
+#+BEGIN_SRC bat
+mkdir C:\Users\dan.stevens\stuff\proj\SynthGen2100\P0008\P0008B\buil2
+cd C:\Users\dan.stevens\stuff\proj\SynthGen2100\P0008\P0008B\buil2
+cmake -G "Visual Studio 16 2019" -A x64 ..
+#+END_SRC
+
+Built as administrator:
+
+#+BEGIN_SRC bat
+cmake --build .
+#+END_SRC
+
+And there is now a ~P0008B.vst3~ in my VST3 directory.
+
+'My Plugin Company' > 'P0008B' can be loaded in Live, nice.
+
+**** Can I invoke CMake from anywhere?
+
+#+BEGIN_SRC bat
+cmake -S C:\Users\dan.stevens\stuff\proj\SynthGen2100\P0008\P0008B -B C:\Users\dan.stevens\stuff\proj\SynthGen2100\P0008\P0008B\buil3 -G "Visual Studio 16 2019" -A x64
+#+END_SRC
+
+Seemed to do the job.
+
+**** Can I avoid having to be admin if I ~-SMTG_CREATE_PLUGIN_LINK=0~?
+
+#+BEGIN_SRC bat
+cmake -S C:\Users\dan.stevens\stuff\proj\SynthGen2100\P0008\P0008B -B C:\Users\dan.stevens\stuff\proj\SynthGen2100\P0008\P0008B\buil4 -G "Visual Studio 16 2019" -A x64 -D SMTG_CREATE_PLUGIN_LINK=0
+cmake --build C:\Users\dan.stevens\stuff\proj\SynthGen2100\P0008\P0008B\buil4
+#+END_SRC
+
+That appears to have worked.
+
+I'll make a ~p0008b~ branch to commit this stuff and horse around with it further.

@@ -3,8 +3,8 @@
 ** How to build
 
 In short:
-- Install CMake somewhere (let's say ~C:/apps/cmake~)
-- Download the VST3SDK somewhere (let's say ~C:/apps/vst3sdk~)
+- Install CMake somewhere (let's say ~C:\apps\cmake~)
+- Download the VST3SDK somewhere (let's say ~C:\apps\vst3sdk~)
 - Run CMake
 
 *** Installing CMake
@@ -20,16 +20,21 @@ You might have to add ~C:\Program Files\CMake\bin~ (or wherever it installed it)
 *** Installing VST3 SDK
 
 #+BEGIN_SRC bat
-git clone --recursive https://github.com/steinbergmedia/vst3sdk.git C:/apps/vst3sdk
+git clone --recursive https://github.com/steinbergmedia/vst3sdk.git C:\apps\vst3sdk
 #+END_SRC
 
 *** Build with CMake
 
 #+BEGIN_SRC 
-cmake -G "Visual Studio 16 2019" -A x64 -D SMTG_CREATE_PLUGIN_LINK=0 -S . -B build.123
+cmake -G "Visual Studio 16 2019" -A x64 -D SMTG_CREATE_PLUGIN_LINK=0 -D VST3_SDK_DIR=C:\apps\vst3sdk -S . -B build.123
 cmake --build build.123
 #+END_SRC
 
 ~-D SMTG_CREATE_PLUGIN_LINK=0~ tells it to not try to add symlinks to your built plugin
 into the system VST3 plug-ins directory.
 This allows you to do the build without being an administrator.
+
+You can pass absolute paths to CMake, so you don't actually need to ~cd~ into any particular directory.
+
+Note that the resulting build directories are *enormous* and *expendable*.
+DO NOT CHECK THEM INTO GIT!

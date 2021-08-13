@@ -1,15 +1,14 @@
 cmake_minimum_required(VERSION 3.14.0)
 
-set(vst3sdk_SOURCE_DIR D:/apps/vst3sdk)
-if(NOT vst3sdk_SOURCE_DIR)
-    message(FATAL_ERROR "Path to VST3 SDK is empty!")
+if(NOT VST3_SDK_DIR)
+    message(FATAL_ERROR "VST3_SDK_DIR is empty!  This should be the path to the directory containing public.sdk.")
 endif()
 
 project(P0008B)
   
-set(SMTG_VSTGUI_ROOT "${vst3sdk_SOURCE_DIR}")
+set(SMTG_VSTGUI_ROOT "${VST3_SDK_DIR}")
 
-add_subdirectory(${vst3sdk_SOURCE_DIR} ${PROJECT_BINARY_DIR}/vst3sdk)
+add_subdirectory(${VST3_SDK_DIR} ${PROJECT_BINARY_DIR}/vst3sdk)
 smtg_enable_vst3_sdk()
 
 smtg_add_vst3plugin(P0008B     

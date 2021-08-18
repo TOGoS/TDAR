@@ -2642,6 +2642,7 @@ it's fine to go and do things completely unrelated to SynthGen2100.
 Nice if we can build up the framework and make use of it, of course!
 And we should avoid putting too much time and effort into side-projects
 if that can't be folded into the core.
+
 ** [2021-08-10] Compiling C++ VST plugins using the Steinberg VST3 SDK
 
 https://www.reddit.com/r/Cplusplus/comments/lkxliu/which_compiler_should_i_use_for_c_coding/
@@ -3022,3 +3023,77 @@ Call Stack (most recent call first):
 #+END_EXAMPLE
 
 So maybe not.
+
+** [2021-08-18] Attempt at familiarizing myself with the P0008B VST3 source code
+
+*** CMakeLists.txt
+
+- Requires a minimum CMake version, good
+- Ensures that the VST3 path is set
+- Names the project ("P0008B")
+- ~add_subdirectory(${VST3_SDK_DIR} ${PROJECT_BINARY_DIR}/vst3sdk)~
+  - I think this builds the SDK into an output directory in our own project?  There's a lot of stuff in there.
+  - Which means it also loads ~$VST3_SDK_DIR/CMakeLists.txt~, which loads a bunch of modules
+- ~smtg_enable_vst3_sdk()~?  Presumably this is some function from the SDK defined by one of those modules
+  - Defined in ~D:/apps/vst3sdk/cmake/modules/SMTG_Global.cmake~
+- ~smtg_add_vst3plugin(P0008B <bunch of .h and .cpp files>)~
+  - Defined in ~D:/apps/vst3sdk/cmake/modules/SMTG_AddVST3Library.cmake~
+  - Ultimately calls (among other things) ~add_library(P0008B MODULE ${pkg_name} <those same source files>)~, [[https://cmake.org/cmake/help/latest/command/add_library.html][which]]...
+    well I guess this says we're making a 'MODULE' (which is like a 'SHARED' but different?
+- Include the VSTGUI thing, because we said we wanted it
+- Ignore the PNG files that I wanted to not include in the repo
+- ~target_link_libraries(P0008B PRIVATE sdk)~ says we gotta link to the VST3 sdk but not made part of our 'link interface'
+- Add ~resource/win32resource.rc~ to the source list
+- Sets a MSVC-related [[https://cmake.org/cmake/help/latest/command/set_property.html][property]] on the source directory and then calls
+  ~smtg_set_debug_executable(P0008B "$(path_to_plugintesthost_exe)" --pluginfolder \"$(OutDir)\")~
+
+*** How are variables expanded in CMake?  If the value contains spaces, does the thing need to be quoted?  What if it contains quotes?
+
+I wrote this script to help me try to figure out how and when variable expansion and quoting interact in CMake scripts:
+
+#+BEGIN_SRC
+set(foobar "foo bar")
+set(barbaz bar baz) # Actually sets barbaz = "bar;baz"
+message("foobar = \"${foobar}\"")
+message("barbaz = \"${barbaz}\"")
+
+message("")
+message("foreach(item \${foobar} \${barbaz}):")
+foreach(word ${foobar} ${barbaz})
+  # Each variable is treated as one item, but 'list items' (e.g. "bar;baz") are treated as multiple sub-items by foreach
+  message("item: " ${word})
+endforeach()
+
+message("")
+message("foreach(item \"\${foobar}\" \"\${barbaz}\"):")
+foreach(word "${foobar}" "${barbaz}")
+  # "foo bar" is treated as a single item.
+  # "bar;baz" is treated as "barbaz", which is kinda weird.
+  message("item: " ${word})
+endforeach()
+
+message("")
+message("foreach(item \"\${foobar} \${barbaz}\"):")
+foreach(word "${foobar} ${barbaz}")
+  message("item: " ${word})
+endforeach()
+
+# Conclusions:
+# 
+# Foreach seems to know that the two arguments are separate,
+# which hints that variable expansion happens after parsing the argument list.
+# 
+# Foreach seems to know when arguments are quoted,
+# because it handles `bar;baz` as two items, but `"bar;baz"` as one item
+# (removing the semicolon for some reason)
+#+END_SRC
+
+but I'm still a bit confused.
+
+http://cliutils.gitlab.io/modern-cmake/chapters/basics/functions.html talks about arguments a bit.
+It is confusing because it looks like ~${ARGV}~ is treated as the actual arguments,
+wheras the literals before it are treated as the argument names,
+and I don't know how the ~cmake_parse_arguments~ function knows which is which,
+unless it is a macro rather than a function.
+
+And maybe just read through http://cliutils.gitlab.io/modern-cmake/

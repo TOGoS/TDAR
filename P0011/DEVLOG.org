@@ -2424,15 +2424,6 @@ Just ideas.  Here for posterity and to get them out of my timelog file.
   or something simple on it
 - [ ] SG2100: Come up with language for drawing on screen
 
-** Meeting agenda
-
-- Meething schedule?  Maybe monthly?
-- Get George a better job
-  - Maybe we build things in SG2100 using tech that employers like
-- Presentations?  Pick something cool and talk about it.
-- Decision-making process?
-  - e.g. how to sell things, who to invite to the Slack
-
 ** [2021-07-14] egui
 
 I might try https://github.com/emilk/egui.
@@ -3022,3 +3013,48 @@ Call Stack (most recent call first):
 #+END_EXAMPLE
 
 So maybe not.
+
+** [2021-08-18] Thoughts on branching strategy
+
+Would like to treat master Git history as curated causality graph.
+- Feature work is conceptually done in isolation based on a snapshot of master
+- Master is 'latest and greatest' by means of merging in [cleaned] feature branches
+- Actual history more important for long-lived branches where there may be conflicts
+- For small non-conflicting changes, can rewrite history to look nice.
+
+There is a balance to be struck between:
+- Recording actual history
+  - e.g. "Joe did a merge, then Joe messed up a few commits", etc
+- Recording idealized causality graph
+  - branches represent idealized sequence of changes
+- Building a history that looks reasonable when viewed with gitk
+  or other naive layout software
+  - Branches are either fully serial or fully parallel,
+    don't merge in other things themselves,
+    and branches should avoid merging in other branches.
+
+Guidelines:
+- Updates to devlogs can go straight to master.
+- Feature work should go in its own branch so it can be reviewed, history cleaned up as appropriate, and merged.
+- Avoid 'random merges from upstream'!
+  - If upstream change is important, it can be merged in
+    - Merged-into branch can be rebased if possible;
+      oterwise it becomes a complicated branch.
+    - Upstream changes should not come from other branches!
+      - If changes are generally useful, get them merged to master,
+        then base work on that.
+
+** Meeting agenda
+
+- Meething schedule?  Maybe monthly?
+- Get George a better job
+  - Maybe we build things in SG2100 using tech that employers like
+- Presentations?  Pick something cool and talk about it.
+- Decision-making process?
+  - e.g. how to sell things, who to invite to the Slack
+- Use of the Git repo
+  - Personal devlog files
+  - Guidelines for straight-to-master merges
+    (maybe avoid for now)
+  - Why and how to use branches
+  - Practice the branch / merge request / merge process

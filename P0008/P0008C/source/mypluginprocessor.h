@@ -1,26 +1,26 @@
 //------------------------------------------------------------------------
-// Copyright(c) 2021 My Plug-in Company.
+// Copyright(c) 2021 SynthGen, LLC.
 //------------------------------------------------------------------------
 
 #pragma once
 
 #include "public.sdk/source/vst/vstaudioeffect.h"
 
-namespace sg2100__p0008__b {
+namespace sg2100 { namespace p0008c {
 
 //------------------------------------------------------------------------
-//  P0008BProcessor
+//  P0008CProcessor
 //------------------------------------------------------------------------
-class P0008BProcessor : public Steinberg::Vst::AudioEffect
+class P0008CProcessor : public Steinberg::Vst::AudioEffect
 {
 public:
-	P0008BProcessor ();
-	~P0008BProcessor () SMTG_OVERRIDE;
+	P0008CProcessor ();
+	~P0008CProcessor () SMTG_OVERRIDE;
 
     // Create function
 	static Steinberg::FUnknown* createInstance (void* /*context*/) 
 	{ 
-		return (Steinberg::Vst::IAudioProcessor*)new P0008BProcessor; 
+		return (Steinberg::Vst::IAudioProcessor*)new P0008CProcessor; 
 	}
 
 	//--- ---------------------------------------------------------------------
@@ -54,4 +54,4 @@ protected:
 };
 
 //------------------------------------------------------------------------
-} // namespace sg2100__p0008__b
+}} // namespace sg2100::p0008c

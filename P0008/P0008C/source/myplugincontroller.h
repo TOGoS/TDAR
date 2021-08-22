@@ -1,27 +1,27 @@
 //------------------------------------------------------------------------
-// Copyright(c) 2021 My Plug-in Company.
+// Copyright(c) 2021 SynthGen, LLC.
 //------------------------------------------------------------------------
 
 #pragma once
 
 #include "public.sdk/source/vst/vsteditcontroller.h"
 
-namespace sg2100__p0008__b {
+namespace sg2100 { namespace p0008c {
 
 //------------------------------------------------------------------------
-//  P0008BController
+//  P0008CController
 //------------------------------------------------------------------------
-class P0008BController : public Steinberg::Vst::EditControllerEx1
+class P0008CController : public Steinberg::Vst::EditControllerEx1
 {
 public:
 //------------------------------------------------------------------------
-	P0008BController () = default;
-	~P0008BController () SMTG_OVERRIDE = default;
+	P0008CController () = default;
+	~P0008CController () SMTG_OVERRIDE = default;
 
     // Create function
 	static Steinberg::FUnknown* createInstance (void* /*context*/)
 	{
-		return (Steinberg::Vst::IEditController*)new P0008BController;
+		return (Steinberg::Vst::IEditController*)new P0008CController;
 	}
 
 	// IPluginBase
@@ -54,4 +54,4 @@ protected:
 };
 
 //------------------------------------------------------------------------
-} // namespace sg2100__p0008__b
+}} // namespace sg2100::p0008c

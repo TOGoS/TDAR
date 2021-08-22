@@ -1,18 +1,19 @@
 //------------------------------------------------------------------------
-// Copyright(c) 2021 My Plug-in Company.
+// Copyright(c) 2021 SynthGen, LLC.
 //------------------------------------------------------------------------
 
 #pragma once
 
 #include "pluginterfaces/base/funknown.h"
 #include "pluginterfaces/vst/vsttypes.h"
+#include "version.h"
 
-namespace sg2100__p0008__b {
+namespace sg2100 { namespace p0008c {
 //------------------------------------------------------------------------
-static const Steinberg::FUID kP0008BProcessorUID (0x581310ED, 0xA0145A8B, 0xAE43E5CC, 0xEE020C34);
-static const Steinberg::FUID kP0008BControllerUID (0x0F5EA778, 0x4BFF52FF, 0x9C3F97CB, 0xCC2CC65C);
+static const Steinberg::FUID kP0008CProcessorUID  (PROCESSOR_UUID_WORDS);
+static const Steinberg::FUID kP0008CControllerUID (CONTROLLER_UUID_WORDS);
 
-#define P0008BVST3Category "Instrument"
+#define P0008CVST3Category "Instrument"
 
 //------------------------------------------------------------------------
-} // namespace sg2100__p0008__b
+}} // namespace sg2100::p0008c

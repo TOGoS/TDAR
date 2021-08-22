@@ -1,4 +1,4 @@
-#+TITLE: SynthGen2100 devlog
+>#+TITLE: SynthGen2100 devlog
 
 ** [2021-02-26T15:22:45-06:00] I guess I'll try to make a VCV rack plugin?
 
@@ -3097,3 +3097,114 @@ and I don't know how the ~cmake_parse_arguments~ function knows which is which,
 unless it is a macro rather than a function.
 
 And maybe just read through http://cliutils.gitlab.io/modern-cmake/
+
+** [2021-08-22] Copying P0008B to make P0008C
+
+*** What needs to change?
+**** Various references to "P0008B"
+
+Not sure the relevance of all of them, but changing them to 'P0008C' anyway.
+
+**** UUIDs
+
+mypluginentry.cpp does like
+
+#+BEGIN_SRC c++
+BEGIN_FACTORY_DEF ("My Plug-in Company", 
+                   "https://www.mycompanyname.com", 
+                   "mailto:info@mycompanyname.com")
+
+  //---First Plug-in included in this factory-------
+  // its kVstAudioEffectClass component
+  DEF_CLASS2 (INLINE_UID_FROM_FUID(kP0008BProcessorUID),
+        PClassInfo::kManyInstances,      // cardinality
+        kVstAudioEffectClass,            // the component category (do not changed this)
+        stringPluginName,                // here the Plug-in name (to be changed)
+        Vst::kDistributable,             // means that component and controller could be distributed on different computers
+        P0008BVST3Category,              // Subcategory for this Plug-in (to be changed)
+        FULL_VERSION_STR,                // Plug-in version (to be changed)
+        kVstVersionString,               // the VST 3 SDK version (do not changed this, use always this define)
+        P0008BProcessor::createInstance) // function pointer called when this component should be instantiated
+
+  // its kVstComponentControllerClass component
+  DEF_CLASS2 (INLINE_UID_FROM_FUID (kP0008BControllerUID),
+        PClassInfo::kManyInstances,      // cardinality
+        kVstComponentControllerClass,    // the Controller category (do not changed this)
+        stringPluginName "Controller",   // controller name (could be the same than component name)
+        0,                               // not used here
+        "",                              // not used here
+        FULL_VERSION_STR,                // Plug-in version (to be changed)
+        kVstVersionString,               // the VST 3 SDK version (do not changed this, use always this define)
+        P0008BController::createInstance)// function pointer called when this component should be instantiated
+
+  //----for others Plug-ins contained in this factory, put like for the first Plug-in different DEF_CLASS2---
+
+END_FACTORY
+#+END_SRC
+
+Except the original used tabs for non-leading indentation, so was a bit more of a mess.
+I fixed it in the snippet above and should fix it for P0008C also.
+
+*** Changes
+
+- Search/replace "P0008B" with "P0008C": ~s/P0008B/P0008C/g~ (using ~grep "to-be-replaced" source | xargs sed -i "s/to-be-reeplaced/replacement/g"~)
+- Moved stringPluginName from beind defined in ~mypluginentry.cpp~ to ~version.h~
+- Change "My Plugin Company" to "SynthGen, LLC"
+- ~s#namespace sg2100__p0008__b {#namespace sg2100 { namespace p0008c {#~
+- ~s#} // namespace sg2100__p0008__b#}} // namespace sg2100::p0008c#~
+- ~s#sg2100__p0008__b#sg2100::p0008c#~
+- ~s#My Plug-in Company#SynthGen, LLC#~
+- Move UUID definition to version.h (~PROCESSOR_UUID_WORDS~ and ~CONTROLLER_UUID_WORDS~)
+- Generate a couple UUIDs using uuidgenerator.net...
+  - 068268c4-5c6e-4b80-a328-11d93ae45afd
+  - 45eb2578-200a-40e3-8bbf-f955af465233
+- ...and use those as the new values for ~PROCESSOR_UUID_WORDS~ and ~CONTROLLER_UUID_WORDS~
+
+Maybe that'll do the job?
+
+*** Attempt to compile #1 - accidentally indicated MinGW and it didn't work
+
+#+BEGIN_SRC bat
+cmake -S . -G "MinGW Makefiles" -D VST3_SDK_DIR=D:\apps\vst3sdk -D SMTG_CREATE_PLUGIN_LINK=0 -B build.20210822T1130
+#+END_SRC
+
+#+BEGIN_EXAMPLE
+CMake Error at D:/apps/vst3sdk/vstgui4/vstgui/standalone/cmake/modules/vstgui_add_executable.cmake:49 (target_link_libraries):
+  Cannot specify link libraries for target "VST3Inspector" which is not built
+  by this project.
+Call Stack (most recent call first):
+  D:/apps/vst3sdk/public.sdk/samples/vst-hosting/inspectorapp/CMakeLists.txt:46 (vstgui_add_executable)
+#+END_EXAMPLE
+
+Oh right lol, it's because I tried to do MinGW instead of MSVC.  Okay try again...
+
+*** Attempt to compile #2 - almost there
+
+#+BEGIN_SRC bat
+cmake -S . -G "Visual Studio 16 2019" -D VST3_SDK_DIR=D:\apps\vst3sdk -D SMTG_CREATE_PLUGIN_LINK=0 -B build && cmake --build build
+#+END_SRC
+
+Or equivalent.  I stuck the logic in ~make.bat~.
+
+
+Oh no, this resulted in a file called ~build/VST3/Debug/PLUGIN_PROJECT_NAME.vst3/Contents/x86_64-win/PLUGIN_PROJECT_NAME.vst3~.
+~PLUGIN_PROJECT_NAME~ was supposed to be a variable.
+Oh yeah, in CMake you do variables like this: ~${PLUGIN_PROJECT_NAME}~.
+Change that and try again...
+
+*** Attempt to compile #3
+
+#+BEGIN_SRC bat
+make.bat
+find build -name "*.vst3"
+#+END_SRC
+
+#+BEGIN_EXAMPLE
+build/VST3/Debug/P0008C.vst3
+build/VST3/Debug/P0008C.vst3/Contents/x86_64-win/P0008C.vst3
+#+END_EXAMPLE
+
+Looks good.  Can I load it up in Live?
+
+Yeah, looks good.  I can load P0008B and P0008C at the same time and all seems well.
+Neither makes any sound, of course.

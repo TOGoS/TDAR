@@ -1,31 +1,32 @@
 //------------------------------------------------------------------------
-// Copyright(c) 2021 My Plug-in Company.
+// Copyright(c) 2021 SynthGen, LLC.
 //------------------------------------------------------------------------
 
 #include "mypluginprocessor.h"
 #include "myplugincids.h"
+#include "version.h"
 
 #include "base/source/fstreamer.h"
 #include "pluginterfaces/vst/ivstparameterchanges.h"
 
 using namespace Steinberg;
 
-namespace sg2100__p0008__b {
+namespace sg2100 { namespace p0008c {
 //------------------------------------------------------------------------
-// P0008BProcessor
+// P0008CProcessor
 //------------------------------------------------------------------------
-P0008BProcessor::P0008BProcessor ()
+P0008CProcessor::P0008CProcessor ()
 {
 	//--- set the wanted controller for our processor
-	setControllerClass (kP0008BControllerUID);
+	setControllerClass (kP0008CControllerUID);
 }
 
 //------------------------------------------------------------------------
-P0008BProcessor::~P0008BProcessor ()
+P0008CProcessor::~P0008CProcessor ()
 {}
 
 //------------------------------------------------------------------------
-tresult PLUGIN_API P0008BProcessor::initialize (FUnknown* context)
+tresult PLUGIN_API P0008CProcessor::initialize (FUnknown* context)
 {
 	// Here the Plug-in will be instanciated
 	
@@ -48,7 +49,7 @@ tresult PLUGIN_API P0008BProcessor::initialize (FUnknown* context)
 }
 
 //------------------------------------------------------------------------
-tresult PLUGIN_API P0008BProcessor::terminate ()
+tresult PLUGIN_API P0008CProcessor::terminate ()
 {
 	// Here the Plug-in will be de-instanciated, last possibility to remove some memory!
 	
@@ -57,14 +58,14 @@ tresult PLUGIN_API P0008BProcessor::terminate ()
 }
 
 //------------------------------------------------------------------------
-tresult PLUGIN_API P0008BProcessor::setActive (TBool state)
+tresult PLUGIN_API P0008CProcessor::setActive (TBool state)
 {
 	//--- called when the Plug-in is enable/disable (On/Off) -----
 	return AudioEffect::setActive (state);
 }
 
 //------------------------------------------------------------------------
-tresult PLUGIN_API P0008BProcessor::process (Vst::ProcessData& data)
+tresult PLUGIN_API P0008CProcessor::process (Vst::ProcessData& data)
 {
 	//--- First : Read inputs parameter changes-----------
 
@@ -91,14 +92,14 @@ tresult PLUGIN_API P0008BProcessor::process (Vst::ProcessData& data)
 }
 
 //------------------------------------------------------------------------
-tresult PLUGIN_API P0008BProcessor::setupProcessing (Vst::ProcessSetup& newSetup)
+tresult PLUGIN_API P0008CProcessor::setupProcessing (Vst::ProcessSetup& newSetup)
 {
 	//--- called before any processing ----
 	return AudioEffect::setupProcessing (newSetup);
 }
 
 //------------------------------------------------------------------------
-tresult PLUGIN_API P0008BProcessor::canProcessSampleSize (int32 symbolicSampleSize)
+tresult PLUGIN_API P0008CProcessor::canProcessSampleSize (int32 symbolicSampleSize)
 {
 	// by default kSample32 is supported
 	if (symbolicSampleSize == Vst::kSample32)
@@ -112,7 +113,7 @@ tresult PLUGIN_API P0008BProcessor::canProcessSampleSize (int32 symbolicSampleSi
 }
 
 //------------------------------------------------------------------------
-tresult PLUGIN_API P0008BProcessor::setState (IBStream* state)
+tresult PLUGIN_API P0008CProcessor::setState (IBStream* state)
 {
 	// called when we load a preset, the model has to be reloaded
 	IBStreamer streamer (state, kLittleEndian);
@@ -121,7 +122,7 @@ tresult PLUGIN_API P0008BProcessor::setState (IBStream* state)
 }
 
 //------------------------------------------------------------------------
-tresult PLUGIN_API P0008BProcessor::getState (IBStream* state)
+tresult PLUGIN_API P0008CProcessor::getState (IBStream* state)
 {
 	// here we need to save the model
 	IBStreamer streamer (state, kLittleEndian);
@@ -130,4 +131,4 @@ tresult PLUGIN_API P0008BProcessor::getState (IBStream* state)
 }
 
 //------------------------------------------------------------------------
-} // namespace sg2100__p0008__b
+}} // namespace sg2100::p0008c

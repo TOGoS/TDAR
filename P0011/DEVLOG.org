@@ -3356,3 +3356,4 @@ My .vst file has been updated, but I guess the build process runs some test suit
 and that crashes.  Maybe I wrote bad code.
 
 I'll commit what I have and try taking things out bit-by-bit.
+- 7f8056b646b7b5b806044ec5fb798efe0b8d5a99

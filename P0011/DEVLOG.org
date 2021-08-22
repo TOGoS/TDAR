@@ -1,4 +1,4 @@
->#+TITLE: SynthGen2100 devlog
+#+TITLE: SynthGen2100 devlog
 
 ** [2021-02-26T15:22:45-06:00] I guess I'll try to make a VCV rack plugin?
 
@@ -3357,3 +3357,71 @@ and that crashes.  Maybe I wrote bad code.
 
 I'll commit what I have and try taking things out bit-by-bit.
 - 7f8056b646b7b5b806044ec5fb798efe0b8d5a99
+
+**** Try removing stuff, take 1: Remove processing
+
+#+BEGIN_SRC C++
+		//generateAudio<Sample32>( (Sample32**)out, numChannels, data.numSamples );
+#+END_SRC
+
+Didn't work.  Same error as before.
+
+**** Try removing stuff, take 2: Don't refer to outputs[0]
+
+#+BEGIN_SRC C++
+	//int32 numChannels = data.outputs[0].numChannels;
+	//void **out = getChannelBuffersPointer (processSetup, data.outputs[0]);
+#+END_SRC
+
+Hmm, also didn't work.
+
+**** Try removing stuff, take 3: Remove the PRNG
+
+Comment out ~jsf32na jsfRand;~ and ~void generateAudio(...) { ... }~.
+
+Hey that worked.
+
+So I guess creating a jsfRand crashes the program, huh.
+
+**** Fix JSF constructor
+
+Explicitly indicate seed to constructor?
+
+#+BEGIN_SRC C++
+jsf32na jsfRand(0xcafe5ee1);
+#+END_SRC
+
+Hey that seemed to work.
+I guess just ~jsf32na jsfRand~ called an implicit constructor
+which didn't set the thing up correctly.
+
+**** Add sample generation back in
+
+Oh fuck it's back to crashing.
+
+**** How about just the ~numChannels~ and ~out~ initialization?
+
+Crashes.  Maybe I failed to set up the outputs.
+
+**** How about short-circuit when ~data.numChannels < 1~?
+
+#+BEGIN_SRC C++
+	if( data.numOutputs < 1 ) {
+		// *shrug*
+		return kResultOk;
+	}
+#+END_SRC
+
+Yeah that works, cool.
+
+**** Awesome, does it make white noise when loaded in Live?
+
+It absolutely does.  Wow, this is amazing!
+
+I turned the track volume down so I don't wreck my ears.
+
+It's like "SHSHSHSHHSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS"
+
+Let's bump the version to 1.0.1.3, that second '1' marking this great achievement.
+
+A good thing to do for next time would be to only have it emit noise while there's a note playing.

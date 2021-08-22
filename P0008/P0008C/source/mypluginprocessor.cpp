@@ -68,7 +68,7 @@ tresult PLUGIN_API P0008CProcessor::setActive (TBool state)
 
 #include "jsf.h"
 
-jsf32na jsfRand;
+jsf32na jsfRand(0xcafe5ee1);
 
 template <typename SampleType>
 void generateAudio(SampleType** out, int32 channelCount, int32 sampleCount) {
@@ -107,13 +107,19 @@ tresult PLUGIN_API P0008CProcessor::process (Vst::ProcessData& data)
 	
 	//--- Here you have to implement your processing
 
+	if( data.numOutputs < 1 ) {
+		// *shrug*
+		return kResultOk;
+	}
+	
 	int32 numChannels = data.outputs[0].numChannels;
 	void **out = getChannelBuffersPointer (processSetup, data.outputs[0]);
 	
-	if (data.symbolicSampleSize == Steinberg::Vst::kSample32)
+	if( data.symbolicSampleSize == Steinberg::Vst::kSample32 ) {
 		generateAudio<Sample32>( (Sample32**)out, numChannels, data.numSamples );
-	else
+	} else {
 		generateAudio<Sample64>( (Sample64**)out, numChannels, data.numSamples );
+	}
 	
 	return kResultOk;
 }

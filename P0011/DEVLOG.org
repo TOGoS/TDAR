@@ -3208,3 +3208,151 @@ Looks good.  Can I load it up in Live?
 
 Yeah, looks good.  I can load P0008B and P0008C at the same time and all seems well.
 Neither makes any sound, of course.
+** [2021-08-22] Make P0008C make sound?
+
+Alright let's check the old https://steinbergmedia.github.io/vst3_doc/vstinterfaces/structSteinberg_1_1Vst_1_1ProcessData.html
+
+I just want to fill all the output buffers with noise for now.
+
+Or better yet, check out the example of ~again.cpp~ (from the VST SDK 'AGain' sample plugin).
+
+*** DONE Write some basic code
+
+#+BEGIN_SRC C++
+	...
+
+	int32 numChannels = data.inputs[0].numChannels;
+
+	//---get audio buffers----------------
+	uint32 sampleFramesSize = getSampleFramesSizeInBytes (processSetup, data.numSamples);
+	void** in = getChannelBuffersPointer (processSetup, data.inputs[0]);
+	void** out = getChannelBuffersPointer (processSetup, data.outputs[0]);
+
+	...
+
+	int32 numChannels = data.inputs[0].numChannels;
+
+	... // Stuff about parameter changes and events
+
+	// mark our outputs has not silent
+	data.outputs[0].silenceFlags = 0;
+
+	// Stuff about skipping processing if channel is silent
+	// or if the plugin's in 'bypass mode' (a parameter that AGain has)
+	...
+
+	if (data.symbolicSampleSize == kSample32)
+		fVuPPM = processAudio<Sample32> ((Sample32**)in, (Sample32**)out, numChannels, data.numSamples, gain);
+	else
+		fVuPPM = processAudio<Sample64> ((Sample64**)in, (Sample64**)out, numChannels, data.numSamples, gain);
+
+	... // Stuff about updating parameters
+#+END_SRC
+
+They defined ~processAudio~ in againprocess.h:
+
+#+BEGIN_SRC C++
+template <typename SampleType>
+SampleType AGain::processAudio (SampleType** in, SampleType** out, int32 numChannels,
+                                int32 sampleFrames, float gain)
+{
+	SampleType vuPPM = 0;
+
+	// in real Plug-in it would be better to do dezippering to avoid jump (click) in gain value
+	for (int32 i = 0; i < numChannels; i++)
+	{
+		int32 samples = sampleFrames;
+		SampleType* ptrIn = (SampleType*)in[i];
+		SampleType* ptrOut = (SampleType*)out[i];
+		SampleType tmp;
+		while (--samples >= 0)
+		{
+			// apply gain
+			tmp = (*ptrIn++) * gain;
+			(*ptrOut++) = tmp;
+
+			// check only positive values
+			if (tmp > vuPPM)
+			{
+				vuPPM = tmp;
+			}
+		}
+	}
+	return vuPPM;
+}
+#+END_SRC
+
+Alright, that's the juicy bit.
+It just iterates through numChannels and multiplies inputs by gain and puts in the corresponding output,
+and returns a SampleType (f32 or f64) indicating the maximum value.
+I'm guessing that's used to update some display value somewhere,
+which I will care about later, when I get to UI stuff.
+
+Notes:
+- Each input and output is a '[[https://steinbergmedia.github.io/vst3_doc/vstinterfaces/structSteinberg_1_1Vst_1_1AudioBusBuffers.html#details][bus]]', within which there are multiple channels
+  - I'm guessing this is sort of emulating having a set of output ports on a device,
+    but each port is like stereo (2 channels) or surround sound (6 channels?)
+
+Alright, can I do that...
+
+*** DONE Make it compile
+
+*** TODO Make it compile and...work
+
+[2021-08-22T13:29:22-05:00] I wrote some code to fill the output buffers with random noise
+based on 
+
+#+BEGIN_EXAMPLE
+  [ProcessContext Requirements]
+  Info:  ===ProcessContext Requirements ====================================
+  Info:  ProcessContextRequirements:
+  Info:   - None
+  [Succeeded]
+
+  -------------------------------------------------------------
+  TestSuite : Single Precision (32 bit) Tests
+  ---
+D:\Program Files (x86)\Microsoft Visual Studio\2019\Community\MSBuild\Microsoft\VC\v160\Microsoft.CppCommon.targets(155,5): error MSB3073: The command "setlocal [C:\Users\dan.stevens\stuff\proj\SynthGen2100\P
+0008\P0008C\build\P0008C.vcxproj]
+D:\Program Files (x86)\Microsoft Visual Studio\2019\Community\MSBuild\Microsoft\VC\v160\Microsoft.CppCommon.targets(155,5): error MSB3073: cd C:\Users\dan.stevens\stuff\proj\SynthGen2100\P0008\P0008C\build\bi
+n [C:\Users\dan.stevens\stuff\proj\SynthGen2100\P0008\P0008C\build\P0008C.vcxproj]
+D:\Program Files (x86)\Microsoft Visual Studio\2019\Community\MSBuild\Microsoft\VC\v160\Microsoft.CppCommon.targets(155,5): error MSB3073: if %errorlevel% neq 0 goto :cmEnd [C:\Users\dan.stevens\stuff\proj\Sy
+nthGen2100\P0008\P0008C\build\P0008C.vcxproj]
+D:\Program Files (x86)\Microsoft Visual Studio\2019\Community\MSBuild\Microsoft\VC\v160\Microsoft.CppCommon.targets(155,5): error MSB3073: C: [C:\Users\dan.stevens\stuff\proj\SynthGen2100\P0008\P0008C\build\P
+0008C.vcxproj]
+D:\Program Files (x86)\Microsoft Visual Studio\2019\Community\MSBuild\Microsoft\VC\v160\Microsoft.CppCommon.targets(155,5): error MSB3073: if %errorlevel% neq 0 goto :cmEnd [C:\Users\dan.stevens\stuff\proj\Sy
+nthGen2100\P0008\P0008C\build\P0008C.vcxproj]
+D:\Program Files (x86)\Microsoft Visual Studio\2019\Community\MSBuild\Microsoft\VC\v160\Microsoft.CppCommon.targets(155,5): error MSB3073: echo [SMTG] Validator started... [C:\Users\dan.stevens\stuff\proj\Syn
+thGen2100\P0008\P0008C\build\P0008C.vcxproj]
+D:\Program Files (x86)\Microsoft Visual Studio\2019\Community\MSBuild\Microsoft\VC\v160\Microsoft.CppCommon.targets(155,5): error MSB3073: if %errorlevel% neq 0 goto :cmEnd [C:\Users\dan.stevens\stuff\proj\Sy
+nthGen2100\P0008\P0008C\build\P0008C.vcxproj]
+D:\Program Files (x86)\Microsoft Visual Studio\2019\Community\MSBuild\Microsoft\VC\v160\Microsoft.CppCommon.targets(155,5): error MSB3073: C:\Users\dan.stevens\stuff\proj\SynthGen2100\P0008\P0008C\build\bin\D
+ebug\validator.exe C:/Users/dan.stevens/stuff/proj/SynthGen2100/P0008/P0008C/build/VST3/Debug/P0008C.vst3/Contents/x86_64-win/P0008C.vst3 [C:\Users\dan.stevens\stuff\proj\SynthGen2100\P0008\P0008C\build\P0008
+C.vcxproj]
+D:\Program Files (x86)\Microsoft Visual Studio\2019\Community\MSBuild\Microsoft\VC\v160\Microsoft.CppCommon.targets(155,5): error MSB3073: if %errorlevel% neq 0 goto :cmEnd [C:\Users\dan.stevens\stuff\proj\Sy
+nthGen2100\P0008\P0008C\build\P0008C.vcxproj]
+D:\Program Files (x86)\Microsoft Visual Studio\2019\Community\MSBuild\Microsoft\VC\v160\Microsoft.CppCommon.targets(155,5): error MSB3073: echo [SMTG] Validator finished. [C:\Users\dan.stevens\stuff\proj\Synt
+hGen2100\P0008\P0008C\build\P0008C.vcxproj]
+D:\Program Files (x86)\Microsoft Visual Studio\2019\Community\MSBuild\Microsoft\VC\v160\Microsoft.CppCommon.targets(155,5): error MSB3073: if %errorlevel% neq 0 goto :cmEnd [C:\Users\dan.stevens\stuff\proj\Sy
+nthGen2100\P0008\P0008C\build\P0008C.vcxproj]
+D:\Program Files (x86)\Microsoft Visual Studio\2019\Community\MSBuild\Microsoft\VC\v160\Microsoft.CppCommon.targets(155,5): error MSB3073: :cmEnd [C:\Users\dan.stevens\stuff\proj\SynthGen2100\P0008\P0008C\bui
+ld\P0008C.vcxproj]
+D:\Program Files (x86)\Microsoft Visual Studio\2019\Community\MSBuild\Microsoft\VC\v160\Microsoft.CppCommon.targets(155,5): error MSB3073: endlocal & call :cmErrorLevel %errorlevel% & goto :cmDone [C:\Users\d
+an.stevens\stuff\proj\SynthGen2100\P0008\P0008C\build\P0008C.vcxproj]
+D:\Program Files (x86)\Microsoft Visual Studio\2019\Community\MSBuild\Microsoft\VC\v160\Microsoft.CppCommon.targets(155,5): error MSB3073: :cmErrorLevel [C:\Users\dan.stevens\stuff\proj\SynthGen2100\P0008\P00
+08C\build\P0008C.vcxproj]
+D:\Program Files (x86)\Microsoft Visual Studio\2019\Community\MSBuild\Microsoft\VC\v160\Microsoft.CppCommon.targets(155,5): error MSB3073: exit /b %1 [C:\Users\dan.stevens\stuff\proj\SynthGen2100\P0008\P0008C
+\build\P0008C.vcxproj]
+D:\Program Files (x86)\Microsoft Visual Studio\2019\Community\MSBuild\Microsoft\VC\v160\Microsoft.CppCommon.targets(155,5): error MSB3073: :cmDone [C:\Users\dan.stevens\stuff\proj\SynthGen2100\P0008\P0008C\bu
+ild\P0008C.vcxproj]
+D:\Program Files (x86)\Microsoft Visual Studio\2019\Community\MSBuild\Microsoft\VC\v160\Microsoft.CppCommon.targets(155,5): error MSB3073: if %errorlevel% neq 0 goto :VCEnd [C:\Users\dan.stevens\stuff\proj\Sy
+nthGen2100\P0008\P0008C\build\P0008C.vcxproj]
+D:\Program Files (x86)\Microsoft Visual Studio\2019\Community\MSBuild\Microsoft\VC\v160\Microsoft.CppCommon.targets(155,5): error MSB3073: :VCEnd" exited with code -1073741819. [C:\Users\dan.stevens\stuff\pro
+j\SynthGen2100\P0008\P0008C\build\P0008C.vcxproj]
+make.bat: Build failed; aborting.
+#+END_EXAMPLE
+
+My .vst file has been updated, but I guess the build process runs some test suite,
+and that crashes.  Maybe I wrote bad code.
+
+I'll commit what I have and try taking things out bit-by-bit.

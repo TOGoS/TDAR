@@ -9,6 +9,8 @@
 #include "base/source/fstreamer.h"
 #include "pluginterfaces/vst/ivstparameterchanges.h"
 
+#include "public.sdk/source/vst/vstaudioprocessoralgo.h"
+
 using namespace Steinberg;
 
 namespace sg2100 { namespace p0008c {
@@ -64,6 +66,23 @@ tresult PLUGIN_API P0008CProcessor::setActive (TBool state)
 	return AudioEffect::setActive (state);
 }
 
+#include "jsf.h"
+
+jsf32na jsfRand;
+
+template <typename SampleType>
+void generateAudio(SampleType** out, int32 channelCount, int32 sampleCount) {
+	for( int32 i=0; i<channelCount; ++i ) {
+		SampleType *channelSamples = out[i];
+		for( int32 k=sampleCount; k >= 0; --k ) {
+			(*channelSamples++) = ((int32)(jsfRand()) & 0xFFFF) / 32767.5f - 1.0f;
+		}
+	}
+}
+
+using Sample32 = float;//Steinberg::Vst::Sample32;
+using Sample64 = double;//Steinberg::Vst::Sample64;
+
 //------------------------------------------------------------------------
 tresult PLUGIN_API P0008CProcessor::process (Vst::ProcessData& data)
 {
@@ -88,6 +107,14 @@ tresult PLUGIN_API P0008CProcessor::process (Vst::ProcessData& data)
 	
 	//--- Here you have to implement your processing
 
+	int32 numChannels = data.outputs[0].numChannels;
+	void **out = getChannelBuffersPointer (processSetup, data.outputs[0]);
+	
+	if (data.symbolicSampleSize == Steinberg::Vst::kSample32)
+		generateAudio<Sample32>( (Sample32**)out, numChannels, data.numSamples );
+	else
+		generateAudio<Sample64>( (Sample64**)out, numChannels, data.numSamples );
+	
 	return kResultOk;
 }
 

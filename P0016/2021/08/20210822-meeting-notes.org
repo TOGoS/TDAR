@@ -1,0 +1,91 @@
+#+TITLE: 2021-08-22 SynthGen Meeting Notes
+
+** Agenda
+
+- Meeting schedule
+- What is SynthGen?
+- How to make decisions?
+- Git stuff
+- Merge a merge request
+- Play MIDI into Ableton Live using George's keyboard
+
+** Meeting schedule
+
+Concensus is that Thursday evenings would be a good choice.
+
+Dan said he would schedule the next one about a month from now.
+
+** What is SynthGen?
+
+Jack expressed that he would like to build hardware,
+and also one-off plugins such as:
+- lo-fi plugins that do different kinds of bit-crushing,
+  e.g. using mobile phone codecs with simulated radio interference
+
+George suggested as a project a game soundtrack controller that can be
+programmed to do things more complex than just fade between
+synchronized tracks
+
+Dan attempted to describe the history of shoveling shit straw and coming up
+with the idea of SynthGen2100 the RDF-to-device compiler,
+differentiate that from the broader project of building some software
+and selling it, and suggest that within that broader project there
+should be space for whatever other experiments we feel like doing,
+such as building or messing with modular hardware synths.
+And also that he likes the idea of a glorified playlist/sequencer thing,
+which might be similar to the soundtrack controller that George was describing.
+
+Jack then mentioned 'ambient, drone, noise generators', which Dan agreed would be cool,
+and then showed us [[https://www.modartt.com/pianoteq][Pianoteq]], which uses physcal modeeling rather than audio samples
+to make nice piano sounds.
+
+** Writing ~.wav~ files with Rust
+
+George was talking about his project ([[../P0010][(P0010]]) to write some Rust code to generate sound files.
+Dan recommended emitting ~.au~ files since they are very easy.
+Jack brought up [[https://docs.rs/wav/0.6.0/wav/index.html][the wav crate]], which we expect would make George's task easier.
+
+** Decision making - Dan elected benevolent dictator
+
+Dan said that George and Jack could elect him benevolent dictator
+so that we won't have to vote on everything.  A vote was taken:
+
+| Voter  | Vote    |
+|--------+---------|
+| Dan    | abstain |
+| Jack   | yes     |
+| George | yes     |
+
+So Dan is now benevolent dictator until the team decides otherwise.
+
+** Merge a merge request
+
+Both Jack and George reviewed [[https://gitlab.com/TOGoS/SynthGen2100/-/merge_requests/2][Dan's request to merge p0008 into master]],
+with Jack leaving some comments and George just hitting 'approve' after an explanation
+from Dan that the only part worth reviewing was the documentation.
+
+George created [[https://gitlab.com/TOGoS/SynthGen2100/-/merge_requests/3][a PR for the initial P0010 commit]], which Dan reviewed and merged,
+and Jack added [[https://gitlab.com/TOGoS/SynthGen2100/-/merge_requests/4][some additional changes to P0010]] that include a special case
+for if the current day is Monday and therefore could not yet be tested.
+
+** Git stuff
+
+Dan drew a diagram of some hypothetical Git histories to try to
+explain why one might want to do merges a certain way
+but we otherwise didn't talk about it much.
+
+** Play MIDI into Ableton Live using George's keyboard
+
+Jack messed around with some Live and Reason instruments
+using George's keyboard and also Dan's Ableton Push.
+
+** GitLab issues
+
+We decided to use GitLab issues to document tasks,
+and Jack created [[https://gitlab.com/TOGoS/SynthGen2100/-/issues/1][the first issue]], which suggests using the [[https://docs.rs/hound/3.4.0/hound/][hound crate]] (not the [[https://docs.rs/wav/1.0.0/wav/index.html][wav one]]!) to write wav files.
+
+** What to talk about at the next meeting?
+
+George suggested:
+- Devlogs
+- DLG, which is part of EMC2, which is what Epic uses, which uses the same software as Epic itself.

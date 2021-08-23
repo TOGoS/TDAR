@@ -70,6 +70,7 @@ This way I can go off and experiment and any mess I make is somewhat isolated.
 - [[./P0013][P0013]] :: Dan's trial of the [[https://github.com/emilk/egui][egui]] Rust GUI library
 - [[./P0014][P0014]] :: Dan's Rust VST Demo synth
 - [[./P0015][P0015]] :: Attempt at building a Reason Rack extension
+- [[./P0016][P0016]] :: Documentation for and by the dev team; troubleshooting, meeting notes, etc.
 
 ** What do I need to install?
 :PROPERTIES:

@@ -3297,7 +3297,7 @@ Alright, can I do that...
 
 *** DONE Make it compile
 
-*** TODO Make it compile and...work
+*** DONE Make it compile and...work
 
 [2021-08-22T13:29:22-05:00] I wrote some code to fill the output buffers with random noise
 based on 

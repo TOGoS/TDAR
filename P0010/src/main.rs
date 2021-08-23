@@ -1,3 +1,4 @@
 fn main() {
-    println!("Hello, fuckface!");
+    let name = "Fuckface";
+    println!("Hello, {}!", name);
 }

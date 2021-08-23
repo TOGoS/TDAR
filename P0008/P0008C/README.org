@@ -1,0 +1,3 @@
+#+TITLE: P0008C: A VST plugin made by copying P0008B and changing some things
+
+See [[../P0008B/README.org][P0008B's README]] for info on how to build.

@@ -3460,3 +3460,19 @@ A good thing to do for next time would be to only have it emit noise while there
     (maybe avoid for now)
   - Why and how to use branches
   - Practice the branch / merge request / merge process
+** [2021-08-23] Cabbage Research
+
+Played with [[https://www.cabbageaudio.com/][Cabbage]], which bills itself as "A framework for audio software development"
+(hey that's what I'm trying to make), and wrote up
+[[https://gitlab.com/TOGoS/SynthGen2100/-/issues/4#note_658147178][a big comment about it]]
+under a GitLab issue.
+
+It wraps Csound, so is probably a super powerful thing,
+but crashes when you try to save a file and has numerous
+minor flaws that I noticed in the process of making a VCV Rack plugin.
+
+Probably worth playing with more, trying out different Csound features,
+building VST plugins, etc.
+
+Maybe GitLab issues could be more convenient devlogs.
+I wonder if it's easy to back them up.

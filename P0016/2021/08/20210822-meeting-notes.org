@@ -24,7 +24,7 @@ and also one-off plugins such as:
 
 George suggested as a project a game soundtrack controller that can be
 programmed to do things more complex than just fade between
-synchronized tracks
+synchronized tracks.
 
 Dan attempted to describe the history of shoveling shit straw and coming up
 with the idea of SynthGen2100 the RDF-to-device compiler,
@@ -35,7 +35,10 @@ such as building or messing with modular hardware synths.
 And also that he likes the idea of a glorified playlist/sequencer thing,
 which might be similar to the soundtrack controller that George was describing.
 
-Jack then mentioned 'ambient, drone, noise generators', which Dan agreed would be cool,
+George asked if what I was thinking was like the sound generation part of CSound but easier to use,
+to which Dan emphatically replied "yeah, basically."
+
+Jack mentioned 'ambient, drone, noise generators', which Dan agreed would be cool,
 and then showed us [[https://www.modartt.com/pianoteq][Pianoteq]], which uses physcal modeeling rather than audio samples
 to make nice piano sounds.
 

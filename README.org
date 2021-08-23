@@ -72,6 +72,9 @@ This way I can go off and experiment and any mess I make is somewhat isolated.
 - [[./P0015][P0015]] :: Attempt at building a Reason Rack extension
 
 ** What do I need to install?
+:PROPERTIES:
+:CUSTOM_ID: win10-environment-setup
+:END:
 
 Depends what you're working on!
 

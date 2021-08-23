@@ -1,29 +1,43 @@
 #+TITLE: P0008B: A VST plugin made using the VST3 SDK
 
-** How to build
+** Prerequisites
 
-In short:
-- Install CMake somewhere (let's say ~C:\apps\cmake~)
-- Download the VST3SDK somewhere (let's say ~C:\apps\vst3sdk~)
-- Run CMake
+Assuming you are building on Windows, you will need:
+- [[https://chocolatey.org/install][Cocolatey]] (for installing CMake, though you could also install CMake by other means)
+- [[https://git-scm.com/][Git]] (for fetching the VST3 SDK)
+- CMake (let's say in ~C:\apps\cmake~)
+- [[https://visualstudio.microsoft.com/thank-you-downloading-visual-studio/?sku=Community&rel=16][Microsoft Visual Studio 2019]] (the C++ subset is probably sufficient)
+- The VST3 SDK (let's say in ~C:\apps\vst3sdk~)
 
 *** Installing CMake
 
-Can be done with Chocolatey:
+Can be done with [[https://chocolatey.org/install][Chocolatey]]:
 
 #+BEGIN_SRC 
 choco install cmake
 #+END_SRC
 
-You might have to add ~C:\Program Files\CMake\bin~ (or wherever it installed it) to ~Path~ yourself.
+You might have to add ~C:\Program Files\CMake\bin~ (or wherever it installed it) to ~Path~ yourself
+(see [[https://www.c-sharpcorner.com/article/add-a-directory-to-path-environment-variable-in-windows-10/][Add A Directory To A PATH Environment Variable On Windows 10]]).
 
 *** Installing VST3 SDK
+
+Use [[https://git-scm.com/downloads][Git]] to check it out from GitHub (installing Git and PuTTY et al can be its own ordeal;
+see [[../../README.org::#win10-environment-setup]] for more info).
 
 #+BEGIN_SRC bat
 git clone --recursive https://github.com/steinbergmedia/vst3sdk.git C:\apps\vst3sdk
 #+END_SRC
 
-*** Build with CMake
+I've had luck with v3.7.3 build 20, a.k.a. 2cc517019a2681fccf211e6a95776a0af1e16d04.
+I have had less luck with zip files from Steinberg, hence the recommendation
+to get it from Git.
+
+** Build with CMake
+
+CMake will generate files that tell MSVC how to build the project,
+and can also kick off MSVC.  Theoretically CMake could generate scripts
+for other compilers, but the VST3 SDK only seems to work with MSVC.
 
 #+BEGIN_SRC 
 cmake -G "Visual Studio 16 2019" -A x64 -D SMTG_CREATE_PLUGIN_LINK=0 -D VST3_SDK_DIR=C:\apps\vst3sdk -S . -B build.123

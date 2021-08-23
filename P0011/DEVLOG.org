@@ -3044,7 +3044,7 @@ Guidelines:
       - If changes are generally useful, get them merged to master,
         then base work on that.
 
-** Meeting agenda
+** [2021-08-22] Meeting agenda
 
 - Meething schedule?  Maybe monthly?
 - Get George a better job

@@ -1,4 +1,6 @@
 #+TITLE: SynthGen2100 TODO
+#+TODO: TODO | DONE CANCELED MOVED
+#+PROPERTY: Replaced_By
 
 ** DONE First Steps
 
@@ -137,15 +139,30 @@ But see instructions for workaround in [[P0005/AudioWorkletDemo.html]]
 ** TODO Research: How does Sausage Fattener work?
 
 Some guy [[https://youtu.be/_AOO0WQAmGA][remade it as an M4L device]] ([[wherever-files.nuke24.net/uri-res/raw/urn:bitprint:ZU6N6H4OKSDPRJFJLX6YQBFUIMMI3ZLD.6S2GZ6V32TES4VMVL2UX3IPLCR7EPJPJZFORXIY/LKJ-Sausage_Fattener.adg][direct link]]) so we can study it.
-** TODO Inspiration: Play with the [[https://vcvrack.com/Prototype][Prototype]] VCV Rack module
+** MOVED Inspiration: Play with the [[https://vcvrack.com/Prototype][Prototype]] VCV Rack module
+:PROPERTIES:
+:Replaced_By: https://gitlab.com/TOGoS/SynthGen2100/-/issues/8
+:END:
 
 And look at its code, too.
 
-** TODO Inspiration: Read about / mess with [[https://github.com/modlfo/vult][Vult]]
+** MOVED Inspiration: Read about / mess with [[https://github.com/modlfo/vult][Vult]]
+:PROPERTIES:
+:Replaced_By: https://gitlab.com/TOGoS/SynthGen2100/-/issues/6
+:END:
 
 It's supported by the Prototype module.
-** TODO Create a functional GUI app in Rust (Jack)
-** TODO Add GUI to VST plugin (Jack)
+
+** MOVED Create a functional GUI app in Rust (Jack)
+:PROPERTIES:
+:Replaced_By: https://gitlab.com/TOGoS/SynthGen2100/-/issues/9
+:END:
+
+** MOVED Add GUI to VST plugin (Jack)
+:PROPERTIES:
+:Replaced_By: https://gitlab.com/TOGoS/SynthGen2100/-/issues/10
+:END:
+
 ** TODO Extend VST plugin to support different temperaments (Jack)
 
 Write a crate which parses Scala .scl and .kbm files

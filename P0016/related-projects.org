@@ -1,0 +1,116 @@
+#+TITLE: Other software to check out
+
+A big list of projects that might be similar to what we're trying to build,
+overlap in functionality somewhat,
+are relevant to electronic music production,
+or are just interesting to us.
+
+** DAWs
+
+*** [[https://www.ableton.com/en/live/what-is-live/][Ableton Live]]
+
+Integrates [[https://www.ableton.com/en/live/max-for-live/][Max for Live]], which is a trimmed-down [[#max][Max]].
+
+Dan owns Ableton Live 11.
+
+*** [[https://www.bitwig.com/][BitWig]]
+
+Has the [[https://www.bitwig.com/the-grid/][Poly Grid]], which lets you build synthesizers at a slightly higher level e.g. PureData, since it is automatically polyphonic.
+
+*** [[https://vcvrack.com/][VCV Rack]]
+
+A free and open-source Eurorack simulator.
+
+Has a huge library of modules, both free and for sale by different parties.
+
+It is relatively easy to build custom modules, and was the first target for [[../P0002/][P0002]].
+
+*** [[https://www.reasonstudios.com/][Reason]]
+
+A DAW with a skumorphic 19-inch Rack, for which you can build plugins using the 'Jukeboxk' SDK,
+though the development environment is a little more locked-down than e.g. that for VST3
+(you need a Reason Studios account in order to install Recon, the test bed software).
+
+Probably appeals to a specific set of producers who like playing around with different
+virtual instruments, hence Reason+, which is a subscription service that allows
+one to pay a monthly fee and have access to loads of devices, presets, and other content.
+
+Dan has used Reason since its 2.0 days and owns Reason 11, so we can play with it.
+
+*** [[https://www.steinberg.net/cubase/][Cubase]]
+
+An old but still updated popular DAW, and the original home of [[#vst][VST plugins]].
+
+Frequenly featured in [[https://www.youtube.com/channel/UCd_RQLlMm-HIk7conoyy4LQ][Dash Glitch]]'s psytrance tutorial videos.
+
+*** [[https://ardour.org/][Ardour]]
+
+A DAW for Linux that Jack managed to get working once,
+which is an incredible feat.
+
+Dan also got it working by installing Ubuntu Studio on an old laptop.
+
+** Audio routing frameworks
+
+*** JACK
+
+Lets you route audio and MIDI between programs that support JACK and to/from hardware devices.
+
+There is a Jack 1 and a Jack 2.  Last I heard, "just use Jack 2".
+
+There is also NetJack, which maybe finally works with Jack 2?  But maybe not yet on Windows.
+This should be looked into.
+
+It might be useful for our stanalone audio synthesis/processing programs could work with JACK.
+
+*** [[https://en.wikipedia.org/wiki/Virtual_Studio_Technology][VST]]
+
+A popular plugin framework originally created by Steinberg for [[#cubase][Cubase]] in 1996.
+
+There is a Rust crate that allows one to pretty easily create VST2 plugins.
+
+** Audio processing / synthesis
+
+*** Prototype module for VCV Rack
+*** PureData / PurrData
+:PROPERTIES:
+:CUSTOM_ID: puredata
+:END:
+
+*** [[https://cycling74.com/products/max/][Max, Max/MSP, Max for Live]]
+:PROPERTIES:
+:Wikipedia_Page: https://en.wikipedia.org/wiki/Max_%28software%29
+:CUSTOM_ID: max
+:END:
+
+Created by Cycling '74, which was bought by Ableton in 2017.
+
+*** SuperCollider
+*** Csound
+
+An old piece of software with a not-very-user-friendly interface.
+Can be used to define synthesizer devices and play them,
+though Dan always found the division between those parts of the system confusing
+and George has suggested that mostly people just use the former these days.
+
+*** Cabbage
+*** Vult
+
+** Sequencing / mixing
+
+*** [[https://ossia.io/][Ossia Score]]
+
+#+BEGIN_QUOTE
+A free, open-source, cross-platform intermedia sequencer for precise and flexible scripting of interactive scenarios.
+
+Control and score any OSC-compliant software or hardware: Max/MSP, PureData, openFrameworks, Processing…
+#+END_QUOTE
+
+Dan tried to run it once but the GUI didn't seem to work.
+
+*** [[https://www.liquidsoap.info/][Liquid Soap]]
+
+#+BEGIN_QUOTE
+Liquidsoap is a powerful and flexible language for describing audio and video streams.
+It offers a rich collection of operators that you can combine at will, giving you more power than you need for creating or transforming streams. 
+#+END_QUOTE

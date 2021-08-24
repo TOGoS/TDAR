@@ -2,6 +2,11 @@
 #+TODO: TODO | DONE CANCELED MOVED
 #+PROPERTY: Replaced_By
 
+Put new items in [[https://gitlab.com/TOGoS/SynthGen2100/-/issues][in GitLab issues]].
+I'm keeping this file around for historical raisins
+and migrating important tasks over bit-by-bit.
+(Dan, [2021-08-24])
+
 ** DONE First Steps
 
 - [X] Create project

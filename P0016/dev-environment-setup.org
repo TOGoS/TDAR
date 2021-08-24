@@ -1,0 +1,116 @@
+#+TITLE: Development environment Setup
+
+What to install depends what you're working on!
+
+We should try to collect instructions for all the different software that one
+might need to install in here.
+
+** Windows
+
+*** Chocolatey (Package manager for Windows)
+
+Can be used to install some other tools.
+
+Follow directions on https://chocolatey.org/install to install.  Briefly:
+
+Run Powershell as administrator
+(hit windows key, type "powershell", pick "run as administrator" option or hit ctrl+shift+enter)
+In Powershell, paste in this command:
+
+#+BEGIN_SRC powershell
+Set-ExecutionPolicy Bypass -Scope Process -Force; [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor 3072; iex ((New-Object System.Net.WebClient).DownloadString('https://chocolatey.org/install.ps1'))
+#+END_SRC
+
+In order to run "choco install" commands, you'll need an admin shell.
+- Hit windows key
+- type "cmd"
+- Ctrl+Shift+enter
+- Pick 'yes'
+
+*** Putty (for Git on Windows)
+
+Get it from chocolatey: ~choco install putty~
+
+*** Git
+
+*** Visual Studio Code
+
+Has a nice Rust mode!  And an org-mode extension.  And other things.
+
+*** Rust
+
+**** Installing on Windows
+
+Go to https://rustup.rs/, download ~rustup-init.exe~, and run it.
+
+*** FFMPEG
+
+**** Installing on Windows with Chocolatey
+
+#+BEGIN_SRC
+choco install ffmpeg
+#+END_SRC
+
+Now you should be able to e.g.
+#+BEGIN_SRC sh
+ffmpeg -i someinputfile.wav someoutputfile.mp3
+#+END_SRC
+
+*** VSTHost
+
+For trying out VST plugins.
+Can be installed with chocolatey:
+
+#+BEGIN_SRC sh
+choco install vsthost
+#+END_SRC
+*** Rack SDK
+
+Relies on mingw, which I think can be installed with ~choco~
+
+https://vcvrack.com/manual/Building#setting-up-your-development-environment
+
+#+BEGIN_QUOTE
+Install MSYS2 and launch the MinGW 64-bit shell from the Start menu, not the default MSYS shell.
+Update the package manager itself:
+
+#+BEGIN_SRC sh
+pacman -Syu
+#+END_SRC
+
+Then restart the shell and install packages.
+
+#+BEGIN_SRC sh
+pacman -Su git wget make tar unzip zip mingw-w64-x86_64-gcc mingw-w64-x86_64-gdb mingw-w64-x86_64-cmake autoconf automake mingw-w64-x86_64-libtool mingw-w64-x86_64-jq python
+#+END_SRC
+#+END_QUOTE
+
+The version of MinGW installed by choco seems to be missing 'jq', which you can install like so:
+
+#+BEGIN_QUOTE
+pacman -S mingw-w64-x86_64-jq
+#+END_QUOTE
+
+In my experience, ~jq~ gets installed to ~/mingw64/bin~, which for some reason is not on the path in the MinGW shell by default.
+I added a section to my ~.env.sh~ (which I ~.~ into my MinGW environment every time in order to initialize various variables),
+which then looks like so:
+
+#+BEGIN_SRC sh
+export cargo_exe="/c/Users/TOGoS/.cargo/bin/cargo"
+export java_exe="/c/Program Files (x86)/Common Files/Oracle/Java/javapath/java"
+export RACK_DIR="/d/apps/Rack-SDK"
+
+pathprepend() {
+    for ((i=$#; i>0; i--));
+    do
+        ARG=${!i}
+        if [ -d "$ARG" ] && [[ ":$PATH:" != *":$ARG:"* ]]; then
+            PATH="$ARG${PATH:+":$PATH"}"
+        fi
+    done
+}
+
+# For some reason /mingw64/bin isn't in the path already?
+# Then add it.
+pathprepend /mingw64/bin
+#+END_SRC

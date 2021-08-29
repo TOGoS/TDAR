@@ -3723,3 +3723,6 @@ So probably the interface is just blank!
 If I recompile, do I get the new GUI?
 
 How do I even do that lol.  Well as I recally my ~make.bat~ will tell me if I need to set some environment variables or something.
+
+Hey it worked!
+[[http://picture-files.nuke24.net/uri-res/raw/urn:bitprint:JLTCO4AQSHE674XPABYIS47K3CGPRLVC.UT3QM6IJ7FF6M572RTWV5Y2Q5IL2K2645I3I2HY/P0008C-Volyoom.png]]

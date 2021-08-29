@@ -37,8 +37,6 @@ GainParameter::GainParameter(int32 flags, int32 id)
 	info.stepCount = 0;
 	info.defaultNormalizedValue = 0.5f;
 	info.unitId = 0;
-
-	setNormalized(1.f);
 }
 
 //------------------------------------------------------------------------
@@ -92,6 +90,7 @@ tresult PLUGIN_API P0008CController::initialize(FUnknown* context)
 	}
 
 	auto *gainParam = new GainParameter(Vst::ParameterInfo::kCanAutomate, PARAM_GAIN);
+	gainParam->setNormalized(0.5f); // To match the processor's default
 	parameters.addParameter(gainParam);
 
 	// Here you could register some parameters

@@ -3500,6 +3500,14 @@ So it's like a EditController, but fancier...somehow.
 
 *** DONE Okay so what's a ~IUnitInfo~?
 
+Probably read [[https://developer.steinberg.help/display/VST/VST+3+Units][VST 3 Units]].
+
+#+BEGIN_QUOTE
+A unit is a logical section of the plug-in.
+
+For example, an EQ section can be a unit.
+#+END_QUOTE
+
 From ~vst3sdk/pluginterfaces/vst/ivstunits.h~:
 
 #+BEGIN_SRC C++

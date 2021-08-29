@@ -3126,6 +3126,9 @@ And maybe just read through http://cliutils.gitlab.io/modern-cmake/
 Not sure the relevance of all of them, but changing them to 'P0008C' anyway.
 
 **** UUIDs
+:PROPERTIES:
+:CUSTOM_ID: vst-plugin-uuids
+:END:
 
 mypluginentry.cpp does like
 
@@ -3476,3 +3479,247 @@ building VST plugins, etc.
 
 Maybe GitLab issues could be more convenient devlogs.
 I wonder if it's easy to back them up.
+** [2021-08-28] Can I make my crappy VST plugin have a GUI?
+
+So how does this work, anyway?
+
+*** TODO What's a Steinberg::Vst::EditControllerEx1?  (this is what P0008CController extends)
+
+From ~vst3sdk/public.sdk/source/vst/vsteditcontroller.h~:
+
+#+BEGIN_SRC C++
+//------------------------------------------------------------------------
+/** Advanced implementation (support IUnitInfo) for a VST 3 edit controller.
+\ingroup vstClasses
+- [extends EditController]
+*/
+class EditControllerEx1 : public EditController, public IUnitInfo
+#+END_SRC
+
+So it's like a EditController, but fancier...somehow.
+
+*** DONE Okay so what's a ~IUnitInfo~?
+
+From ~vst3sdk/pluginterfaces/vst/ivstunits.h~:
+
+#+BEGIN_SRC C++
+//------------------------------------------------------------------------
+/** Edit controller extension to describe the plug-in structure: Vst::IUnitInfo
+\ingroup vstIPlug vst300
+- [plug imp]
+- [extends IEditController]
+- [released: 3.0.0]
+- [optional]
+
+IUnitInfo describes the internal structure of the plug-in.
+- The root unit is the component itself, so getUnitCount must return 1 at least.
+- The root unit id has to be 0 (kRootUnitId).
+- Each unit can reference one program list - this reference must not change.
+- Each unit, using a program list, references one program of the list.
+
+\see \ref vst3Units, IUnitHandler
+*/
+#+END_SRC
+
+So, uh, not sure.  Seems to be something to do with a component that is conceptually made of subcomponents
+which might be attached to different busses or respond to different MIDI notes?
+Like a drum machine where different notes trigger different sounds.
+But this is just a guess!  Okay let's call this DONE and move on.
+
+*** DONE What's a Steinberg::IPlugView?
+
+https://steinbergmedia.github.io/vst3_doc/base/classSteinberg_1_1IPlugView.html#details
+
+"Plug-in definition of a view."
+
+Hmm, this leaves me wanting more info.
+
+Some stuff about window sizing.  It's possible to allow the user to resize the window
+and then the plugin can make adjustments.
+
+According to this page, views recieve keyboard events from the host!
+Which I guess helps with cross-platformness.
+
+There's ~onWheel~, ~onKeyDown~, ~onKeyUp~ methods, but...that's it?
+What about for mouse movements?  Mouse clicks?
+
+I think you have to handle that stuff yourself.  But it's weird that it's got a ~onWheel~.
+
+*** DONE How is one supposed to handle mouse clicks?  Since IPlugView doesn't have anything in it to do that.
+
+Looks like VSTGUI takes care of this, in a way specific to each platform.
+IPlugView doesn't have an API for it; it just goes straight to VSTGUI classes. *shrug*
+
+e.g. ~Win32Frame::proc~ calls ~pFrame->platformOnMouseDown(where, buttons)~, ~pFrame->platformOnMouseExited(where, buttons)~, etc.
+
+*** DONE Look into VSTGUI and see how it does this stuff
+
+CView (see ~vstgui4/vstgui/lib/cview.h~) has the expected mouse event-handling methods:
+
+#+BEGIN_SRC C++
+        //-----------------------------------------------------------------------------
+        /// @name Mouse Methods
+        //-----------------------------------------------------------------------------
+        //@{
+        /** called when a mouse down event occurs */
+        virtual CMouseEventResult onMouseDown (CPoint& where, const CButtonState& buttons);
+        /** called when a mouse up event occurs */
+        virtual CMouseEventResult onMouseUp (CPoint& where, const CButtonState& buttons);
+        /** called when a mouse move event occurs */
+        virtual CMouseEventResult onMouseMoved (CPoint& where, const CButtonState& buttons);
+        /** called when mouse tracking should be canceled */
+        virtual CMouseEventResult onMouseCancel ();
+
+        /** called when the mouse enters this view */
+        virtual CMouseEventResult onMouseEntered (CPoint& where, const CButtonState& buttons) {return kMouseEventNotImplemented;}
+        /** called when the mouse leaves this view */
+        virtual CMouseEventResult onMouseExited (CPoint& where, const CButtonState& buttons) {return kMouseEventNotImplemented;}
+
+        void setHitTestPath (CGraphicsPath* path);
+        /** check if where hits this view */
+        virtual bool hitTest (const CPoint& where, const CButtonState& buttons = -1);
+#+END_SRC
+
+But I wonder how those things get called in the first place!
+
+Let's grep for ~onMouseDown~.
+
+I have a suspicioun that ~CFrame~ may lead us to the root...
+
+#+BEGIN_SRC C++
+class CFrame final : public CViewContainer, public IPlatformFrameCallback
+#+END_SRC
+
+IPlatformFraneCallback?
+
+#+BEGIN_SRC C++
+//-----------------------------------------------------------------------------
+// Callback interface from IPlatformFrame implementations
+//-----------------------------------------------------------------------------
+class IPlatformFrameCallback
+{
+public:
+	virtual bool platformDrawRect (CDrawContext* context, const CRect& rect) = 0;
+	
+	virtual CMouseEventResult platformOnMouseDown (CPoint& where, const CButtonState& buttons) = 0;
+	virtual CMouseEventResult platformOnMouseMoved (CPoint& where, const CButtonState& buttons) = 0;
+	virtual CMouseEventResult platformOnMouseUp (CPoint& where, const CButtonState& buttons) = 0;
+	virtual CMouseEventResult platformOnMouseExited (CPoint& where, const CButtonState& buttons) = 0;
+	virtual bool platformOnMouseWheel (const CPoint &where, const CMouseWheelAxis &axis, const float &distance, const CButtonState &buttons) = 0;
+
+	virtual DragOperation platformOnDragEnter (DragEventData data) = 0;
+	virtual DragOperation platformOnDragMove (DragEventData data) = 0;
+	virtual void platformOnDragLeave (DragEventData data) = 0;
+	virtual bool platformOnDrop (DragEventData data) = 0;
+
+	virtual bool platformOnKeyDown (VstKeyCode& keyCode) = 0;
+	virtual bool platformOnKeyUp (VstKeyCode& keyCode) = 0;
+
+	virtual void platformOnActivate (bool state) = 0;
+	virtual void platformOnWindowActivate (bool state) = 0;
+	
+	virtual void platformScaleFactorChanged (double newScaleFactor) = 0;
+
+#if VSTGUI_TOUCH_EVENT_HANDLING
+	virtual void platformOnTouchEvent (ITouchEvent& event) = 0;
+#endif
+//------------------------------------------------------------------------------------
+};
+#+END_SRC
+
+Yeah I bet that's it.
+
+Well anyway, on to trying to do a basic GUI using VSTGUI I suppose.
+
+*** DONE How is the processor (i.e. ~Steinberg::Vst::AudioEffect~ or whatever) and controller associated?
+
+Answer: ~Component::getControllerClassId()~ returns the UUID of the controller class.
+
+Well, the generated processor class does this:
+
+#+BEGIN_SRC 
+P0008CProcessor::P0008CProcessor ()
+{
+	//--- set the wanted controller for our processor
+	setControllerClass (kP0008CControllerUID);
+}
+#+END_SRC
+
+~Steinberg::Vst::Component::setControllerClass~ is defined as:
+
+#+BEGIN_SRC C++
+	void setControllerClass (const FUID& cid) { controllerClass = cid; }
+#+END_SRC
+
+And ~getControllerClass~ is similarly simple:
+
+#+BEGIN_SRC C++
+tresult PLUGIN_API Component::getControllerClassId (TUID classID)
+{
+	if (controllerClass.isValid ())
+	{
+		controllerClass.toTUID (classID);
+		return kResultTrue;
+	}
+	return kResultFalse;
+}
+#+END_SRC
+
+Classes must be registered to those IDs somewhere.  [[#vst-plugin-uuids][Oh right]].
+
+*** DONE How are controller classes instantiated?
+
+I'm guessing the ~createInstance~ static method on the class, e.g. this one
+from [[../P0008/P0008C/source/myplugincontroller.h][P0008C]]:
+
+#+BEGIN_SRC C++
+	static Steinberg::FUnknown* createInstance (void* /*context*/)
+	{
+		return (Steinberg::Vst::IEditController*)new P0008CController;
+	}
+#+END_SRC
+
+*** TODO Make P0008B pop up the simplest possible GUI (more than a blank window), possibly using VSTGUI [1/2]
+
+**** DONE Read https://steinbergmedia.github.io/vst3_doc/vstgui/html/the_view_system.html
+
+- CView seems very reasonable.  You can override ~draw~ to redraw
+  the whole thing, or ~drawRect~ to only redraw the region that
+  needs to be redrawn, which is oldschool, and I intend to take full advantage.
+- Coordinates are not automatically adjusted to be relative to your
+  view!  Use ~getViewSize().getTopLeft()~ to get your view's
+  position, and make a ~CDrawContext::Transform t(*context, CGraphicsTransform().translate(viewPos))~
+  if you don't want to have to do the arithmetic yourself.
+- Next there's a section on 'Handling mouse events',
+  though I also recall something said to inherit from a different class than ~CView~,
+  if you wanted user interaction and not just drawing?
+
+**** TODO See if you can instantiate a VSTGUI view
+
+- Might require pulling in the library!
+- Let's try to copy what AGain does.
+
+Oh, looks like it's already using VSTGUI:
+
+#+BEGIN_SRC C++
+IPlugView* PLUGIN_API P0008CController::createView (FIDString name)
+{
+	// Here the Host wants to open your editor (if you have one)
+	if (FIDStringsEqual (name, Vst::ViewType::kEditor))
+	{
+		// create your editor here and return a IPlugView ptr of it
+		auto* view = new VSTGUI::VST3Editor (this, "view", "myplugineditor.uidesc");
+		return view;
+	}
+	return nullptr;
+}
+#+END_SRC
+
+So probably the interface is just blank!
+
+...me opens the GUI editor GUI directly from my plugin, which is handy.
+...and overwrites ~myplugineditor.uidesc~.
+
+If I recompile, do I get the new GUI?
+
+How do I even do that lol.  Well as I recally my ~make.bat~ will tell me if I need to set some environment variables or something.

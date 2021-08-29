@@ -43,7 +43,7 @@ if errorlevel 1 goto fail
 
 echo %self_name%: Build successful, as far as I can tell.
 echo %self_name%: You'll probably want to copy your .vst3 file
-echo %self_name%: (somewhere inside %build_dir%VST3)
+echo %self_name%: (somewhere inside %build_dir%\VST3)
 echo %self_name%: to the system VST3 directory.
 
 goto eof

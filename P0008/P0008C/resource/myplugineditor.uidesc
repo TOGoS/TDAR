@@ -4,6 +4,29 @@
 		"bitmaps": {},
 		"fonts": {},
 		"colors": {},
+		"gradients": {
+			"Swas": [
+				{
+					"rgba": "#1b4b4bff",
+					"start": "0.01315789473684210453274801011502859182656"
+				},
+				{
+					"rgba": "#359a9aff",
+					"start": "0.1368421052631578760383490589447319507599"
+				},
+				{
+					"rgba": "#389797ff",
+					"start": "0.28421052631578946900958726473618298769"
+				},
+				{
+					"rgba": "#102f28ff",
+					"start": "1"
+				}
+			]
+		},
+		"control-tags": {
+			"GANE": "0"
+		},
 		"custom": {
 			"FocusDrawing": {},
 			"VST3Editor": {
@@ -18,19 +41,31 @@
 			},
 			"UIEditController": {
 				"EditViewScale": "1",
-				"EditorSize": "0, 0, 1014, 637",
-				"SplitViewSize_0_0": "0.7872340425531915153456452571845147758722",
-				"SplitViewSize_0_1": "0.1800327332242225852887429482507286593318",
-				"SplitViewSize_1_0": "0.8019639934533551173245768950437195599079",
-				"SplitViewSize_1_1": "0.1898527004909983662006567328717210330069",
-				"SplitViewSize_2_0": "0.8224852071005916975821037340210750699043",
-				"SplitViewSize_2_1": "0.172583826429980269345776378031587228179",
-				"TabSwitchValue": "0",
+				"EditorSize": "0, 0, 1316, 798",
+				"SplitViewSize_0_0": "0.8316062176165802677374472295923624187708",
+				"SplitViewSize_0_1": "0.1424870466321243589469247581291710957885",
+				"SplitViewSize_1_0": "0.6211139896373056856759831134695559740067",
+				"SplitViewSize_1_1": "0.3724093264248704571173220756463706493378",
+				"SplitViewSize_2_0": "0.8632218844984802519348932037246413528919",
+				"SplitViewSize_2_1": "0.1329787234042553167867595220741350203753",
+				"TabSwitchValue": "1",
 				"Version": "1"
 			},
 			"UIAttributesController": {},
 			"UIViewCreatorDataSource": {
-				"SelectedRow": "8"
+				"SelectedRow": "4"
+			},
+			"UIGradientsDataSource": {
+				"SelectedRow": "0"
+			},
+			"UITagsDataSource": {
+				"SelectedRow": "0"
+			},
+			"UIColorsDataSource": {
+				"SelectedRow": "-1"
+			},
+			"UIBitmapsDataSource": {
+				"SelectedRow": "-1"
 			}
 		},
 		"templates": {
@@ -47,12 +82,33 @@
 					"wants-focus": "false"
 				},
 				"children": {
+					"CGradientView": {
+						"attributes": {
+							"class": "CGradientView",
+							"draw-antialiased": "true",
+							"frame-color": "~ BlackCColor",
+							"frame-width": "1",
+							"gradient": "Swas",
+							"gradient-angle": "0",
+							"gradient-style": "linear",
+							"mouse-enabled": "true",
+							"opacity": "1",
+							"origin": "45, 60",
+							"radial-center": "0.5, 0.5",
+							"radial-radius": "1",
+							"round-rect-radius": "5",
+							"size": "120, 120",
+							"transparent": "false",
+							"wants-focus": "false"
+						}
+					},
 					"CKnob": {
 						"attributes": {
 							"angle-range": "270",
 							"angle-start": "135",
 							"circle-drawing": "false",
 							"class": "CKnob",
+							"control-tag": "GANE",
 							"corona-color": "~ MagentaCColor",
 							"corona-dash-dot": "true",
 							"corona-dash-dot-lengths": "1.26,0.1",

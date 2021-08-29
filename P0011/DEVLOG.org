@@ -3739,4 +3739,12 @@ Hey it worked!
 (note that the 'volyoom' knob currently doesn't do anything; next I have to read
 more about [[https://developer.steinberg.help/display/VST/Parameters+and+Automation][parameters]], [[https://steinbergmedia.github.io/vst3_doc/vstgui/html/page_uidescription_editor.html#ui_editor_parameter_binding][GUI parameter binding]] and [[https://steinbergmedia.github.io/vst3_doc/vstgui/html/page_uidescription_editor.html#the_editor_view_palette_globals_tags][tags for GUI controls]].
 
-**** TODO Make the Volyoom knob work
+*** DONE Make the Volyoom knob work
+
+Copied some Parameter stuff from the AGain example,
+then spent a lot of time putting ~Vst::~ prefixes on things.
+
+*** TODO Other clean-up
+
+- [ ] ~#include <ivstparameterchanges.h>~ should work, but instead I have to ~#include "pluginterfaces/vst/ivstparameterchanges.h"~
+- [ ] Arrange code mode nicely.  ~sg2100/p0008c/p0008cprocessor.cpp~, etc.

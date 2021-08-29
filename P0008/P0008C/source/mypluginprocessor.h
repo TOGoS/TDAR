@@ -17,6 +17,8 @@ public:
 	P0008CProcessor ();
 	~P0008CProcessor () SMTG_OVERRIDE;
 
+	float gain = 0.5f;
+
     // Create function
 	static Steinberg::FUnknown* createInstance (void* /*context*/) 
 	{ 

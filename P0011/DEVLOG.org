@@ -3679,7 +3679,7 @@ from [[../P0008/P0008C/source/myplugincontroller.h][P0008C]]:
 	}
 #+END_SRC
 
-*** TODO Make P0008B pop up the simplest possible GUI (more than a blank window), possibly using VSTGUI [1/2]
+*** DONE Make P0008B pop up the simplest possible GUI (more than a blank window), possibly using VSTGUI [2/3]
 
 **** DONE Read https://steinbergmedia.github.io/vst3_doc/vstgui/html/the_view_system.html
 
@@ -3694,7 +3694,7 @@ from [[../P0008/P0008C/source/myplugincontroller.h][P0008C]]:
   though I also recall something said to inherit from a different class than ~CView~,
   if you wanted user interaction and not just drawing?
 
-**** TODO See if you can instantiate a VSTGUI view
+**** DONE See if you can instantiate a VSTGUI view
 
 - Might require pulling in the library!
 - Let's try to copy what AGain does.
@@ -3725,4 +3725,10 @@ If I recompile, do I get the new GUI?
 How do I even do that lol.  Well as I recally my ~make.bat~ will tell me if I need to set some environment variables or something.
 
 Hey it worked!
+
 [[http://picture-files.nuke24.net/uri-res/raw/urn:bitprint:JLTCO4AQSHE674XPABYIS47K3CGPRLVC.UT3QM6IJ7FF6M572RTWV5Y2Q5IL2K2645I3I2HY/P0008C-Volyoom.png]]
+
+(note that the 'volyoom' knob currently doesn't do anything; next I have to read
+more about [[https://developer.steinberg.help/display/VST/Parameters+and+Automation][parameters]], [[https://steinbergmedia.github.io/vst3_doc/vstgui/html/page_uidescription_editor.html#ui_editor_parameter_binding][GUI parameter binding]] and [[https://steinbergmedia.github.io/vst3_doc/vstgui/html/page_uidescription_editor.html#the_editor_view_palette_globals_tags][tags for GUI controls]].
+
+**** TODO Make the Volyoom knob work

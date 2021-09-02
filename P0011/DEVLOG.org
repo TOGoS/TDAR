@@ -3476,3 +3476,40 @@ building VST plugins, etc.
 
 Maybe GitLab issues could be more convenient devlogs.
 I wonder if it's easy to back them up.
+
+** [2021-08-30] JACK on Windows
+
+Supposedly Ardour supports JACK, but I had JACK running and Ardour didn't seem to have any way to connect to it.
+Maybe I had JACK 1 and need JACK 2.
+
+Uninstall JACK.
+
+This is confusiung because I downloaded 'JACK 1.9.19 win64',
+but the file is called "jack2-win64-v1.9.19.exe", so that's promising I guess.
+
+Installed that.
+
+Oh hey now Ardour can use JACK as the driver, and the QjackCtl 'Connections' window has lots of stuff in it.
+
+Interestingly, the connections between tracks within Ardour show up in there.
+
+...but I don't hear anything.
+Maybe I need to reboot.
+
+Why does the VST plugom explorer thing say "Invalid module path" for my VST3 plugins?
+
+Well, nevermind, I got P0008C to show up.
+
+And I managed to create some busses with effects on them
+and route some recorded audio through that.
+Eventually Ardour was nagging me to buy it like
+every 20 seconds and then kinda crashed so I'm going to say
+that whole Ardour-JACK thing works, if just barely, after restarting JACK.
+
+VCV Rack doesn't natively support JACK, does it?
+Uh, maybe there is no "natively"; plugins provide I/O.
+e.g. https://library.vcvrack.com/SkJack/JackAudioOut8
+
+I seem to be having trouble opening VCV Rack.
+It was off the left side of my screen.
+Shift-right-clicking its icon and then using the keyboard to move it worked.

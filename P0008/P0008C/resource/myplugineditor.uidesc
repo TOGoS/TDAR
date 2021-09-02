@@ -1,18 +1,308 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<vstgui-ui-description version="1">
-	<fonts>
-	</fonts>
-	<colors>
-	</colors>
-	<template background-color="~ BlackCColor" background-color-draw-style="filled and stroked" class="CViewContainer" mouse-enabled="true" name="view" opacity="1" origin="0, 0" size="300, 300" transparent="false" wants-focus="false"/>
-	<custom>
-		<attributes name="FocusDrawing"/>
-		<attributes Path="C:/Users/dan.stevens/stuff/proj/SynthGen2100/P0008/P0008C/resource/myplugineditor.uidesc" name="VST3Editor"/>
-		<attributes Grids="1x 1,5x 5,10x 10,12x 12,15x 15" name="UIGridController"/>
-		<attributes SelectedTemplate="view" name="UITemplateController"/>
-		<attributes EditViewScale="1" EditorSize="0, 0, 500, 545" SplitViewSize_0_0="0.7495183044315992804129678006574977189302" SplitViewSize_0_1="0.2119460500963391003104163701209472492337" SplitViewSize_1_0="0.4797687861271676124097496085596503689885" SplitViewSize_1_1="0.5105973025048169411377330106915906071663" SplitViewSize_2_0="0.6400000000000000133226762955018784850836" SplitViewSize_2_1="0.3499999999999999777955395074968691915274" TabSwitchValue="0" Version="1" name="UIEditController"/>
-		<attributes name="UIAttributesController"/>
-		<attributes SelectedRow="7" name="UIViewCreatorDataSource"/>
-	</custom>
-	<bitmaps/>
-</vstgui-ui-description>
+{
+	"vstgui-ui-description": {
+		"version": "1",
+		"bitmaps": {
+			"knob001": {
+				"path": "C:\\Users\\dan.stevens\\stuff\\proj\\SynthGen2100\\P0008\\P0008C\\resource\\knob001-60.png"
+			}
+		},
+		"fonts": {},
+		"colors": {
+			"Desat Label BG": "#f0eca7ff",
+			"Desat Label Frame": "#00000069",
+			"Label Text": "#0c484dff",
+			"Label Text Shadow": "#0001012a"
+		},
+		"gradients": {
+			"Knob Face": [
+				{
+					"rgba": "#a3a3a3ff",
+					"start": "0"
+				},
+				{
+					"rgba": "#8d8d8dff",
+					"start": "0.2763157894736842368210716358589706942439"
+				},
+				{
+					"rgba": "#757575ff",
+					"start": "0.6973684210526315263578567282820586115122"
+				},
+				{
+					"rgba": "#585858ff",
+					"start": "1"
+				}
+			],
+			"Knob Shadow": [
+				{
+					"rgba": "#000000ff",
+					"start": "0"
+				},
+				{
+					"rgba": "#000000ff",
+					"start": "1"
+				}
+			],
+			"Swas": [
+				{
+					"rgba": "#1b4b4bff",
+					"start": "0.01315789473684210453274801011502859182656"
+				},
+				{
+					"rgba": "#359a9aff",
+					"start": "0.0763157894736841979632657739784917794168"
+				},
+				{
+					"rgba": "#389797ff",
+					"start": "0.1657894736842105143370673658864689059556"
+				},
+				{
+					"rgba": "#2d8571ff",
+					"start": "0.8894736842105264162938738081720657646656"
+				},
+				{
+					"rgba": "#102f28ff",
+					"start": "1"
+				}
+			]
+		},
+		"control-tags": {
+			"GANE": "0"
+		},
+		"custom": {
+			"FocusDrawing": {},
+			"VST3Editor": {
+				"Path": "C:\\Users\\dan.stevens\\stuff\\proj\\SynthGen2100\\P0008\\P0008C\\build\\VST3\\Debug\\P0008C.vst3\\Contents\\Resources\\myplugineditor.uidesc"
+			},
+			"UIGridController": {
+				"Grids": "1x 1,5x 5,10x 10,12x 12,15x 15",
+				"Size": "15, 15"
+			},
+			"UITemplateController": {
+				"SelectedTemplate": "view"
+			},
+			"UIEditController": {
+				"EditViewScale": "1",
+				"EditorSize": "0, 0, 1593, 842",
+				"SplitViewSize_0_0": "0.7487745098039215729812667632359080016613",
+				"SplitViewSize_0_1": "0.2267156862745098033773416545955114997923",
+				"SplitViewSize_1_0": "0.6151960784313725838501341058872640132904",
+				"SplitViewSize_1_1": "0.3799019607843137080749329470563679933548",
+				"SplitViewSize_2_0": "0.7633396107972378885619946231599897146225",
+				"SplitViewSize_2_1": "0.2335216572504708043567234199144877493382",
+				"TabSwitchValue": "0",
+				"Version": "1"
+			},
+			"UIAttributesController": {},
+			"UIViewCreatorDataSource": {
+				"SelectedRow": "8"
+			},
+			"UIGradientsDataSource": {
+				"SelectedRow": "0"
+			},
+			"UITagsDataSource": {
+				"SelectedRow": "0"
+			},
+			"UIColorsDataSource": {
+				"SelectedRow": "1"
+			},
+			"UIBitmapsDataSource": {
+				"SelectedRow": "0"
+			},
+			"UIFontsDataSource": {
+				"SelectedRow": "-1"
+			}
+		},
+		"templates": {
+			"view": {
+				"attributes": {
+					"background-color": "~ BlackCColor",
+					"background-color-draw-style": "filled and stroked",
+					"class": "CViewContainer",
+					"mouse-enabled": "true",
+					"opacity": "1",
+					"origin": "0, 0",
+					"size": "180, 180",
+					"transparent": "false",
+					"wants-focus": "false"
+				},
+				"children": {
+					"CGradientView": {
+						"attributes": {
+							"class": "CGradientView",
+							"draw-antialiased": "true",
+							"frame-color": "~ BlackCColor",
+							"frame-width": "1",
+							"gradient": "Swas",
+							"gradient-angle": "0",
+							"gradient-style": "linear",
+							"mouse-enabled": "false",
+							"opacity": "1",
+							"origin": "15, 15",
+							"radial-center": "0.5, 0.5",
+							"radial-radius": "1",
+							"round-rect-radius": "5",
+							"size": "150, 150",
+							"transparent": "false",
+							"uidesc-label": "Panel",
+							"wants-focus": "false"
+						}
+					},
+					"CTextLabel": {
+						"attributes": {
+							"back-color": "Desat Label BG",
+							"background-offset": "0, 0",
+							"class": "CTextLabel",
+							"default-value": "0.5",
+							"font": "~ NormalFont",
+							"font-antialias": "true",
+							"font-color": "Label Text",
+							"frame-color": "Desat Label Frame",
+							"frame-width": "1",
+							"max-value": "1",
+							"min-value": "0",
+							"mouse-enabled": "false",
+							"opacity": "1",
+							"origin": "45, 45",
+							"round-rect-radius": "6",
+							"shadow-color": "Label Text Shadow",
+							"size": "90, 15",
+							"style-3D-in": "false",
+							"style-3D-out": "false",
+							"style-no-draw": "false",
+							"style-no-frame": "false",
+							"style-no-text": "false",
+							"style-round-rect": "true",
+							"style-shadow-text": "true",
+							"text-alignment": "center",
+							"text-inset": "0, 0",
+							"text-rotation": "0",
+							"text-shadow-offset": "-1, -1",
+							"title": "Volyoom",
+							"transparent": "false",
+							"uidesc-label": "Volyoom Label",
+							"value-precision": "2",
+							"wants-focus": "false",
+							"wheel-inc-value": "0.1"
+						}
+					},
+					"CGradientView": {
+						"attributes": {
+							"class": "CGradientView",
+							"draw-antialiased": "true",
+							"frame-color": "None",
+							"frame-width": "1",
+							"gradient": "Knob Shadow",
+							"gradient-angle": "0",
+							"gradient-style": "linear",
+							"mouse-enabled": "false",
+							"opacity": "0.176692",
+							"origin": "67.5, 97.5",
+							"radial-center": "0.5, 0.5",
+							"radial-radius": "1",
+							"round-rect-radius": "22.5",
+							"size": "45, 45",
+							"transparent": "false",
+							"uidesc-label": "Knob Shadow",
+							"wants-focus": "false"
+						}
+					},
+					"CGradientView": {
+						"attributes": {
+							"class": "CGradientView",
+							"draw-antialiased": "true",
+							"frame-color": "~ BlackCColor",
+							"frame-width": "1",
+							"gradient": "Knob Face",
+							"gradient-angle": "0",
+							"gradient-style": "linear",
+							"mouse-enabled": "false",
+							"opacity": "1",
+							"origin": "67.5, 82.5",
+							"radial-center": "0.5, 0.5",
+							"radial-radius": "1",
+							"round-rect-radius": "22.5",
+							"size": "45, 45",
+							"transparent": "false",
+							"uidesc-label": "Knob",
+							"wants-focus": "false"
+						}
+					},
+					"CKnob": {
+						"attributes": {
+							"angle-range": "270",
+							"angle-start": "135",
+							"circle-drawing": "false",
+							"class": "CKnob",
+							"control-tag": "GANE",
+							"corona-color": "~ WhiteCColor",
+							"corona-dash-dot": "false",
+							"corona-dash-dot-lengths": "1.26,0.1",
+							"corona-drawing": "true",
+							"corona-from-center": "false",
+							"corona-inset": "12",
+							"corona-inverted": "false",
+							"corona-line-cap-butt": "true",
+							"corona-outline": "true",
+							"corona-outline-width-add": "2",
+							"default-value": "0.5",
+							"handle-color": "~ WhiteCColor",
+							"handle-line-width": "8",
+							"handle-shadow-color": "~ BlackCColor",
+							"max-value": "1",
+							"min-value": "0",
+							"mouse-enabled": "true",
+							"opacity": "1",
+							"origin": "45, 60",
+							"size": "90, 90",
+							"skip-handle-drawing": "false",
+							"tooltip": "Gain",
+							"transparent": "false",
+							"uidesc-label": "Volyoom Knob",
+							"value-inset": "32.5",
+							"wants-focus": "true",
+							"wheel-inc-value": "0.1",
+							"zoom-factor": "1.5"
+						}
+					},
+					"CTextLabel": {
+						"attributes": {
+							"back-color": "~ TransparentCColor",
+							"background-offset": "0, 0",
+							"class": "CTextLabel",
+							"default-value": "0.5",
+							"font": "~ NormalFontVeryBig",
+							"font-antialias": "true",
+							"font-color": "~ WhiteCColor",
+							"frame-color": "None",
+							"frame-width": "0",
+							"max-value": "1",
+							"min-value": "0",
+							"mouse-enabled": "false",
+							"opacity": "1",
+							"origin": "15, 15",
+							"round-rect-radius": "6",
+							"shadow-color": "Label Text Shadow",
+							"size": "150, 30",
+							"style-3D-in": "false",
+							"style-3D-out": "false",
+							"style-no-draw": "false",
+							"style-no-frame": "false",
+							"style-no-text": "false",
+							"style-round-rect": "false",
+							"style-shadow-text": "true",
+							"text-alignment": "center",
+							"text-inset": "0, 0",
+							"text-rotation": "1.3",
+							"text-shadow-offset": "-1, -1",
+							"title": "NOYZ",
+							"transparent": "false",
+							"value-precision": "2",
+							"wants-focus": "false",
+							"wheel-inc-value": "0.1"
+						}
+					}
+				}
+			}
+		}
+	}
+}

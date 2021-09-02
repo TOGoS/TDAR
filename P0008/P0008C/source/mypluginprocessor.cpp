@@ -4,6 +4,7 @@
 
 #include "mypluginprocessor.h"
 #include "myplugincids.h"
+#include "mypluginparamids.h"
 #include "version.h"
 
 #include "base/source/fstreamer.h"
@@ -45,7 +46,7 @@ tresult PLUGIN_API P0008CProcessor::initialize (FUnknown* context)
 	addAudioOutput (STR16 ("Stereo Out"), Steinberg::Vst::SpeakerArr::kStereo);
 
 	/* If you don't need an event bus, you can remove the next line */
-	addEventInput (STR16 ("Event In"), 1);
+	//addEventInput (STR16 ("Event In"), 1);
 
 	return kResultOk;
 }
@@ -71,11 +72,11 @@ tresult PLUGIN_API P0008CProcessor::setActive (TBool state)
 jsf32na jsfRand(0xcafe5ee1);
 
 template <typename SampleType>
-void generateAudio(SampleType** out, int32 channelCount, int32 sampleCount) {
+void generateAudio(SampleType** out, int32 channelCount, int32 sampleCount, float gain) {
 	for( int32 i=0; i<channelCount; ++i ) {
 		SampleType *channelSamples = out[i];
 		for( int32 k=sampleCount; k >= 0; --k ) {
-			(*channelSamples++) = ((int32)(jsfRand()) & 0xFFFF) / 32767.5f - 1.0f;
+			(*channelSamples++) = gain * (((int32)(jsfRand()) & 0xFFFF) / 32767.5f - 1.0f);
 		}
 	}
 }
@@ -84,41 +85,42 @@ using Sample32 = float;//Steinberg::Vst::Sample32;
 using Sample64 = double;//Steinberg::Vst::Sample64;
 
 //------------------------------------------------------------------------
-tresult PLUGIN_API P0008CProcessor::process (Vst::ProcessData& data)
+tresult PLUGIN_API P0008CProcessor::process( Vst::ProcessData& data )
 {
-	//--- First : Read inputs parameter changes-----------
-
-    /*if (data.inputParameterChanges)
-    {
-        int32 numParamsChanged = data.inputParameterChanges->getParameterCount ();
-        for (int32 index = 0; index < numParamsChanged; index++)
-        {
-            if (auto* paramQueue = data.inputParameterChanges->getParameterData (index))
-            {
-                Vst::ParamValue value;
-                int32 sampleOffset;
-                int32 numPoints = paramQueue->getPointCount ();
-                switch (paramQueue->getParameterId ())
-                {
-				}
-			}
-		}
-	}*/
-	
-	//--- Here you have to implement your processing
-
 	if( data.numOutputs < 1 ) {
 		// *shrug*
 		return kResultOk;
+	}
+	
+	Vst::IParameterChanges *paramChanges = data.inputParameterChanges;
+	if( paramChanges ) {
+		int32 numParamsChanged = paramChanges->getParameterCount ();
+		// for each parameter which are some changes in this audio block:
+		for( int32 i = 0; i < numParamsChanged; i++ ) {
+			Vst::IParamValueQueue *paramQueue = paramChanges->getParameterData (i);
+			if( paramQueue ) {
+				Vst::ParamValue value;
+				int32 sampleOffset;
+				int32 numPoints = paramQueue->getPointCount ();
+				switch( paramQueue->getParameterId() ) {
+					case PARAM_GAIN:
+						// TODO: Don't just use the last one
+						if( paramQueue->getPoint(numPoints - 1, sampleOffset, value) == kResultTrue ) {
+							gain = (float)value;
+						}
+						break;
+				}
+			}
+		}
 	}
 	
 	int32 numChannels = data.outputs[0].numChannels;
 	void **out = getChannelBuffersPointer (processSetup, data.outputs[0]);
 	
 	if( data.symbolicSampleSize == Steinberg::Vst::kSample32 ) {
-		generateAudio<Sample32>( (Sample32**)out, numChannels, data.numSamples );
+		generateAudio<Sample32>( (Sample32**)out, numChannels, data.numSamples, gain );
 	} else {
-		generateAudio<Sample64>( (Sample64**)out, numChannels, data.numSamples );
+		generateAudio<Sample64>( (Sample64**)out, numChannels, data.numSamples, gain );
 	}
 	
 	return kResultOk;

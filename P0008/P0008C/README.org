@@ -1,3 +1,15 @@
 #+TITLE: P0008C: A VST plugin made by copying P0008B and changing some things
 
 See [[../P0008B/README.org][P0008B's README]] for info on how to build.
+
+Purpose of this project:
+- Learn how to do stuff with VST3 SDK
+- Serve as template for new VST3 projects (until we have a better system)
+
+To use this as a template:
+- Copy the P0008C directory to somewhere, let's say JimVSTProject123
+- Change the project name in CMakeLists.txt, e.g.
+  ~set(PLUGIN_PROJECT_NAME "JimVSTProject123")~
+- Make up two UUIDs (one for the controller, one for the processor)
+  - You could use https://www.uuidgenerator.net/
+- Put those UUIDs into PROCESSOR_UUID_WORDS and CONTROLLER_UUID_WORDS in [[source/version.h]].

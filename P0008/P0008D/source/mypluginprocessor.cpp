@@ -77,14 +77,16 @@ void generateAudio(SampleType **in, SampleType** out, int32 channelCount, int32 
 		float channelPhase = phase;
 		SampleType *inSamps  =  in[i];
 		SampleType *outSamps = out[i];
-		for( int32 k=sampleCount; k >= 0; --k ) {
-			float modulatorValue = /* jack figure this out */ channelPhase * 2 - 1;
-			//(*channelSamples++) = gain * (((int32)(jsfRand()) & 0xFFFF) / 32767.5f - 1.0f);
-			(*outSamps++) = (*inSamps++) > modulatorValue ? -1 : 1;
-			channelPhase += phaseDeltaPerSample;
+		SampleType heldInSamp = *inSamps;
 
-			// TODO: fdmod
-			while( channelPhase > 1 ) channelPhase -= 1;
+		for( int32 k=sampleCount; k >= 0; --k ) {
+			inSamps++;
+			(*outSamps++) = heldInSamp;
+			channelPhase += phaseDeltaPerSample;
+			if (channelPhase > 1) {
+				channelPhase = 0;
+				heldInSamp = *inSamps;
+			}
 		}
 	}
 }
@@ -129,7 +131,7 @@ tresult PLUGIN_API P0008CProcessor::process( Vst::ProcessData& data )
    float phase = this->phase;
 
 	// FIXME 
-	float phaseDeltaPerSample = 440.0 / 44100.0;
+	float phaseDeltaPerSample = 2000.0 / 44100.0;
 	
 	if( data.symbolicSampleSize == Steinberg::Vst::kSample32 ) {
 		generateAudio<Sample32>( (Sample32**)in, (Sample32**)out, numChannels, data.numSamples, phase, phaseDeltaPerSample );
@@ -138,7 +140,7 @@ tresult PLUGIN_API P0008CProcessor::process( Vst::ProcessData& data )
 	}
 
 	this->phase += phaseDeltaPerSample * data.numSamples;
-	while (this->phase > 1) this->phase -= 1;
+	if (this->phase > 1) this->phase = 0;
 	
 	return kResultOk;
 }

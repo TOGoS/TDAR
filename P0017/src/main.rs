@@ -8,23 +8,35 @@ fn oscillator(t: f32) -> f32 {
     (t * 440.0 * 2.0 * PI).sin()
 }
 
-fn main() {
-    const SAMPLE_RATE: u32 = 44100; // [Hertz]
-    const DURATION: f32 = 1.0; // [seconds]
-    const OUTPUT_FILENAME: &str = "output.wav";
+struct ProgramOptions<'a> {
+    sample_rate: u32, // [Hertz]
+    duration: f32, // [seconds]
+    output_filename: &'a str,
+}
 
+fn main() {
+    let options = ProgramOptions {
+        sample_rate: 44100,
+        duration: 1.0,
+        output_filename: "output.wav"
+    };
+
+    write_oscillator(oscillator, options);
+}
+
+fn write_oscillator(oscillator: fn(f32) -> f32, options: ProgramOptions) {
     let spec = hound::WavSpec {
         channels: 1,
-        sample_rate: SAMPLE_RATE,
+        sample_rate: options.sample_rate,
         bits_per_sample: 16,
         sample_format: hound::SampleFormat::Int,
     };
 
-    let mut writer = hound::WavWriter::create(OUTPUT_FILENAME, spec).unwrap();
+    let mut writer = hound::WavWriter::create(options.output_filename, spec).unwrap();
 
-    let num_samples = (DURATION * (SAMPLE_RATE as f32)).ceil() as u32;
+    let num_samples = (options.duration * (options.sample_rate as f32)).ceil() as u32;
     for k in 0..num_samples {
-        let t = k as f32 / SAMPLE_RATE as f32;
+        let t = k as f32 / options.sample_rate as f32;
         let sample = oscillator(t);
 
         // convert sample from f32 to i16

@@ -19,9 +19,10 @@ rem n = name, x = extension, 0 means 0th command-line argument (the name of the 
 rem so %~nx0 means "the filename (not including directory) and extension of this script", i.e. "make.bat"
 set self_name=%~nx0
 
-set build_dir_prefix=build
-rem This is here so that "rmdir /S /Q %build_dir_prefix%-xyz" doesn't accidentally get passed an empty string
-set build_dir=%build_dir_prefix%-xyz
+rem Be careful if changing this variable,
+rem as it is potentially used as an argument to 'rmdir /S /Q' (the Windows equivalent of 'rm -rf')
+rem It had better be unique, non-empty, ant not be "C:\"!
+set build_dir=build
 
 if not defined VST3_SDK_DIR goto :vst3_sdk_dir_not_set
 
@@ -46,8 +47,8 @@ goto cmakefail
 :cmake_fail
 echo %self_name%: CMake configuration failed with code %ERRORLEVEL%
 if not exist "%build_dir%" goto fail
-echo deleting %build_dir%. >&2
-rmdir /S /Q "%build_dir_prefix%-xyz"
+echo %self_name%: deleting %build_dir%. >&2
+rmdir /S /Q "%build_dir%"
 goto fail
 
 

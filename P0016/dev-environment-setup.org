@@ -7,6 +7,40 @@ might need to install in here.
 
 ** Windows
 
+*** Running commands as Administrator
+:PROPERTIES:
+:CUSTOM_ID: win10-run-as-admin
+:END:
+
+Some commands need to be run as administrator to work.
+This is the method that I use:
+
+- Hit the windows key
+- type the command to be run (e.g. "~cmd~" to open an old-fashioned command prompt)
+- Ctrl+Shift+Enter (i.e. hold down control and shift keys and hit enter)
+- You should get a pop-up window asking if you want to run the command as administrator;
+  hit Alt+Y or click yes to confirm.
+- You should now have an "Administrator Command Prompt" window.
+
+*** Setting system-wide environment variables
+:PROPERTIES:
+:CUSTOM_ID: win10-system-environment-variables
+:END:
+
+- Open 'Advanced System Properties' by hitting Windows key, typing 'environment',
+  and choosing 'Edit the system environment variables'
+  (this launches "~c:\windows\system32\systempropertiesadvanced.exe~";
+  so you could alternatively enter that path, but that's more typing)
+- Click 'Environment Variables'
+- Use the Environment Variables window to edit or change variables as needed.
+  Variables such as Path, which contain semicolon-delimited lists,
+  are (as of Windows 10) presented as lists to be easier to edit.
+- Click 'OK' to apply the changes.
+
+Whether you set variables for the system of just for yourself is left to your discretion.
+I suggest matching the scope of the variable to the scope of its content.
+If it contains a path to somewhere in your user directory, it should probably be a user variable.
+
 *** Chocolatey (Package manager for Windows)
 
 Can be used to install some other tools.
@@ -14,7 +48,7 @@ Can be used to install some other tools.
 Follow directions on https://chocolatey.org/install to install.  Briefly:
 
 Run Powershell as administrator
-(hit windows key, type "powershell", pick "run as administrator" option or hit ctrl+shift+enter)
+(hit windows key, type "~powershell~", pick "run as administrator" option or hit ctrl+shift+enter)
 In Powershell, paste in this command:
 
 #+BEGIN_SRC powershell
@@ -28,42 +62,95 @@ In order to run "choco install" commands, you'll need an admin shell.
 - Pick 'yes'
 
 *** Putty (for Git on Windows)
+:PROPERTIES:
+:CUSTOM_ID: putty
+:END:
 
-Get it from chocolatey: ~choco install putty~
+[[#win10-run-as-admin][As administrator]]:
+
+#+BEGIN_SRC bat
+choco install putty
+#+END_SRC
 
 *** Git
+
+If using PuTTY, it is advisable to install PuTTY first.
+
+Download from https://git-scm.com/downloads
+
+Could probably be installed using Chocolatey also.
+
+Suggested options:
+- For line-ending conversion, check out as-is, commit as-is.
+  - Our editors (especially VS Code) are smart enough to detect the style in each file,
+    so we don't need our source control system munging them.
+- Install tools on windows command-line
+  - unless you like using a MinGW Bash shell to run your Git commands
+
+You'll probably want to ~plink.exe~ ([[#putty][PuTTY link]]) as the SSH client.
+If the installer doesn't give you the option to use it,
+you can [[#win10-system-environment-variables][set GIT_SSH]] to the full path to plink.exe.
+
+*** CMake
+
+[[#win10-run-as-admin][As administrator]]:
+
+#+BEGIN_SRC bat
+choco install cmake
+#+END_SRC
+
+You might have to add ~C:\Program Files\CMake\bin~ (or wherever choco installed it) to ~Path~ yourself
+(see [[https://www.c-sharpcorner.com/article/add-a-directory-to-path-environment-variable-in-windows-10/][Add A Directory To A PATH Environment Variable On Windows 10]]).
+
+*** VST3 SDK (the official Steinberg one)
+
+Use [[#git][Git]] to check it out from GitHub (installing Git and PuTTY et al can be its own ordeal).
+
+#+BEGIN_SRC bat
+git clone --recursive https://github.com/steinbergmedia/vst3sdk.git C:\apps\vst3sdk
+#+END_SRC
+
+I've had luck with v3.7.3 build 20, a.k.a. 2cc517019a2681fccf211e6a95776a0af1e16d04.
+I have had less luck with zip files from Steinberg, hence the recommendation
+to get it from Git.
+
 
 *** Visual Studio Code
 
 Has a nice Rust mode!  And an org-mode extension.  And other things.
 
-*** Rust
+*** Visual Studio C++ tools
 
-**** Installing on Windows
+[[#win10-run-as-admin][As administrator]]:
+
+#+BEGIN_SRC bat
+choco install -y visualstudio2019community visualstudio2019-workload-vctools visualstudio2019-workload-nativedesktop
+#+END_SRC
+
+*** Rust
 
 Go to https://rustup.rs/, download ~rustup-init.exe~, and run it.
 
 *** FFMPEG
 
-**** Installing on Windows with Chocolatey
-
-#+BEGIN_SRC
+#+BEGIN_SRC bat
 choco install ffmpeg
 #+END_SRC
 
 Now you should be able to e.g.
-#+BEGIN_SRC sh
+#+BEGIN_SRC bat
 ffmpeg -i someinputfile.wav someoutputfile.mp3
 #+END_SRC
 
 *** VSTHost
 
-For trying out VST plugins.
+For trying out VST2 plugins.
 Can be installed with chocolatey:
 
 #+BEGIN_SRC sh
 choco install vsthost
 #+END_SRC
+
 *** Rack SDK
 
 Relies on mingw, which I think can be installed with ~choco~

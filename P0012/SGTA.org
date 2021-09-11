@@ -16,12 +16,11 @@ Carriage returns and other whitespace characters (space, tab) may be present at 
 Each line may be:
 - Empty (all whitespace)
 - A stream directive (starting with "#" + non-whitespace + anything)
-- A comment ("#" + whitespace + anything)
+- A comment ("#" + ("#" | "!" | whitespace) + anything)
 - A command, which is a sequence of whitespace-separated words
 
 *** Stram directives
 
-- "#!" + anything :: Ignored for compatibility with shebang lines.
 - "#SGTA/1.0" :: Protocol/version marker.
   A stream can be 'upgraded' if needed by emitting a new protocol marker.
 - "#SGTA/1." + any other number ::
@@ -68,7 +67,7 @@ Adds the "#CHUNK" directive to allow binary sample data, or other things.
   Provide byte-count bytes of binary data starting on the following line.
   Meaning of the data is indicated by command and command-arguments.
   Chunk data may be followed by any whitespace and must be followed by a newline character.
-- "#ENDCHUNK" [--crc32 <crc>] :: Verify that chunk data has ended; may be ignored
+- "#ENDCHUNK" [--crc32=<crc>] :: Verify that chunk data has ended; may be ignored
 
 *** Chunk commands
 

@@ -1,5 +1,7 @@
 @echo off
 
+setlocal
+
 set self_name=%~nx0
 
 call make.bat

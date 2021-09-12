@@ -1,0 +1,5 @@
+#SGTA/1.x
+# This one will be treated as two separate tokens:
+echo/tokens Hello,  world!
+# this one, one long token:
+echo Hello   one   long   token.

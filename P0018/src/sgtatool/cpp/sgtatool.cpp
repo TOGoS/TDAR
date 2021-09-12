@@ -11,6 +11,45 @@ extern "C" {
 }
 #endif
 
+static std::ostream &debog() {
+	return std::cerr << "# ";
+}
+
+
+namespace sg2100 {
+	// Simple processing framework!!
+	namespace spf18 {
+		enum class EventType {
+			NONE,
+			SGTA_ECHO,
+			MIDI,
+			OSC,
+			SAMPLE_DATA,
+			MAX_INDEX // Fake
+		};
+		
+		struct Event {
+			EventType type;
+			std::vector<std::string> args;
+			int channelCount;
+			float sampleRate;
+			std::vector<float> sampleData;
+			
+			Event() :
+				type(EventType::NONE),
+				channelCount(0),
+				sampleRate(0) { }
+			Event(Event &&o) :
+				type(std::exchange(o.type, EventType::NONE)),
+				args(std::move(o.args)),
+				channelCount(std::exchange(o.channelCount, 0)),
+				sampleRate(std::exchange(o.sampleRate, 0.0f)),
+				sampleData(std::move(o.sampleData)) { }
+			
+		};
+	}
+}
+
 
 namespace sg2100 { namespace sgtatool {
 
@@ -19,6 +58,8 @@ void crash(const std::string_view &message) {
 	exit(1);
 }
 
+
+		
 /**
  * Handles whatever byte stream is fed to it, updating its internal state
  * as it goes.
@@ -27,10 +68,10 @@ void crash(const std::string_view &message) {
 class InputProcessor {
 public:
 	InputProcessor() {
-		std::cout << "# Constructing InputProcessor\n";
+		debog() << "Constructing InputProcessor\n";
 	}
 
-	enum class State {
+	enum class CharState {
 		MAGIC_0, // At beginning of file, ready to read magic number, if any
 		AU_1,
 		AU_2,
@@ -46,7 +87,9 @@ public:
 		SGTA_SHARP,   // Read a '#', which is *not* in the buffer
 		SGTA_COMMENT, // Reading a comment line; can ignore until next '\n'
 		SGTA_TOKEN,      // Reading a token, which is being put into the buffer
+		SGTA_LINE_TOKEN, // Read rest of line as a single token
 		SGTA_NEXT_TOKEN, // Waiting for next token, or newline
+		SGTA_NEXT_LINE_TOKEN, // Next character starts a line token
 
 		DONE, // Unrecoverable error or stream indicated end
 	};
@@ -58,11 +101,12 @@ public:
 		SAMPLE_RATE,
 		SAMPLE,
 		SAMPLES_NONE,
+		ECHO, // Arguments get interpreted and printed as a line
 		NONE_EXPECTED, // No more tokens expected
 	};
 
 protected:
-	State state = State::MAGIC_0;
+	CharState charState = CharState::MAGIC_0;
 	
 	// Data that we've read but don't yet know what to do with.
 	// Meaning will depend on state.
@@ -76,10 +120,24 @@ protected:
 	size_t columnOffset = 0;
 	size_t byteOffset = 0;
 
+	// Accumulated lines of error text
 	std::string errorText;
-	std::vector<float> sampleData;
+	// Accumulated events
+	std::vector<sg2100::spf18::Event> events;
+	// Event currently being constructed, if any, one with type=NONE otherwise.
+	sg2100::spf18::Event currentEvent;
 
 	SGTATokenState sgtaTokenState;
+	
+
+	
+	void flushCurrentEvent() {
+		assert( (int)this->currentEvent.type >= 0 );
+		assert( (int)this->currentEvent.type < (int)sg2100::spf18::EventType::MAX_INDEX );
+		if( this->currentEvent.type != sg2100::spf18::EventType::NONE ) {
+			this->events.push_back(std::move(this->currentEvent));
+		}
+	}
 	
 	/** Append to internal buffer */
 	void append(char c) {
@@ -89,49 +147,57 @@ protected:
 		}
 		this->buffer[this->buffered++] = c;
 	}
-	void reset() {
+	void reset(CharState s) {
+		this->charState = s;
 		this->buffered = 0;
 	}
-	void reset(char c) {
+	void reset(CharState s, char c) {
+		this->charState = s;
 		this->buffer[0] = c;
 		this->buffered = 1;
 	}
-	void startSgtaCommand() {
-		this->state = State::SGTA_TOKEN;
+	void startSgtaCommand(char c) {
+		this->reset(CharState::SGTA_TOKEN, c);
 		this->sgtaTokenState = SGTATokenState::COMMAND;
 	}
-	void startSgtaCommand(char c) {
-		this->reset(c);
-		this->startSgtaCommand();
-	}
-	void setState(State newState);
+	void setState(CharState newState);
 	void process(char c);
 	void errored(std::string &&msg) {
 		this->errorText += msg + "\n";
-		this->state = State::DONE;
+		this->charState = CharState::DONE;
 	}
 	void info(std::string &&msg) {
-		std::cout << "# InputProcessor: " << msg << "\n";
+		debog() << "InputProcessor: " << msg << "\n";
 	}
 	void invalidCharRead(char c);
 
-	// Everything in the buffer is a token
+	// Everything in the buffer is a token.
+	// Will set:
+	//   this->charState to the state appropriate to handle the next character
+	//   this->sgtaTokenState to the state appropriate to handle the next token (if any)
 	void sgtaTokenRead();
 	// Called to mark end of arguments
 	void sgtaCommandClosed();
 	
 public:
+	// TODO: Just have process(...) and end() return the events,
+	// which can include any errors
+	// (it's turing into a danducer lmao that's perfect)
 	void process(char *data, size_t size);
-	bool isDone() { return this->state == State::DONE; }
-	std::string &&takeErrorText() { return std::move(this->errorText); }
+	void end();
+	bool isDone() { return this->charState == CharState::DONE; }
+	std::vector<sg2100::spf18::Event> takeEvents() {
+		return std::move(this->events);
+	}
+	std::string takeErrorText() { return std::move(this->errorText); }
 };
 
-#define SSC(statesym) case InputProcessor::State::statesym: return #statesym;
+#define SSC(statesym) case InputProcessor::CharState::statesym: return #statesym;
 #define NLE_WHITESPACE_CASES case ' ': case '\t': case '\r'
 #define WHITESPACE_CASES case ' ': case '\t': case '\r': case '\n'
 #define BUFFER_FORMAT_ARG (int)this->buffered, this->buffer
 		
-std::string stateName(InputProcessor::State s) {
+std::string stateName(InputProcessor::CharState s) {
 	switch( s ) {
 	SSC(MAGIC_0);
 	SSC(SGTA_TOKEN);
@@ -142,14 +208,18 @@ std::string stateName(InputProcessor::State s) {
 void InputProcessor::invalidCharRead(char c) {
 	this->errored(ssprintf(
 		"Invalid char '%c' read while in state %s at offset %zu (line %zu, column %zu)",
-		c, stateName(this->state).c_str(), this->byteOffset, this->lineOffset, this->columnOffset
+		c, stateName(this->charState).c_str(), this->byteOffset, this->lineOffset, this->columnOffset
 	));
 }
 
 void InputProcessor::sgtaTokenRead() {
+	this->charState = CharState::SGTA_NEXT_TOKEN; // Unless we determine otherwise
+	
 	std::string_view token(this->buffer, this->buffered);
+	debog() << "sgtaTokenRead(): '" << token << "'\n";
 	switch( this->sgtaTokenState ) {
 	case SGTATokenState::COMMAND:
+		debog() << "sgtaTokenRead(): new command: '" << token << "'\n";
 		if( token.starts_with("#SGTA/1.") ) {
 			// All is well, we are indeed processing that.
 			this->sgtaTokenState = SGTATokenState::NONE_EXPECTED;
@@ -158,13 +228,26 @@ void InputProcessor::sgtaTokenRead() {
 			crash(ssprintf("Can't handle token: '%.*s'", (int)token.size(), token.data()));
 		} else if( token.starts_with("#") ) {
 			this->errored(ssprintf("Unrecognized stream directive '%.*s'", BUFFER_FORMAT_ARG));
+		} else if( token == "echo" ) {
+			this->charState = CharState::SGTA_NEXT_LINE_TOKEN;
+			this->sgtaTokenState = SGTATokenState::ECHO;
+			this->flushCurrentEvent();
+			this->currentEvent.type = sg2100::spf18::EventType::SGTA_ECHO;
+		} else if( token == "echo/tokens" ) {
+			this->sgtaTokenState = SGTATokenState::ECHO;
+			this->flushCurrentEvent();
+			this->currentEvent.type = sg2100::spf18::EventType::SGTA_ECHO;
 		} else {
 			this->info(ssprintf("Unrecognized command '%.*s'", BUFFER_FORMAT_ARG));
 			this->sgtaTokenState = SGTATokenState::NONE_EXPECTED;
 		}
 		break;
+	case SGTATokenState::ECHO:
+		debog() << "Adding token to 'echo' event: '" << token << "'\n";
+		this->currentEvent.args.emplace_back((const char *)this->buffer, (size_t)this->buffered);
+		break;
 	case SGTATokenState::NONE_EXPECTED:
-		std::cout << "# Ignoring token: " << token << "\n";
+		debog() << "Ignoring token: " << token << "\n";
 		break;
 	case SGTATokenState::CHANNEL_COUNT:
 		this->errored(ssprintf("Don't actually know how to handle channel count token: %.*s", BUFFER_FORMAT_ARG));
@@ -176,113 +259,137 @@ void InputProcessor::sgtaTokenRead() {
 		this->errored(ssprintf("Don't know how to handle any token in token state %d", this->sgtaTokenState));
 		break;
 	}
-	this->state = State::SGTA_NEXT_TOKEN;
 }
 void InputProcessor::sgtaCommandClosed() {
+	debog() << "sgtaCommandClosed()\n";	
 	switch( this->sgtaTokenState ) {
 	case SGTATokenState::NONE_EXPECTED:
-		// That is perfect!
-		this->state = State::SGTA_READY;
+		// Just as expected, woo!
+		this->charState = CharState::SGTA_READY;
+		break;
+	case SGTATokenState::ECHO:
+		this->flushCurrentEvent();
 		break;
 	default:
 		this->errored(ssprintf("Don't know how to handle end of command in token state %d", this->sgtaTokenState));
 		break;
 	}
+	// Tokenizer should take care of tokenization and token state when it parses '\n' and the first char of the next found token, respectively
 }
 
 void InputProcessor::process(char c) {
-	switch( this->state ) {
-	case State::MAGIC_0:
+handle_the_char:
+	switch( this->charState ) {
+	case CharState::MAGIC_0:
 		this->append(c);
 		switch( c ) {
 		case '.':
-			this->state = State::AU_1;
+			this->charState = CharState::AU_1;
 			goto handled;
 		case 'f':
-			this->state = State::FLAC_1;
+			this->charState = CharState::FLAC_1;
 			goto handled;
 		default:
-			this->state = State::SGTA_READY;
+			debog() << ssprintf("CharState::SGTA_MAGIC_0: Read a '%c'; assuming SGTA...\n", c);
 			// Anything else, treat it as sgta
+			this->charState = CharState::SGTA_READY;
 			goto sgta_ready;
 		}
-	case State::AU_1: // '.'
+	case CharState::AU_1: // '.'
 		this->append(c);
 		switch( c ) {
 		case 's':
-			this->state = State::AU_2;
+			this->charState = CharState::AU_2;
 			goto handled;
 		default:
 			this->invalidCharRead(c);
 			goto handled;
 		}
 	sgta_ready:
-	case State::SGTA_READY:
+	case CharState::SGTA_READY:
 		switch( c ) {
 		WHITESPACE_CASES:
 			// All no-ops!
 			goto handled;
 		case '#':
-			this->state = State::SGTA_SHARP;
+			this->charState = CharState::SGTA_SHARP;
 			goto handled;
 		default:
+			debog() << ssprintf("CharState::SGTA_READY: a token is begun, starting with '%c'\n", c);
 			this->startSgtaCommand(c);
 			goto handled;
 		}
-	case State::SGTA_COMMENT:
+	case CharState::SGTA_COMMENT:
 		switch( c ) {
 		case '\n':
-			this->state = State::SGTA_READY;
+			this->charState = CharState::SGTA_READY;
 			goto handled;
 		default:
 			// Everything else we ignore!
 			goto handled;
 		}
-	case State::SGTA_TOKEN:
+	case CharState::SGTA_LINE_TOKEN:
 		switch( c ) {
-		NLE_WHITESPACE_CASES:
-			this->sgtaTokenRead();
-			goto handled;
 		case '\n':
 			this->sgtaTokenRead();
-			this->sgtaCommandClosed();
-			goto handled;
+			goto handle_the_char;
 		default:
 			this->append(c);
 			goto handled;
 		}
-	case State::SGTA_NEXT_TOKEN:
+	case CharState::SGTA_TOKEN:
+		switch( c ) {
+		WHITESPACE_CASES:
+			this->sgtaTokenRead();
+			goto handle_the_char;
+		default:
+			this->append(c);
+			goto handled;
+		}
+	case CharState::SGTA_NEXT_TOKEN:
 		switch( c ) {
 		NLE_WHITESPACE_CASES:
 			// Keep lookin
 			goto handled;
 		case '\n':
 			this->sgtaCommandClosed();
+			this->charState = CharState::SGTA_READY;
 			goto handled;
 		default:
-			this->reset(c);
-			this->state = State::SGTA_TOKEN;
+			this->reset(CharState::SGTA_TOKEN, c);
 			goto handled;
 		}		
-	case State::SGTA_SHARP:
+	case CharState::SGTA_NEXT_LINE_TOKEN:
+		switch( c ) {
+		case '\n':
+			this->sgtaCommandClosed();
+			this->charState = CharState::SGTA_READY;
+		default:
+			// The delimiter is not part of the line token,
+			// but the next character is, even if also whitspace
+			this->reset(CharState::SGTA_LINE_TOKEN);
+			goto handled;
+		}		
+	case CharState::SGTA_SHARP:
 		switch( c ) {
 		NLE_WHITESPACE_CASES: case '!': case '#':
-			this->state = State::SGTA_COMMENT;
+			this->charState = CharState::SGTA_COMMENT;
 			goto handled;
 		case '\n':
-			this->state = State::SGTA_READY;
+			this->charState = CharState::SGTA_READY;
 			goto handled;
 		default:
+			debog() << ssprintf("CharState::SGTA_SHARP: a stream directive? '#%c...'\n", c);
 			// A stream directive!
 			this->startSgtaCommand('#');
 			this->append(c);
 			goto handled;
 		}
-	case State::DONE:
+	case CharState::DONE:
 		// Do nothing!!!
 		goto handled;
 	default:
-		this->errored(std::string("Unimplemented state: ") + stateName(this->state));
+		this->errored(std::string("Unimplemented state: ") + stateName(this->charState));
 	}
 
  handled:
@@ -301,16 +408,40 @@ void InputProcessor::process(char *data, size_t size) {
 		this->process(data[i]);
 	}
 }
-
+void InputProcessor::end() {
+	this->flushCurrentEvent();
+	this->charState = CharState::DONE;
+}
+		
 }}
+
+void processEvents(const std::vector<sg2100::spf18::Event> &events) {
+	for( const auto &e : events ) {
+		if( e.type == sg2100::spf18::EventType::SGTA_ECHO ) {
+			bool first = true;
+			for( auto a : e.args ) {
+				if( first ) {
+					first = false;
+				} else {
+					std::cout << " ";
+				}
+				std::cout << a;
+			}
+			std::cout << "\n";
+		} else {
+			debog() << ssprintf("Emitted event of unknown type %d\n", e.type);
+		}
+	}
+}
 
 int main(int argc, const char **argv) {
 	sg2100::sgtatool::InputProcessor sproc;
 	
-	std::cout << "# Hello from sgtatool.cpp\n";
+	debog() << "Hello from sgtatool.cpp\n";
 
 #ifdef _WIN32
 	_setmode(_fileno(stdin), _O_BINARY);
+	_setmode(_fileno(stdout), _O_BINARY);
 #endif
 	
 	std::istream &inputStream = std::cin;
@@ -322,11 +453,14 @@ int main(int argc, const char **argv) {
 	int c;
 	while( (c = inputStream.get()) != -1 && !sproc.isDone() ) {
 		inBuf[0] = c;
-		std::cout << "# Seems we might be able to read some data\n";
+		debog() << "Seems we might be able to read some data\n";
 		read = inputStream.readsome(inBuf + 1, bufSize - 1);
-		std::cout << "# Read " << read << " additional bytes after the wait-ey one\n";
+		debog() << "Read " << read << " additional bytes after the wait-ey one\n";
 		sproc.process(inBuf, read+1);
+		processEvents(sproc.takeEvents());
 	}
+	sproc.end();
+	processEvents(sproc.takeEvents());
 
 	std::string et = sproc.takeErrorText();
 	if( !et.empty() ) {
@@ -334,6 +468,6 @@ int main(int argc, const char **argv) {
 		return 1;
 	}
 
-	std::cout << "# Done processing stream.  Have a great day.\n";
+	debog() << "Done processing stream.  Have a great day.\n";
 	return 0;
 }

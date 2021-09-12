@@ -25,6 +25,7 @@ namespace sg2100 {
 			MIDI,
 			OSC,
 			SAMPLE_DATA,
+			PARSE_ERROR,
 			MAX_INDEX // Fake
 		};
 		
@@ -39,6 +40,9 @@ namespace sg2100 {
 				type(EventType::NONE),
 				channelCount(0),
 				sampleRate(0) { }
+			Event(EventType type, std::string &&arg0) : type(type) {
+				this->args.push_back(std::move(arg0));
+			}
 			Event(Event &&o) :
 				type(std::exchange(o.type, EventType::NONE)),
 				args(std::move(o.args)),
@@ -120,8 +124,6 @@ protected:
 	size_t columnOffset = 0;
 	size_t byteOffset = 0;
 
-	// Accumulated lines of error text
-	std::string errorText;
 	// Accumulated events
 	std::vector<sg2100::spf18::Event> events;
 	// Event currently being constructed, if any, one with type=NONE otherwise.
@@ -163,7 +165,7 @@ protected:
 	void setState(CharState newState);
 	void process(char c);
 	void errored(std::string &&msg) {
-		this->errorText += msg + "\n";
+		this->events.emplace_back(sg2100::spf18::EventType::PARSE_ERROR, std::move(msg));
 		this->charState = CharState::DONE;
 	}
 	void info(std::string &&msg) {
@@ -189,7 +191,6 @@ public:
 	std::vector<sg2100::spf18::Event> takeEvents() {
 		return std::move(this->events);
 	}
-	std::string takeErrorText() { return std::move(this->errorText); }
 };
 
 #define SSC(statesym) case InputProcessor::CharState::statesym: return #statesym;
@@ -389,7 +390,7 @@ handle_the_char:
 		// Do nothing!!!
 		goto handled;
 	default:
-		this->errored(std::string("Unimplemented state: ") + stateName(this->charState));
+		this->errored(std::string("Unimplemented char state: ") + stateName(this->charState));
 	}
 
  handled:
@@ -415,20 +416,29 @@ void InputProcessor::end() {
 		
 }}
 
+std::ostream &printWords(std::ostream &ostream, const std::vector<std::string> words) {
+	bool first = true;
+	for( auto a : words ) {
+		if( first ) {
+			first = false;
+		} else {
+			ostream << " ";
+		}
+		ostream << a;
+	}
+	return ostream;
+}
+
 void processEvents(const std::vector<sg2100::spf18::Event> &events) {
 	for( const auto &e : events ) {
-		if( e.type == sg2100::spf18::EventType::SGTA_ECHO ) {
-			bool first = true;
-			for( auto a : e.args ) {
-				if( first ) {
-					first = false;
-				} else {
-					std::cout << " ";
-				}
-				std::cout << a;
-			}
-			std::cout << "\n";
-		} else {
+		switch( e.type ) {
+		case sg2100::spf18::EventType::SGTA_ECHO:
+			printWords(std::cout, e.args) << "\n";
+			break;
+		case sg2100::spf18::EventType::PARSE_ERROR:
+			printWords(std::cerr << "Parse error: ", e.args) << "\n";
+			break;
+		default:
 			debog() << ssprintf("Emitted event of unknown type %d\n", e.type);
 		}
 	}
@@ -451,7 +461,7 @@ int main(int argc, const char **argv) {
 	std::streamsize read;
 	
 	int c;
-	while( (c = inputStream.get()) != -1 && !sproc.isDone() ) {
+	while( !sproc.isDone() && (c = inputStream.get()) != -1 ) {
 		inBuf[0] = c;
 		debog() << "Seems we might be able to read some data\n";
 		read = inputStream.readsome(inBuf + 1, bufSize - 1);
@@ -461,12 +471,6 @@ int main(int argc, const char **argv) {
 	}
 	sproc.end();
 	processEvents(sproc.takeEvents());
-
-	std::string et = sproc.takeErrorText();
-	if( !et.empty() ) {
-		std::cerr << "Error processing input: " << et << "\n";
-		return 1;
-	}
 
 	debog() << "Done processing stream.  Have a great day.\n";
 	return 0;

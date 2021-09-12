@@ -182,9 +182,6 @@ protected:
 	void sgtaCommandClosed();
 	
 public:
-	// TODO: Just have process(...) and end() return the events,
-	// which can include any errors
-	// (it's turing into a danducer lmao that's perfect)
 	void process(char *data, size_t size);
 	void end();
 	bool isDone() { return this->charState == CharState::DONE; }

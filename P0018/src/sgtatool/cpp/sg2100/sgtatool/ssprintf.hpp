@@ -1,6 +1,11 @@
+#ifndef SGTA_SSPRINTF_H
+#define SGTA_SSPRINTF_H
+
 #include <memory>
 #include <string>
 #include <stdexcept>
+
+namespace sg2100 { namespace sgtatool {
 
 template<typename ... Args>
 std::string ssprintf( const char *format, Args ... args ) {
@@ -11,3 +16,7 @@ std::string ssprintf( const char *format, Args ... args ) {
 	std::snprintf( buf.get(), size, format, args ... );
 	return std::string( buf.get(), buf.get() + size - 1 ); // We don't want the '\0' inside
 }
+
+}}
+
+#endif

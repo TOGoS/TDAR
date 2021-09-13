@@ -2,7 +2,9 @@
 #include <vector>
 #include <cassert>
 #include <string_view>
-#include "ssprintf.hpp"
+#include "sgtatool/ssprintf.hpp"
+#include "spf18.hpp"
+#include "spf18/builtins/smoother.hpp"
 
 #ifdef _WIN32
 extern "C" {
@@ -15,9 +17,8 @@ static std::ostream &debog() {
 	return std::cerr << "# ";
 }
 
-
-
 namespace sg2100 { namespace sgtatool {
+		
 struct SGTAInputEvent {
 	enum class Type {
 		NONE,

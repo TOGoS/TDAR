@@ -8,4 +8,4 @@ project(sgtatool)
 # C++20 for std::string_view.starts_with
 set(CMAKE_CXX_STANDARD 20)
 
-add_executable(sgtatool src/sgtatool/cpp/sgtatool.cpp)
+add_executable(sgtatool src/sgtatool/cpp/sg2100/sgtatool.cpp)

@@ -16,46 +16,39 @@ static std::ostream &debog() {
 }
 
 
-namespace sg2100 {
-	// Simple processing framework!!
-	namespace spf18 {
-		struct SGTAInputEvent {
-			enum class Type {
-				NONE,
-				SGTA_ECHO,
-				MIDI,
-				OSC,
-				SAMPLE_DATA,
-				PARSE_ERROR,
-				MAX_INDEX // Fake!
-			} type;
-			
-			std::vector<std::string> args;
-			int channelCount;
-			float sampleRate;
-			std::vector<float> sampleData;
-			
-			SGTAInputEvent() :
-				type(Type::NONE),
-				channelCount(0),
-				sampleRate(0) { }
-			SGTAInputEvent(Type type, std::string &&arg0) : type(type) {
-				this->args.push_back(std::move(arg0));
-			}
-			SGTAInputEvent(SGTAInputEvent &&o) :
-				type(std::exchange(o.type, SGTAInputEvent::Type::NONE)),
-				args(std::move(o.args)),
-				channelCount(std::exchange(o.channelCount, 0)),
-				sampleRate(std::exchange(o.sampleRate, 0.0f)),
-				sampleData(std::move(o.sampleData)) { }
-			
-		};
-	}
-}
-
 
 namespace sg2100 { namespace sgtatool {
-
+struct SGTAInputEvent {
+	enum class Type {
+		NONE,
+		SGTA_ECHO,
+		MIDI,
+		OSC,
+		SAMPLE_DATA,
+		PARSE_ERROR,
+		MAX_INDEX // Fake!
+	} type;
+	
+	std::vector<std::string> args;
+	int channelCount;
+	float sampleRate;
+	std::vector<float> sampleData;
+	
+	SGTAInputEvent() :
+		type(Type::NONE),
+		channelCount(0),
+		sampleRate(0) { }
+	SGTAInputEvent(Type type, std::string &&arg0) : type(type) {
+		this->args.push_back(std::move(arg0));
+	}
+	SGTAInputEvent(SGTAInputEvent &&o) :
+		type(std::exchange(o.type, SGTAInputEvent::Type::NONE)),
+		args(std::move(o.args)),
+		channelCount(std::exchange(o.channelCount, 0)),
+		sampleRate(std::exchange(o.sampleRate, 0.0f)),
+		sampleData(std::move(o.sampleData)) { }
+};
+		
 void crash(const std::string_view &message) {
 	std::cerr << message << "\n";
 	exit(1);
@@ -124,9 +117,9 @@ protected:
 	size_t byteOffset = 0;
 
 	// Accumulated events
-	std::vector<sg2100::spf18::SGTAInputEvent> events;
+	std::vector<SGTAInputEvent> events;
 	// Event currently being constructed, if any, one with type=NONE otherwise.
-	sg2100::spf18::SGTAInputEvent currentEvent;
+	SGTAInputEvent currentEvent;
 
 	SGTATokenState sgtaTokenState;
 	
@@ -134,8 +127,8 @@ protected:
 	
 	void flushCurrentSGTAInputEvent() {
 		assert( (int)this->currentEvent.type >= 0 );
-		assert( (int)this->currentEvent.type < (int)sg2100::spf18::SGTAInputEvent::Type::MAX_INDEX );
-		if( this->currentEvent.type != sg2100::spf18::SGTAInputEvent::Type::NONE ) {
+		assert( (int)this->currentEvent.type < (int)SGTAInputEvent::Type::MAX_INDEX );
+		if( this->currentEvent.type != SGTAInputEvent::Type::NONE ) {
 			this->events.push_back(std::move(this->currentEvent));
 		}
 	}
@@ -164,7 +157,7 @@ protected:
 	void setState(CharState newState);
 	void process(char c);
 	void errored(std::string &&msg) {
-		this->events.emplace_back(sg2100::spf18::SGTAInputEvent::Type::PARSE_ERROR, std::move(msg));
+		this->events.emplace_back(SGTAInputEvent::Type::PARSE_ERROR, std::move(msg));
 		this->charState = CharState::DONE;
 	}
 	void info(std::string &&msg) {
@@ -184,16 +177,21 @@ public:
 	void process(char *data, size_t size);
 	void end();
 	bool isDone() { return this->charState == CharState::DONE; }
-	std::vector<sg2100::spf18::SGTAInputEvent> takeSGTAInputEvents() {
+	std::vector<SGTAInputEvent> takeSGTAInputEvents() {
 		return std::move(this->events);
 	}
 };
+
+}}
 		
 #define SSC(statesym) case InputProcessor::CharState::statesym: return #statesym;
 #define NLE_WHITESPACE_CASES case ' ': case '\t': case '\r'
 #define WHITESPACE_CASES case ' ': case '\t': case '\r': case '\n'
 #define BUFFER_FORMAT_ARG (int)this->buffered, this->buffer
-		
+
+using InputProcessor = sg2100::sgtatool::InputProcessor;
+using SGTAInputEvent = sg2100::sgtatool::SGTAInputEvent;
+
 std::string stateName(InputProcessor::CharState s) {
 	switch( s ) {
 	SSC(MAGIC_0);
@@ -229,11 +227,11 @@ void InputProcessor::sgtaTokenRead() {
 			this->charState = CharState::SGTA_NEXT_LINE_TOKEN;
 			this->sgtaTokenState = SGTATokenState::ECHO;
 			this->flushCurrentSGTAInputEvent();
-			this->currentEvent.type = sg2100::spf18::SGTAInputEvent::Type::SGTA_ECHO;
+			this->currentEvent.type = SGTAInputEvent::Type::SGTA_ECHO;
 		} else if( token == "echo/tokens" ) {
 			this->sgtaTokenState = SGTATokenState::ECHO;
 			this->flushCurrentSGTAInputEvent();
-			this->currentEvent.type = sg2100::spf18::SGTAInputEvent::Type::SGTA_ECHO;
+			this->currentEvent.type = SGTAInputEvent::Type::SGTA_ECHO;
 		} else {
 			this->info(ssprintf("Unrecognized command '%.*s'", BUFFER_FORMAT_ARG));
 			this->sgtaTokenState = SGTATokenState::NONE_EXPECTED;
@@ -409,7 +407,6 @@ void InputProcessor::end() {
 	this->flushCurrentSGTAInputEvent();
 	this->charState = CharState::DONE;
 }		
-}}
 
 std::ostream &printWords(std::ostream &ostream, const std::vector<std::string> words) {
 	bool first = true;
@@ -424,13 +421,13 @@ std::ostream &printWords(std::ostream &ostream, const std::vector<std::string> w
 	return ostream;
 }
 
-void processSGTAInputEvents(const std::vector<sg2100::spf18::SGTAInputEvent> &events) {
+void processSGTAInputEvents(const std::vector<SGTAInputEvent> &events) {
 	for( const auto &e : events ) {
 		switch( e.type ) {
-		case sg2100::spf18::SGTAInputEvent::Type::SGTA_ECHO:
+		case SGTAInputEvent::Type::SGTA_ECHO:
 			printWords(std::cout, e.args) << "\n";
 			break;
-		case sg2100::spf18::SGTAInputEvent::Type::PARSE_ERROR:
+		case SGTAInputEvent::Type::PARSE_ERROR:
 			printWords(std::cerr << "Parse error: ", e.args) << "\n";
 			break;
 		default:
@@ -440,7 +437,7 @@ void processSGTAInputEvents(const std::vector<sg2100::spf18::SGTAInputEvent> &ev
 }
 
 int main(int argc, const char **argv) {
-	sg2100::sgtatool::InputProcessor sproc;
+	InputProcessor sproc;
 	
 	debog() << "Hello from sgtatool.cpp\n";
 

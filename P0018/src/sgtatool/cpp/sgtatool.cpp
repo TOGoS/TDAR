@@ -19,32 +19,31 @@ static std::ostream &debog() {
 namespace sg2100 {
 	// Simple processing framework!!
 	namespace spf18 {
-		enum class EventType {
-			NONE,
-			SGTA_ECHO,
-			MIDI,
-			OSC,
-			SAMPLE_DATA,
-			PARSE_ERROR,
-			MAX_INDEX // Fake
-		};
-		
-		struct Event {
-			EventType type;
+		struct SGTAInputEvent {
+			enum class Type {
+				NONE,
+				SGTA_ECHO,
+				MIDI,
+				OSC,
+				SAMPLE_DATA,
+				PARSE_ERROR,
+				MAX_INDEX // Fake!
+			} type;
+			
 			std::vector<std::string> args;
 			int channelCount;
 			float sampleRate;
 			std::vector<float> sampleData;
 			
-			Event() :
-				type(EventType::NONE),
+			SGTAInputEvent() :
+				type(Type::NONE),
 				channelCount(0),
 				sampleRate(0) { }
-			Event(EventType type, std::string &&arg0) : type(type) {
+			SGTAInputEvent(Type type, std::string &&arg0) : type(type) {
 				this->args.push_back(std::move(arg0));
 			}
-			Event(Event &&o) :
-				type(std::exchange(o.type, EventType::NONE)),
+			SGTAInputEvent(SGTAInputEvent &&o) :
+				type(std::exchange(o.type, SGTAInputEvent::Type::NONE)),
 				args(std::move(o.args)),
 				channelCount(std::exchange(o.channelCount, 0)),
 				sampleRate(std::exchange(o.sampleRate, 0.0f)),
@@ -125,18 +124,18 @@ protected:
 	size_t byteOffset = 0;
 
 	// Accumulated events
-	std::vector<sg2100::spf18::Event> events;
+	std::vector<sg2100::spf18::SGTAInputEvent> events;
 	// Event currently being constructed, if any, one with type=NONE otherwise.
-	sg2100::spf18::Event currentEvent;
+	sg2100::spf18::SGTAInputEvent currentEvent;
 
 	SGTATokenState sgtaTokenState;
 	
 
 	
-	void flushCurrentEvent() {
+	void flushCurrentSGTAInputEvent() {
 		assert( (int)this->currentEvent.type >= 0 );
-		assert( (int)this->currentEvent.type < (int)sg2100::spf18::EventType::MAX_INDEX );
-		if( this->currentEvent.type != sg2100::spf18::EventType::NONE ) {
+		assert( (int)this->currentEvent.type < (int)sg2100::spf18::SGTAInputEvent::Type::MAX_INDEX );
+		if( this->currentEvent.type != sg2100::spf18::SGTAInputEvent::Type::NONE ) {
 			this->events.push_back(std::move(this->currentEvent));
 		}
 	}
@@ -165,7 +164,7 @@ protected:
 	void setState(CharState newState);
 	void process(char c);
 	void errored(std::string &&msg) {
-		this->events.emplace_back(sg2100::spf18::EventType::PARSE_ERROR, std::move(msg));
+		this->events.emplace_back(sg2100::spf18::SGTAInputEvent::Type::PARSE_ERROR, std::move(msg));
 		this->charState = CharState::DONE;
 	}
 	void info(std::string &&msg) {
@@ -185,11 +184,11 @@ public:
 	void process(char *data, size_t size);
 	void end();
 	bool isDone() { return this->charState == CharState::DONE; }
-	std::vector<sg2100::spf18::Event> takeEvents() {
+	std::vector<sg2100::spf18::SGTAInputEvent> takeSGTAInputEvents() {
 		return std::move(this->events);
 	}
 };
-
+		
 #define SSC(statesym) case InputProcessor::CharState::statesym: return #statesym;
 #define NLE_WHITESPACE_CASES case ' ': case '\t': case '\r'
 #define WHITESPACE_CASES case ' ': case '\t': case '\r': case '\n'
@@ -229,12 +228,12 @@ void InputProcessor::sgtaTokenRead() {
 		} else if( token == "echo" ) {
 			this->charState = CharState::SGTA_NEXT_LINE_TOKEN;
 			this->sgtaTokenState = SGTATokenState::ECHO;
-			this->flushCurrentEvent();
-			this->currentEvent.type = sg2100::spf18::EventType::SGTA_ECHO;
+			this->flushCurrentSGTAInputEvent();
+			this->currentEvent.type = sg2100::spf18::SGTAInputEvent::Type::SGTA_ECHO;
 		} else if( token == "echo/tokens" ) {
 			this->sgtaTokenState = SGTATokenState::ECHO;
-			this->flushCurrentEvent();
-			this->currentEvent.type = sg2100::spf18::EventType::SGTA_ECHO;
+			this->flushCurrentSGTAInputEvent();
+			this->currentEvent.type = sg2100::spf18::SGTAInputEvent::Type::SGTA_ECHO;
 		} else {
 			this->info(ssprintf("Unrecognized command '%.*s'", BUFFER_FORMAT_ARG));
 			this->sgtaTokenState = SGTATokenState::NONE_EXPECTED;
@@ -266,7 +265,7 @@ void InputProcessor::sgtaCommandClosed() {
 		this->charState = CharState::SGTA_READY;
 		break;
 	case SGTATokenState::ECHO:
-		this->flushCurrentEvent();
+		this->flushCurrentSGTAInputEvent();
 		break;
 	default:
 		this->errored(ssprintf("Don't know how to handle end of command in token state %d", this->sgtaTokenState));
@@ -407,10 +406,9 @@ void InputProcessor::process(char *data, size_t size) {
 	}
 }
 void InputProcessor::end() {
-	this->flushCurrentEvent();
+	this->flushCurrentSGTAInputEvent();
 	this->charState = CharState::DONE;
-}
-		
+}		
 }}
 
 std::ostream &printWords(std::ostream &ostream, const std::vector<std::string> words) {
@@ -426,13 +424,13 @@ std::ostream &printWords(std::ostream &ostream, const std::vector<std::string> w
 	return ostream;
 }
 
-void processEvents(const std::vector<sg2100::spf18::Event> &events) {
+void processSGTAInputEvents(const std::vector<sg2100::spf18::SGTAInputEvent> &events) {
 	for( const auto &e : events ) {
 		switch( e.type ) {
-		case sg2100::spf18::EventType::SGTA_ECHO:
+		case sg2100::spf18::SGTAInputEvent::Type::SGTA_ECHO:
 			printWords(std::cout, e.args) << "\n";
 			break;
-		case sg2100::spf18::EventType::PARSE_ERROR:
+		case sg2100::spf18::SGTAInputEvent::Type::PARSE_ERROR:
 			printWords(std::cerr << "Parse error: ", e.args) << "\n";
 			break;
 		default:
@@ -464,10 +462,10 @@ int main(int argc, const char **argv) {
 		read = inputStream.readsome(inBuf + 1, bufSize - 1);
 		debog() << "Read " << read << " additional bytes after the wait-ey one\n";
 		sproc.process(inBuf, read+1);
-		processEvents(sproc.takeEvents());
+		processSGTAInputEvents(sproc.takeSGTAInputEvents());
 	}
 	sproc.end();
-	processEvents(sproc.takeEvents());
+	processSGTAInputEvents(sproc.takeSGTAInputEvents());
 
 	debog() << "Done processing stream.  Have a great day.\n";
 	return 0;

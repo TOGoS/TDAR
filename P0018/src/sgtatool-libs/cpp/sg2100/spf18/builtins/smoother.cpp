@@ -1,6 +1,5 @@
 #include "smoother.hpp"
 
-using sg2100::spf18;
 using Smoother = sg2100::spf18::builtins::Smoother;
 
 void Smoother::processEvents(const std::vector<Event> &inEvents, std::vector<Event> &outEvents) {

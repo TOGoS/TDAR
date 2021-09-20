@@ -2,9 +2,11 @@
 #include <vector>
 #include <cassert>
 #include <string_view>
-#include "sgtatool/ssprintf.hpp"
-#include "spf18.hpp"
-#include "spf18/builtins/smoother.hpp"
+
+#include <sg2100/sgtatool/ssprintf.hpp>
+#include <sg2100/sgtatool/parsefloat.hpp>
+#include <sg2100/spf18.hpp>
+#include <sg2100/spf18/builtins/smoother.hpp>
 
 #ifdef _WIN32
 extern "C" {
@@ -31,9 +33,10 @@ struct SGTAInputEvent {
 	} type;
 	
 	std::vector<std::string> args;
-	int channelCount;
+	size_t channelCount;
+	size_t duration; // in samples
 	float sampleRate;
-	std::vector<float> sampleData;
+	std::vector<float> sampleData; // Must be at least channelCount * duration data
 	
 	SGTAInputEvent() :
 		type(Type::NONE),
@@ -97,7 +100,7 @@ public:
 		CHANNEL_COUNT,
 		SAMPLE_RATE,
 		SAMPLE,
-		SAMPLES_NONE,
+		SAMPLES_NONE, // Expecting duration
 		ECHO, // Arguments get interpreted and printed as a line
 		NONE_EXPECTED, // No more tokens expected
 	};
@@ -439,7 +442,14 @@ void processSGTAInputEvents(const std::vector<SGTAInputEvent> &events) {
 
 int main(int argc, const char **argv) {
 	InputProcessor sproc;
-	
+
+	const char *selfName = argv[0];
+
+	for( int i=1; i<argc; ++i ) {
+		std::cerr << selfName << ": Unrecognized argument: " << argv[i] << "\n";
+		return 1;
+	}
+
 	debog() << "Hello from sgtatool.cpp\n";
 
 #ifdef _WIN32

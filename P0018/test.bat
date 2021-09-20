@@ -4,11 +4,15 @@ setlocal
 
 set self_name=%~nx0
 set sgta_exe=build\Debug\sgtatool.exe
+set sgta_self_test_exe=build\Debug\sgtatool-self-test.exe
 
 call make.bat
 if errorlevel 1 goto build_failed
 
 mkdir temp
+
+%sgta_self_test_exe%
+if errorlevel 1 (echo Self-test failed >&2 && goto test_failed)
 
 %sgta_exe% < res\sounds\empty.sgta
 if errorlevel 1 (echo Failed to parse res\sounds\empty.sgta >&2 && goto test_failed)

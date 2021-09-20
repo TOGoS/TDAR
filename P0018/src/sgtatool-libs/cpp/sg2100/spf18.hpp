@@ -1,6 +1,7 @@
 #ifndef SG2100_SPF18_H
 #define SG2100_SPF18_H
 
+#include <string>
 #include <vector>
 #include <variant>
 
@@ -18,7 +19,9 @@ struct SampleData {
 struct CommandEvent {
 	std::vector<std::string> args;
 };
-		
+
+// May want to just make things virtual
+// as a simpler and more extensible alternative to using std::variant.
 using Event = std::variant<CommandEvent>;
 		
 class Processor {

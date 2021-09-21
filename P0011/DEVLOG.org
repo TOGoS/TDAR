@@ -3835,3 +3835,17 @@ phases modes
   - Emitted shapes do not match pictures
 - VCV Rack VCO-1
   - Similar to Ableton Live's Wavetable
+
+** [2021-09-21] A thought that occurred to me last night re: custom language for stream processing
+
+P0002 already provides the capabiloity for general purpose stream programming!
+We've got if conditions, comparisons, math ops,
+access to previous values (!).
+Could probably do XML processing if I really wanted!
+
+To make it work *better*, would want:
+- ability to operate on non-float numeric data types
+- structs
+- arrays
+
+Might need loops and/or recursion, too, but maybe not lmao

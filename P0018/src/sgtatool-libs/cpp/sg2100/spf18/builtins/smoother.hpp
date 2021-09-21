@@ -1,7 +1,7 @@
 #ifndef SG2100_SPF18_BUILTINS_SMOOTHER_H
 #define SG2100_SPF18_BUILTINS_SMOOTHER_H
 
-#include "../../spf18.hpp"
+#include <sg2100/spf18.hpp>
 
 namespace sg2100 { namespace spf18 { namespace builtins {
 

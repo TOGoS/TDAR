@@ -1,0 +1,170 @@
+#include <iostream>
+#include <vector>
+#include <cassert>
+
+namespace sg2100 { namespace sgtatool {
+	class InputProcessor;
+}}
+
+static std::ostream &debog() {
+	return std::cerr << "# ";
+}
+
+/**
+* Handles whatever byte stream is fed to it, updating its internal state
+* and the event list as it goes.
+* General use: feed data, take and handle events, repeat.
+*/
+class sg2100::sgtatool::InputProcessor {
+public:
+	struct Event {
+		enum class Type {
+			NONE,
+			SGTA_ECHO,
+			MIDI,
+			OSC,
+			SAMPLE_DATA,
+			PARSE_ERROR,
+			MAX_INDEX // Fake!
+		} type;
+
+		std::vector<std::string> args;
+		size_t channelCount;
+		size_t duration; // in samples
+		float sampleRate;
+		std::vector<float> sampleData; // Must be at least channelCount * duration data
+
+		Event() :
+			type(Type::NONE),
+			channelCount(0),
+			sampleRate(0) { }
+		Event(Type type, std::string &&arg0) : type(type) {
+			this->args.push_back(std::move(arg0));
+		}
+		Event(Event &&o) :
+			type(std::exchange(o.type, Event::Type::NONE)),
+			args(std::move(o.args)),
+			channelCount(std::exchange(o.channelCount, 0)),
+			sampleRate(std::exchange(o.sampleRate, 0.0f)),
+			sampleData(std::move(o.sampleData)) { }
+	};
+
+public:
+	InputProcessor() {
+		debog() << "Constructing InputProcessor\n";
+	}
+
+	enum class CharState {
+		MAGIC_0, // At beginning of file, ready to read magic number, if any
+		AU_1,
+		AU_2,
+		AU_3,
+		AU_4,
+
+		FLAC_1,
+		FLAC_2,
+		FLAC_3,
+		FLAC_4, // Definitely read
+
+		SGTA_READY,   // Ready to read a line (may have already read and ignored whitespace)
+		SGTA_SHARP,   // Read a '#', which is *not* in the buffer
+		SGTA_COMMENT, // Reading a comment line; can ignore until next '\n'
+		SGTA_TOKEN,      // Reading a token, which is being put into the buffer
+		SGTA_LINE_TOKEN, // Read rest of line as a single token
+		SGTA_NEXT_TOKEN, // Waiting for next token, or newline
+		SGTA_NEXT_LINE_TOKEN, // Next character starts a line token
+
+		DONE, // Unrecoverable error or stream indicated end
+	};
+
+	// What does the next token represent?
+	enum class SGTATokenState {
+		COMMAND,
+		CHANNEL_COUNT,
+		SAMPLE_RATE,
+		SAMPLE,
+		SAMPLES_NONE, // Expecting duration
+		ECHO, // Arguments get interpreted and printed as a line
+		NONE_EXPECTED, // No more tokens expected
+	};
+
+protected:
+	CharState charState = CharState::MAGIC_0;
+
+	// Data that we've read but don't yet know what to do with.
+	// Meaning will depend on state.
+	// Some state changes will require flushing the buffer.
+	static const size_t BUFFER_CAPACITY = 64;
+
+	char buffer[BUFFER_CAPACITY];
+	size_t buffered = 0;
+
+	size_t lineOffset = 0;
+	size_t columnOffset = 0;
+	size_t byteOffset = 0;
+
+	// Accumulated events
+	std::vector<Event> events;
+	// Event currently being constructed, if any, one with type=NONE otherwise.
+	Event currentEvent;
+
+	SGTATokenState sgtaTokenState;
+
+
+
+	void flushCurrentSGTAInputEvent() {
+		assert( (int)this->currentEvent.type >= 0 );
+		assert( (int)this->currentEvent.type < (int)Event::Type::MAX_INDEX );
+		if( this->currentEvent.type != Event::Type::NONE ) {
+			this->events.push_back(std::move(this->currentEvent));
+		}
+	}
+
+	/** Append to internal buffer */
+	void append(char c) {
+		if( this->buffered >= BUFFER_CAPACITY ) {
+			this->errored("SGTA InputProcessor buffer overflow");
+			return;
+		}
+		this->buffer[this->buffered++] = c;
+	}
+	void reset(CharState s) {
+		this->charState = s;
+		this->buffered = 0;
+	}
+	void reset(CharState s, char c) {
+		this->charState = s;
+		this->buffer[0] = c;
+		this->buffered = 1;
+	}
+	void startSgtaCommand(char c) {
+		this->reset(CharState::SGTA_TOKEN, c);
+		this->sgtaTokenState = SGTATokenState::COMMAND;
+	}
+	void setState(CharState newState);
+	void process(char c);
+	void errored(std::string &&msg) {
+		this->events.emplace_back(Event::Type::PARSE_ERROR, std::move(msg));
+		this->charState = CharState::DONE;
+	}
+	void info(std::string &&msg) {
+		debog() << "InputProcessor: " << msg << "\n";
+	}
+	void invalidCharRead(char c);
+
+	// Everything in the buffer is a token.
+	// Will set:
+	//   this->charState to the state appropriate to handle the next character
+	//   this->sgtaTokenState to the state appropriate to handle the next token (if any)
+	void sgtaTokenRead();
+	// Called to mark end of arguments
+	void sgtaCommandClosed();
+
+public:
+	void process(char *data, size_t size);
+	void end();
+	bool isDone() { return this->charState == CharState::DONE; }
+	std::vector<Event> takeEvents() {
+		return std::move(this->events);
+	}
+};

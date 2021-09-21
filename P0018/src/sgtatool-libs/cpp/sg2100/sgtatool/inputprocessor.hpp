@@ -34,19 +34,39 @@ public:
 		float sampleRate;
 		std::vector<float> sampleData; // Must be at least channelCount * duration data
 
-		Event() :
-			type(Type::NONE),
+		Event(Type t) noexcept :
+			type(t),
 			channelCount(0),
+			duration(0),
 			sampleRate(0) { }
-		Event(Type type, std::string &&arg0) : type(type) {
+		Event() noexcept : Event(Type::NONE) {}
+		Event(Type type, std::string &&arg0) noexcept : Event(type) {
 			this->args.push_back(std::move(arg0));
 		}
-		Event(Event &&o) :
+		Event(Event &&o) noexcept :
 			type(std::exchange(o.type, Event::Type::NONE)),
 			args(std::move(o.args)),
 			channelCount(std::exchange(o.channelCount, 0)),
+			duration(0),
 			sampleRate(std::exchange(o.sampleRate, 0.0f)),
 			sampleData(std::move(o.sampleData)) { }
+
+		/**
+		 * Adjusts duration based on number of samples provided,
+		 * iff channelCount is non-zero.
+		 * Removes any extr
+		 * Returns the number of 'extra' samples, which should be zero.
+		 */
+		size_t fixDuration() {
+			if( this->channelCount > 0 ) {
+				this->duration = this->sampleData.size() / this->channelCount;
+			}
+			// The rest is just sanity checking:
+			size_t expectedSampleCount = this->duration * this->channelCount;
+			size_t extraSamples = this->sampleData.size() - expectedSampleCount;
+			this->sampleData.resize(expectedSampleCount);
+			return extraSamples;
+		}
 	};
 
 public:
@@ -112,12 +132,13 @@ protected:
 
 
 
-	void flushCurrentSGTAInputEvent() {
+	void flushCurrentEvent() {
 		assert( (int)this->currentEvent.type >= 0 );
 		assert( (int)this->currentEvent.type < (int)Event::Type::MAX_INDEX );
-		if( this->currentEvent.type != Event::Type::NONE ) {
-			this->events.push_back(std::move(this->currentEvent));
-		}
+		if( this->currentEvent.type == Event::Type::NONE ) return;
+
+		this->currentEvent.fixDuration();
+		this->events.push_back(std::move(this->currentEvent));
 	}
 
 	/** Append to internal buffer */

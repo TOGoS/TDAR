@@ -43,11 +43,11 @@ void InputProcessor::sgtaTokenRead() {
 		} else if( token == "echo" ) {
 			this->charState = CharState::SGTA_NEXT_LINE_TOKEN;
 			this->sgtaTokenState = SGTATokenState::ECHO;
-			this->flushCurrentSGTAInputEvent();
+			this->flushCurrentEvent();
 			this->currentEvent.type = Event::Type::SGTA_ECHO;
 		} else if( token == "echo/tokens" ) {
 			this->sgtaTokenState = SGTATokenState::ECHO;
-			this->flushCurrentSGTAInputEvent();
+			this->flushCurrentEvent();
 			this->currentEvent.type = Event::Type::SGTA_ECHO;
 		} else {
 			this->info(ssprintf("Unrecognized command '%.*s'", BUFFER_FORMAT_ARG));
@@ -80,7 +80,7 @@ void InputProcessor::sgtaCommandClosed() {
 		this->charState = CharState::SGTA_READY;
 		break;
 	case SGTATokenState::ECHO:
-		this->flushCurrentSGTAInputEvent();
+		this->flushCurrentEvent();
 		break;
 	default:
 		this->errored(ssprintf("Don't know how to handle end of command in token state %d", this->sgtaTokenState));
@@ -221,6 +221,6 @@ void InputProcessor::process(char *data, size_t size) {
 	}
 }
 void InputProcessor::end() {
-	this->flushCurrentSGTAInputEvent();
+	this->flushCurrentEvent();
 	this->charState = CharState::DONE;
 }

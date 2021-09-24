@@ -3889,3 +3889,9 @@ You should check out:
   (if you can make it work)
 - Reaper has a scripting language and lots of plugins
   - It has a package manager!
+
+Regarding [[https://gitlab.com/TOGoS/SynthGen2100/-/issues/15][choosing a build scripting language]]:
+- Jack recommends [[https://ruby.github.io/rake/doc/rakefile_rdoc.html][Rakefiles]], which does that syntax-abuse thing that
+  Dan hates, but might regardless be a good choice since
+  'everyone knows what to do with a Rakefile'
+- And also noted [[http://www.newlisp.org/][newLISP]].

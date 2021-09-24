@@ -3849,3 +3849,43 @@ To make it work *better*, would want:
 - arrays
 
 Might need loops and/or recursion, too, but maybe not lmao
+
+** [2021-09-23] Meeting agenda?
+
+- P0018
+  - Go over code, talk about struggles with the dumb parser
+    (basically it's taking way more time than I expected, but that's because I keep refactoring the project)
+  - What's the point?
+    - Platform for prototyping sound processing;
+    - Boilerplate taken care of:
+      - Generate sound files
+      - Parameter passing
+      - Tempo stuff
+      - Supersampling
+    - Should be able to wrap effect classes as VST, or reason, or whatever
+  - Want to get this kinda done, then can move on to other things, like wavetables, GUIs, waveform/ASDR displays
+- What's holding you back from making progress on X?
+  - Need more guidance on what to work on?
+- Strategies for staying on track
+  - Self Q+A stuff
+- Roadmap for selling stuff
+  - Publish a simple VCV Rack plugin
+  - Publish a simple Reason Rack extension
+  - Should make a ticket
+- TODO: Register an LLC lmao
+
+*** Notes from meeting
+
+Jack:
+- I should work on this bitcrusher plugin!
+  Cuz familiar with the bitcrusher scene.
+
+- And then the GUI.  Maybe something interesting with waveshaping.
+
+You should check out:
+- [[https://calf-studio-gear.org/][Calf Studio Gear]]
+- [[https://surge-synthesizer.github.io/][Surge synthesizer]]
+- Ardour with this plugin set and Jack is actually really good
+  (if you can make it work)
+- Reaper has a scripting language and lots of plugins
+  - It has a package manager!

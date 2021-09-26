@@ -14,13 +14,13 @@ namespace sg2100 {
 			const String filename;
 			// For text from files, recommend using line=1, column=1 for first char.
 			// Use -1 to mean undefined.
-			int lineNumber;
-			int columnNumber;
+			ptrdiff_t lineNumber;
+			ptrdiff_t columnNumber;
 
 			SourceLocation() : filename(""), lineNumber(-1), columnNumber(-1) {}
 			SourceLocation(const SourceLocation &sl) : filename(sl.filename), lineNumber(sl.lineNumber), columnNumber(sl.columnNumber) {}
 			SourceLocation(SourceLocation &&sl) : filename(std::move(sl.filename)), lineNumber(sl.lineNumber), columnNumber(sl.columnNumber) {}
-			SourceLocation(const String &filename, int lineNumber, int columnNumber) : filename(filename), lineNumber(lineNumber), columnNumber(columnNumber) {}
+			SourceLocation(const String &filename, ptrdiff_t lineNumber, ptrdiff_t columnNumber) : filename(filename), lineNumber(lineNumber), columnNumber(columnNumber) {}
 
 			operator std::string() const {
 				std::string res = std::string(filename);

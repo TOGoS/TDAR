@@ -49,7 +49,7 @@ std::vector<sg2100::spf18::SampleArray> makeSampleArrays(std::vector<float> &buf
 	buffer.reserve(channelCount * length);
 	std::vector<sg2100::spf18::SampleArray> sampleArrays;
 	for( size_t c=0; c<channelCount; ++c ) {
-		sampleArrays.emplace_back(&buffer[c * length]);
+		sampleArrays.emplace_back(buffer.data() + c * length);
 	}
 	return sampleArrays;
 }
@@ -57,6 +57,7 @@ std::vector<sg2100::spf18::SampleArray> makeSampleArrays(std::vector<float> &buf
 
 void processInputStreamEvents(const std::vector<SGTAInputEvent> &events) {
 	for( const auto &e : events ) {
+		debog() << "processInputStreamEvents(): Handling " << e.describe() << "\n";
 		switch( e.type ) {
 		case SGTAInputEvent::Type::SGTA_ECHO:
 			printWords(std::cout, e.args) << "\n";

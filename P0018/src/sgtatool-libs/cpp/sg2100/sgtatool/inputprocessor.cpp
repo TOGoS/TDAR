@@ -1,5 +1,6 @@
 #include <sg2100/sgtatool/crash.hpp>
 #include <sg2100/sgtatool/inputprocessor.hpp>
+#include <sg2100/sgtatool/parseFloat.hpp>
 #include <sg2100/sgtatool/ssprintf.hpp>
 
 #define SSC(statesym) case InputProcessor::CharState::statesym: return #statesym;
@@ -17,6 +18,41 @@ std::string stateName(InputProcessor::CharState s) {
 	}
 }
 
+const char *eventTypeName(InputProcessor::Event::Type t) {
+	using Type = InputProcessor::Event::Type;
+	switch( t ) {
+	case Type::MIDI: return "MIDI";
+	case Type::NONE: return "none";
+	case Type::OSC: return "OSC";
+	case Type::PARSE_ERROR: return "parse error";
+	case Type::SAMPLE_DATA: return "sample data";
+	case Type::SGTA_ECHO: return "SGTA echo";
+	default:
+		return "invalid event type";
+	}
+}
+
+std::string InputProcessor::Event::describe() const {
+	std::string desc;
+	desc += eventTypeName(this->type);
+	desc += " event";
+	if( this->type == Type::SAMPLE_DATA ) {
+		desc += "; " + ssprintf("%zu channels of %zu samples", this->channelCount, this->sampleCount);
+	}
+	return desc;
+};
+
+void InputProcessor::flushCurrentEvent() {
+	assert( (int)this->currentEvent.type >= 0 );
+	assert( (int)this->currentEvent.type < (int)Event::Type::MAX_INDEX );
+	if( this->currentEvent.type == Event::Type::NONE ) return;
+
+	debog() << ssprintf("Flushing %zu channels of %zu samples", this->currentEvent.channelCount, this->currentEvent.sampleCount) << "\n";
+	this->currentEvent.fixDuration();
+	debog() << ssprintf("...%zu channels of %zu samples after fixDuration()", this->currentEvent.channelCount, this->currentEvent.sampleCount) << "\n";
+	this->events.push_back(std::move(this->currentEvent));
+}
+
 void InputProcessor::invalidCharRead(char c) {
 	this->errored(ssprintf(
 		"Invalid char '%c' read while in state %s at offset %zu (line %zu, column %zu)",
@@ -25,7 +61,7 @@ void InputProcessor::invalidCharRead(char c) {
 }
 
 void InputProcessor::sgtaTokenRead() {
-	this->charState = CharState::SGTA_NEXT_TOKEN; // Unless we determine otherwise
+	this->charState = CharState::SGTA_NEXT_TOKEN; // Unless later determined otherwise
 
 	std::string_view token(this->buffer, this->buffered);
 	debog() << "sgtaTokenRead(): '" << token << "'\n";
@@ -41,14 +77,28 @@ void InputProcessor::sgtaTokenRead() {
 		} else if( token.starts_with("#") ) {
 			this->errored(ssprintf("Unrecognized stream directive '%.*s'", BUFFER_FORMAT_ARG));
 		} else if( token == "echo" ) {
+			this->flushCurrentEvent();
 			this->charState = CharState::SGTA_NEXT_LINE_TOKEN;
 			this->sgtaTokenState = SGTATokenState::ECHO;
-			this->flushCurrentEvent();
 			this->currentEvent.type = Event::Type::SGTA_ECHO;
 		} else if( token == "echo/tokens" ) {
-			this->sgtaTokenState = SGTATokenState::ECHO;
 			this->flushCurrentEvent();
+			this->sgtaTokenState = SGTATokenState::ECHO;
 			this->currentEvent.type = Event::Type::SGTA_ECHO;
+		} else if( token == "sample-data" ) {
+			this->flushCurrentEvent();
+			this->sgtaTokenState = SGTATokenState::SAMPLES;
+			this->currentEvent.type = Event::Type::SAMPLE_DATA;
+			this->currentEvent.sampleRate = this->sampleRate;
+		} else if( token == "sample-data/none" ) {
+			this->flushCurrentEvent();
+			this->sgtaTokenState = SGTATokenState::SAMPLES_NONE;
+			this->currentEvent.type = Event::Type::SAMPLE_DATA;
+			this->currentEvent.sampleRate = this->sampleRate;
+		} else if( token == "sample-rate" ) {
+			this->flushCurrentEvent();
+			this->sgtaTokenState = SGTATokenState::SAMPLE_RATE;
+			break;
 		} else {
 			this->info(ssprintf("Unrecognized command '%.*s'", BUFFER_FORMAT_ARG));
 			this->sgtaTokenState = SGTATokenState::NONE_EXPECTED;
@@ -64,8 +114,18 @@ void InputProcessor::sgtaTokenRead() {
 	case SGTATokenState::CHANNEL_COUNT:
 		this->errored(ssprintf("Don't actually know how to handle channel count token: %.*s", BUFFER_FORMAT_ARG));
 		break;
+	case SGTATokenState::SAMPLES:
+		this->currentEvent.sampleData.push_back((float)sg2100::sgtatool::parseFloat(token, SourceLocation<std::string_view>(this->filename, this->lineOffset+1, this->columnOffset+1)));
+		break;
+	case SGTATokenState::SAMPLES_NONE:
+		this->currentEvent.sampleCount = (size_t)sg2100::sgtatool::parseFloat(token, SourceLocation<std::string_view>(this->filename, this->lineOffset+1, this->columnOffset+1));
+		debog() << ssprintf("Parsing sample-data/none count, '%.*s' as %zu\n", token.size(), token.data(), this->currentEvent.sampleCount);
+		this->flushCurrentEvent();
+		this->sgtaTokenState = SGTATokenState::NONE_EXPECTED;
+		break;
 	case SGTATokenState::SAMPLE_RATE:
-		this->errored(ssprintf("Don't actually know how to handle sample rate token: %.*s", BUFFER_FORMAT_ARG));
+		this->sampleRate = (float)sg2100::sgtatool::parseFloat(token, SourceLocation<std::string_view>(this->filename, this->lineOffset+1, this->columnOffset+1));
+		this->sgtaTokenState = SGTATokenState::NONE_EXPECTED;
 		break;
 	default:
 		this->errored(ssprintf("Don't know how to handle any token in token state %d", this->sgtaTokenState));
@@ -73,11 +133,15 @@ void InputProcessor::sgtaTokenRead() {
 	}
 }
 void InputProcessor::sgtaCommandClosed() {
+	this->charState = CharState::SGTA_READY; // Unless later determined otherwise
+
 	debog() << "sgtaCommandClosed()\n";	
 	switch( this->sgtaTokenState ) {
+	case SGTATokenState::SAMPLES:
+		this->flushCurrentEvent();
+		break;
 	case SGTATokenState::NONE_EXPECTED:
 		// Just as expected, woo!
-		this->charState = CharState::SGTA_READY;
 		break;
 	case SGTATokenState::ECHO:
 		this->flushCurrentEvent();
@@ -165,7 +229,6 @@ handle_the_char:
 			goto handled;
 		case '\n':
 			this->sgtaCommandClosed();
-			this->charState = CharState::SGTA_READY;
 			goto handled;
 		default:
 			this->reset(CharState::SGTA_TOKEN, c);
@@ -175,7 +238,6 @@ handle_the_char:
 		switch( c ) {
 		case '\n':
 			this->sgtaCommandClosed();
-			this->charState = CharState::SGTA_READY;
 		default:
 			// The delimiter is not part of the line token,
 			// but the next character is, even if also whitspace

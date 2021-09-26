@@ -47,7 +47,7 @@ public:
 			type(std::exchange(o.type, Event::Type::NONE)),
 			args(std::move(o.args)),
 			channelCount(std::exchange(o.channelCount, 0)),
-			sampleCount(0),
+			sampleCount(std::exchange(o.sampleCount, 0)),
 			sampleRate(std::exchange(o.sampleRate, 0.0f)),
 			sampleData(std::move(o.sampleData)) { }
 
@@ -68,6 +68,8 @@ public:
 			this->sampleData.resize(expectedSampleCount);
 			return extraSamples;
 		}
+
+		std::string describe() const;
 	};
 
 public:
@@ -103,7 +105,7 @@ public:
 		COMMAND,
 		CHANNEL_COUNT,
 		SAMPLE_RATE,
-		SAMPLE,
+		SAMPLES,
 		SAMPLES_NONE, // Expecting duration
 		ECHO, // Arguments get interpreted and printed as a line
 		NONE_EXPECTED, // No more tokens expected
@@ -120,9 +122,14 @@ protected:
 	char buffer[BUFFER_CAPACITY];
 	size_t buffered = 0;
 
+	// Current position in the stream; incremented *after* character is processed
+	std::string filename = "XXXWHATEVER"; // TODO
 	size_t lineOffset = 0;
 	size_t columnOffset = 0;
 	size_t byteOffset = 0;
+
+	// Sample rate of any to-be-read samples
+	float sampleRate;
 
 	// Accumulated events
 	std::vector<Event> events;
@@ -130,17 +137,9 @@ protected:
 	Event currentEvent;
 
 	SGTATokenState sgtaTokenState;
+	size_t tokenLineOffset, tokenColumnOffset;
 
-
-
-	void flushCurrentEvent() {
-		assert( (int)this->currentEvent.type >= 0 );
-		assert( (int)this->currentEvent.type < (int)Event::Type::MAX_INDEX );
-		if( this->currentEvent.type == Event::Type::NONE ) return;
-
-		this->currentEvent.fixDuration();
-		this->events.push_back(std::move(this->currentEvent));
-	}
+	void flushCurrentEvent();
 
 	/** Append to internal buffer */
 	void append(char c) {
@@ -158,6 +157,10 @@ protected:
 		this->charState = s;
 		this->buffer[0] = c;
 		this->buffered = 1;
+		if( s == CharState::SGTA_TOKEN ) {
+			this->tokenLineOffset = this->lineOffset;
+			this->tokenColumnOffset = this->columnOffset;
+		}
 	}
 	void startSgtaCommand(char c) {
 		this->reset(CharState::SGTA_TOKEN, c);

@@ -20,6 +20,8 @@ extern "C" {
 using InputProcessor = sg2100::sgtatool::InputProcessor;
 using SGTAInputEvent = sg2100::sgtatool::InputProcessor::Event;
 
+size_t processedSampleCount = 0;
+
 std::ostream &printWords(std::ostream &ostream, const std::vector<std::string> words) {
 	bool first = true;
 	for( auto a : words ) {
@@ -28,10 +30,30 @@ std::ostream &printWords(std::ostream &ostream, const std::vector<std::string> w
 		} else {
 			ostream << " ";
 		}
-		ostream << a;
+		if( a == "$processed-sample-count" ) {
+			ostream << sg2100::sgtatool::ssprintf("%zu", processedSampleCount);
+		} else {
+			ostream << a;
+		}
 	}
 	return ostream;
 }
+
+#include <sg2100/spf18.hpp>
+
+sg2100::spf18::Processor *processor = new sg2100::spf18::Processor();
+
+std::vector<float> inputSampleBuffer;
+std::vector<float> outputSampleBuffer;
+std::vector<sg2100::spf18::SampleArray> makeSampleArrays(std::vector<float> &buffer, size_t channelCount, size_t length) {
+	buffer.reserve(channelCount * length);
+	std::vector<sg2100::spf18::SampleArray> sampleArrays;
+	for( size_t c=0; c<channelCount; ++c ) {
+		sampleArrays.emplace_back(&buffer[c * length]);
+	}
+	return sampleArrays;
+}
+
 
 void processInputStreamEvents(const std::vector<SGTAInputEvent> &events) {
 	for( const auto &e : events ) {
@@ -42,6 +64,24 @@ void processInputStreamEvents(const std::vector<SGTAInputEvent> &events) {
 		case SGTAInputEvent::Type::PARSE_ERROR:
 			printWords(std::cerr << "Parse error: ", e.args) << "\n";
 			break;
+		case SGTAInputEvent::Type::SAMPLE_DATA:
+		{
+			sg2100::spf18::SampleData inputSamples(e.channelCount, makeSampleArrays(inputSampleBuffer, e.channelCount, e.sampleCount).data());
+
+			// Deinterleave
+			for( size_t s=0, x=0; s<e.sampleCount; ++s ) {
+				for( size_t c=0; c<e.channelCount; ++c, ++x ) {
+					inputSamples.sampleArrays[c].data[s] = e.sampleData[x];
+				}
+			}
+
+			std::vector<sg2100::spf18::Event> outputEvents;
+			size_t outputChannelCount = 2; // TODO: Ask the processor
+			sg2100::spf18::SampleData outputSamples(outputChannelCount, makeSampleArrays(outputSampleBuffer, outputChannelCount, e.sampleCount).data());
+			processor->processSamples(e.sampleCount, e.sampleRate, inputSamples, outputSamples, outputEvents);
+			processedSampleCount += e.sampleCount;
+			// Output output samples?
+		}
 		default:
 			debog() << ssprintf("Emitted event of unknown type %d\n", e.type);
 		}

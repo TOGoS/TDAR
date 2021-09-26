@@ -6,6 +6,6 @@ void Smoother::processEvents(const std::vector<Event> &inEvents, std::vector<Eve
   // No-op for now lmao
 }
 
-void Smoother::processSamples(int sampleCount, float sampleRate, const SampleData inSamples, SampleData outSamples, std::vector<Event> outEvents) {
+void Smoother::processSamples(size_t sampleCount, float sampleRate, const SampleData &inSamples, SampleData &outSamples, std::vector<Event> &outEvents) {
   // No-op for now lmao
 }

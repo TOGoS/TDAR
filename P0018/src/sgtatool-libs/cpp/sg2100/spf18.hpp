@@ -9,11 +9,15 @@
 namespace sg2100 { namespace spf18 {
 
 struct SampleArray {
-	float *data;
+	float *data; // Not 'owned'
+	SampleArray() = delete;
+	SampleArray(float *data) : data(data) {}
 };
 struct SampleData {
-	const int channelCount;
+	const size_t channelCount;
 	SampleArray * const sampleArrays;
+	SampleData() = delete;
+	SampleData(size_t channelCount, SampleArray * const sampleArrays) : channelCount(channelCount), sampleArrays(sampleArrays) {}
 };
 
 struct CommandEvent {
@@ -27,7 +31,7 @@ using Event = std::variant<CommandEvent>;
 class Processor {
 public:
 	virtual void processEvents(const std::vector<Event> &inEvents, std::vector<Event> &outEvents) {}
-	virtual void processSamples(int sampleCount, float sampleRate, const SampleData inSamples, SampleData outSamples, std::vector<Event> outEvents) {}
+	virtual void processSamples(size_t sampleCount, float sampleRate, const SampleData &inSamples, SampleData &outSamples, std::vector<Event> &outEvents) {}
 };
 
 }}

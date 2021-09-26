@@ -3,7 +3,7 @@
 setlocal
 
 set self_name=%~nx0
-set sgta_exe=build\Debug\sgtatool.exe --trace
+set sgta_exe=build\Debug\sgtatool.exe
 set sgta_self_test_exe=build\Debug\sgtatool-self-test.exe
 
 call make.bat

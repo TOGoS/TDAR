@@ -3,6 +3,7 @@
 #include <cassert>
 #include <string_view>
 
+#include <sg2100/log.hpp>
 #include <sg2100/sgtatool/inputprocessor.hpp>
 #include <sg2100/sgtatool/parsefloat.hpp>
 #include <sg2100/sgtatool/ssprintf.hpp>
@@ -30,7 +31,7 @@ std::ostream &printWords(std::ostream &ostream, const std::vector<std::string> w
 		} else {
 			ostream << " ";
 		}
-		if( a == "$processed-sample-count" ) {
+		if( a == "${processed-sample-count}" ) {
 			ostream << sg2100::sgtatool::ssprintf("%zu", processedSampleCount);
 		} else {
 			ostream << a;
@@ -40,7 +41,7 @@ std::ostream &printWords(std::ostream &ostream, const std::vector<std::string> w
 }
 
 #include <sg2100/spf18.hpp>
-
+ 
 sg2100::spf18::Processor *processor = new sg2100::spf18::Processor();
 
 std::vector<float> inputSampleBuffer;
@@ -57,7 +58,7 @@ std::vector<sg2100::spf18::SampleArray> makeSampleArrays(std::vector<float> &buf
 
 void processInputStreamEvents(const std::vector<SGTAInputEvent> &events) {
 	for( const auto &e : events ) {
-		debog() << "processInputStreamEvents(): Handling " << e.describe() << "\n";
+		SG_TRACE("processInputStreamEvents", "Handling %s", e.describe().c_str());
 		switch( e.type ) {
 		case SGTAInputEvent::Type::SGTA_ECHO:
 			printWords(std::cout, e.args) << "\n";
@@ -82,24 +83,45 @@ void processInputStreamEvents(const std::vector<SGTAInputEvent> &events) {
 			processor->processSamples(e.sampleCount, e.sampleRate, inputSamples, outputSamples, outputEvents);
 			processedSampleCount += e.sampleCount;
 			// Output output samples?
+			break;
 		}
+		case SGTAInputEvent::Type::TRACE:
+			sg2100::log::log(sg2100::log::LL_TRACE, "processInputStreamEvents", e.args[0]);
+			break;
+		case SGTAInputEvent::Type::DEBUG_INFO:
+			sg2100::log::log(sg2100::log::LL_DEBUG, "processInputStreamEvents", e.args[0]);
+			break;
+		case SGTAInputEvent::Type::WARNING:
+			sg2100::log::log(sg2100::log::LL_WARN, "processInputStreamEvents", e.args[0]);
+			break;
 		default:
-			debog() << ssprintf("Emitted event of unknown type %d\n", e.type);
+			SG_DEBUG("processInputStreamEvents", "Emitted event of unknown type %d", e.type);
 		}
 	}
 }
 
 int main(int argc, const char **argv) {
+	sg2100::log::defaultLogger = new sg2100::log::StreamLogger(std::cerr, "# ${logLevelName} ");
+	
+
 	InputProcessor sproc;
 
 	const char *selfName = argv[0];
 
 	for( int i=1; i<argc; ++i ) {
-		std::cerr << selfName << ": Unrecognized argument: " << argv[i] << "\n";
-		return 1;
+		if( strcmp(argv[i], "--debug") == 0 ) {
+			sg2100::log::logLevel = sg2100::log::LL_DEBUG;
+		} else if( strcmp(argv[i], "--trace") == 0 ) {
+			sg2100::log::logLevel = sg2100::log::LL_TRACE;
+		} else if( strcmp(argv[i], "--verbose") == 0 ) {
+			sg2100::log::logLevel = sg2100::log::LL_INFO;
+		} else {
+			std::cerr << selfName << ": Unrecognized argument: " << argv[i] << "\n";
+			return 1;
+		}
 	}
 
-	debog() << "Hello from sgtatool.cpp\n";
+	SG_DEBUG("sgtatool", "Hello from sgtatool.cpp");
 
 #ifdef _WIN32
 	_setmode(_fileno(stdin), _O_BINARY);
@@ -111,19 +133,21 @@ int main(int argc, const char **argv) {
 	const std::streamsize bufSize = 128; //65536;
 	char inBuf[bufSize];
 	std::streamsize read;
+	size_t bytesProcessed = 0;
 	
 	int c;
 	while( !sproc.isDone() && (c = inputStream.get()) != -1 ) {
 		inBuf[0] = c;
-		debog() << "Seems we might be able to read some data\n";
+		SG_TRACE("sgtatool", "Seems we might be able to read some data");
 		read = inputStream.readsome(inBuf + 1, bufSize - 1);
-		debog() << "Read " << read << " additional bytes after the wait-ey one\n";
+		SG_TRACE("sgtatool", "Read %d additional bytes after the wait-ey one", read);
 		sproc.process(inBuf, read+1);
 		processInputStreamEvents(sproc.takeEvents());
+		bytesProcessed += read+1;
 	}
 	sproc.end();
 	processInputStreamEvents(sproc.takeEvents());
-
-	debog() << "Done processing stream.  Have a great day.\n";
+	
+	SG_DEBUG("sgtatool", "Done processing stream (%zu bytes).  Have a great day.", bytesProcessed);
 	return 0;
 }

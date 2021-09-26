@@ -1,14 +1,11 @@
 #include <iostream>
 #include <vector>
 #include <cassert>
+#include <sg2100/sgtatool/ssprintf.hpp>
 
 namespace sg2100 { namespace sgtatool {
 	class InputProcessor;
 }}
-
-static std::ostream &debog() {
-	return std::cerr << "# ";
-}
 
 /**
 * Handles whatever byte stream is fed to it, updating its internal state
@@ -24,7 +21,11 @@ public:
 			MIDI,
 			OSC,
 			SAMPLE_DATA,
+			// Errors and logging
 			PARSE_ERROR,
+			WARNING,
+			DEBUG_INFO,
+			TRACE,
 			MAX_INDEX // Fake!
 		} type;
 
@@ -74,7 +75,7 @@ public:
 
 public:
 	InputProcessor() : sgtaTokenState(SGTATokenState::NONE_EXPECTED) {
-		debog() << "Constructing InputProcessor\n";
+		this->info(Event::Type::TRACE, "InputProcessor::InputProcessor(): Constructing!");
 	}
 
 	enum class CharState {
@@ -144,7 +145,7 @@ protected:
 	/** Append to internal buffer */
 	void append(char c) {
 		if( this->buffered >= BUFFER_CAPACITY ) {
-			this->errored("SGTA InputProcessor buffer overflow");
+			this->unrecoverableParseError("SGTA InputProcessor buffer overflow");
 			return;
 		}
 		this->buffer[this->buffered++] = c;
@@ -168,13 +169,18 @@ protected:
 	}
 	void setState(CharState newState);
 	void process(char c);
-	void errored(std::string &&msg) {
-		this->events.emplace_back(Event::Type::PARSE_ERROR, std::move(msg));
+
+	template<typename ... Args>
+	void unrecoverableParseError(const char *format, Args ... args) {
+		this->info(Event::Type::PARSE_ERROR, format, args ...);
 		this->charState = CharState::DONE;
 	}
-	void info(std::string &&msg) {
-		debog() << "InputProcessor: " << msg << "\n";
+
+	template<typename ... Args>
+	void info(Event::Type type, const char *format, Args ... args) {
+		this->events.emplace_back(type, sg2100::sgtatool::ssprintf(format, args ...));
 	}
+	
 	void invalidCharRead(char c);
 
 	// Everything in the buffer is a token.

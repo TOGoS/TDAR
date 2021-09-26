@@ -6,7 +6,6 @@
 #define SSC(statesym) case InputProcessor::CharState::statesym: return #statesym;
 #define NLE_WHITESPACE_CASES case ' ': case '\t': case '\r'
 #define WHITESPACE_CASES case ' ': case '\t': case '\r': case '\n'
-#define BUFFER_FORMAT_ARG (int)this->buffered, this->buffer
 
 using InputProcessor = sg2100::sgtatool::InputProcessor;
 
@@ -24,9 +23,11 @@ const char *eventTypeName(InputProcessor::Event::Type t) {
 	case Type::MIDI: return "MIDI";
 	case Type::NONE: return "none";
 	case Type::OSC: return "OSC";
-	case Type::PARSE_ERROR: return "parse error";
 	case Type::SAMPLE_DATA: return "sample data";
 	case Type::SGTA_ECHO: return "SGTA echo";
+	case Type::PARSE_ERROR: return "parse error";
+	case Type::DEBUG_INFO: return "debug info";
+	case Type::TRACE: return "trace";
 	default:
 		return "invalid event type";
 	}
@@ -47,35 +48,35 @@ void InputProcessor::flushCurrentEvent() {
 	assert( (int)this->currentEvent.type < (int)Event::Type::MAX_INDEX );
 	if( this->currentEvent.type == Event::Type::NONE ) return;
 
-	debog() << ssprintf("Flushing %zu channels of %zu samples", this->currentEvent.channelCount, this->currentEvent.sampleCount) << "\n";
+	this->info(Event::Type::TRACE, "InputProcessor::flushCurrentEvent(): Flushing %zu channels of %zu samples", this->currentEvent.channelCount, this->currentEvent.sampleCount);
 	this->currentEvent.fixDuration();
-	debog() << ssprintf("...%zu channels of %zu samples after fixDuration()", this->currentEvent.channelCount, this->currentEvent.sampleCount) << "\n";
+	this->info(Event::Type::TRACE, "InputProcessor::flushCurrentEvent(): ...%zu channels of %zu samples after fixDuration()", this->currentEvent.channelCount, this->currentEvent.sampleCount);
 	this->events.push_back(std::move(this->currentEvent));
 }
 
 void InputProcessor::invalidCharRead(char c) {
-	this->errored(ssprintf(
+	this->unrecoverableParseError(
 		"Invalid char '%c' read while in state %s at offset %zu (line %zu, column %zu)",
 		c, stateName(this->charState).c_str(), this->byteOffset, this->lineOffset, this->columnOffset
-	));
+	);
 }
 
 void InputProcessor::sgtaTokenRead() {
 	this->charState = CharState::SGTA_NEXT_TOKEN; // Unless later determined otherwise
 
 	std::string_view token(this->buffer, this->buffered);
-	debog() << "sgtaTokenRead(): '" << token << "'\n";
+	this->info(Event::Type::TRACE, "InputProcessor::sgtaTokenRead(): token: '%.*s'", token.size(), token.data());
 	switch( this->sgtaTokenState ) {
 	case SGTATokenState::COMMAND:
-		debog() << "sgtaTokenRead(): new command: '" << token << "'\n";
+		this->info(Event::Type::TRACE, "InputProcessor::sgtaTokenRead(): new command: '.*s'", token.size(), token.data());
 		if( token.starts_with("#SGTA/1.") ) {
 			// All is well, we are indeed processing that.
 			this->sgtaTokenState = SGTATokenState::NONE_EXPECTED;
 			break;
 		} else if( token.starts_with("#SGTA/") ) {
-			crash(ssprintf("Can't handle token: '%.*s'", (int)token.size(), token.data()));
+			this->unrecoverableParseError("Can't handle token: '%.*s'", (int)token.size(), token.data());
 		} else if( token.starts_with("#") ) {
-			this->errored(ssprintf("Unrecognized stream directive '%.*s'", BUFFER_FORMAT_ARG));
+			this->unrecoverableParseError("Unrecognized stream directive '%.*s'", (int)token.size(), token.data());
 		} else if( token == "echo" ) {
 			this->flushCurrentEvent();
 			this->charState = CharState::SGTA_NEXT_LINE_TOKEN;
@@ -100,26 +101,26 @@ void InputProcessor::sgtaTokenRead() {
 			this->sgtaTokenState = SGTATokenState::SAMPLE_RATE;
 			break;
 		} else {
-			this->info(ssprintf("Unrecognized command '%.*s'", BUFFER_FORMAT_ARG));
+			this->info(Event::Type::WARNING, "Unrecognized command '%.*s'", (int)token.size(), token.data());
 			this->sgtaTokenState = SGTATokenState::NONE_EXPECTED;
 		}
 		break;
 	case SGTATokenState::ECHO:
-		debog() << "Adding token to 'echo' event: '" << token << "'\n";
+		this->info(Event::Type::TRACE, "InputProcessor::sgtaTokenRead(): Adding token to 'echo' event: '%.*s'", token.size(), token.data());
 		this->currentEvent.args.emplace_back((const char *)this->buffer, (size_t)this->buffered);
 		break;
 	case SGTATokenState::NONE_EXPECTED:
-		debog() << "Ignoring token: " << token << "\n";
+		this->info(Event::Type::TRACE, "InputProcessor::sgtaTokenRead(): Ignoring token '.*s'", (int)token.size(), token.data());
 		break;
 	case SGTATokenState::CHANNEL_COUNT:
-		this->errored(ssprintf("Don't actually know how to handle channel count token: %.*s", BUFFER_FORMAT_ARG));
+		this->unrecoverableParseError("Don't actually know how to handle channel count token: %.*s", (int)token.size(), token.data());
 		break;
 	case SGTATokenState::SAMPLES:
 		this->currentEvent.sampleData.push_back((float)sg2100::sgtatool::parseFloat(token, SourceLocation<std::string_view>(this->filename, this->lineOffset+1, this->columnOffset+1)));
 		break;
 	case SGTATokenState::SAMPLES_NONE:
 		this->currentEvent.sampleCount = (size_t)sg2100::sgtatool::parseFloat(token, SourceLocation<std::string_view>(this->filename, this->lineOffset+1, this->columnOffset+1));
-		debog() << ssprintf("Parsing sample-data/none count, '%.*s' as %zu\n", token.size(), token.data(), this->currentEvent.sampleCount);
+		this->info(Event::Type::TRACE, "InputProcessor::sgtaTokenRead(): Parsing sample-data/none count, '%.*s' as %zu\n", token.size(), token.data(), this->currentEvent.sampleCount);
 		this->flushCurrentEvent();
 		this->sgtaTokenState = SGTATokenState::NONE_EXPECTED;
 		break;
@@ -128,14 +129,14 @@ void InputProcessor::sgtaTokenRead() {
 		this->sgtaTokenState = SGTATokenState::NONE_EXPECTED;
 		break;
 	default:
-		this->errored(ssprintf("Don't know how to handle any token in token state %d", this->sgtaTokenState));
+		this->unrecoverableParseError("Don't know how to handle any token in token state %d", this->sgtaTokenState);
 		break;
 	}
 }
 void InputProcessor::sgtaCommandClosed() {
 	this->charState = CharState::SGTA_READY; // Unless later determined otherwise
 
-	debog() << "sgtaCommandClosed()\n";	
+	this->info(Event::Type::TRACE, "InputProcessor::sgtaCommandClosed(): sgtaCommandClosed()");
 	switch( this->sgtaTokenState ) {
 	case SGTATokenState::SAMPLES:
 		this->flushCurrentEvent();
@@ -147,7 +148,7 @@ void InputProcessor::sgtaCommandClosed() {
 		this->flushCurrentEvent();
 		break;
 	default:
-		this->errored(ssprintf("Don't know how to handle end of command in token state %d", this->sgtaTokenState));
+		this->unrecoverableParseError("Don't know how to handle end of command in token state %d", this->sgtaTokenState);
 		break;
 	}
 	// Tokenizer should take care of tokenization and token state when it parses '\n' and the first char of the next found token, respectively
@@ -166,7 +167,7 @@ handle_the_char:
 			this->charState = CharState::FLAC_1;
 			goto handled;
 		default:
-			debog() << ssprintf("CharState::SGTA_MAGIC_0: Read a '%c'; assuming SGTA...\n", c);
+			this->info(Event::Type::TRACE, "InputProcessor::process(): CharState::SGTA_MAGIC_0: Read a '%c'; assuming SGTA...", c);
 			// Anything else, treat it as sgta
 			this->charState = CharState::SGTA_READY;
 			goto sgta_ready;
@@ -191,7 +192,7 @@ handle_the_char:
 			this->charState = CharState::SGTA_SHARP;
 			goto handled;
 		default:
-			debog() << ssprintf("CharState::SGTA_READY: a token is begun, starting with '%c'\n", c);
+			this->info(Event::Type::TRACE, "InputProcessor::process(): CharState::SGTA_READY: a token is begun, starting with '%c'", c);
 			this->startSgtaCommand(c);
 			goto handled;
 		}
@@ -253,7 +254,7 @@ handle_the_char:
 			this->charState = CharState::SGTA_READY;
 			goto handled;
 		default:
-			debog() << ssprintf("CharState::SGTA_SHARP: a stream directive? '#%c...'\n", c);
+			this->info(Event::Type::TRACE, "InputProcessor::process(): CharState::SGTA_SHARP: a stream directive? '#%c...'", c);
 			// A stream directive!
 			this->startSgtaCommand('#');
 			this->append(c);
@@ -263,7 +264,7 @@ handle_the_char:
 		// Do nothing!!!
 		goto handled;
 	default:
-		this->errored(std::string("Unimplemented char state: ") + stateName(this->charState));
+		this->unrecoverableParseError("Unimplemented char state: %s", stateName(this->charState));
 	}
 
 handled:

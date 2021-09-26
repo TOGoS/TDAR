@@ -5,4 +5,4 @@ sample-data/none 44100
 sample-data/none 22050
 sample-data/none 22050
 
-echo/tokens processed $processed-sample-count samples
+echo/tokens processed ${processed-sample-count} samples

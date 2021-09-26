@@ -28,6 +28,11 @@ if errorlevel 1 (echo Failed to parse res\sounds\echohelloworld.sgta >&2 && goto
 diff res\sounds\echohelloworld.expected-result.txt temp\echohelloworld.actual-result.txt
 if errorlevel 1 (echo echohelloworld did not emit the expected output && goto test_failed)
 
+%sgta_exe% < res\sounds\silence+echo-sample-count.sgta > temp\silence+echo-sample-count.actual-result.txt
+if errorlevel 1 (echo Failed to parse res\sounds\silence+echo-sample-count.sgta >&2 && goto test_failed)
+diff res\sounds\silence+echo-sample-count.expected-result.txt temp\silence+echo-sample-count.actual-result.txt
+if errorlevel 1 (echo echohelloworld did not emit the expected output && goto test_failed)
+
 
 echo %self_name%: All tests passed!
 goto  eof

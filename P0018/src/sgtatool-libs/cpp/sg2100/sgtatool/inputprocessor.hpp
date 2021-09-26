@@ -71,7 +71,7 @@ public:
 	};
 
 public:
-	InputProcessor() {
+	InputProcessor() : sgtaTokenState(SGTATokenState::NONE_EXPECTED) {
 		debog() << "Constructing InputProcessor\n";
 	}
 
@@ -112,11 +112,11 @@ public:
 protected:
 	CharState charState = CharState::MAGIC_0;
 
+	static const size_t BUFFER_CAPACITY = 64;
+
 	// Data that we've read but don't yet know what to do with.
 	// Meaning will depend on state.
 	// Some state changes will require flushing the buffer.
-	static const size_t BUFFER_CAPACITY = 64;
-
 	char buffer[BUFFER_CAPACITY];
 	size_t buffered = 0;
 

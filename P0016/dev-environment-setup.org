@@ -41,6 +41,21 @@ Whether you set variables for the system of just for yourself is left to your di
 I suggest matching the scope of the variable to the scope of its content.
 If it contains a path to somewhere in your user directory, it should probably be a user variable.
 
+*** Setting directory/session-specific environment variables
+
+In some cases it might make more sense to create a ~.env.bat~ script that sets certain variables
+(maybe because they conflict with otherwise-sensible defaults, like a specific python version)
+and only run that .bat in task-specific CMD sessions.
+You probably wouldn't want to check such a file into Git, but maybe have a
+~.env.example.bat~ to show what variables need to be set and document (in ~rem comments~) what they mean.
+For example:
+
+#+BEGIN_SRC bat
+rem Path to funkycomp.exe.  Get it from
+rem https://www.example.com/funky-compiler/downloads/
+set compiler_path=C:\path\to\funkycomp.exe
+#+END_SRC
+
 *** Chocolatey (Package manager for Windows)
 
 Can be used to install some other tools.

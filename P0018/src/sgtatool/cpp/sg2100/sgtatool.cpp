@@ -42,8 +42,6 @@ std::ostream &printWords(std::ostream &ostream, const std::vector<std::string> w
 
 #include <sg2100/spf18.hpp>
  
-sg2100::spf18::Processor *processor = new sg2100::spf18::Processor();
-
 std::vector<float> inputSampleBuffer;
 std::vector<float> outputSampleBuffer;
 std::vector<sg2100::spf18::SampleArray> makeSampleArrays(std::vector<float> &buffer, size_t channelCount, size_t length) {
@@ -55,8 +53,69 @@ std::vector<sg2100::spf18::SampleArray> makeSampleArrays(std::vector<float> &buf
 	return sampleArrays;
 }
 
+namespace sg2100 {
+	namespace sgtatool {
+		// TODO: Don't allocate strings for each thing,
+		// and don't use functions that depend on locale
+		std::string sgtaFormat(float v) { return ssprintf("%f", v); }
+		std::string sgtaFormat(size_t v) { return ssprintf("%zu", v); }
 
-void processInputStreamEvents(const std::vector<SGTAInputEvent> &events) {
+		class SGTAOutput : public sg2100::spf18::Processor {
+			using Event = sg2100::spf18::Event;
+			using SampleData = sg2100::spf18::SampleData;
+
+			std::ostream &ostream;
+			bool headerWritten = false;
+			float currentSampleRate = std::numeric_limits<float>::signaling_NaN();
+			size_t currentChannelCount = 0;
+
+		public:
+			SGTAOutput(std::ostream &ostream) : ostream(ostream) {}
+			void ensureHeaderWritten();
+			virtual void process(const std::vector<Event> &inEvents, size_t sampleCount, float sampleRate, const SampleData &inSamples, SampleData &outSamples, std::vector<Event> &outEvents) override;
+		};
+	}
+}
+
+void sg2100::sgtatool::SGTAOutput::ensureHeaderWritten() {
+	if( !this->headerWritten ) {
+		this->ostream << "#SGTA/1.0\n";
+		this->headerWritten = true;
+	}
+}
+
+void sg2100::sgtatool::SGTAOutput::process(const std::vector<Event> &inEvents, size_t sampleCount, float sampleRate, const SampleData &inSamples, SampleData &outSamples, std::vector<Event> &outEvents) {
+	this->ensureHeaderWritten();
+	// TODO: write out any events
+
+	if( sampleCount > 0 ) {
+		if( this->currentSampleRate != sampleRate ) {
+			this->ostream << "sample-rate " << sgtaFormat(sampleRate) << "\n";
+			this->currentSampleRate = sampleRate;
+		}
+		if( this->currentChannelCount != inSamples.channelCount ) {
+			this->ostream << "channel-count " << sgtaFormat(inSamples.channelCount) << "\n";
+			this->currentChannelCount = inSamples.channelCount;
+		}
+		if( inSamples.channelCount > 0 ) {
+			this->ostream << "sample-data";
+			for( size_t t=0; t<sampleCount; ++t ) {
+				for( size_t c=0; c<inSamples.channelCount; ++c ) {
+					this->ostream << " " << sgtaFormat(inSamples.sampleArrays[c].data[t]);
+				}
+			}
+			this->ostream << "\n";
+		} else {
+			this->ostream << "sample-data/none " << sgtaFormat(sampleCount) << "\n";
+		}
+	}
+}
+
+void processInputStreamEvents(
+	const std::vector<SGTAInputEvent> &events,
+	sg2100::spf18::Processor &processor,
+	sg2100::spf18::Processor &outputter
+) {
 	for( const auto &e : events ) {
 		SG_TRACE("processInputStreamEvents", "Handling %s", e.describe().c_str());
 		switch( e.type ) {
@@ -68,7 +127,8 @@ void processInputStreamEvents(const std::vector<SGTAInputEvent> &events) {
 			break;
 		case SGTAInputEvent::Type::SAMPLE_DATA:
 		{
-			sg2100::spf18::SampleData inputSamples(e.channelCount, makeSampleArrays(inputSampleBuffer, e.channelCount, e.sampleCount).data());
+			std::vector<sg2100::spf18::SampleArray> inputSampleArrays = makeSampleArrays(inputSampleBuffer, e.channelCount, e.sampleCount);
+			sg2100::spf18::SampleData inputSamples(e.channelCount, inputSampleArrays.data());
 
 			// Deinterleave
 			for( size_t s=0, x=0; s<e.sampleCount; ++s ) {
@@ -79,10 +139,21 @@ void processInputStreamEvents(const std::vector<SGTAInputEvent> &events) {
 
 			std::vector<sg2100::spf18::Event> outputEvents;
 			size_t outputChannelCount = 2; // TODO: Ask the processor
-			sg2100::spf18::SampleData outputSamples(outputChannelCount, makeSampleArrays(outputSampleBuffer, outputChannelCount, e.sampleCount).data());
-			processor->process(std::vector<sg2100::spf18::Event>(), e.sampleCount, e.sampleRate, inputSamples, outputSamples, outputEvents);
+			std::vector<sg2100::spf18::SampleArray> outputSampleArrays = makeSampleArrays(outputSampleBuffer, outputChannelCount, e.sampleCount);
+			sg2100::spf18::SampleData outputSamples(outputChannelCount, outputSampleArrays.data());
+
+			// Dummy outputs to pass to the outputter:
+			std::vector<sg2100::spf18::Event> postOutputEvents(0);
+			sg2100::spf18::SampleData postOutputSamples(0, nullptr);
+
+			processor.process(std::vector<sg2100::spf18::Event>(), e.sampleCount, e.sampleRate, inputSamples, outputSamples, outputEvents);
+			// What if we want to resample, huh, how do you represent *that*?
+			outputter.process(
+				outputEvents, e.sampleCount, e.sampleRate, outputSamples,
+				// We'll just trust the outputter not to mess with outputSample or outputEvents.
+				postOutputSamples, postOutputEvents
+			);
 			processedSampleCount += e.sampleCount;
-			// Output output samples?
 			break;
 		}
 		case SGTAInputEvent::Type::TRACE:
@@ -105,6 +176,10 @@ int main(int argc, const char **argv) {
 	
 
 	InputProcessor sproc;
+	std::unique_ptr<sg2100::spf18::Processor> processor;
+	std::unique_ptr<sg2100::spf18::Processor> outputter;
+
+	processor.reset(new sg2100::spf18::builtins::Smoother());
 
 	const char *selfName = argv[0];
 
@@ -130,6 +205,8 @@ int main(int argc, const char **argv) {
 	
 	std::istream &inputStream = std::cin;
 
+	outputter.reset(new sg2100::sgtatool::SGTAOutput(std::cout));
+
 	const std::streamsize bufSize = 128; //65536;
 	char inBuf[bufSize];
 	std::streamsize read;
@@ -142,11 +219,11 @@ int main(int argc, const char **argv) {
 		read = inputStream.readsome(inBuf + 1, bufSize - 1);
 		SG_TRACE("sgtatool", "Read %d additional bytes after the wait-ey one", read);
 		sproc.process(inBuf, read+1);
-		processInputStreamEvents(sproc.takeEvents());
+		processInputStreamEvents(sproc.takeEvents(), *processor, *outputter);
 		bytesProcessed += read+1;
 	}
 	sproc.end();
-	processInputStreamEvents(sproc.takeEvents());
+	processInputStreamEvents(sproc.takeEvents(), *processor, *outputter);
 	
 	SG_DEBUG("sgtatool", "Done processing stream (%zu bytes).  Have a great day.", bytesProcessed);
 	return 0;

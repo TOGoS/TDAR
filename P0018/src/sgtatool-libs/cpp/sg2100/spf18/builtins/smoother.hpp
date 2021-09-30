@@ -9,8 +9,7 @@ namespace sg2100 { namespace spf18 { namespace builtins {
 class Smoother : public Processor {
 	float wet = 0;
 	float averages[16]; // Up to 16 channels!!
-	virtual void processEvents(const std::vector<Event> &inEvents, std::vector<Event> &outEvents) override;
-	virtual void processSamples(size_t sampleCount, float sampleRate, const SampleData &inSamples, SampleData &outSamples, std::vector<Event> &outEvents) override;
+	virtual void process(const std::vector<Event> &inEvents, size_t sampleCount, float sampleRate, const SampleData &inSamples, SampleData &outSamples, std::vector<Event> &outEvents) override;
 };
 
 }}}

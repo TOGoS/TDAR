@@ -80,7 +80,7 @@ void processInputStreamEvents(const std::vector<SGTAInputEvent> &events) {
 			std::vector<sg2100::spf18::Event> outputEvents;
 			size_t outputChannelCount = 2; // TODO: Ask the processor
 			sg2100::spf18::SampleData outputSamples(outputChannelCount, makeSampleArrays(outputSampleBuffer, outputChannelCount, e.sampleCount).data());
-			processor->processSamples(e.sampleCount, e.sampleRate, inputSamples, outputSamples, outputEvents);
+			processor->process(std::vector<sg2100::spf18::Event>(), e.sampleCount, e.sampleRate, inputSamples, outputSamples, outputEvents);
 			processedSampleCount += e.sampleCount;
 			// Output output samples?
 			break;

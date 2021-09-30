@@ -30,8 +30,8 @@ using Event = std::variant<CommandEvent>;
 		
 class Processor {
 public:
-	virtual void processEvents(const std::vector<Event> &inEvents, std::vector<Event> &outEvents) {}
-	virtual void processSamples(size_t sampleCount, float sampleRate, const SampleData &inSamples, SampleData &outSamples, std::vector<Event> &outEvents) {}
+	/** Process events and samples.  You may assume that incoming events happen before the first sample */
+	virtual void process(const std::vector<Event> &inEvents, size_t sampleCount, float sampleRate, const SampleData &inSamples, SampleData &outSamples, std::vector<Event> &outEvents) { }
 };
 
 }}

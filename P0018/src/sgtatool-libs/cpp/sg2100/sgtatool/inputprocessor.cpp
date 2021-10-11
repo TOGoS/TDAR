@@ -68,7 +68,7 @@ void InputProcessor::sgtaTokenRead() {
 	this->info(Event::Type::TRACE, "InputProcessor::sgtaTokenRead(): token: '%.*s'", token.size(), token.data());
 	switch( this->sgtaTokenState ) {
 	case SGTATokenState::COMMAND:
-		this->info(Event::Type::TRACE, "InputProcessor::sgtaTokenRead(): new command: '.*s'", token.size(), token.data());
+		this->info(Event::Type::TRACE, "InputProcessor::sgtaTokenRead(): new command: '%.*s'", token.size(), token.data());
 		if( token.starts_with("#SGTA/1.") ) {
 			// All is well, we are indeed processing that.
 			this->sgtaTokenState = SGTATokenState::NONE_EXPECTED;

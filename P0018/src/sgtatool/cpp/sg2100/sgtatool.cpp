@@ -212,18 +212,23 @@ int main(int argc, const char **argv) {
 	std::streamsize read;
 	size_t bytesProcessed = 0;
 	
-	int c;
-	while( !sproc.isDone() && (c = inputStream.get()) != -1 ) {
-		inBuf[0] = c;
-		SG_TRACE("sgtatool", "Seems we might be able to read some data");
-		read = inputStream.readsome(inBuf + 1, bufSize - 1);
-		SG_TRACE("sgtatool", "Read %d additional bytes after the wait-ey one", read);
-		sproc.process(inBuf, read+1);
-		processInputStreamEvents(sproc.takeEvents(), *processor, *outputter);
-		bytesProcessed += read+1;
+	bool timeToQuit = false;
+	
+	while( !timeToQuit ) {
+		int c = inputStream.get();
+		if( c != -1 && !sproc.isDone() ) {
+			inBuf[0] = c;
+			SG_TRACE("sgtatool", "Seems we might be able to read some data");
+			read = inputStream.readsome(inBuf + 1, bufSize - 1);
+			SG_TRACE("sgtatool", "Read %d additional bytes after the wait-ey one", read);
+			sproc.process(inBuf, read+1);
+			bytesProcessed += read+1;
+		} else {
+			sproc.end();
+			timeToQuit = true;
+		}
+		processInputStreamEvents( sproc.takeEvents(), *processor, *outputter );
 	}
-	sproc.end();
-	processInputStreamEvents(sproc.takeEvents(), *processor, *outputter);
 	
 	SG_DEBUG("sgtatool", "Done processing stream (%zu bytes).  Have a great day.", bytesProcessed);
 	return 0;

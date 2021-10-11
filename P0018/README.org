@@ -11,10 +11,13 @@ which includes a simplified C++ framework for building audio processing devices
 - [X] Support SGTA input
 - [X] Support SGTA output
 
-** TODO [0/5]
+** TODO
 
 - [ ] Respect input channel count instead of always using 2
   (this should make silence test pass)
+  - [X] Refactoring done
+  - [ ] Test with pass-through
+  - [ ] Test with something that always outputs N channels
 - [ ] Allow processors to be specified from the command-line
   - If more than one is specified, they operate in series
   - May add ability to do parallel chains and advanced routing in the future,

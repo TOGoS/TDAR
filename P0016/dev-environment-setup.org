@@ -129,6 +129,12 @@ I've had luck with v3.7.3 build 20, a.k.a. 2cc517019a2681fccf211e6a95776a0af1e16
 I have had less luck with zip files from Steinberg, hence the recommendation
 to get it from Git.
 
+*** Deno
+
+As admin:
+#+BEGIN_SRC bat
+choco install deno
+#+END_SRC
 
 *** Visual Studio Code
 

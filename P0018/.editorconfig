@@ -49,7 +49,7 @@ cpp_space_before_function_open_parenthesis = remove
 cpp_space_within_parameter_list_parentheses = true
 cpp_space_between_empty_parameter_list_parentheses = false
 cpp_space_after_keywords_in_control_flow_statements = false
-cpp_space_within_control_flow_statement_parentheses = true
+cpp_space_within_control_flow_statement_parentheses = false
 cpp_space_before_lambda_open_parenthesis = false
 cpp_space_within_cast_parentheses = false
 cpp_space_after_cast_close_parenthesis = false
@@ -79,4 +79,3 @@ cpp_space_around_assignment_operator = insert
 cpp_space_pointer_reference_alignment = right
 cpp_space_around_ternary_operator = insert
 cpp_wrap_preserve_blocks = one_liners
-

@@ -1,0 +1,19 @@
+#+TITLE: P0018 README
+
+** What is this?
+
+A tool for genreating/manupulating sounds from the command-line,
+which includes a simplified C++ framework for building audio processing devices
+(making it a candidate for [[https://gitlab.com/TOGoS/SynthGen2100/-/issues/7][SGSAPI v1]]).
+
+** TODO [2/6] MVP so I can move on
+
+- [X] Support SGTA input
+- [X] Support SGTA output
+- [ ] Allow processors to be specified from the command-line
+  - If more than one is specified, they operate in series
+  - May add ability to do parallel chains and advanced routing in the future,
+    but for now let's keep it simple!
+- [ ] Support Au input
+- [ ] Support Au output
+- [ ] Allow output format to be specified on the command-line

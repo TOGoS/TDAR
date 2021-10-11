@@ -4,84 +4,87 @@ let sgtaExe = "build/Debug/sgtatool.exe";
 let sgtaSelfTestExe = "build/Debug/sgtatool-self-test.exe";
 
 async function pipeFromFile( path:string, writer:Deno.Writer ) {
-   let reader = await Deno.open(path);
-   let buffer = new Uint8Array(128);;
-   let bytesRead:number|null;
-   while( (bytesRead = await reader.read(buffer)) !== null ) {
-      await writer.write(buffer.subarray(0, bytesRead));
-   }
+	let reader = await Deno.open(path);
+	let buffer = new Uint8Array(128);;
+	let bytesRead:number|null;
+	while( (bytesRead = await reader.read(buffer)) !== null ) {
+		await writer.write(buffer.subarray(0, bytesRead));
+	}
 }
 
 async function runWithInput( cmd:string[], inputFile:string|null=null ):Promise<Uint8Array> {
-   let p = Deno.run({ cmd, stdin: "piped", stdout: "piped" });
-   let writePromise = inputFile == null ? Promise.resolve() : pipeFromFile( inputFile, p.stdin );
-   let result = readAll( p.stdout );
-   await writePromise;
-   p.stdin.close();
-   let status = await p.status();
-   if( status.success ) return result;
-   throw new Error( `${cmd.join(' ')} exited with code ${status.code}` );
+	let p = Deno.run({ cmd, stdin: "piped", stdout: "piped" });
+	let writePromise = inputFile == null ? Promise.resolve() : pipeFromFile( inputFile, p.stdin );
+	let result = readAll( p.stdout );
+	await writePromise;
+	p.stdin.close();
+	let status = await p.status();
+	if( status.success ) return result;
+	throw new Error( `${cmd.join(' ')} exited with code ${status.code}` );
 }
 
 export async function runAllSgtaTests():Promise<unknown> {
-   let testPromises:Promise<unknown>[] = [];
-   
-   testPromises.push(runWithInput( [sgtaSelfTestExe] ).then( () => {
-      console.log("Self-test passed!");
-   }));
-   
-   interface SGTATestCase {
-      inputFile? : string;
-      expectedResultsFile? : string;
-   };
-   
-   let testCases : {[k:string]: SGTATestCase} = {}
-   function getTestCase( basename:string ) {
-      if( testCases[basename] == undefined ) testCases[basename] = {};
-      return testCases[basename];
-   }
+	let testPromises:Promise<unknown>[] = [];
+	
+	testPromises.push(runWithInput( [sgtaSelfTestExe] ).then( () => {
+		console.log("Self-test passed!");
+	}));
+	
+	interface SGTATestCase {
+		inputFile? : string;
+		expectedResultsFile? : string;
+	};
+	
+	let testCases : {[k:string]: SGTATestCase} = {}
+	function getTestCase( basename:string ) {
+		if( testCases[basename] == undefined ) testCases[basename] = {};
+		return testCases[basename];
+	}
 
 
-   for await (const dirEntry of Deno.readDir("res/sounds")) {
-      let m:RegExpExecArray|null;
-      if( dirEntry.isFile ) {
-	 if( (m = /(.*)\.sgta$/.exec(dirEntry.name)) != null ) {
-	    getTestCase(m[1]).inputFile = `res/sounds/${dirEntry.name}`;
-	 } else if( (m = /(.*)\.expected-result.txt$/.exec(dirEntry.name)) != null ) {
-	    getTestCase(m[1]).expectedResultsFile = `res/sounds/${dirEntry.name}`;
-	 }
-      }
-   }
+	for await (const dirEntry of Deno.readDir("res/sounds")) {
+		let m:RegExpExecArray|null;
+		if( dirEntry.isFile ) {
+			if( (m = /(.*)\.sgta$/.exec(dirEntry.name)) != null ) {
+				getTestCase(m[1]).inputFile = `res/sounds/${dirEntry.name}`;
+			} else if( (m = /(.*)\.expected-result.txt$/.exec(dirEntry.name)) != null ) {
+				getTestCase(m[1]).expectedResultsFile = `res/sounds/${dirEntry.name}`;
+			}
+		}
+	}
 
-   function dataEqual(a:Uint8Array, b:Uint8Array) {
-      if( a.length != b.length ) return false;
-      for( let i=0; i<a.length; ++i ) {
-	 if( a[i] != b[i] ) return false;
-      }
-      return true;
-   }
+	function dataEqual(a:Uint8Array, b:Uint8Array) {
+		if( a.length != b.length ) return false;
+		for( let i=0; i<a.length; ++i ) {
+			if( a[i] != b[i] ) return false;
+		}
+		return true;
+	}
 
-   for( let k in testCases ) {
-      let testCase = testCases[k];
-      if( testCase.inputFile !== undefined ) {
-	 let executionPromise = runWithInput( [sgtaExe], testCase.inputFile );
-	 let expectedResultDataPromise = testCase.expectedResultsFile == undefined ? undefined : Deno.readFile(testCase.expectedResultsFile);
-	 let checkPromise = executionPromise.then( async (output) => {
-	    console.log(`Ran okay with ${testCase.inputFile}, generating ${output.length} bytes`);
-	    if( expectedResultDataPromise != undefined ) {
-	       let expectedOutput = await expectedResultDataPromise;
-	       if( !dataEqual(expectedOutput, output) ) {
-		  let actualResultFile = `temp/${k}.actual-result.txt`;
-		  await Deno.writeFile(actualResultFile, output);
-		  throw new Error(`Oh no, output from ${testCase.inputFile} (stored in ${actualResultFile}) didn't match ${testCase.expectedResultsFile}`);
-	       }
-	       console.log(`${testCase.inputFile} generated the expected result!`);
-	    }
-	 });
+	for( let k in testCases ) {
+		let testCase = testCases[k];
+		if( testCase.inputFile !== undefined ) {
+			let executionPromise = runWithInput( [sgtaExe], testCase.inputFile );
+			let expectedResultDataPromise = testCase.expectedResultsFile == undefined ? undefined : Deno.readFile(testCase.expectedResultsFile);
+			let checkPromise = executionPromise.then( async (output) => {
+				console.log(`Ran okay with ${testCase.inputFile}, generating ${output.length} bytes`);
+				if( expectedResultDataPromise != undefined ) {
+					let expectedOutput = await expectedResultDataPromise;
+					if( !dataEqual(expectedOutput, output) ) {
+						let actualResultFile = `temp/${k}.actual-result.txt`;
+						await Deno.writeFile(actualResultFile, output);
+						throw new Error(
+							`Oh no, output from ${testCase.inputFile} (stored in ${actualResultFile}) didn't match ${testCase.expectedResultsFile};\n`+
+							`I suggest running: diff -U10 ${testCase.expectedResultsFile} ${actualResultFile}\n`+
+							`to see differences`);
+					}
+					console.log(`${testCase.inputFile} generated the expected result!`);
+				}
+			});
 
-	 testPromises.push(checkPromise);
-      }
-   }
-
-   return Promise.all(testPromises);
+			testPromises.push(checkPromise);
+		}
+	}
+	
+	return Promise.all(testPromises);
 }

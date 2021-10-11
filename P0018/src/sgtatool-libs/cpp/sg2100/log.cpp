@@ -31,6 +31,7 @@ const char *sg2100::log::logLevelAsString(int logLevel) {
 
 sg2100::log::StreamLogger::StreamLogger(std::ostream &ostream, const std::string_view &prefix) : ostream(ostream), prefix(prefix) {}
 void sg2100::log::StreamLogger::log(int flags, const std::string_view &path, const std::string_view &message) {
+	// TODO: A proper compiled template system lololmao
 	if( this->prefix == "# ${logLevelName} " ) {
 		this->ostream << "# " << logLevelAsString(flags & 0xFF) << " ";
 	} else {

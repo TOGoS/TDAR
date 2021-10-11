@@ -12,7 +12,7 @@ if errorlevel 1 goto build_failed
 deno run ^
      --allow-read=res --allow-write=temp ^
      --allow-run=%sgta_self_test_exe:\=/%,%sgta_exe:\=/% ^
-     scripts\test.ts
+     scripts\test.ts %*
 if errorlevel 1 goto test_failed
 echo %self_name%: All tests passed!
 goto eof

@@ -57,12 +57,13 @@ namespace sg2100 {
 	namespace sgtatool {
 		// TODO: Don't allocate strings for each thing,
 		// and don't use functions that depend on locale
-		std::string sgtaFormat(float v) { return ssprintf("%f", v); }
-		std::string sgtaFormat(size_t v) { return ssprintf("%zu", v); }
+		std::string sgtaFormat(float v);
+		std::string sgtaFormat(size_t v);
 
 		class SGTAOutput : public sg2100::spf18::Processor {
-			using Event = sg2100::spf18::Event;
+			using EventList = sg2100::spf18::EventList;
 			using SampleData = sg2100::spf18::SampleData;
+			using ChannelConfiguration = sg2100::spf18::ChannelConfiguration;
 
 			std::ostream &ostream;
 			bool headerWritten = false;
@@ -72,10 +73,42 @@ namespace sg2100 {
 		public:
 			SGTAOutput(std::ostream &ostream) : ostream(ostream) {}
 			void ensureHeaderWritten();
-			virtual void process(const std::vector<Event> &inEvents, size_t sampleCount, float sampleRate, const SampleData &inSamples, SampleData &outSamples, std::vector<Event> &outEvents) override;
+			virtual void processEvents(const EventList &inEvents, EventList &outEvents) override;
+			virtual void processSamples(size_t sampleCount, float sampleRate, const SampleData &inSamples, SampleData &outSamples, EventList &outEvents ) override;
+		};
+
+		class SGTATool {
+			using EventList = sg2100::spf18::EventList;
+			using ChannelConfiguration = sg2100::spf18::ChannelConfiguration;
+			EventList pendingInputEvents;
+			EventList pendingOutputEvents;
+			ChannelConfiguration outputChannelConfig;
+			void processPendingEvents();
+		public:
+			std::shared_ptr<sg2100::spf18::Processor> processor;
+			std::shared_ptr<sg2100::spf18::Processor> outputter;
+			void processInputStreamEvents(const std::vector<SGTAInputEvent> &events);
 		};
 	}
 }
+
+std::string sg2100::sgtatool::sgtaFormat( float v ) {
+	if( (int)v == v ) {
+		// Anything that can be represented as an integer,
+		// represent as an integer!
+		return ssprintf( "%d", (int)v );
+	} else {
+		return ssprintf( "%f", v );
+	}
+}
+std::string sg2100::sgtatool::sgtaFormat( size_t v ) {
+	return ssprintf( "%zu", v );
+}
+
+
+using EventList = sg2100::spf18::EventList;
+using ChannelConfiguration = sg2100::spf18::ChannelConfiguration;
+using ChannelConfigurationEvent = sg2100::spf18::ChannelConfigurationEvent;
 
 void sg2100::sgtatool::SGTAOutput::ensureHeaderWritten() {
 	if( !this->headerWritten ) {
@@ -84,9 +117,19 @@ void sg2100::sgtatool::SGTAOutput::ensureHeaderWritten() {
 	}
 }
 
-void sg2100::sgtatool::SGTAOutput::process(const std::vector<Event> &inEvents, size_t sampleCount, float sampleRate, const SampleData &inSamples, SampleData &outSamples, std::vector<Event> &outEvents) {
+void sg2100::sgtatool::SGTAOutput::processEvents( const EventList &inEvents, EventList &outEvents ) {
+	using EventType = sg2100::spf18::Event::Type;
+	for( const auto &evt : inEvents ) {
+		switch( evt->getType() ) {
+		case EventType::CHANNEL_CONFIG:
+			this->currentChannelCount = evt->getChannelConfig().channelCount;
+			break;
+		}
+	}
+}
+
+void sg2100::sgtatool::SGTAOutput::processSamples(size_t sampleCount, float sampleRate, const SampleData &inSamples, SampleData &outSamples, EventList &outEvents) {
 	this->ensureHeaderWritten();
-	// TODO: write out any events
 
 	if( sampleCount > 0 ) {
 		if( this->currentSampleRate != sampleRate ) {
@@ -111,10 +154,25 @@ void sg2100::sgtatool::SGTAOutput::process(const std::vector<Event> &inEvents, s
 	}
 }
 
-void processInputStreamEvents(
-	const std::vector<SGTAInputEvent> &events,
-	sg2100::spf18::Processor &processor,
-	sg2100::spf18::Processor &outputter
+void channelConfigurationFromEvents(const EventList &events, ChannelConfiguration &channelConfig) {
+	using EventType = sg2100::spf18::Event::Type;
+	SG_TRACE("channelConfigurationFromEvents", "iterating over events to find channel configuration...");
+	for( const auto &evt : events ) {
+		SG_TRACE("channelConfigurationFromEvents", "evt->getType()...");
+		if( evt.get() == nullptr ) {
+			SG_DEBUG("channelConfigurationFromEvents", "Oh no, event pointer was null :(");
+		}
+		switch( evt->getType() ) {
+		case EventType::CHANNEL_CONFIG:
+			//channelConfig = evt->getChannelConfig();
+			break;
+		}
+	}
+	SG_TRACE("channelConfigurationFromEvents", "done iterating");
+}
+
+void sg2100::sgtatool::SGTATool::processInputStreamEvents(
+	const std::vector<SGTAInputEvent> &events
 ) {
 	for( const auto &e : events ) {
 		SG_TRACE("processInputStreamEvents", "Handling %s", e.describe().c_str());
@@ -127,9 +185,23 @@ void processInputStreamEvents(
 			break;
 		case SGTAInputEvent::Type::SAMPLE_DATA:
 		{
+			// TODO: Only actually need to do this when configuration changes
+			SG_TRACE("processInputStreamEvents", "Adding channel config");
+			this->pendingInputEvents.emplace_back(new ChannelConfigurationEvent(ChannelConfiguration(e.channelCount)));
+
+			SG_TRACE("processInputStreamEvents", "Giving processor a chance to indicate its desired output channel configuration...");
+			// Give processor a chance to indicate its desired output channel configuration
+			this->processor->processEvents(this->pendingInputEvents, this->pendingOutputEvents);
+			SG_TRACE("processInputStreamEvents", "Clearing pendingInputEvents, now that they've been processed.");
+			this->pendingInputEvents.clear();
+			SG_TRACE("processInputStreamEvents", "Deriving channel configuration from output events collected so far...");
+			channelConfigurationFromEvents(this->pendingOutputEvents, this->outputChannelConfig);
+
+			// Set up input and output arrays
+
+			SG_TRACE("processInputStreamEvents", "Setting up input sample arrays; %zu channels, %zu samples each...", e.channelCount, e.sampleCount);
 			std::vector<sg2100::spf18::SampleArray> inputSampleArrays = makeSampleArrays(inputSampleBuffer, e.channelCount, e.sampleCount);
 			sg2100::spf18::SampleData inputSamples(e.channelCount, inputSampleArrays.data());
-
 			// Deinterleave
 			for( size_t s=0, x=0; s<e.sampleCount; ++s ) {
 				for( size_t c=0; c<e.channelCount; ++c, ++x ) {
@@ -137,19 +209,22 @@ void processInputStreamEvents(
 				}
 			}
 
-			std::vector<sg2100::spf18::Event> outputEvents;
-			size_t outputChannelCount = 2; // TODO: Ask the processor
-			std::vector<sg2100::spf18::SampleArray> outputSampleArrays = makeSampleArrays(outputSampleBuffer, outputChannelCount, e.sampleCount);
-			sg2100::spf18::SampleData outputSamples(outputChannelCount, outputSampleArrays.data());
+			SG_TRACE("processInputStreamEvents", "Setting up output sample arrays; %zu channels, %zu samples each...", outputChannelConfig.channelCount, e.sampleCount);
+			std::vector<sg2100::spf18::SampleArray> outputSampleArrays = makeSampleArrays(outputSampleBuffer, outputChannelConfig.channelCount, e.sampleCount);
+			sg2100::spf18::SampleData outputSamples(outputChannelConfig.channelCount, outputSampleArrays.data());
 
 			// Dummy outputs to pass to the outputter:
-			std::vector<sg2100::spf18::Event> postOutputEvents(0);
+			EventList postOutputEvents(0);
 			sg2100::spf18::SampleData postOutputSamples(0, nullptr);
 
-			processor.process(std::vector<sg2100::spf18::Event>(), e.sampleCount, e.sampleRate, inputSamples, outputSamples, outputEvents);
+			SG_TRACE("processInputStreamEvents", "Processing samples...");
+			processor->processSamples(e.sampleCount, e.sampleRate, inputSamples, outputSamples, this->pendingOutputEvents);
+
+			SG_TRACE("processInputStreamEvents", "Outputting samples...");
 			// What if we want to resample, huh, how do you represent *that*?
-			outputter.process(
-				outputEvents, e.sampleCount, e.sampleRate, outputSamples,
+			outputter->processEvents(this->pendingOutputEvents, postOutputEvents);
+			outputter->processSamples(
+				e.sampleCount, e.sampleRate, outputSamples,
 				// We'll just trust the outputter not to mess with outputSample or outputEvents.
 				postOutputSamples, postOutputEvents
 			);
@@ -171,20 +246,30 @@ void processInputStreamEvents(
 	}
 }
 
+#include <cstdlib> // std::rand
+
+const char *stringStartsWith(const char *str, const char *prefix) {
+	size_t prefixLength = strlen(prefix);
+	if( strncmp(str, prefix, prefixLength) == 0 ) {
+		return str + prefixLength;
+	} else {
+		return nullptr;
+	}
+}
+
 int main(int argc, const char **argv) {
-	sg2100::log::defaultLogger = new sg2100::log::StreamLogger(std::cerr, "# ${logLevelName} ");
+	std::string logPrefix = "# ${logLevelName} ";
 	
-
 	InputProcessor sproc;
-	std::unique_ptr<sg2100::spf18::Processor> processor;
-	std::unique_ptr<sg2100::spf18::Processor> outputter;
-
-	processor.reset(new sg2100::spf18::builtins::Smoother());
+	sg2100::sgtatool::SGTATool tool;
 
 	const char *selfName = argv[0];
+	const char *argArg;
 
 	for( int i=1; i<argc; ++i ) {
-		if( strcmp(argv[i], "--debug") == 0 ) {
+		if( (argArg = stringStartsWith(argv[i], "--log-prefix=")) != nullptr ) {
+			logPrefix = std::string(argArg, strlen(argArg));
+		} else if( strcmp(argv[i], "--debug") == 0 ) {
 			sg2100::log::logLevel = sg2100::log::LL_DEBUG;
 		} else if( strcmp(argv[i], "--trace") == 0 ) {
 			sg2100::log::logLevel = sg2100::log::LL_TRACE;
@@ -196,6 +281,8 @@ int main(int argc, const char **argv) {
 		}
 	}
 
+	sg2100::log::defaultLogger = new sg2100::log::StreamLogger(std::cerr, logPrefix);
+
 	SG_DEBUG("sgtatool", "Hello from sgtatool.cpp");
 
 #ifdef _WIN32
@@ -205,7 +292,12 @@ int main(int argc, const char **argv) {
 	
 	std::istream &inputStream = std::cin;
 
-	outputter.reset(new sg2100::sgtatool::SGTAOutput(std::cout));
+	// TODO: Allow others to be specified!
+	tool.processor.reset( new sg2100::spf18::builtins::Smoother() );
+
+	// TODO: Depend on output format and destination
+	// And maybe outputter can just be 'another thing in the chain'
+	tool.outputter.reset(new sg2100::sgtatool::SGTAOutput(std::cout));
 
 	const std::streamsize bufSize = 128; //65536;
 	char inBuf[bufSize];
@@ -227,7 +319,7 @@ int main(int argc, const char **argv) {
 			sproc.end();
 			timeToQuit = true;
 		}
-		processInputStreamEvents( sproc.takeEvents(), *processor, *outputter );
+		tool.processInputStreamEvents(sproc.takeEvents());
 	}
 	
 	SG_DEBUG("sgtatool", "Done processing stream (%zu bytes).  Have a great day.", bytesProcessed);

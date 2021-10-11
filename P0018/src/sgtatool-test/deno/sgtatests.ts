@@ -3,6 +3,11 @@ import {readAll} from "https://deno.land/std/io/util.ts";
 let sgtaExe = "build/Debug/sgtatool.exe";
 let sgtaSelfTestExe = "build/Debug/sgtatool-self-test.exe";
 
+export interface TestRunOptions {
+	sgtaCommandOptions : string[],
+	debugging : boolean,
+}
+
 async function pipeFromFile( path:string, writer:Deno.Writer ) {
 	let reader = await Deno.open(path);
 	let buffer = new Uint8Array(128);;
@@ -23,11 +28,23 @@ async function runWithInput( cmd:string[], inputFile:string|null=null ):Promise<
 	throw new Error( `${cmd.join(' ')} exited with code ${status.code}` );
 }
 
-export async function runAllSgtaTests():Promise<unknown> {
+export async function runAllSgtaTests(options:TestRunOptions):Promise<unknown> {
 	let testPromises:Promise<unknown>[] = [];
+	let serialPromise : Promise<unknown> = Promise.resolve(); // Used when in serial test run mode
+	const sgtaCommandOptions = options.sgtaCommandOptions;
+	let runId = 1000;
+
+	function newLogPrefix() : string {
+		return `# testrun${runId++} DE-BUG `;
+	}
 	
-	testPromises.push(runWithInput( [sgtaSelfTestExe] ).then( () => {
-		console.log("Self-test passed!");
+	function addTestPromise(p : Promise<unknown>) {
+		testPromises.push(p);
+		serialPromise = serialPromise.then(() => p);
+	}
+	
+	addTestPromise(runWithInput( [sgtaSelfTestExe].concat(sgtaCommandOptions).concat([`--log-prefix=${newLogPrefix()}`]) ).then( () => {
+		console.error("Self-test passed!");
 	}));
 	
 	interface SGTATestCase {
@@ -40,7 +57,6 @@ export async function runAllSgtaTests():Promise<unknown> {
 		if( testCases[basename] == undefined ) testCases[basename] = {};
 		return testCases[basename];
 	}
-
 
 	for await (const dirEntry of Deno.readDir("res/sounds")) {
 		let m:RegExpExecArray|null;
@@ -60,14 +76,24 @@ export async function runAllSgtaTests():Promise<unknown> {
 		}
 		return true;
 	}
-
+	
 	for( let k in testCases ) {
 		let testCase = testCases[k];
 		if( testCase.inputFile !== undefined ) {
-			let executionPromise = runWithInput( [sgtaExe], testCase.inputFile );
+			let prereq : Promise<unknown>;
+			if( options.debugging ) {
+				// Then wait and do things serially
+				prereq = serialPromise.then( () => {
+					console.error(`Testing with ${testCase.inputFile}...`);
+				});
+			} else {
+				prereq = Promise.resolve();
+			}
+			
+			let executionPromise = prereq.then(() => runWithInput( [sgtaExe].concat(sgtaCommandOptions).concat([`--log-prefix=${newLogPrefix()}`]), testCase.inputFile ));
 			let expectedResultDataPromise = testCase.expectedResultsFile == undefined ? undefined : Deno.readFile(testCase.expectedResultsFile);
 			let checkPromise = executionPromise.then( async (output) => {
-				console.log(`Ran okay with ${testCase.inputFile}, generating ${output.length} bytes`);
+				console.error(`Ran okay with ${testCase.inputFile}, generating ${output.length} bytes`);
 				if( expectedResultDataPromise != undefined ) {
 					let expectedOutput = await expectedResultDataPromise;
 					if( !dataEqual(expectedOutput, output) ) {
@@ -78,13 +104,15 @@ export async function runAllSgtaTests():Promise<unknown> {
 							`I suggest running: diff -U10 ${testCase.expectedResultsFile} ${actualResultFile}\n`+
 							`to see differences`);
 					}
-					console.log(`${testCase.inputFile} generated the expected result!`);
+					console.error(`${testCase.inputFile} generated the expected result!`);
 				}
+				console.error();
 			});
 
-			testPromises.push(checkPromise);
+			addTestPromise(checkPromise);
 		}
 	}
 	
-	return Promise.all(testPromises);
+	//return Promise.all(testPromises);
+	return serialPromise; // Same diff!
 }

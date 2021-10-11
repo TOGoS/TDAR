@@ -1,9 +1,11 @@
 #ifndef SG2100_SPF18_H
 #define SG2100_SPF18_H
 
+#include <memory>
+#include <sg2100/log.hpp>
 #include <string>
 #include <vector>
-#include <variant>
+
 
 // Simple processing framework!!
 namespace sg2100 { namespace spf18 {
@@ -20,20 +22,67 @@ struct SampleData {
 	SampleData(size_t channelCount, SampleArray * const sampleArrays) : channelCount(channelCount), sampleArrays(sampleArrays) {}
 };
 
-struct CommandEvent {
-	std::vector<std::string> args;
+struct ChannelConfiguration {
+	size_t channelCount;
+	// May add, like, names and stuff
+	ChannelConfiguration( size_t channelCount) : channelCount( channelCount ) { }
+	ChannelConfiguration() : ChannelConfiguration(0) { }
 };
 
-// May want to just make things virtual
-// as a simpler and more extensible alternative to using std::variant.
-using Event = std::variant<CommandEvent>;
-		
+class Event {
+protected:
+	Event() : offset(0) { }
+	Event(ptrdiff_t offset) : offset(offset) { }
+public:
+	enum class Type {
+		CHANNEL_CONFIG,
+		MIDI
+	};
+
+	/**
+	 * Offset, in samples,
+	 * from the time at which the event is received, to the time at which it should be effective.
+	 * May be ignored for simplicity.
+	 * Negative values indicate retroactive changes,
+	 * which a processor may do its best to apply.
+	 */
+	const ptrdiff_t offset;
+	virtual Type getType() const = 0;
+	virtual const ChannelConfiguration &getChannelConfig() const;
+};
+
+using EventPtr = std::shared_ptr<Event>;
+using EventList = std::vector<EventPtr>;
+
+const char *eventTypeName(const Event::Type &eventType);
+
+/**
+ * Indicate [desired] channel configuration on a given bus.
+ */
+class ChannelConfigurationEvent : public Event {
+public:
+	ChannelConfiguration config;
+	ChannelConfigurationEvent(const ChannelConfiguration &config) : config(config) {}
+	ChannelConfigurationEvent(ChannelConfiguration &&config) : config(std::move(config)) {}
+	virtual Type getType() const override {
+		SG_TRACE("ChannelConfigurationEvent#getType", "...");
+		return Type::CHANNEL_CONFIG;
+	}
+	virtual const ChannelConfiguration &getChannelConfig() const override { return this->config; }
+};
+
+/** Base processor class, which does nothing, and outputs no channels */
 class Processor {
 public:
-	/** Process events and samples.  You may assume that incoming events happen before the first sample */
-	virtual void process(const std::vector<Event> &inEvents, size_t sampleCount, float sampleRate, const SampleData &inSamples, SampleData &outSamples, std::vector<Event> &outEvents) { }
+	/**
+	 * Process events and samples.  You may assume that incoming events happen before the first sample.
+	 * To influence channel configuration, emit a ChannelConfiguration event.
+	 */
+	virtual void processEvents(const EventList &inEvents, EventList &outEvents) { }
+	virtual void processSamples(size_t sampleCount, float sampleRate, const SampleData &inSamples, SampleData &outSamples, EventList &outEvents) { }
 };
 
 }}
+
 
 #endif

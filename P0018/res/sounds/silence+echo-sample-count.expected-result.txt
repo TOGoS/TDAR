@@ -1,1 +1,6 @@
+#SGTA/1.0
+sample-rate 44100
+sample-data/none 44100
+sample-data/none 22050
+sample-data/none 22050
 processed 88200 samples

@@ -1,0 +1,3 @@
+#SGTA/1.0
+sample-rate 44100
+sample-data/none 44100

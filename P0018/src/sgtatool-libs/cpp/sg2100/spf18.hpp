@@ -76,6 +76,7 @@ class Processor {
 public:
 	/**
 	 * Process events and samples.  You may assume that incoming events happen before the first sample.
+	 * ChannelConfiguration events may indicate structure of later input SampleData.
 	 * To influence channel configuration, emit a ChannelConfiguration event.
 	 */
 	virtual void processEvents(const EventList &inEvents, EventList &outEvents) { }

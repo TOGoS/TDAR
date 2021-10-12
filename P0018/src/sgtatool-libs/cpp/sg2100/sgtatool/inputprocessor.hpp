@@ -39,7 +39,7 @@ public:
 			type(t),
 			channelCount(0),
 			sampleCount(0),
-			sampleRate(0) { }
+			sampleRate(std::numeric_limits<float>::signaling_NaN()) { }
 		Event() noexcept : Event(Type::NONE) {}
 		Event(Type type, std::string &&arg0) noexcept : Event(type) {
 			this->args.push_back(std::move(arg0));
@@ -47,9 +47,9 @@ public:
 		Event(Event &&o) noexcept :
 			type(std::exchange(o.type, Event::Type::NONE)),
 			args(std::move(o.args)),
-			channelCount(std::exchange(o.channelCount, 0)),
+			channelCount(o.channelCount), // Leave channel count alone for parsing purposes
 			sampleCount(std::exchange(o.sampleCount, 0)),
-			sampleRate(std::exchange(o.sampleRate, 0.0f)),
+			sampleRate(o.sampleRate), // Leave sample rate alone for parsing purposes
 			sampleData(std::move(o.sampleData)) { }
 
 		/**
@@ -128,9 +128,6 @@ protected:
 	size_t lineOffset = 0;
 	size_t columnOffset = 0;
 	size_t byteOffset = 0;
-
-	// Sample rate of any to-be-read samples
-	float sampleRate;
 
 	// Accumulated events
 	std::vector<Event> events;

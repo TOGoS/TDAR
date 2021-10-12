@@ -12,7 +12,7 @@ void sg2100::spf18::channelConfigurationFromEvents( const EventList &events, Cha
 		}
 		switch(evt->getType()) {
 		case EventType::CHANNEL_CONFIG:
-			//channelConfig = evt->getChannelConfig();
+			channelConfig = evt->getChannelConfig();
 			break;
 		}
 	}

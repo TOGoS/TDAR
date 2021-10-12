@@ -123,7 +123,7 @@ void sg2100::sgtatool::SGTAOutput::processEvents( const EventList &inEvents, Eve
 	for( const auto &evt : inEvents ) {
 		switch( evt->getType() ) {
 		case EventType::CHANNEL_CONFIG:
-			this->currentChannelCount = evt->getChannelConfig().channelCount;
+			// Don't care!  We'll deal with it when we get the sample data.
 			break;
 		}
 	}
@@ -178,8 +178,14 @@ void sg2100::sgtatool::SGTATool::processInputStreamEvents(
 			this->processor->processEvents(this->pendingInputEvents, this->pendingOutputEvents);
 			SG_TRACE("processInputStreamEvents", "Clearing pendingInputEvents, now that they've been processed.");
 			this->pendingInputEvents.clear();
-			SG_TRACE("processInputStreamEvents", "Deriving channel configuration from output events collected so far...");
+			SG_TRACE("processInputStreamEvents",
+				"Deriving channel configuration from the %zu output events collected so far (current channel count=%zu)...",
+				this->pendingOutputEvents.size(),
+				this->outputChannelConfig.channelCount);
 			sg2100::spf18::channelConfigurationFromEvents(this->pendingOutputEvents, this->outputChannelConfig);
+			SG_TRACE("processinputStreamEvents",
+				"After deriving output channel configuration, it looks like we'll need %zu output channels",
+				this->outputChannelConfig.channelCount);
 
 			// Set up input and output arrays
 

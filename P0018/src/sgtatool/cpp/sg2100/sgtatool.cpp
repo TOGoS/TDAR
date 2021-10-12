@@ -8,8 +8,8 @@
 #include <sg2100/sgtatool/parsefloat.hpp>
 #include <sg2100/sgtatool/ssprintf.hpp>
 #include <sg2100/spf18.hpp>
-#include <sg2100/spf18/builtins/smoother.hpp>
-
+#include <sg2100/spf18/builtins/chain.hpp>
+#include <sg2100/spf18/util.hpp>
 
 #ifdef _WIN32
 extern "C" {
@@ -42,6 +42,7 @@ std::ostream &printWords(std::ostream &ostream, const std::vector<std::string> w
 
 #include <sg2100/spf18.hpp>
  
+// TODO: Remove this stuff, replace with a Chain or at least use SampleArrayBuffer.
 std::vector<float> inputSampleBuffer;
 std::vector<float> outputSampleBuffer;
 std::vector<sg2100::spf18::SampleArray> makeSampleArrays(std::vector<float> &buffer, size_t channelCount, size_t length) {
@@ -154,23 +155,6 @@ void sg2100::sgtatool::SGTAOutput::processSamples(size_t sampleCount, float samp
 	}
 }
 
-void channelConfigurationFromEvents(const EventList &events, ChannelConfiguration &channelConfig) {
-	using EventType = sg2100::spf18::Event::Type;
-	SG_TRACE("channelConfigurationFromEvents", "iterating over events to find channel configuration...");
-	for( const auto &evt : events ) {
-		SG_TRACE("channelConfigurationFromEvents", "evt->getType()...");
-		if( evt.get() == nullptr ) {
-			SG_DEBUG("channelConfigurationFromEvents", "Oh no, event pointer was null :(");
-		}
-		switch( evt->getType() ) {
-		case EventType::CHANNEL_CONFIG:
-			//channelConfig = evt->getChannelConfig();
-			break;
-		}
-	}
-	SG_TRACE("channelConfigurationFromEvents", "done iterating");
-}
-
 void sg2100::sgtatool::SGTATool::processInputStreamEvents(
 	const std::vector<SGTAInputEvent> &events
 ) {
@@ -195,7 +179,7 @@ void sg2100::sgtatool::SGTATool::processInputStreamEvents(
 			SG_TRACE("processInputStreamEvents", "Clearing pendingInputEvents, now that they've been processed.");
 			this->pendingInputEvents.clear();
 			SG_TRACE("processInputStreamEvents", "Deriving channel configuration from output events collected so far...");
-			channelConfigurationFromEvents(this->pendingOutputEvents, this->outputChannelConfig);
+			sg2100::spf18::channelConfigurationFromEvents(this->pendingOutputEvents, this->outputChannelConfig);
 
 			// Set up input and output arrays
 
@@ -293,7 +277,7 @@ int main(int argc, const char **argv) {
 	std::istream &inputStream = std::cin;
 
 	// TODO: Allow others to be specified!
-	tool.processor.reset( new sg2100::spf18::builtins::Smoother() );
+	tool.processor.reset( new sg2100::spf18::builtins::Chain() );
 
 	// TODO: Depend on output format and destination
 	// And maybe outputter can just be 'another thing in the chain'

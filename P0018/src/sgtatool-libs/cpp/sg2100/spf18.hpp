@@ -11,13 +11,13 @@
 namespace sg2100 { namespace spf18 {
 
 struct SampleArray {
-	float *data; // Not 'owned'
-	SampleArray() = delete;
+	float *data; // Not owned
+	SampleArray() : data(nullptr) {}
 	SampleArray(float *data) : data(data) {}
 };
 struct SampleData {
-	const size_t channelCount;
-	SampleArray * const sampleArrays;
+	size_t channelCount;
+	SampleArray *sampleArrays; // Not owned
 	SampleData() = delete;
 	SampleData(size_t channelCount, SampleArray * const sampleArrays) : channelCount(channelCount), sampleArrays(sampleArrays) {}
 };
@@ -81,7 +81,24 @@ public:
 	 */
 	virtual void processEvents(const EventList &inEvents, EventList &outEvents) { }
 	virtual void processSamples(size_t sampleCount, float sampleRate, const SampleData &inSamples, SampleData &outSamples, EventList &outEvents) { }
+
+	/**
+	 * Return true if this chain is [currently] a no-op for event-processing purposes,
+	 * meaning any input events would be passed straight through as output events.
+	 *
+	 * Note that some processors may enable/disable themselves based on events,
+	 * in which case isEventNoOp should return false!
+	 */
+	virtual bool isEventNoOp() const { return false; }
+	/**
+	 * Return true if this chain is [currently] a no-op for sample-processing purposes,
+	 * meaning it would just pass input samples to its output.
+	 */
+	virtual bool isSampleNoOp() const { return false; }
+
 };
+
+using ProcessorPtr = std::unique_ptr<Processor>;
 
 }}
 

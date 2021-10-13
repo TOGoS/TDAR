@@ -1,0 +1,4 @@
+#SGTA/1.0
+# One second of silence at 100 samples per second
+sample-rate 100
+sample-data/none 100

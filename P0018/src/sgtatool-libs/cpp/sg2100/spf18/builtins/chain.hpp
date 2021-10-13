@@ -15,6 +15,8 @@ class Chain : public Processor {
   SampleArrayBuffer tempSampleBuffer;
   std::vector<ProcessorPtr> processors;
 public:
+	Chain(std::vector<ProcessorPtr> &&processors) : processors(std::move(processors)) { }
+
 	virtual void processEvents(const EventList &inEvents, EventList &outEvents) override;
 	virtual void processSamples(size_t sampleCount, float sampleRate, const SampleData &inSamples, SampleData &outSamples, EventList &outEvents) override;
 

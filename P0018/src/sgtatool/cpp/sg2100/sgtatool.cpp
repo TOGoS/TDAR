@@ -233,8 +233,6 @@ void sg2100::sgtatool::SGTATool::processInputStreamEvents(
 	}
 }
 
-#include <cstdlib> // std::rand
-
 const char *stringStartsWith(const char *str, const char *prefix) {
 	size_t prefixLength = strlen(prefix);
 	if( strncmp(str, prefix, prefixLength) == 0 ) {
@@ -244,14 +242,50 @@ const char *stringStartsWith(const char *str, const char *prefix) {
 	}
 }
 
+#include <sg2100/spf18/builtins/wavetable.hpp>
+
+std::shared_ptr<sg2100::spf18::builtins::SimpleWavetable> sawWavetable;
+
+std::shared_ptr<sg2100::spf18::builtins::SimpleWavetable> getSawWavetable() {
+	if(sawWavetable.get() == nullptr) {
+		std::vector<float> data(100);
+		SG_TRACE("getSawWavetable", "Initializing sawtooth data...");
+		sg2100::spf18::builtins::initSawtooth(data.data(), data.size());
+		std::string debug("Sawtooth data:");
+		for( size_t i=0; i<data.size(); ++i ) {
+			debug += sg2100::sgtatool::ssprintf(" %f", data[i]);
+		}
+		SG_TRACE("getSawWavetable", "%s", debug.c_str());
+		sawWavetable.reset(new sg2100::spf18::builtins::SimpleWavetable(std::move(data)));
+	}
+	return sawWavetable;
+}
+
+using SSL = sg2100::sgtatool::SourceLocation<std::string>;
+using SVSL = sg2100::sgtatool::SourceLocation<std::string_view>;
+
+std::unique_ptr<sg2100::spf18::Processor> parseProcessorArg(const char *arg, const SVSL &sourceLoc) {
+	if( const char *hzStr = stringStartsWith(arg, "saw:") ) {
+		double hz = sg2100::sgtatool::parseFloat(hzStr, SVSL(sourceLoc.filename, sourceLoc.lineNumber, sourceLoc.columnNumber+(hzStr - arg)));
+		sg2100::spf18::builtins::SimpleWavetableSynth *wt = new sg2100::spf18::builtins::SimpleWavetableSynth();
+		wt->frequency = (float)hz;
+		wt->wavetable = getSawWavetable();
+		return std::unique_ptr<sg2100::spf18::Processor>(wt);
+	}
+	return std::unique_ptr<sg2100::spf18::Processor>(nullptr);
+}
+
 int main(int argc, const char **argv) {
 	std::string logPrefix = "# ${logLevelName} ";
 	
 	InputProcessor sproc;
 	sg2100::sgtatool::SGTATool tool;
+	std::vector<std::unique_ptr<sg2100::spf18::Processor>> processors;
 
 	const char *selfName = argv[0];
 	const char *argArg;
+
+	std::vector<std::pair<SSL,std::string>> processorStrings;
 
 	for( int i=1; i<argc; ++i ) {
 		if( (argArg = stringStartsWith(argv[i], "--log-prefix=")) != nullptr ) {
@@ -262,6 +296,13 @@ int main(int argc, const char **argv) {
 			sg2100::log::logLevel = sg2100::log::LL_TRACE;
 		} else if( strcmp(argv[i], "--verbose") == 0 ) {
 			sg2100::log::logLevel = sg2100::log::LL_INFO;
+		} else if( strcmp(argv[i], "--processor") == 0 ) {
+			++i;
+			if( argc <= i ) {
+				std::cerr << selfName << ": Error: --processor requires another argument\n";
+				return 1;
+			}
+			processorStrings.emplace_back(SSL(sg2100::sgtatool::ssprintf("Argument %i", i), 1, 1), argv[i]);
 		} else {
 			std::cerr << selfName << ": Unrecognized argument: " << argv[i] << "\n";
 			return 1;
@@ -276,14 +317,18 @@ int main(int argc, const char **argv) {
 	_setmode(_fileno(stdin), _O_BINARY);
 	_setmode(_fileno(stdout), _O_BINARY);
 #endif
+
+	for( const auto &ps : processorStrings ) {
+		processors.push_back(parseProcessorArg(ps.second.c_str(), SVSL(ps.first.filename, ps.first.lineNumber, ps.first.columnNumber)));
+	}
 	
 	std::istream &inputStream = std::cin;
 
 	// TODO: Allow others to be specified!
-	tool.processor.reset( new sg2100::spf18::builtins::Chain() );
+	tool.processor.reset(new sg2100::spf18::builtins::Chain(std::move(processors)));
 
 	// TODO: Depend on output format and destination
-	// And maybe outputter can just be 'another thing in the chain'
+	// And maybe outputter can just be 'another thing in the processor chain'
 	tool.outputter.reset(new sg2100::sgtatool::SGTAOutput(std::cout));
 
 	const std::streamsize bufSize = 128; //65536;

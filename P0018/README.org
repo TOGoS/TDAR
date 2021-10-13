@@ -16,8 +16,11 @@ which includes a simplified C++ framework for building audio processing devices
 - [ ] Respect input channel count instead of always using 2
   (this should make silence test pass)
   - [X] Refactoring done
-  - [ ] Test with pass-through
-  - [ ] Test with something that always outputs N channels
+  - [X] Test with pass-through
+    - res/sounds/some-sample-data.sgta demonstrates 3 channels
+  - [/] Test with something that always outputs N channels
+    - [X] --processor saw:100
+    - [ ] Unit test!
 - [ ] Allow processors to be specified from the command-line
   - If more than one is specified, they operate in series
   - May add ability to do parallel chains and advanced routing in the future,

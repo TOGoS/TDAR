@@ -16,4 +16,8 @@ for( let a in Deno.args ) {
 	}
 }
 
-runAllSgtaTests(opts);
+let startTime = Date.now();
+let result = await runAllSgtaTests(opts);
+let endTime = Date.now();
+console.error(`Tests completed in ${endTime - startTime} milliseconds; max concurrent processes: ${result.maxConcurrentProcessCount}`);
+

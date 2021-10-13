@@ -28,7 +28,24 @@ async function runWithInput( cmd:string[], inputFile:string|null=null ):Promise<
 	throw new Error( `${cmd.join(' ')} exited with code ${status.code}` );
 }
 
-export async function runAllSgtaTests(options:TestRunOptions):Promise<unknown> {
+function prettifyCommandArgument(arg:string) {
+	return /[ '"\\\t]/.exec(arg) === null ? arg :
+		'"' + arg.replaceAll("\\","\\\\").replaceAll("\"","\\\"").replaceAll("'","\\'").replaceAll("\t","\\t") + '"'
+		
+}
+function prettifyCommand(argv:string[]) : string {
+	return argv.map(prettifyCommandArgument).join(' ')
+}
+
+interface SGTATestsResult {
+	maxConcurrentProcessCount : number
+}
+
+export async function runAllSgtaTests(options:TestRunOptions):Promise<SGTATestsResult> {
+	let currentConcurrentProcessCount = 0;
+	let maxConcurrentProcessCount = 0;
+
+
 	let testPromises:Promise<unknown>[] = [];
 	let serialPromise : Promise<unknown> = Promise.resolve(); // Used when in serial test run mode
 	const sgtaCommandOptions = options.sgtaCommandOptions;
@@ -80,19 +97,41 @@ export async function runAllSgtaTests(options:TestRunOptions):Promise<unknown> {
 	for( let k in testCases ) {
 		let testCase = testCases[k];
 		if( testCase.inputFile !== undefined ) {
-			let prereq : Promise<unknown>;
-			if( options.debugging ) {
-				// Then wait and do things serially
-				prereq = serialPromise.then( () => {
-					console.error(`Testing with ${testCase.inputFile}...`);
-				});
-			} else {
-				prereq = Promise.resolve();
-			}
+			const inputFile = testCase.inputFile;
+
+			let testSpecificArgsPromise = Deno.readFile(inputFile).then(input => {
+				// Could probably get away with just reading the first few kB or something
+				let inputText = new TextDecoder("utf-8").decode(input);
+				let m = /^#\s+sgtatool-arguments:\s+(.*)$/m.exec(inputText);
+				if( m !== null ) {
+					return m[1].split(/\s+/)
+				} else {
+					return [];
+				}
+			});
 			
-			let executionPromise = prereq.then(() => runWithInput( [sgtaExe].concat(sgtaCommandOptions).concat([`--log-prefix=${newLogPrefix()}`]), testCase.inputFile ));
+			let sgtaCommandPromise = testSpecificArgsPromise.then(testSpecificArgs => {
+				return [sgtaExe].concat(sgtaCommandOptions).concat([`--log-prefix=${newLogPrefix()}`]).concat(testSpecificArgs);
+			});
+			
+			let prereq : Promise<unknown> = options.debugging ?
+				 serialPromise.then(() => sgtaCommandPromise).then( command => {
+					 console.error(`Testing ${prettifyCommand(command)}`);
+				 }) : Promise.resolve();
+			
+			let executionPromise = sgtaCommandPromise.then(async sgtaCommand => {
+				await prereq;
+				currentConcurrentProcessCount += 1;
+				maxConcurrentProcessCount = Math.max(currentConcurrentProcessCount, maxConcurrentProcessCount);
+				try {
+					return await runWithInput( sgtaCommand, inputFile );
+				} finally {
+					currentConcurrentProcessCount -= 1;
+				}
+			});
 			let expectedResultDataPromise = testCase.expectedResultsFile == undefined ? undefined : Deno.readFile(testCase.expectedResultsFile);
 			let checkPromise = executionPromise.then( async (output) => {
+				const sgtaCommand = await sgtaCommandPromise;
 				console.error(`Ran okay with ${testCase.inputFile}, generating ${output.length} bytes`);
 				if( expectedResultDataPromise != undefined ) {
 					let expectedOutput = await expectedResultDataPromise;
@@ -100,7 +139,7 @@ export async function runAllSgtaTests(options:TestRunOptions):Promise<unknown> {
 						let actualResultFile = `temp/${k}.actual-result.txt`;
 						await Deno.writeFile(actualResultFile, output);
 						throw new Error(
-							`Oh no, output from ${testCase.inputFile} (stored in ${actualResultFile}) didn't match ${testCase.expectedResultsFile};\n`+
+							`Oh no, output from ${prettifyCommand(sgtaCommand)} < ${prettifyCommandArgument(inputFile)} (stored in ${actualResultFile}) didn't match ${testCase.expectedResultsFile};\n`+
 							`I suggest running: diff -U10 ${testCase.expectedResultsFile} ${actualResultFile}\n`+
 							`to see differences`);
 					}
@@ -114,5 +153,8 @@ export async function runAllSgtaTests(options:TestRunOptions):Promise<unknown> {
 	}
 	
 	//return Promise.all(testPromises);
-	return serialPromise; // Same diff!
+	await serialPromise;
+	return {
+		maxConcurrentProcessCount
+	}
 }

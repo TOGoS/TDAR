@@ -10,21 +10,30 @@ which includes a simplified C++ framework for building audio processing devices
 
 - [X] Support SGTA input
 - [X] Support SGTA output
-
-** TODO
-
-- [ ] Respect input channel count instead of always using 2
+- [X] Respect input channel count instead of always using 2
   (this should make silence test pass)
   - [X] Refactoring done
   - [X] Test with pass-through
     - res/sounds/some-sample-data.sgta demonstrates 3 channels
-  - [/] Test with something that always outputs N channels
+  - [X] Test with something that always outputs N channels
     - [X] --processor saw:100
-    - [ ] Unit test!
-- [ ] Allow processors to be specified from the command-line
-  - If more than one is specified, they operate in series
-  - May add ability to do parallel chains and advanced routing in the future,
+      - [X] Unit test!
+
+** TODO
+
+- [2/3] Allow processors to be specified from the command-line
+  - [X] A simple sawtooth generator
+  - [ ] If more than one is specified, they operate in series
+    - Should work; needs test!
+  - [X] May add ability to do parallel chains and advanced routing in the future,
     but for now let's keep it simple!
 - [ ] Support Au input
 - [ ] Support Au output
 - [ ] Allow output format to be specified on the command-line
+- [ ] Better organize code in wavetable.*pp
+- [ ] Can we share math.hpp with VCVPluginTemplate, etc?
+  - A shared library from which referenced .hpp and matching .cpp
+    files can be copied automatically (while ignoring non-referenced ones!)
+    might be nice.
+  - [ ] Look into existing package management systems, either generic or for C/C++,
+    esp. any that work well in a CMake-based project.

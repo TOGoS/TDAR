@@ -1,6 +1,7 @@
 #include <iostream>
 
 #include <sg2100/sgtatool/parsefloat.hpp>
+#include <sg2100/sgtatool/numformat.hpp>
 #include <sg2100/sgtatool/ssprintf.hpp>
 
 static char const * selfName;
@@ -12,6 +13,9 @@ namespace sg2100 { namespace sgtatool {
 	int testSourceLocation();
 	int testParseFloat(const SVSL &context, double expected, const std::string_view &input);
 	int testParseFloat();
+	template<typename Number>
+	int testFormatNumber(const SVSL &context, const char *expected, Number v);
+	int testFormatNumber();
 	int testAll();
 }}
 
@@ -56,9 +60,44 @@ int sg2100::sgtatool::testParseFloat() {
 	return failureCount;
 }
 
+template<typename Number>
+int sg2100::sgtatool::testFormatNumber(const SVSL &context, const char *expected, Number v) {
+	char actual[100];
+	sgtaFormat(v, actual, 100);
+	if( strcmp(actual, expected) != 0 ) {
+		std::cerr << selfName << ": " << context << ": " << sg2100::sgtatool::ssprintf("expected '%s' but got '%s'", expected, actual) << "\n";
+		return 1;
+	}
+	return 0;
+}
+
+template int sg2100::sgtatool::testFormatNumber(const SVSL &context, const char *expected, double v);
+template int sg2100::sgtatool::testFormatNumber(const SVSL &context, const char *expected, float v);
+template int sg2100::sgtatool::testFormatNumber(const SVSL &context, const char *expected, size_t v);
+template int sg2100::sgtatool::testFormatNumber(const SVSL &context, const char *expected, ptrdiff_t v);
+
+int sg2100::sgtatool::testFormatNumber() {
+	int failureCount = 0;
+	failureCount += testFormatNumber(sl(__FILE__, __LINE__), "1", (double)1.0);
+	failureCount += testFormatNumber(sl(__FILE__, __LINE__), "1", (float)1.0f);
+	failureCount += testFormatNumber(sl(__FILE__, __LINE__), "123", (size_t)123);
+	failureCount += testFormatNumber(sl(__FILE__, __LINE__), "-231", (ptrdiff_t)-231);
+
+	failureCount += testFormatNumber(sl(__FILE__, __LINE__), "100.25", (double)100.25);
+	failureCount += testFormatNumber(sl(__FILE__, __LINE__), "-0.125", (double)-0.125);
+	failureCount += testFormatNumber(sl(__FILE__, __LINE__), "-2.5", (double)-2.5);
+	failureCount += testFormatNumber(sl(__FILE__, __LINE__), "-2", (double)-2.0);
+	failureCount += testFormatNumber(sl(__FILE__, __LINE__), "99.3875", (double)99.3875);
+
+	return failureCount;
+}
+
 int sg2100::sgtatool::testAll() {
 	try {
-		return testParseFloat();
+		int failureCount = 0;
+		failureCount += testParseFloat();
+		failureCount += testFormatNumber();
+		return failureCount;
 	} catch( std::runtime_error &e ) {
 		std::cerr << selfName << ": Caught runtime_error: " << e.what() << "\n";
 		return 1;

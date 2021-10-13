@@ -56,11 +56,6 @@ std::vector<sg2100::spf18::SampleArray> makeSampleArrays(std::vector<float> &buf
 
 namespace sg2100 {
 	namespace sgtatool {
-		// TODO: Don't allocate strings for each thing,
-		// and don't use functions that depend on locale
-		std::string sgtaFormat(float v);
-		std::string sgtaFormat(size_t v);
-
 		class SGTAOutput : public sg2100::spf18::Processor {
 			using EventList = sg2100::spf18::EventList;
 			using SampleData = sg2100::spf18::SampleData;
@@ -93,20 +88,6 @@ namespace sg2100 {
 	}
 }
 
-std::string sg2100::sgtatool::sgtaFormat( float v ) {
-	if( (int)v == v ) {
-		// Anything that can be represented as an integer,
-		// represent as an integer!
-		return ssprintf( "%d", (int)v );
-	} else {
-		return ssprintf( "%f", v );
-	}
-}
-std::string sg2100::sgtatool::sgtaFormat( size_t v ) {
-	return ssprintf( "%zu", v );
-}
-
-
 using EventList = sg2100::spf18::EventList;
 using ChannelConfiguration = sg2100::spf18::ChannelConfiguration;
 using ChannelConfigurationEvent = sg2100::spf18::ChannelConfigurationEvent;
@@ -129,28 +110,44 @@ void sg2100::sgtatool::SGTAOutput::processEvents( const EventList &inEvents, Eve
 	}
 }
 
+#include <sg2100/sgtatool/numformat.hpp>
+
+struct Formatted {
+	static const size_t bufsize = 64;
+	char buffer[bufsize];
+	Formatted(size_t v) {
+		sg2100::sgtatool::sgtaFormat(v, buffer, bufsize);
+	}
+	Formatted(float v) {
+		sg2100::sgtatool::sgtaFormat(v, buffer, bufsize);
+	}
+	operator const char *() {
+		return this->buffer;
+	}
+};
+
 void sg2100::sgtatool::SGTAOutput::processSamples(size_t sampleCount, float sampleRate, const SampleData &inSamples, SampleData &outSamples, EventList &outEvents) {
 	this->ensureHeaderWritten();
 
 	if( sampleCount > 0 ) {
 		if( this->currentSampleRate != sampleRate ) {
-			this->ostream << "sample-rate " << sgtaFormat(sampleRate) << "\n";
+			this->ostream << "sample-rate " << Formatted(sampleRate) << "\n";
 			this->currentSampleRate = sampleRate;
 		}
 		if( this->currentChannelCount != inSamples.channelCount ) {
-			this->ostream << "channel-count " << sgtaFormat(inSamples.channelCount) << "\n";
+			this->ostream << "channel-count " << Formatted(inSamples.channelCount) << "\n";
 			this->currentChannelCount = inSamples.channelCount;
 		}
 		if( inSamples.channelCount > 0 ) {
 			this->ostream << "sample-data";
 			for( size_t t=0; t<sampleCount; ++t ) {
 				for( size_t c=0; c<inSamples.channelCount; ++c ) {
-					this->ostream << " " << sgtaFormat(inSamples.sampleArrays[c].data[t]);
+					this->ostream << " " << Formatted(inSamples.sampleArrays[c].data[t]);
 				}
 			}
 			this->ostream << "\n";
 		} else {
-			this->ostream << "sample-data/none " << sgtaFormat(sampleCount) << "\n";
+			this->ostream << "sample-data/none " << Formatted(sampleCount) << "\n";
 		}
 	}
 }

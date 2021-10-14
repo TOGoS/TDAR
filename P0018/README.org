@@ -18,6 +18,9 @@ which includes a simplified C++ framework for building audio processing devices
   - [X] Test with something that always outputs N channels
     - [X] --processor saw:100
       - [X] Unit test!
+- [X] Allow output format to be specified on the command-line
+  - Can if it's au
+- [X] Support Au output
 
 ** TODO
 
@@ -28,8 +31,6 @@ which includes a simplified C++ framework for building audio processing devices
   - [X] May add ability to do parallel chains and advanced routing in the future,
     but for now let's keep it simple!
 - [ ] Support Au input
-- [ ] Support Au output
-- [ ] Allow output format to be specified on the command-line
 - [ ] Better organize code in wavetable.*pp
 - [ ] Can we share math.hpp with VCVPluginTemplate, etc?
   - A shared library from which referenced .hpp and matching .cpp

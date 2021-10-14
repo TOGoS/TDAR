@@ -19,6 +19,9 @@ add_library(sgtatool-libs STATIC ${sgtatool_libs_src})
 
 file(GLOB_RECURSE sgtatool_src CONFIGURE_DEPENDS "src/sgtatool/sgtatool.cpp")
 add_executable(sgtatool ${sgtatool_src})
+if(WIN32)
+  target_link_libraries(sgtatool wsock32 ws2_32)
+endif()
 target_link_libraries(sgtatool sgtatool-libs)
 
 ## Self test

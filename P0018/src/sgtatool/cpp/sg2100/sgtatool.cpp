@@ -5,16 +5,23 @@
 
 #include <sg2100/log.hpp>
 #include <sg2100/sgtatool/inputprocessor.hpp>
+#include <sg2100/sgtatool/numformat.hpp>
 #include <sg2100/sgtatool/parsefloat.hpp>
 #include <sg2100/sgtatool/ssprintf.hpp>
 #include <sg2100/spf18.hpp>
 #include <sg2100/spf18/builtins/chain.hpp>
+#include <sg2100/spf18/builtins/wavetable.hpp>
 #include <sg2100/spf18/util.hpp>
 
 #ifdef _WIN32
 extern "C" {
 #include <io.h>
 #include <fcntl.h>
+#include <winsock.h>
+}
+#else
+extern "C" {
+#include <arpa/inet.h>
 }
 #endif
 
@@ -39,8 +46,6 @@ std::ostream &printWords(std::ostream &ostream, const std::vector<std::string> w
 	}
 	return ostream;
 }
-
-#include <sg2100/spf18.hpp>
  
 // TODO: Remove this stuff, replace with a Chain or at least use SampleArrayBuffer.
 std::vector<float> inputSampleBuffer;
@@ -56,6 +61,38 @@ std::vector<sg2100::spf18::SampleArray> makeSampleArrays(std::vector<float> &buf
 
 namespace sg2100 {
 	namespace sgtatool {
+		enum class AuEncoding : uint32_t {
+			G711ULAW8 = 1,
+			INT8 = 2,
+			INT16_LINEAR = 3,
+			INT24_LINEAR = 4,
+			INT32_LINEAR = 5,
+			FLOAT32 = 6,
+			FLOAT64 = 7,
+		};
+
+		static const uint32_t AU_MAGIC_NUMBER = 0x2e736e64;
+		static const uint32_t AU_HEADER_ELEMENT_COUNT = 6;
+		static const uint32_t AU_HEADER_SIZE = AU_HEADER_ELEMENT_COUNT * 4;
+
+		class AuOutput : public sg2100::spf18::Processor {
+			using EventList = sg2100::spf18::EventList;
+			using SampleData = sg2100::spf18::SampleData;
+			using ChannelConfiguration = sg2100::spf18::ChannelConfiguration;
+
+			std::ostream &ostream;
+			AuEncoding encoding;
+			bool headerWritten = false;
+			float sampleRate;
+			size_t channelCount;
+		public:
+			AuOutput(std::ostream &ostream, AuEncoding encoding) : ostream(ostream), encoding(encoding) {}
+			void writeHeader();
+			void ensureHeaderWritten(float sampleRate, size_t channelCount);
+			virtual void processEvents(const EventList &inEvents, EventList &outEvents) override;
+			virtual void processSamples(size_t sampleCount, float sampleRate, const SampleData &inSamples, SampleData &outSamples, EventList &outEvents) override;
+		};
+
 		class SGTAOutput : public sg2100::spf18::Processor {
 			using EventList = sg2100::spf18::EventList;
 			using SampleData = sg2100::spf18::SampleData;
@@ -92,6 +129,41 @@ using EventList = sg2100::spf18::EventList;
 using ChannelConfiguration = sg2100::spf18::ChannelConfiguration;
 using ChannelConfigurationEvent = sg2100::spf18::ChannelConfigurationEvent;
 
+void sg2100::sgtatool::AuOutput::writeHeader() {
+	uint32_t headerBuf[] = {
+		AU_MAGIC_NUMBER, AU_HEADER_SIZE, 0xFFFFFFFF,
+		(uint32_t)AuEncoding::FLOAT32, (uint32_t)this->sampleRate, (uint32_t)this->channelCount
+	};
+	for(unsigned int i = 0; i < AU_HEADER_ELEMENT_COUNT; ++i) {
+		headerBuf[i] = htonl(headerBuf[i]);
+	}
+	this->ostream.write((char *)headerBuf, AU_HEADER_SIZE);
+}
+
+void sg2100::sgtatool::AuOutput::ensureHeaderWritten(float sampleRate, size_t channelCount) {
+	if(!this->headerWritten) {
+		this->sampleRate = sampleRate;
+		this->channelCount = channelCount;
+		this->writeHeader();
+		this->headerWritten = true;
+	}
+}
+
+void sg2100::sgtatool::AuOutput::processEvents(const EventList &inEvents, EventList &outEvents) { }
+
+void sg2100::sgtatool::AuOutput::processSamples(size_t sampleCount, float sampleRate, const SampleData &inSamples, SampleData &outSamples, EventList &outEvents) {
+	this->ensureHeaderWritten(sampleRate, inSamples.channelCount);
+	for( size_t s=0; s<sampleCount; ++s ) {
+		for( size_t c=0; c<this->channelCount; ++c ) {
+			float v = c >= inSamples.channelCount ? 0 : inSamples.sampleArrays[c].data[s];
+			assert(this->encoding == AuEncoding::FLOAT32);
+			int *i = (int *)&v;
+			i[0] = htonl(i[0]);
+			this->ostream.write((const char *)i, 4);
+		}
+	}
+}
+
 void sg2100::sgtatool::SGTAOutput::ensureHeaderWritten() {
 	if( !this->headerWritten ) {
 		this->ostream << "#SGTA/1.0\n";
@@ -109,8 +181,6 @@ void sg2100::sgtatool::SGTAOutput::processEvents( const EventList &inEvents, Eve
 		}
 	}
 }
-
-#include <sg2100/sgtatool/numformat.hpp>
 
 struct Formatted {
 	static const size_t bufsize = 64;
@@ -242,8 +312,6 @@ const char *stringStartsWith(const char *str, const char *prefix) {
 	}
 }
 
-#include <sg2100/spf18/builtins/wavetable.hpp>
-
 std::shared_ptr<sg2100::spf18::builtins::SimpleWavetable> sawWavetable;
 
 std::shared_ptr<sg2100::spf18::builtins::SimpleWavetable> getSawWavetable() {
@@ -287,6 +355,12 @@ int main(int argc, const char **argv) {
 
 	std::vector<std::pair<SSL,std::string>> processorStrings;
 
+	enum class FileFormat {
+		SGTA,
+		AU
+	};
+	FileFormat outputFormat = FileFormat::SGTA;
+
 	for( int i=1; i<argc; ++i ) {
 		if( (argArg = stringStartsWith(argv[i], "--log-prefix=")) != nullptr ) {
 			logPrefix = std::string(argArg, strlen(argArg));
@@ -296,6 +370,8 @@ int main(int argc, const char **argv) {
 			sg2100::log::logLevel = sg2100::log::LL_TRACE;
 		} else if( strcmp(argv[i], "--verbose") == 0 ) {
 			sg2100::log::logLevel = sg2100::log::LL_INFO;
+		} else if( strcmp(argv[i], "--output-format=au") == 0 ) {
+			outputFormat = FileFormat::AU;
 		} else if( strcmp(argv[i], "--processor") == 0 ) {
 			++i;
 			if( argc <= i ) {
@@ -329,7 +405,17 @@ int main(int argc, const char **argv) {
 
 	// TODO: Depend on output format and destination
 	// And maybe outputter can just be 'another thing in the processor chain'
-	tool.outputter.reset(new sg2100::sgtatool::SGTAOutput(std::cout));
+	switch( outputFormat ) {
+	case FileFormat::SGTA:
+		tool.outputter.reset(new sg2100::sgtatool::SGTAOutput(std::cout));
+		break;
+	case FileFormat::AU:
+		tool.outputter.reset(new sg2100::sgtatool::AuOutput(std::cout, sg2100::sgtatool::AuEncoding::FLOAT32));
+		break;
+	default:
+		std::cerr << selfName << ": Error: Bad output format!\n";
+		return 1;
+	}
 
 	const std::streamsize bufSize = 128; //65536;
 	char inBuf[bufSize];

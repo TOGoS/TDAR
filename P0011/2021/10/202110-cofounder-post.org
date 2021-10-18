@@ -1,0 +1,77 @@
+#+TITLE: Find a Cofounder
+
+https://gitlab.com/TOGoS/SynthGen2100/-/issues/22
+
+Goal: Make a post on https://www.reddit.com/r/cofounder/
+
+** TODO Read 10 existing posts to get the hang of the format
+
+*** DONE https://www.reddit.com/r/cofounder/comments/qaqrfi/usabiz6_seeking_app_developers_for_snapchat_meets/
+
+"[USA][BIZ][6] Seeking app developers for Snapchat meets Polaroid."
+
+- First paragraph talks about product as if it's alredy a thing
+- Blah blah about himself and experience, hand-wavey stuff about knowledge of market
+- Current status, what has he already done
+- Seeking people with such-and-such skills preferrably in such-and-such area, who
+  share passion for blah blah
+- Please DM me for details
+
+*** TODO https://www.reddit.com/r/cofounder/comments/qa8ubr/usabiz4_looking_for_a_partner_familiar_with_the/
+*** TODO https://www.reddit.com/r/cofounder/comments/q99al3/sgptech7_looking_for_a_cofounder_to_help_build_a/
+*** TODO https://www.reddit.com/r/cofounder/comments/q8zv00/gbrbiz8_branding_startup_looking_for_partner_with/
+*** TODO https://www.reddit.com/r/cofounder/comments/q8t67m/cantech6_product_developer_seeking_a_programmer/
+*** TODO https://www.reddit.com/r/cofounder/comments/q83vt3/uktech6_looking_for_a_dev_as_a_cofounder_for_saas/
+*** TODO https://www.reddit.com/r/cofounder/comments/q80mbt/usabiz10_looking_for_a_regulatory_sme_for_college/
+*** TODO https://www.reddit.com/r/cofounder/comments/q7l6ki/attech21_seeking_marketingaffine_cofounder_for/
+*** TODO https://www.reddit.com/r/cofounder/comments/q7gbgz/usawatech39_president/
+*** TODO https://www.reddit.com/r/cofounder/comments/q7hi17/usabiz4_looking_for_a_unity_3d_game_developer_to/
+
+** TODO Draft a post
+
+*** Take 1 - probably too long
+
+[USA][TECH][15] Seeking electronic music enthusiast with community-building skills
+
+Looking for a partner to help build a framework for virtual audio synthesis/processing devices.
+
+I've been building software for 19 years.
+I've built web application backends, REST framworks, compilers for custom languages
+(including the terrain generator for Factorio 0.16).
+I've been messing around with electronic music for almost as long,
+but only in the last year or so have I really started exploring the intersection of those interests.
+
+The goal for this project is to build a high-level, declarative/functional language
+that can be used to define both the behavior and user interface of virtual devices.
+This wouldn't necessarily be limited to audio synthesis/processing,
+or even to strictly software devices, but that seems a fun and easy place to start.
+
+This would be sort of a competitor to Max/MSP or JUCE.
+More like JUCE in that it can generate native applications,
+but more like Max/MSP in that it should be very approachable by people who do not have a programming background.
+Both because (A) that can make playing around more fun, and (B) you can get more users that way.
+
+As a prrof-of concept I have developed a language and built a compiler that
+generates plugins for VCV Rack.
+
+I am not a business person and am not dead-set on any specific business model.
+The best idea so far is that a development environment would be made freely available,
+but users would pay for production builds
+(the 'production compiler' could be on our own servers so that
+we wouldn't have to worry about piracy),
+or maybe have the option of selling them through our own online store,
+and we could take a cut of everything sold.
+
+A shorter-term goal is to build some simple but unique plugins and sell them
+(I am thinking Reason Rack extensions might be as good a market to get into as any),
+to fund continued development, building up the framework along the way.
+
+I'm not looking to get VC funding, sell out, or otherwise make huge loads of money.
+But I would like this to become a self-sustaining business,
+which would then be run as a workers' cooperative, making all deciusions democratically.
+I'm not looking for VC funding or to sell out.
+
+Programmers who want to help are welcome,
+but what I really need right now is someone with a bit of business sense to
+help steer the project such that it can start making money in the short-medium term,
+keep in touch with communities of potential users, and find ways to market our products.

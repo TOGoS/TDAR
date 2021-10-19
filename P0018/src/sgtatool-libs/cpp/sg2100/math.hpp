@@ -11,7 +11,12 @@ inline float flooredDivisionModulo(float dividend, float divisor) {
 }
 
 constexpr inline ptrdiff_t flooredDivisionModulo(ptrdiff_t dividend, ptrdiff_t divisor) {
-	return dividend - divisor * (dividend / divisor);
+	// There may be a better way to accomplish this idfk
+	ptrdiff_t floor = divisor * (dividend / divisor);
+	// Because / rounds up for negative cases, we need to adjust:
+	if(      divisor > 0 && dividend < floor ) floor -= divisor;
+	else if( divisor < 0 && dividend > floor ) floor -= divisor;
+	return dividend - floor;
 }
 
 constexpr inline float min(float a, float b) {

@@ -1,5 +1,6 @@
 #include <iostream>
 
+#include <sg2100/math.hpp>
 #include <sg2100/sgtatool/parsefloat.hpp>
 #include <sg2100/sgtatool/numformat.hpp>
 #include <sg2100/sgtatool/ssprintf.hpp>
@@ -9,6 +10,8 @@ static char const * selfName;
 using SVSL = sg2100::sgtatool::SourceLocation<std::string_view>;
 
 namespace sg2100 { namespace sgtatool {
+	int assertEqual(const SVSL &context, ptrdiff_t expected, ptrdiff_t actual);
+	int testFlooredDivisionModulo();
 	int testSourceLocation(const SVSL &context, const std::string_view &expected, const SVSL &subject);
 	int testSourceLocation();
 	int testParseFloat(const SVSL &context, double expected, const std::string_view &input);
@@ -39,6 +42,44 @@ int sg2100::sgtatool::testSourceLocation() {
 	failureCount += testSourceLocation(sl(__FILE__, __LINE__), "foo.txt:100,37", SVSL("foo.txt", 100, 37));
 	return failureCount;
 }
+
+int sg2100::sgtatool::assertEqual(const SVSL &context, ptrdiff_t expected, ptrdiff_t actual) {
+	if( actual != expected ) {
+		std::cerr << selfName << ": " << context << ": " << sg2100::sgtatool::ssprintf("expected %zd but got %zd", expected, actual) << "\n";
+		return 1;
+	}
+	return 0;
+}
+int sg2100::sgtatool::testFlooredDivisionModulo() {
+	int failureCount = 0;
+	failureCount += assertEqual(sl(__FILE__, __LINE__), 0, sg2100::math::flooredDivisionModulo(-20, 10));
+	failureCount += assertEqual(sl(__FILE__, __LINE__), 0, sg2100::math::flooredDivisionModulo(-10, 10));
+	failureCount += assertEqual(sl(__FILE__, __LINE__), 0, sg2100::math::flooredDivisionModulo(0, 10));
+	failureCount += assertEqual(sl(__FILE__, __LINE__), 0, sg2100::math::flooredDivisionModulo(10, 10));
+	failureCount += assertEqual(sl(__FILE__, __LINE__), 0, sg2100::math::flooredDivisionModulo(20, 10));
+	
+	failureCount += assertEqual(sl(__FILE__, __LINE__), 3, sg2100::math::flooredDivisionModulo(3, 10));
+	failureCount += assertEqual(sl(__FILE__, __LINE__), 3, sg2100::math::flooredDivisionModulo(13, 10));
+	failureCount += assertEqual(sl(__FILE__, __LINE__), 3, sg2100::math::flooredDivisionModulo(23, 10));
+	failureCount += assertEqual(sl(__FILE__, __LINE__), 3, sg2100::math::flooredDivisionModulo(-7, 10));
+	failureCount += assertEqual(sl(__FILE__, __LINE__), 3, sg2100::math::flooredDivisionModulo(-17, 10));
+
+	failureCount += assertEqual(sl(__FILE__, __LINE__), 0, sg2100::math::flooredDivisionModulo(-20, -10));
+	failureCount += assertEqual(sl(__FILE__, __LINE__), 0, sg2100::math::flooredDivisionModulo(-10, -10));
+	failureCount += assertEqual(sl(__FILE__, __LINE__), 0, sg2100::math::flooredDivisionModulo(0, -10));
+	failureCount += assertEqual(sl(__FILE__, __LINE__), 0, sg2100::math::flooredDivisionModulo(10, -10));
+	failureCount += assertEqual(sl(__FILE__, __LINE__), 0, sg2100::math::flooredDivisionModulo(20, -10));
+	
+	failureCount += assertEqual(sl(__FILE__, __LINE__), -7, sg2100::math::flooredDivisionModulo(3, -10));
+	failureCount += assertEqual(sl(__FILE__, __LINE__), -7, sg2100::math::flooredDivisionModulo(13, -10));
+	failureCount += assertEqual(sl(__FILE__, __LINE__), -7, sg2100::math::flooredDivisionModulo(23, -10));
+	failureCount += assertEqual(sl(__FILE__, __LINE__), -7, sg2100::math::flooredDivisionModulo(-7, -10));
+	failureCount += assertEqual(sl(__FILE__, __LINE__), -7, sg2100::math::flooredDivisionModulo(-17, -10));
+	return failureCount;
+}
+
+
+
 
 int sg2100::sgtatool::testParseFloat(const SVSL &context, double expected, const std::string_view &input) {
 	double actual = parseFloat(input, context);
@@ -95,8 +136,10 @@ int sg2100::sgtatool::testFormatNumber() {
 int sg2100::sgtatool::testAll() {
 	try {
 		int failureCount = 0;
+		failureCount += testSourceLocation();
 		failureCount += testParseFloat();
 		failureCount += testFormatNumber();
+		failureCount += testFlooredDivisionModulo();
 		return failureCount;
 	} catch( std::runtime_error &e ) {
 		std::cerr << selfName << ": Caught runtime_error: " << e.what() << "\n";

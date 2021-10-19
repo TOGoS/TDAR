@@ -371,6 +371,8 @@ int main(int argc, const char **argv) {
 				return 1;
 			}
 			processorStrings.emplace_back(SSL(sg2100::sgtatool::ssprintf("Argument %i", i), 1, 1), argv[i]);
+		} else if( (argArg = sg2100::util::startsWith(argv[i], "--processor=")) != nullptr ) {
+			processorStrings.emplace_back(SSL(sg2100::sgtatool::ssprintf("Argument %i", i), 1, 1+(int)(argArg-argv[i])), argArg);
 		} else {
 			std::cerr << selfName << ": Unrecognized argument: " << argv[i] << "\n";
 			return 1;

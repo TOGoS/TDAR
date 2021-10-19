@@ -1,6 +1,8 @@
 #include "smoother.hpp"
 
 using Smoother = sg2100::spf18::builtins::Smoother;
+using EventList = sg2100::spf18::EventList;
+using SampleData = sg2100::spf18::SampleData;
 
 void Smoother::processEvents(const EventList &inEvents, EventList &outEvents) {
 	for( const auto &evt : inEvents ) {

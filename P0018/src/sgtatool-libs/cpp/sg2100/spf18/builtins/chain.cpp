@@ -4,6 +4,8 @@
 #include <sg2100/spf18/util.hpp>
 
 using Chain = sg2100::spf18::builtins::Chain;
+using EventList = sg2100::spf18::EventList;
+using SampleData = sg2100::spf18::SampleData;
 
 void Chain::processEvents(const EventList &inEvents, EventList &outEvents) {
 	if( this->processors.size() == 0 ) {

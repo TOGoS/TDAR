@@ -1,6 +1,12 @@
 #include "wavetable.hpp"
 #include <sg2100/math.hpp>
 
+using ChannelConfigurationEvent = sg2100::spf18::ChannelConfigurationEvent;
+using EventList = sg2100::spf18::EventList;
+using SimpleWavetableSynth = sg2100::spf18::builtins::SimpleWavetableSynth;
+using SampleData = sg2100::spf18::SampleData;
+using SampleArray = sg2100::spf18::SampleArray;
+
 void sg2100::spf18::builtins::initSawtooth(float *data, size_t nSamples) {
 	if( nSamples == 0 ) return;
 
@@ -10,11 +16,6 @@ void sg2100::spf18::builtins::initSawtooth(float *data, size_t nSamples) {
 		data[i] = 1.0f - (2.0f * sg2100::math::sampleIndexToInstant(i)) / nSamples;
 	}
 }
-
-using ChannelConfigurationEvent = sg2100::spf18::ChannelConfigurationEvent;
-using SimpleWavetableSynth = sg2100::spf18::builtins::SimpleWavetableSynth;
-using SampleData = sg2100::spf18::SampleData;
-using SampleArray = sg2100::spf18::SampleArray;
 
 void SimpleWavetableSynth::processEvents(const EventList &inEvents, EventList &outEvents) {
 	outEvents.emplace_back(new ChannelConfigurationEvent(1));

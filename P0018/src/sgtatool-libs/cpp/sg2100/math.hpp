@@ -25,10 +25,12 @@ constexpr inline float max(float a, float b) {
 // How do our wavetables map an instant to index of sample data?
 // If data at offset 0 represents the instant at 0.5 samples,
 // then we need to add/substract 0.5.
-constexpr inline float sampleIndexToInstant(ptrdiff_t x) {
+template<class Num>
+constexpr inline float sampleIndexToInstant(Num x) {
 	return x + 0.5f;
 }
-constexpr inline float sampleInstantToIndex(ptrdiff_t x) {
+template<class Num>
+constexpr inline float sampleInstantToIndex(Num x) {
 	return x - 0.5f;
 }
 

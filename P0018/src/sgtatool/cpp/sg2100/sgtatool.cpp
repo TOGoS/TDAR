@@ -12,6 +12,7 @@
 #include <sg2100/spf18/builtins/chain.hpp>
 #include <sg2100/spf18/builtins/wavetable.hpp>
 #include <sg2100/spf18/util.hpp>
+#include <sg2100/util/stringutil.hpp>
 
 #ifdef _WIN32
 extern "C" {
@@ -303,15 +304,6 @@ void sg2100::sgtatool::SGTATool::processInputStreamEvents(
 	}
 }
 
-const char *stringStartsWith(const char *str, const char *prefix) {
-	size_t prefixLength = strlen(prefix);
-	if( strncmp(str, prefix, prefixLength) == 0 ) {
-		return str + prefixLength;
-	} else {
-		return nullptr;
-	}
-}
-
 std::shared_ptr<sg2100::spf18::builtins::SimpleWavetable> sawWavetable;
 
 std::shared_ptr<sg2100::spf18::builtins::SimpleWavetable> getSawWavetable() {
@@ -333,7 +325,7 @@ using SSL = sg2100::sgtatool::SourceLocation<std::string>;
 using SVSL = sg2100::sgtatool::SourceLocation<std::string_view>;
 
 std::unique_ptr<sg2100::spf18::Processor> parseProcessorArg(const char *arg, const SVSL &sourceLoc) {
-	if( const char *hzStr = stringStartsWith(arg, "saw:") ) {
+	if( const char *hzStr = sg2100::util::startsWith(arg, "saw:") ) {
 		double hz = sg2100::sgtatool::parseFloat(hzStr, SVSL(sourceLoc.filename, sourceLoc.lineNumber, sourceLoc.columnNumber+(hzStr - arg)));
 		sg2100::spf18::builtins::SimpleWavetableSynth *wt = new sg2100::spf18::builtins::SimpleWavetableSynth();
 		wt->frequency = (float)hz;
@@ -362,7 +354,7 @@ int main(int argc, const char **argv) {
 	FileFormat outputFormat = FileFormat::SGTA;
 
 	for( int i=1; i<argc; ++i ) {
-		if( (argArg = stringStartsWith(argv[i], "--log-prefix=")) != nullptr ) {
+		if( (argArg = sg2100::util::startsWith(argv[i], "--log-prefix=")) != nullptr ) {
 			logPrefix = std::string(argArg, strlen(argArg));
 		} else if( strcmp(argv[i], "--debug") == 0 ) {
 			sg2100::log::logLevel = sg2100::log::LL_DEBUG;

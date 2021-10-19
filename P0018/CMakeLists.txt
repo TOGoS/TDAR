@@ -5,8 +5,7 @@ project(sgtatool)
 
 # Need
 # C++17 for string_view
-# C++20 for std::string_view.starts_with
-set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD 17)
 
 include_directories("src/sgtatool-libs/cpp")
 

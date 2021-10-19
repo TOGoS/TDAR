@@ -3,6 +3,7 @@
 #include <sg2100/sgtatool/inputprocessor.hpp>
 #include <sg2100/sgtatool/parseFloat.hpp>
 #include <sg2100/sgtatool/ssprintf.hpp>
+#include <sg2100/util/stringutil.hpp>
 
 #define SSC(statesym) case InputProcessor::CharState::statesym: return #statesym;
 #define NLE_WHITESPACE_CASES case ' ': case '\t': case '\r'
@@ -83,13 +84,13 @@ void InputProcessor::sgtaTokenRead() {
 		break;
 	case SGTATokenState::COMMAND:
 		this->info(Event::Type::TRACE, "InputProcessor::sgtaTokenRead(): new command: '%.*s'", token.size(), token.data());
-		if( token.starts_with("#SGTA/1.") ) {
+		if( sg2100::util::startsWith(token, "#SGTA/1.") ) {
 			// All is well, we are indeed processing that.
 			this->sgtaTokenState = SGTATokenState::NONE_EXPECTED;
 			break;
-		} else if( token.starts_with("#SGTA/") ) {
+		} else if( sg2100::util::startsWith(token, "#SGTA/") ) {
 			this->unrecoverableParseError("Can't handle token: '%.*s'", (int)token.size(), token.data());
-		} else if( token.starts_with("#") ) {
+		} else if( sg2100::util::startsWith(token, "#") ) {
 			this->unrecoverableParseError("Unrecognized stream directive '%.*s'", (int)token.size(), token.data());
 		} else if( token == "echo" ) {
 			this->flushCurrentEvent();

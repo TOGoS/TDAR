@@ -423,8 +423,10 @@ int main(int argc, const char **argv) {
 			SG_TRACE("sgtatool", "Seems we might be able to read some data");
 			read = inputStream.readsome(inBuf + 1, bufSize - 1);
 			SG_TRACE("sgtatool", "Read %d additional bytes after the wait-ey one", read);
-			sproc.process(inBuf, read+1);
-			bytesProcessed += read+1;
+			assert(read >= 0);
+			assert((size_t)read == read); // VS 2017 giving us trouble
+			sproc.process(inBuf, (size_t)read+1);
+			bytesProcessed += (size_t)read+1;
 		} else {
 			sproc.end();
 			timeToQuit = true;

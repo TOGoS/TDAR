@@ -46,27 +46,25 @@ namespace sg2100 { namespace spf18 { namespace builtins {
 			assert(this->data.data() != nullptr);
 			assert(phaseLength == this->data.size());
 		}
-		float getAverage(float x0, const float *offsets, size_t offsetCount, float offsetScale) const {
+		float getAverage(float phase0, const float *offsets, size_t offsetCount, float offsetScale) const {
 			assert(phaseLength <= data.size());
 			//SG_TRACE("SimpleWavetable", "getAtAntialiased(%f, ..., %f, %f)", centerX, offsetCount, offsetScale);
 			float sum = 0;
 			for( size_t o=0; o<offsetCount; ++o ) {
-				float x = x0 + offsets[o] * offsetScale;
+				float phase = phase0 + offsets[o] * offsetScale;
 				//SG_TRACE("SimpleWavetable", "getAtAntialiased(): offset %zu = %f, and x = %f", i, offsets[offsetCount], x);
 				
-				// if they ask for what's at 0.5 samples into the wavetable,
-				// that corresponds to index 0.
-				// Subtract 0.5 so that from here on we can pretend that sample data
-				// corresponds to integer indexes:
-				float i = sg2100::math::sampleInstantToIndex(x * phaseLength);
+				// Calculate sample indexes.  Note that sample at index 0 represents t = 0.5samples.
+				float i = sg2100::math::sampleInstantToIndex(phase * phaseLength);
 				float flooredI = std::floor(i);
 				float subI = i - flooredI;
-				size_t x0 = sg2100::math::flooredDivisionModulo((ptrdiff_t)flooredI, phaseLength);
-				size_t x1 = sg2100::math::flooredDivisionModulo((ptrdiff_t)x0, phaseLength);
-				assert(x0 < phaseLength);
-				assert(x1 < phaseLength);
-				float v0 = data[x0];
-				float v1 = data[x1];
+				size_t i0 = sg2100::math::flooredDivisionModulo((ptrdiff_t)flooredI, phaseLength);
+				size_t i1 = sg2100::math::flooredDivisionModulo((ptrdiff_t)i0+1, phaseLength);
+				assert(i0 < phaseLength);
+				assert(i1 < phaseLength);
+				// Interpolate
+				float v0 = data[i0];
+				float v1 = data[i1];
 				float v = v0 * (1 - subI) + v1 * (subI);
 				sum += v;
 			}

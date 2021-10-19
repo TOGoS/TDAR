@@ -73,7 +73,7 @@ void SimpleWavetableSynth::processSamples(size_t sampleCount, float sampleRate, 
 			float phase = (float)this->phaseTracker.phaseAt(i);
 			//SG_TRACE("SimpleWavetableSynth", "processSamples(): Getting value at phase %f", phase);
 			float v = wt->getAverage(phase, asSubsampleOffsets, subsampleCount, subsampleOffsetScale);
-			//SG_TRACE("SimpleWavetableSynth", "processSamples(): out[%zu] = wt(%f,...) = %f...", i, phase, v);
+			//SG_TRACE("SimpleWavetableSynth", "processSamples(): at phase %f, out[%zu] = wt(%f,...) = %f...", phase, i, phase, v);
 			out[i] = v;
 		}
 	}

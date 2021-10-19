@@ -362,8 +362,15 @@ int main(int argc, const char **argv) {
 			sg2100::log::logLevel = sg2100::log::LL_TRACE;
 		} else if( strcmp(argv[i], "--verbose") == 0 ) {
 			sg2100::log::logLevel = sg2100::log::LL_INFO;
-		} else if( strcmp(argv[i], "--output-format=au") == 0 ) {
-			outputFormat = FileFormat::AU;
+		} else if( (argArg = sg2100::util::startsWith(argv[i], "--output-format=")) != nullptr ) {
+			if( strcmp(argArg, "au") == 0 ) {
+				outputFormat = FileFormat::AU;
+			} else if( strcmp(argArg, "sgta") == 0 ) {
+				outputFormat = FileFormat::SGTA;
+			} else {
+				std::cerr << selfName << ": Unrecognized output format: " << argArg << "\n";
+				return 1;
+			}
 		} else if( strcmp(argv[i], "--processor") == 0 ) {
 			++i;
 			if( argc <= i ) {

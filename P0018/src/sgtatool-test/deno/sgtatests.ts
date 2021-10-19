@@ -136,7 +136,9 @@ export async function runAllSgtaTests(options:TestRunOptions):Promise<SGTATestsR
 				if( expectedResultDataPromise != undefined ) {
 					let expectedOutput = await expectedResultDataPromise;
 					if( !dataEqual(expectedOutput, output) ) {
-						let actualResultFile = `temp/${k}.actual-result.txt`;
+						const tempDir = "temp";
+						await Deno.mkdir(tempDir, { recursive: true });
+						let actualResultFile = `${tempDir}/${k}.actual-result.txt`;
 						await Deno.writeFile(actualResultFile, output);
 						throw new Error(
 							`Oh no, output from ${prettifyCommand(sgtaCommand)} < ${prettifyCommandArgument(inputFile)} (stored in ${actualResultFile}) didn't match ${testCase.expectedResultsFile};\n`+

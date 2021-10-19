@@ -50,8 +50,8 @@ namespace sg2100 { namespace spf18 { namespace builtins {
 			assert(phaseLength <= data.size());
 			//SG_TRACE("SimpleWavetable", "getAtAntialiased(%f, ..., %f, %f)", centerX, offsetCount, offsetScale);
 			float sum = 0;
-			for( size_t i=0; i<offsetCount; ++i ) {
-				float x = x0 + offsets[i] * offsetScale;
+			for( size_t o=0; o<offsetCount; ++o ) {
+				float x = x0 + offsets[o] * offsetScale;
 				//SG_TRACE("SimpleWavetable", "getAtAntialiased(): offset %zu = %f, and x = %f", i, offsets[offsetCount], x);
 				
 				// if they ask for what's at 0.5 samples into the wavetable,

@@ -337,21 +337,35 @@ std::unique_ptr<sg2100::spf18::Processor> parseProcessorArg(const char *arg, con
 	return std::unique_ptr<sg2100::spf18::Processor>(nullptr);
 }
 
-using StreamPtr = std::shared_ptr<std::istream>;
-StreamPtr openInputStream(const char *filename, StreamPtr &cinPtr) {
+/** A unique pointer that might not actually own the pointed-to thing. */
+template<class T>
+class PointerOfSorts {
+	T *rawPointer;
+	const bool owned;
+public:
+	PointerOfSorts(T *v, bool owned) : rawPointer(v), owned(owned) { }
+	PointerOfSorts(const PointerOfSorts<T> &v) = delete;
+	PointerOfSorts(PointerOfSorts<T> &&v) : rawPointer(std::exchange(v->rawPointer, nullptr), v->owned) { }
+	T &operator*() const { return &this->rawPointer; }
+	T *operator->() const { return this->rawPointer; }
+	~PointerOfSorts() {
+		SG_TRACE("PointerOfSorts>", "destructor; %s", owned ? "owned" : "not owned");
+		if( owned && rawPointer != nullptr ) {
+			delete rawPointer;
+			rawPointer = nullptr;
+		}
+	}
+};
+
+PointerOfSorts<std::istream> openInputStream(const char *filename) {
 	if( filename == nullptr || strcmp(filename,"-") == 0 ) {
 		SG_TRACE("sgtatool", "Using standard input as input", filename);
-		return cinPtr;
+		return PointerOfSorts<std::istream>(&std::cin, false);
 	} else {
 		SG_TRACE("sgtatool", "Opening '%s' for input", filename);
-		return std::shared_ptr<std::istream>(new std::ifstream(filename, std::ios_base::in | std::ios_base::binary));
+		return PointerOfSorts<std::istream>(new std::ifstream(filename, std::ios_base::in | std::ios_base::binary), true);
 	}
 }
-
-// As far as we're concerned, cin never goes out of scope.
-// Do it like this so the shared_ptr never dies and therefore
-// won't try to destruct the thing itself:
-std::shared_ptr<std::istream> &cinShared = *new std::shared_ptr<std::istream>(&std::cin);
 
 int main(int argc, const char **argv) {
 	std::string logPrefix = "# ${logLevelName} ";
@@ -426,7 +440,8 @@ int main(int argc, const char **argv) {
 	}
 
 	if( inputFile == nullptr ) inputFile = "-";
-	std::shared_ptr<std::istream> inputStream = openInputStream(inputFile, cinShared);
+	
+	PointerOfSorts<std::istream> inputStream = openInputStream(inputFile);
 
 	// TODO: Allow others to be specified!
 	tool.processor.reset(new sg2100::spf18::builtins::Chain(std::move(processors)));

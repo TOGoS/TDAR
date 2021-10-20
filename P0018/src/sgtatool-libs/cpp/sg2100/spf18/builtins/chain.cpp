@@ -9,10 +9,8 @@ using SampleData = sg2100::spf18::SampleData;
 
 void Chain::processEvents(const EventList &inEvents, EventList &outEvents) {
 	if( this->processors.size() == 0 ) {
-		for( const auto &evt : inEvents ) {
-			SG_TRACE("Chain::processEvents", "No processors, so passing %s", evt->describe().c_str());
-			outEvents.push_back(evt);
-		}
+		SG_TRACE("Chain::processEvents", "No processors, so passing %zu events", inEvents.size());
+		sg2100::spf18::passEvents(inEvents, outEvents);
 		return;
 	}
 

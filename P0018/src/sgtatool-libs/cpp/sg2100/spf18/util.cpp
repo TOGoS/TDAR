@@ -21,6 +21,10 @@ void sg2100::spf18::channelConfigurationFromEvents( const EventList &events, Cha
 	SG_TRACE("channelConfigurationFromEvents", "done iterating");
 }
 
+void sg2100::spf18::passEvents(const EventList &inEvents, EventList &outEvents) {
+	for(const auto &e : inEvents) outEvents.push_back(e);
+}
+
 void sg2100::spf18::passSamples(size_t sampleCount, const SampleData &inSamples, SampleData outSamples) {
 	for(size_t c = 0; c < outSamples.channelCount; ++c) {
 		float *outData = outSamples.sampleArrays[c].data;

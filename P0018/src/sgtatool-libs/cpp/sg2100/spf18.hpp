@@ -36,7 +36,15 @@ protected:
 public:
 	enum class Type {
 		NONE,
+		/**
+		 * Indicates the desired channel configuration of the link on which it is sent/received.
+		 * Actual channel configuration pased to processSamples may differ.
+		 */
 		CHANNEL_CONFIG,
+		/**
+		 * MQTT-like events that consist of a string key and value.
+		 * Keys should be 'globally' (effectively) unique, and should be treated as broadcasts.
+		 */
 		MQTT,
 		MIDI,
 	};
@@ -85,9 +93,12 @@ public:
 class Processor {
 public:
 	/**
-	 * Process events and samples.  You may assume that incoming events happen before the first sample.
+	 * Process events.
 	 * ChannelConfiguration events may indicate structure of later input SampleData.
 	 * To influence channel configuration, emit a ChannelConfiguration event.
+	 * A sensible default behavior for most processors that are not explitly pipes or filters
+	 * is to 'absorb' events.  Processors that serve as event filters, on the other hand,
+	 * should generally pass all events through.
 	 */
 	virtual void processEvents(const EventList &inEvents, EventList &outEvents) { }
 	virtual void processSamples(size_t sampleCount, float sampleRate, const SampleData &inSamples, SampleData &outSamples, EventList &outEvents) { }

@@ -5,6 +5,7 @@
 
 namespace sg2100 { namespace spf18 {
 	void channelConfigurationFromEvents(const EventList &events, ChannelConfiguration &channelConfig);
+	void passEvents(const EventList &inEvents, EventList &outEvents);
 	void passSamples(size_t sampleCount, const SampleData &inSamples, SampleData outSamples);
 
 	/**

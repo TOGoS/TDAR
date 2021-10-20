@@ -50,7 +50,7 @@ void InputProcessor::flushCurrentEvent() {
 	assert( (int)this->currentEvent.type < (int)Event::Type::MAX_INDEX );
 	if( this->currentEvent.type == Event::Type::NONE ) return;
 
-	this->info(Event::Type::TRACE, "InputProcessor::flushCurrentEvent(): Flushing %zu channels of %zu samples", this->currentEvent.channelCount, this->currentEvent.sampleCount);
+	this->info(Event::Type::TRACE, "InputProcessor::flushCurrentEvent(): Flushing %s", this->currentEvent.describe().c_str());
 	this->currentEvent.fixDuration();
 	this->info(Event::Type::TRACE, "InputProcessor::flushCurrentEvent(): ...%zu channels of %zu samples after fixDuration()", this->currentEvent.channelCount, this->currentEvent.sampleCount);
 
@@ -133,7 +133,7 @@ void InputProcessor::sgtaTokenRead() {
 		break;
 	case SGTATokenState::SAMPLES_NONE:
 		this->currentEvent.sampleCount = (size_t)sg2100::sgtatool::parseFloat(token, SourceLocation<std::string_view>(this->filename, this->lineOffset+1, this->columnOffset+1));
-		this->info(Event::Type::TRACE, "InputProcessor::sgtaTokenRead(): Parsing sample-data/none count, '%.*s' as %zu\n", token.size(), token.data(), this->currentEvent.sampleCount);
+		this->info(Event::Type::TRACE, "InputProcessor::sgtaTokenRead(): Parsing sample-data/none count, '%.*s' as %zu", token.size(), token.data(), this->currentEvent.sampleCount);
 		this->flushCurrentEvent();
 		this->sgtaTokenState = SGTATokenState::NONE_EXPECTED;
 		break;

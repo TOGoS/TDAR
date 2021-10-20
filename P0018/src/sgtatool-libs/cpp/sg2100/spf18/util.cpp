@@ -6,14 +6,16 @@ void sg2100::spf18::channelConfigurationFromEvents( const EventList &events, Cha
 	using EventType = sg2100::spf18::Event::Type;
 	SG_TRACE("channelConfigurationFromEvents", "iterating over events to find channel configuration...");
 	for( const auto &evt : events ) {
-		SG_TRACE("channelConfigurationFromEvents", "evt->getType()...");
 		if( evt.get() == nullptr ) {
 			SG_DEBUG("channelConfigurationFromEvents", "Oh no, event pointer was null :(");
 		}
 		switch(evt->getType()) {
 		case EventType::CHANNEL_CONFIG:
+			SG_TRACE("channelConfigurationFromEvents", "Found a %s event!", eventTypeName(evt->getType()));
 			channelConfig = evt->getChannelConfig();
 			break;
+		default:
+			SG_TRACE("channelConfigurationFromEvents", "Ignoring %s event", eventTypeName(evt->getType()));
 		}
 	}
 	SG_TRACE("channelConfigurationFromEvents", "done iterating");

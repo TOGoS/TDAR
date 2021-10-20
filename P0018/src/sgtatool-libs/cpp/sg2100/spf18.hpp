@@ -35,8 +35,10 @@ protected:
 	Event(ptrdiff_t offset) : offset(offset) { }
 public:
 	enum class Type {
+		NONE,
 		CHANNEL_CONFIG,
-		MIDI
+		MQTT,
+		MIDI,
 	};
 
 	/**
@@ -47,8 +49,10 @@ public:
 	 * which a processor may do its best to apply.
 	 */
 	const ptrdiff_t offset;
-	virtual Type getType() const = 0;
+	virtual Type getType() const { return Type::NONE; }
 	virtual const ChannelConfiguration &getChannelConfig() const;
+	virtual const std::vector<std::string> &getArgs() const;
+	virtual std::string describe() const;
 };
 
 using EventPtr = std::shared_ptr<Event>;
@@ -64,11 +68,17 @@ public:
 	ChannelConfiguration config;
 	ChannelConfigurationEvent(const ChannelConfiguration &config) : config(config) {}
 	ChannelConfigurationEvent(ChannelConfiguration &&config) : config(std::move(config)) {}
-	virtual Type getType() const override {
-		SG_TRACE("ChannelConfigurationEvent#getType", "...");
-		return Type::CHANNEL_CONFIG;
-	}
+	virtual Type getType() const override { return Type::CHANNEL_CONFIG; }
 	virtual const ChannelConfiguration &getChannelConfig() const override { return this->config; }
+};
+
+class MQTTEvent : public Event {
+public:
+	std::vector<std::string> args;
+	MQTTEvent(const std::vector<std::string> &args) : args(args) {}
+	MQTTEvent(std::vector<std::string> &&args) : args(std::move(args)) {}
+	virtual Type getType() const override { return Type::MQTT; }
+	virtual const std::vector<std::string> &getArgs() const override { return this->args; }
 };
 
 /** Base processor class, which does nothing, and outputs no channels */

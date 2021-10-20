@@ -23,6 +23,7 @@ const char *eventTypeName(InputProcessor::Event::Type t) {
 	using Type = InputProcessor::Event::Type;
 	switch( t ) {
 	case Type::MIDI: return "MIDI";
+	case Type::MQTT: return "MQTT";
 	case Type::NONE: return "none";
 	case Type::OSC: return "OSC";
 	case Type::SAMPLE_DATA: return "sample data";
@@ -39,8 +40,13 @@ std::string InputProcessor::Event::describe() const {
 	std::string desc;
 	desc += eventTypeName(this->type);
 	desc += " event";
-	if( this->type == Type::SAMPLE_DATA ) {
-		desc += "; " + ssprintf("%zu channels of %zu samples", this->channelCount, this->sampleCount);
+	switch( this->type ) {
+	case Type::MQTT:
+		desc += " (key=\"" + this->args[0] += "\", value=\"" + this->args[1] + "\")";
+		break;
+	case Type::SAMPLE_DATA:
+		desc += ssprintf(" (%zu channels of %zu samples)", this->channelCount, this->sampleCount);
+		break;
 	}
 	return desc;
 };
@@ -101,6 +107,10 @@ void InputProcessor::sgtaTokenRead() {
 			this->flushCurrentEvent();
 			this->sgtaTokenState = SGTATokenState::ECHO;
 			this->currentEvent.type = Event::Type::SGTA_ECHO;
+		} else if( token == "event/mqtt" ) {
+			this->flushCurrentEvent();
+			this->sgtaTokenState = SGTATokenState::MQTT_KEY;
+			this->currentEvent.type = Event::Type::MQTT;
 		} else if( token == "sample-data" ) {
 			this->flushCurrentEvent();
 			this->sgtaTokenState = SGTATokenState::SAMPLES;
@@ -125,6 +135,17 @@ void InputProcessor::sgtaTokenRead() {
 		this->info(Event::Type::TRACE, "InputProcessor::sgtaTokenRead(): Adding token to 'echo' event: '%.*s'", token.size(), token.data());
 		this->currentEvent.args.emplace_back((const char *)this->buffer, (size_t)this->buffered);
 		break;
+	case SGTATokenState::MQTT_KEY:
+		assert(this->currentEvent.args.size() == 0);
+		this->currentEvent.args.emplace_back(token);
+		this->charState = CharState::SGTA_NEXT_LINE_TOKEN;
+		this->sgtaTokenState = SGTATokenState::MQTT_VALUE;
+		break;
+	case SGTATokenState::MQTT_VALUE:
+		assert(this->currentEvent.args.size() == 1);
+		this->currentEvent.args.emplace_back(token);
+		this->sgtaTokenState = SGTATokenState::NONE_EXPECTED_PLEASE_FLUSH;
+		break;
 	case SGTATokenState::NONE_EXPECTED:
 		this->info(Event::Type::TRACE, "InputProcessor::sgtaTokenRead(): Ignoring token '.*s'", (int)token.size(), token.data());
 		break;
@@ -134,13 +155,12 @@ void InputProcessor::sgtaTokenRead() {
 	case SGTATokenState::SAMPLES_NONE:
 		this->currentEvent.sampleCount = (size_t)sg2100::sgtatool::parseFloat(token, SourceLocation<std::string_view>(this->filename, this->lineOffset+1, this->columnOffset+1));
 		this->info(Event::Type::TRACE, "InputProcessor::sgtaTokenRead(): Parsing sample-data/none count, '%.*s' as %zu", token.size(), token.data(), this->currentEvent.sampleCount);
-		this->flushCurrentEvent();
-		this->sgtaTokenState = SGTATokenState::NONE_EXPECTED;
+		this->sgtaTokenState = SGTATokenState::NONE_EXPECTED_PLEASE_FLUSH;
 		break;
 	case SGTATokenState::SAMPLE_RATE:
 		assert(this->currentEvent.sampleData.empty());
 		this->currentEvent.sampleRate = (float)sg2100::sgtatool::parseFloat(token, SourceLocation<std::string_view>(this->filename, this->lineOffset+1, this->columnOffset+1));
-		this->sgtaTokenState = SGTATokenState::NONE_EXPECTED;
+		this->sgtaTokenState = SGTATokenState::NONE_EXPECTED_PLEASE_FLUSH;
 		break;
 	default:
 		this->unrecoverableParseError("Don't know how to handle any token in token state %d", this->sgtaTokenState);
@@ -159,6 +179,8 @@ void InputProcessor::sgtaCommandClosed() {
 		// Just as expected, woo!
 		break;
 	case SGTATokenState::ECHO:
+	case SGTATokenState::MQTT_VALUE:
+	case SGTATokenState::NONE_EXPECTED_PLEASE_FLUSH:
 		this->flushCurrentEvent();
 		break;
 	default:
@@ -299,5 +321,9 @@ void InputProcessor::process(char *data, size_t size) {
 }
 void InputProcessor::end() {
 	this->flushCurrentEvent();
+
+	this->currentEvent.type = Event::Type::FLUSH;
+	this->flushCurrentEvent();
+
 	this->charState = CharState::DONE;
 }

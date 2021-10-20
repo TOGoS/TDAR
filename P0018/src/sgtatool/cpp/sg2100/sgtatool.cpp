@@ -104,7 +104,7 @@ namespace sg2100 {
 			std::ostream &ostream;
 			bool headerWritten = false;
 			float currentSampleRate = std::numeric_limits<float>::signaling_NaN();
-			size_t currentChannelCount = 0;
+			size_t currentChannelCount = (size_t)-1; // Meaning 'not yet determined'
 
 		public:
 			SGTAOutput(std::ostream &ostream) : ostream(ostream) {}
@@ -118,7 +118,11 @@ namespace sg2100 {
 			using ChannelConfiguration = sg2100::spf18::ChannelConfiguration;
 			EventList pendingInputEvents;
 			EventList pendingOutputEvents;
+			EventList pendingPostOutputEvents; // Ignored unless you want to cerr << traces
 			ChannelConfiguration outputChannelConfig;
+			void processPendingInputEvents();
+			void processPendingOutputEvents();
+			void processPendingPostOutputEvents();
 			void processPendingEvents();
 		public:
 			std::shared_ptr<sg2100::spf18::Processor> processor;
@@ -177,9 +181,16 @@ void sg2100::sgtatool::SGTAOutput::ensureHeaderWritten() {
 void sg2100::sgtatool::SGTAOutput::processEvents( const EventList &inEvents, EventList &outEvents ) {
 	using EventType = sg2100::spf18::Event::Type;
 	for( const auto &evt : inEvents ) {
+		SG_TRACE("SGTAOutput::processEvents", "Handling %s", evt->describe().c_str());
 		switch( evt->getType() ) {
 		case EventType::CHANNEL_CONFIG:
 			// Don't care!  We'll deal with it when we get the sample data.
+			break;
+		case EventType::MQTT:
+			this->ensureHeaderWritten();
+			this->ostream << "event/mqtt";
+			for( const auto &arg : evt->getArgs() ) this->ostream << " " << arg;
+			this->ostream << "\n";
 			break;
 		}
 	}
@@ -225,6 +236,37 @@ void sg2100::sgtatool::SGTAOutput::processSamples(size_t sampleCount, float samp
 	}
 }
 
+void sg2100::sgtatool::SGTATool::processPendingInputEvents() {
+	SG_TRACE("SGTATool::processPendingEvents", "Giving processor a chance to indicate its desired output channel configuration...");
+	// Give processor a chance to indicate its desired output channel configuration
+	this->processor->processEvents(this->pendingInputEvents, this->pendingOutputEvents);
+	SG_TRACE("SGTATool::processPendingEvents", "Clearing pendingInputEvents, now that they've been processed.");
+	this->pendingInputEvents.clear();
+	SG_TRACE("SGTATool::processPendingEvents",
+		"Deriving channel configuration from the %zu output events collected so far (current channel count=%zu)...",
+		this->pendingOutputEvents.size(),
+		this->outputChannelConfig.channelCount);
+	sg2100::spf18::channelConfigurationFromEvents(this->pendingOutputEvents, this->outputChannelConfig);
+	SG_TRACE("SGTATool::processPendingEvents",
+		"After deriving output channel configuration, it looks like we'll need %zu output channels",
+		this->outputChannelConfig.channelCount);
+}
+
+void sg2100::sgtatool::SGTATool::processPendingOutputEvents() {
+	outputter->processEvents(this->pendingOutputEvents, this->pendingPostOutputEvents);
+	this->pendingOutputEvents.clear();
+}
+
+void sg2100::sgtatool::SGTATool::processPendingPostOutputEvents() {
+	this->pendingPostOutputEvents.clear();
+}
+
+void sg2100::sgtatool::SGTATool::processPendingEvents() {
+	this->processPendingInputEvents();
+	this->processPendingOutputEvents();
+	this->processPendingPostOutputEvents();
+}
+
 void sg2100::sgtatool::SGTATool::processInputStreamEvents(
 	const std::vector<SGTAInputEvent> &events
 ) {
@@ -233,8 +275,12 @@ void sg2100::sgtatool::SGTATool::processInputStreamEvents(
 			SG_TRACE("processInputStreamEvents", "Handling %s", e.describe().c_str());
 		}
 		switch( e.type ) {
-		case SGTAInputEvent::Type::SGTA_ECHO:
-			printWords(std::cout, e.args) << "\n";
+		case SGTAInputEvent::Type::FLUSH:
+			this->processPendingEvents();
+			break;
+		case SGTAInputEvent::Type::MQTT:
+			SG_TRACE("processInputStreamEvents", "Adding %s to pendingInputEvents", e.describe().c_str());
+			this->pendingInputEvents.emplace_back(new sg2100::spf18::MQTTEvent(std::move(e.args)));
 			break;
 		case SGTAInputEvent::Type::PARSE_ERROR:
 			printWords(std::cerr << "Parse error: ", e.args) << "\n";
@@ -245,19 +291,7 @@ void sg2100::sgtatool::SGTATool::processInputStreamEvents(
 			SG_TRACE("processInputStreamEvents", "Adding channel config");
 			this->pendingInputEvents.emplace_back(new ChannelConfigurationEvent(ChannelConfiguration(e.channelCount)));
 
-			SG_TRACE("processInputStreamEvents", "Giving processor a chance to indicate its desired output channel configuration...");
-			// Give processor a chance to indicate its desired output channel configuration
-			this->processor->processEvents(this->pendingInputEvents, this->pendingOutputEvents);
-			SG_TRACE("processInputStreamEvents", "Clearing pendingInputEvents, now that they've been processed.");
-			this->pendingInputEvents.clear();
-			SG_TRACE("processInputStreamEvents",
-				"Deriving channel configuration from the %zu output events collected so far (current channel count=%zu)...",
-				this->pendingOutputEvents.size(),
-				this->outputChannelConfig.channelCount);
-			sg2100::spf18::channelConfigurationFromEvents(this->pendingOutputEvents, this->outputChannelConfig);
-			SG_TRACE("processinputStreamEvents",
-				"After deriving output channel configuration, it looks like we'll need %zu output channels",
-				this->outputChannelConfig.channelCount);
+			this->processPendingInputEvents();
 
 			// Set up input and output arrays
 
@@ -284,15 +318,19 @@ void sg2100::sgtatool::SGTATool::processInputStreamEvents(
 
 			SG_TRACE("processInputStreamEvents", "Outputting samples...");
 			// What if we want to resample, huh, how do you represent *that*?
-			outputter->processEvents(this->pendingOutputEvents, postOutputEvents);
+			this->processPendingOutputEvents();
 			outputter->processSamples(
 				e.sampleCount, e.sampleRate, outputSamples,
 				// We'll just trust the outputter not to mess with outputSample or outputEvents.
 				postOutputSamples, postOutputEvents
 			);
+			this->processPendingPostOutputEvents();
 			processedSampleCount += e.sampleCount;
 			break;
 		}
+		case SGTAInputEvent::Type::SGTA_ECHO:
+			printWords(std::cout, e.args) << "\n";
+			break;
 		case SGTAInputEvent::Type::TRACE:
 			sg2100::log::log(sg2100::log::LL_TRACE, "processInputStreamEvents", e.args[0]);
 			break;

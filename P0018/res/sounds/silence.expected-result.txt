@@ -1,3 +1,4 @@
 #SGTA/1.0
 sample-rate 44100
+channel-count 0
 sample-data/none 44100

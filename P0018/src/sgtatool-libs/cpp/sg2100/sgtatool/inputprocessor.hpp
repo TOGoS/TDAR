@@ -17,16 +17,22 @@ public:
 	struct Event {
 		enum class Type {
 			NONE,
-			SGTA_ECHO,
+			// Events:
+			MQTT,
 			MIDI,
 			OSC,
+			// Sample data:
 			SAMPLE_DATA,
-			// Errors and logging
+			// Extra plumbing:
+			SGTA_ECHO, // For testing purposes
+			FLUSH, // Signals to process any pending events
+			// Errors and logging:
 			PARSE_ERROR,
 			WARNING,
 			DEBUG_INFO,
 			TRACE,
-			MAX_INDEX // Fake!
+			// Fake:
+			MAX_INDEX
 		} type;
 
 		std::vector<std::string> args;
@@ -44,6 +50,11 @@ public:
 		Event(Type type, std::string &&arg0) noexcept : Event(type) {
 			this->args.push_back(std::move(arg0));
 		}
+		/**
+		 * Copies the source event and mostly resets 'contained' properties.
+		 * Properties that act as defaults for future events (channelCount, sampleRate...)
+		 * are left alone.
+		 */
 		Event(Event &&o) noexcept :
 			type(std::exchange(o.type, Event::Type::NONE)),
 			args(std::move(o.args)),
@@ -109,7 +120,10 @@ public:
 		SAMPLES,
 		SAMPLES_NONE, // Expecting duration
 		ECHO, // Arguments get interpreted and printed as a line
+		MQTT_KEY,
+		MQTT_VALUE,
 		NONE_EXPECTED, // No more tokens expected
+		NONE_EXPECTED_PLEASE_FLUSH, // No more tokens expected
 	};
 
 protected:
@@ -164,7 +178,6 @@ protected:
 		this->reset(CharState::SGTA_TOKEN, c);
 		this->sgtaTokenState = SGTATokenState::COMMAND;
 	}
-	void setState(CharState newState);
 	void process(char c);
 
 	template<typename ... Args>

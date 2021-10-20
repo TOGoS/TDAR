@@ -114,7 +114,7 @@ export async function runAllSgtaTests(options:TestRunOptions):Promise<SGTATestsR
 			});
 			
 			let sgtaCommandPromise = testSpecificArgsPromise.then(testSpecificArgs => {
-				return [sgtaExe].concat(sgtaCommandOptions).concat([`--log-prefix=${newLogPrefix()}`]).concat(testSpecificArgs);
+				return [sgtaExe].concat(sgtaCommandOptions).concat([`--log-prefix=${newLogPrefix()}`]).concat(testSpecificArgs).concat([inputFile]);
 			});
 			
 			let prereq : Promise<unknown> = options.debugging ?
@@ -127,7 +127,7 @@ export async function runAllSgtaTests(options:TestRunOptions):Promise<SGTATestsR
 				currentConcurrentProcessCount += 1;
 				maxConcurrentProcessCount = Math.max(currentConcurrentProcessCount, maxConcurrentProcessCount);
 				try {
-					return await runWithInput( sgtaCommand, inputFile );
+					return await runWithInput( sgtaCommand );
 				} finally {
 					currentConcurrentProcessCount -= 1;
 				}

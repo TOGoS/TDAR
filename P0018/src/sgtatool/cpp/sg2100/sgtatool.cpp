@@ -1,6 +1,8 @@
+#include <fstream>
 #include <iostream>
 #include <vector>
 #include <cassert>
+#include <memory>
 #include <string_view>
 
 #include <sg2100/log.hpp>
@@ -335,6 +337,22 @@ std::unique_ptr<sg2100::spf18::Processor> parseProcessorArg(const char *arg, con
 	return std::unique_ptr<sg2100::spf18::Processor>(nullptr);
 }
 
+using StreamPtr = std::shared_ptr<std::istream>;
+StreamPtr openInputStream(const char *filename, StreamPtr &cinPtr) {
+	if( filename == nullptr || strcmp(filename,"-") == 0 ) {
+		SG_TRACE("sgtatool", "Using standard input as input", filename);
+		return cinPtr;
+	} else {
+		SG_TRACE("sgtatool", "Opening '%s' for input", filename);
+		return std::shared_ptr<std::istream>(new std::ifstream(filename, std::ios_base::in | std::ios_base::binary));
+	}
+}
+
+// As far as we're concerned, cin never goes out of scope.
+// Do it like this so the shared_ptr never dies and therefore
+// won't try to destruct the thing itself:
+std::shared_ptr<std::istream> &cinShared = *new std::shared_ptr<std::istream>(&std::cin);
+
 int main(int argc, const char **argv) {
 	std::string logPrefix = "# ${logLevelName} ";
 	
@@ -344,6 +362,7 @@ int main(int argc, const char **argv) {
 
 	const char *selfName = argv[0];
 	const char *argArg;
+	const char *inputFile = nullptr;
 
 	std::vector<std::pair<SSL,std::string>> processorStrings;
 
@@ -380,6 +399,13 @@ int main(int argc, const char **argv) {
 			processorStrings.emplace_back(SSL(sg2100::sgtatool::ssprintf("Argument %i", i), 1, 1), argv[i]);
 		} else if( (argArg = sg2100::util::startsWith(argv[i], "--processor=")) != nullptr ) {
 			processorStrings.emplace_back(SSL(sg2100::sgtatool::ssprintf("Argument %i", i), 1, 1+(int)(argArg-argv[i])), argArg);
+		} else if( argv[i][0] != '-' || argv[i][1] == '\0' ) {
+			if( inputFile == nullptr ) {
+				inputFile = argv[i];
+			} else {
+				std::cerr << selfName << ": Error: More than one input file specified\n";
+				return 1;
+			}
 		} else {
 			std::cerr << selfName << ": Unrecognized argument: " << argv[i] << "\n";
 			return 1;
@@ -398,8 +424,9 @@ int main(int argc, const char **argv) {
 	for( const auto &ps : processorStrings ) {
 		processors.push_back(parseProcessorArg(ps.second.c_str(), SVSL(ps.first.filename, ps.first.lineNumber, ps.first.columnNumber)));
 	}
-	
-	std::istream &inputStream = std::cin;
+
+	if( inputFile == nullptr ) inputFile = "-";
+	std::shared_ptr<std::istream> inputStream = openInputStream(inputFile, cinShared);
 
 	// TODO: Allow others to be specified!
 	tool.processor.reset(new sg2100::spf18::builtins::Chain(std::move(processors)));
@@ -426,11 +453,11 @@ int main(int argc, const char **argv) {
 	bool timeToQuit = false;
 	
 	while( !timeToQuit ) {
-		int c = inputStream.get();
+		int c = inputStream->get();
 		if( c != -1 && !sproc.isDone() ) {
 			inBuf[0] = c;
 			SG_TRACE("sgtatool", "Seems we might be able to read some data");
-			read = inputStream.readsome(inBuf + 1, bufSize - 1);
+			read = inputStream->readsome(inBuf + 1, bufSize - 1);
 			SG_TRACE("sgtatool", "Read %d additional bytes after the wait-ey one", read);
 			assert(read >= 0);
 			assert((size_t)read == read); // VS 2017 giving us trouble

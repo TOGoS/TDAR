@@ -229,7 +229,9 @@ void sg2100::sgtatool::SGTATool::processInputStreamEvents(
 	const std::vector<SGTAInputEvent> &events
 ) {
 	for( const auto &e : events ) {
-		SG_TRACE("processInputStreamEvents", "Handling %s", e.describe().c_str());
+		if( e.type != SGTAInputEvent::Type::TRACE ) {
+			SG_TRACE("processInputStreamEvents", "Handling %s", e.describe().c_str());
+		}
 		switch( e.type ) {
 		case SGTAInputEvent::Type::SGTA_ECHO:
 			printWords(std::cout, e.args) << "\n";

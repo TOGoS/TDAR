@@ -2539,6 +2539,7 @@ Ended up adding a few [[../TODO.org][to-do items]] for Jack:
 - Create a functional GUI app in Rust
 - Add GUI to VST plugin
 - Extend VST plugin to support different temperaments
+
 ** [2021-08-05] RDF parsing, for lack of a better task
 
 Okay so I want to have a TOGVM representation of a program that 'parses RDF',
@@ -3013,6 +3014,28 @@ Call Stack (most recent call first):
 #+END_EXAMPLE
 
 So maybe not.
+
+** [2021-08-04] Reason Rack plugin
+
+I managed to compile VerySimpleSampler a while back.
+
+I'd like to make my own plugin, from scratch if possible,
+to learn how it all works.
+There's Lua and raster graphics in here.  Very complicated.
+
+The documentation in the SDK seems pretty limited, so I'm also looking at
+https://developer.reasonstudios.com/documentation/rack-extension-sdk/4.2.0/jukebox-readme#_creating_a_new_project
+
+I've imported CustomDisplayDevice into P0015, written a ~.env.bat~ and
+a ~make.bat~, fixed ~build45.py~ to use a JUKEBOX_SDK_DIR environment
+variable instead of hard-coding it, and have deleted everything that doesn't
+seem necessary for building, including ~GUI2D~, which I'm guessing is
+the input to the designer thingy.
+
+The original, bloated commit is ~53de4589fdffdb35e0ff519420db0e6041fafe6e~.
+
+The cleaned-up one, which I got down to 25KB (by having ~make.bat~ import GUI/Output/*.png
+from the SDK instead of storing in the repo) is ~c7c670a75e443287ae662d7970107f75d2d1cd95~.
 
 ** [2021-08-18] Thoughts on branching strategy
 
@@ -3786,3 +3809,112 @@ e.g. https://library.vcvrack.com/SkJack/JackAudioOut8
 I seem to be having trouble opening VCV Rack.
 It was off the left side of my screen.
 Shift-right-clicking its icon and then using the keyboard to move it worked.
+** [2021-09-09] Various thoughts
+
+Maybe they should be GitLab issues, but, uh, for now let's, uh, jot some stuff down, I guess.
+
+- [X] Play around in Reason 12
+- [ ] Basic Reason Rack panel
+- [ ] Panel editor
+- [ ] Panel renderer
+- [ ] Easy plugin platform
+  - What would be great is a program
+
+** Wave shapes
+
+phases modes
+
+- 0+t :: starts at zero-crossing, goes up
+- P-t :: starts at 1, goes down (my favorite sawtooth shape)
+- N+t :: starts at -1, goes up
+
+| Instrument        | Sine | Triangle | Square | Sawtooth | Notes                                             |
+|-------------------+------+----------+--------+----------+---------------------------------------------------|
+| Ableton Operator  | 0+t  | 0+t      | 0+t    | P-t      | P-t is good for psy bass because transient at t=0 |
+| Ableton Wavetable | 0+t  | 0+t      | 0+t    | 0+t      |                                                   |
+| Ableton Analog    |      |          |        |          | Messy shapes                                      |
+| VCV VCO-1         | 0+t  | 0+t      | 0+t    | 0+t      |                                                   |
+
+
+
+- Ableton Live 11 Operator
+  - All shapes match the picture
+  - All shapes except sawtooth
+    - Polarity :: +
+    - Phase :: 0%
+  - Sawtooth
+    - Direction :: down
+    - Phase :: 0%
+- Ableton Live 11 Wavetable
+  - All shapes match the pictures
+  - Of 'basic shapes', all except sawtooth
+    - Polarity :: +
+    - Phase :: 0%
+  - Basic sawtooth
+    - Direction :: up
+    - Phase :: 50%
+- Ableton Live Analog
+  - Amp attack can't be set lower than 5ms
+  - Emitted shapes do not match pictures
+- VCV Rack VCO-1
+  - Similar to Ableton Live's Wavetable
+
+** [2021-09-21] A thought that occurred to me last night re: custom language for stream processing
+
+P0002 already provides the capabiloity for general purpose stream programming!
+We've got if conditions, comparisons, math ops,
+access to previous values (!).
+Could probably do XML processing if I really wanted!
+
+To make it work *better*, would want:
+- ability to operate on non-float numeric data types
+- structs
+- arrays
+
+Might need loops and/or recursion, too, but maybe not lmao
+
+** [2021-09-23] Meeting agenda?
+
+- P0018
+  - Go over code, talk about struggles with the dumb parser
+    (basically it's taking way more time than I expected, but that's because I keep refactoring the project)
+  - What's the point?
+    - Platform for prototyping sound processing;
+    - Boilerplate taken care of:
+      - Generate sound files
+      - Parameter passing
+      - Tempo stuff
+      - Supersampling
+    - Should be able to wrap effect classes as VST, or reason, or whatever
+  - Want to get this kinda done, then can move on to other things, like wavetables, GUIs, waveform/ASDR displays
+- What's holding you back from making progress on X?
+  - Need more guidance on what to work on?
+- Strategies for staying on track
+  - Self Q+A stuff
+- Roadmap for selling stuff
+  - Publish a simple VCV Rack plugin
+  - Publish a simple Reason Rack extension
+  - Should make a ticket
+- TODO: Register an LLC lmao
+
+*** Notes from meeting
+
+Jack:
+- I should work on this bitcrusher plugin!
+  Cuz familiar with the bitcrusher scene.
+
+- And then the GUI.  Maybe something interesting with waveshaping.
+
+You should check out:
+- [[https://calf-studio-gear.org/][Calf Studio Gear]]
+- [[https://surge-synthesizer.github.io/][Surge synthesizer]]
+- Ardour with this plugin set and Jack is actually really good
+  (if you can make it work)
+- Reaper has a scripting language and lots of plugins
+  - It has a package manager!
+
+Regarding [[https://gitlab.com/TOGoS/SynthGen2100/-/issues/15][choosing a build scripting language]]:
+- Jack recommends [[https://ruby.github.io/rake/doc/rakefile_rdoc.html][Rakefiles]], which does that syntax-abuse thing that
+  Dan hates, but might regardless be a good choice since
+  'everyone knows what to do with a Rakefile'
+- And also noted [[http://www.newlisp.org/][newLISP]].

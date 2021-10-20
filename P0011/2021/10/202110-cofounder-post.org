@@ -66,10 +66,12 @@ A shorter-term goal is to build some simple but unique plugins and sell them
 (I am thinking Reason Rack extensions might be as good a market to get into as any),
 to fund continued development, building up the framework along the way.
 
-I'm not looking to get VC funding, sell out, or otherwise make huge loads of money.
-But I would like this to become a self-sustaining business,
-which would then be run as a workers' cooperative, making all deciusions democratically.
-I'm not looking for VC funding or to sell out.
+I'm not looking to get VC funding, get acquired,
+or otherwise take shortcuts to make huge loads of money.
+I would like this to become a self-sustaining business,
+which would then be run as a workers' cooperative,
+making all deciusions democratically and producing tools
+that are genuinely useful and fun to use.
 
 Programmers who want to help are welcome,
 but what I really need right now is someone with a bit of business sense to

@@ -38,3 +38,4 @@ which includes a simplified C++ framework for building audio processing devices
     might be nice.
   - [ ] Look into existing package management systems, either generic or for C/C++,
     esp. any that work well in a CMake-based project.
+- [ ] Make a cool super{saw|whatever} synth

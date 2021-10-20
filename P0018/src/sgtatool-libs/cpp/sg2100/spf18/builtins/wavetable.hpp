@@ -46,12 +46,16 @@ namespace sg2100 { namespace spf18 { namespace builtins {
 			assert(this->data.data() != nullptr);
 			assert(phaseLength == this->data.size());
 		}
-		float getAverage(float phase0, const float *offsets, size_t offsetCount, float offsetScale) const {
+		/** Approximate average value between from phase0 and phase0+length using subsampleCount samples */
+		float getAverage(float phase0, float length, size_t subsampleCount) const {
 			assert(phaseLength <= data.size());
 			//SG_TRACE("SimpleWavetable", "getAtAntialiased(%f, ..., %f, %f)", centerX, offsetCount, offsetScale);
 			float sum = 0;
-			for( size_t o=0; o<offsetCount; ++o ) {
-				float phase = phase0 + offsets[o] * offsetScale;
+			float subPhaseDelta = length / subsampleCount;
+			float subPhase0 = phase0 + subPhaseDelta / 2;
+
+			for( size_t o=0; o<subsampleCount; ++o ) {
+				float phase = subPhase0 + (o * subPhaseDelta);
 				//SG_TRACE("SimpleWavetable", "getAtAntialiased(): offset %zu = %f, and x = %f", i, offsets[offsetCount], x);
 				
 				// Calculate sample indexes.  Note that sample at index 0 represents t = 0.5samples.
@@ -68,7 +72,7 @@ namespace sg2100 { namespace spf18 { namespace builtins {
 				float v = v0 * (1 - subI) + v1 * (subI);
 				sum += v;
 			}
-			return sum / offsetCount;
+			return sum / subsampleCount;
 		}
 	};
 

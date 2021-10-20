@@ -548,6 +548,7 @@ How does ~#[derive]~ work, anyway?
 #+BEGIN_QUOTE
 The compiler is capable of providing basic implementations for some traits via the #[derive] attribute.
 #+END_QUOTE
+
 ** [2021-03-10] New/refined model for device behavior
 
 A bunch of, let's call them 'nodes'.
@@ -559,6 +560,7 @@ So we don't need special cases for previous values,
 or special delay buffer components.
 We just need to keep track of the maximum delay at which
 each node will be queried so that we can size the buffers.
+
 ** [2021-03-15]
 
 - [X] Get trigger light to work
@@ -655,6 +657,7 @@ pub struct ModuleClass {
 Mmh, yeah.
 I guess I should order components by name or include an 'order' in the component objects,
 or maybe just have a component_order (list of names) in the module.
+
 ** [2021-03-17] Give components a definite order
 ** [2021-03-17] Labels and boxes
 
@@ -839,6 +842,7 @@ Yes.  Use ~asset::system("relative/path")~ to generate the filename to pass to ~
 
 NVG lets me do ~nvgTextAlign(args.vg, NVG_ALIGN_CENTER|NVG_ALIGN_MIDDLE);~,
 and that works great.
+
 ** [2021-03-18] RDF
 
 Has to happen sooner or later.
@@ -905,6 +909,7 @@ Or a wavetable or something (wavetablers would have multiple arguments)
 Maybe include 'output unit' or 'role' or somesuch on outputs.
 Wait, didn't I already indicate 'signal role'?
 Ah, check later.  I'm in the middle of refactoring.
+
 ** [2021-03-28] Thoughts
 
 *** A component that can be reprogrammed
@@ -959,11 +964,13 @@ but I can't think off the top of of my head a better way to
 indicate operations in a target-agnostic way.
 S-expressions are simple enough to parse.
 May as well use the same syntax that the RDF format allows!
+
 ** [2021-03-30] Incorporate RDF-defined module into generated VCV plugin [1/3]
 
 - [X] Reorganize code to better separate VCV and CPP stuff
 - [ ] Have VCV code generator generate plugin.json
 - [ ] Build a plugin using generated JSON
+
 ** [2021-04-10] Tryna compile the RDF
 
 I've got things set up so the generated plugin
@@ -1014,6 +1021,7 @@ Well, looks like noteclock had the same (trigger >= 0) problem as trigger-light.
 Fix that.
 
 Fixed.  Everything works!
+
 ** [2021-04-11] Some tweaks to SimpleOsc
 
 Now that it's kinda working.
@@ -1023,6 +1031,7 @@ like 13% compared to the scope's 0.8%.
 I wonder if using a wavetable for the Sine
 and doing the exponentiate to determine the note frequency in only one place
 might help that a bit.
+
 ** [2021-04-12] Next steps
 
 - [X] Emit plugin.json for VCV Rack plugins
@@ -1093,6 +1102,7 @@ I could pass sine waves through it at different settings to generate a table.
 *** TODO Device that turns a single v/oct into multiple + multipliers
 
 *** TODO All-in-one supersaw+filter synth
+
 ** [2021-04-30] P0005/WebAudoDemo
 
 Regarding ~AudioNode#connect~:
@@ -1198,6 +1208,7 @@ Weirdly, it seems I can use Recon to make tracks using all the standard-edition 
 But it saves as '.recon', which maybe regular Reason won't open.
 And I can't use Recon as a VST.
 And I might need to go through some rigamarole to use my own plugin in Reason Lite.
+
 ** [2021-05-04] I've been thinking about how the deserialization code is a pain and I don't want to have to maintain it in multiple languages
 
 *** Solution A: Write it once ion strictest language (Rust), 'port' it line-by-line
@@ -1226,6 +1237,7 @@ Jack:
 - https://www.youtube.com/watch?v=spUNpyF58BY
 
 You should definitely take "Audio Signal Processing for Music Applications" on Coursera, offered by some Barcelona university.
+
 ** [2021-05-15] Language choice and things to prototype
 
 I've been thinking about the
@@ -1262,6 +1274,7 @@ ride.
 *** A reliable way to use Rust code from within a multi-platform C++ project?
 
 (would want to support all the plugin SDKs and also target JavaScript)
+
 ** [2021-05-18] What linux distro should I install on an old (but still x64) laptop if I want Jack et al to work?
 
 Jack says:
@@ -1276,6 +1289,7 @@ You may need to find latency/cpu settings that work for you
 Also if you want to play audio from non-JACK apps while using JACK
 you must set up JACK--PulseAudio bridge using Ub.Stud. Controls
 #+END_QUOTE
+
 ** [2021-05-22] Let's try to compile [[https://github.com/austensatterlee/VOSIMSynth][VOSIMSynth]]
 
 *** DONE Uninstall Windows App Store Python 3
@@ -1573,6 +1587,7 @@ Something about a COM call not working or a resource being not there or somethin
 Maybe I will try following [[https://learnvst.wordpress.com/old-site/the-build-environment/][this guide]]; it recommends MinGW, I think.
 And Codeblocks.
 But that will have to be another day.
+
 ** [2021-06-01] Today's thinking on building an editor in Lisp
 
 - Add 'canvas' UI component
@@ -3486,6 +3501,7 @@ A good thing to do for next time would be to only have it emit noise while there
     (maybe avoid for now)
   - Why and how to use branches
   - Practice the branch / merge request / merge process
+
 ** [2021-08-23] Cabbage Research
 
 Played with [[https://www.cabbageaudio.com/][Cabbage]], which bills itself as "A framework for audio software development"
@@ -3809,6 +3825,7 @@ e.g. https://library.vcvrack.com/SkJack/JackAudioOut8
 I seem to be having trouble opening VCV Rack.
 It was off the left side of my screen.
 Shift-right-clicking its icon and then using the keyboard to move it worked.
+
 ** [2021-09-09] Various thoughts
 
 Maybe they should be GitLab issues, but, uh, for now let's, uh, jot some stuff down, I guess.

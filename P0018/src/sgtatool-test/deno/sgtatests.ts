@@ -3,6 +3,18 @@ import {readAll} from "https://deno.land/std/io/util.ts";
 let sgtaExe = "build/Debug/sgtatool.exe";
 let sgtaSelfTestExe = "build/Debug/sgtatool-self-test.exe";
 
+
+function prettifyCommandArgument(arg:string) {
+	return /[ '"\\\t]/.exec(arg) === null ? arg :
+		'"' + arg.replaceAll("\\","\\\\").replaceAll("\"","\\\"").replaceAll("'","\\'").replaceAll("\t","\\t") + '"'
+		
+}
+function prettifyCommand(argv:string[]) : string {
+	return argv.map(prettifyCommandArgument).join(' ')
+}
+
+
+
 export interface TestRunOptions {
 	sgtaCommandOptions : string[],
 	debugging : boolean,
@@ -25,16 +37,7 @@ async function runWithInput( cmd:string[], inputFile:string|null=null ):Promise<
 	p.stdin.close();
 	let status = await p.status();
 	if( status.success ) return result;
-	throw new Error( `${cmd.join(' ')} exited with code ${status.code}` );
-}
-
-function prettifyCommandArgument(arg:string) {
-	return /[ '"\\\t]/.exec(arg) === null ? arg :
-		'"' + arg.replaceAll("\\","\\\\").replaceAll("\"","\\\"").replaceAll("'","\\'").replaceAll("\t","\\t") + '"'
-		
-}
-function prettifyCommand(argv:string[]) : string {
-	return argv.map(prettifyCommandArgument).join(' ')
+	throw new Error( `${prettifyCommand(cmd)} exited with code ${status.code}` );
 }
 
 interface SGTATestsResult {

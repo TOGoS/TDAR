@@ -39,3 +39,17 @@ which includes a simplified C++ framework for building audio processing devices
   - [ ] Look into existing package management systems, either generic or for C/C++,
     esp. any that work well in a CMake-based project.
 - [ ] Make a cool super{saw|whatever} synth
+- [ ] sgtatool should be able to take multiple files as arguments and play them in series
+- [ ] Maybe handy: sgtatool could take an M3U file and play its contents in series
+  - Or this could be done by a preprocessor
+
+- [ ] Look into libraries for loading different audio formats
+  - [ ] Maybe look into libsndfile or libaudiodecoder
+    as per https://stackoverflow.com/questions/12915892/library-for-reading-audio-files.
+    - Interestingly, the first answer recommends checking out [[http://www.rawmaterialsoftware.com/juce.php][Juce]].
+      #+BEGIN_QUOTE
+      It's GPL licensed, cross platform, and they claim experimental Android support
+      #+END_QUOTE
+  - [ ] libSDL
+  - [ ] libav ([[https://ffmpeg.org/doxygen/trunk/decode_audio_8c-example.html][example decoder]])
+  - *OR*...wrap sgtatool in a Deno script and shell out to ffmpeg for such things

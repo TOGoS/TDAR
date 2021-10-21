@@ -1,6 +1,7 @@
 #include <cassert>
 #include <limits>
 #include <cmath>
+#include <sg2100/log.hpp>
 #include <sg2100/sgtatool/crash.hpp>
 #include <sg2100/sgtatool/inputprocessor.hpp>
 #include <sg2100/util/parsefloat.hpp>
@@ -35,6 +36,7 @@ const char *eventTypeName(InputProcessor::Event::Type t) {
 	case Type::OSC: return "OSC";
 	case Type::SAMPLE_DATA: return "sample data";
 	case Type::SGTA_ECHO: return "SGTA echo";
+	case Type::FLUSH: return "flush";
 	case Type::PARSE_ERROR: return "parse error";
 	case Type::DEBUG_INFO: return "debug info";
 	case Type::TRACE: return "trace";
@@ -64,9 +66,9 @@ void InputProcessor::flushCurrentEvent() {
 	assert( (int)this->currentEvent.type < (int)Event::Type::MAX_INDEX );
 	if( this->currentEvent.type == Event::Type::NONE ) return;
 
-	this->info(Event::Type::TRACE, "InputProcessor::flushCurrentEvent(): Flushing %s", this->currentEvent.describe().c_str());
+	SG_TRACE("InputProcessor::flushCurrentEvent", "Flushing %s", this->currentEvent.describe().c_str());
 	this->currentEvent.fixDuration();
-	this->info(Event::Type::TRACE, "InputProcessor::flushCurrentEvent(): ...%zu channels of %zu samples after fixDuration()", this->currentEvent.channelCount, this->currentEvent.sampleCount);
+	SG_TRACE("InputProcessor::flushCurrentEvent", "...%zu channels of %zu samples after fixDuration()", this->currentEvent.channelCount, this->currentEvent.sampleCount);
 
 	// some things should carry over to the new currentEvent:
 	float oldSampleRate = this->currentEvent.sampleRate;
@@ -85,11 +87,67 @@ void InputProcessor::invalidCharRead(char c) {
 	);
 }
 
+//// Au handling
+
+void InputProcessor::auHeaderRead(uint32_t *auHeader, uint32_t size) {
+	using namespace sg2100::sgtatool::format::au;
+
+	assert( size >= AU_HEADER_SIZE );
+
+	uint32_t headerSize = sg2100::util::ntohl(auHeader[1]);
+	if( headerSize < size ) {
+		throw std::runtime_error(sg2100::util::ssprintf("Oh no, Au header indicates %u for header size, when we've already read %u", headerSize, size));
+	}
+	this->parseState.au.remainingData = sg2100::util::ntohl(auHeader[2]);
+	this->parseState.au.sampleFormat = (SampleFormat)sg2100::util::ntohl(auHeader[3]);
+	this->parseState.au.remainingPadding = headerSize - size;
+	this->currentEvent.sampleRate = (float)sg2100::util::ntohl(auHeader[4]);
+	this->currentEvent.channelCount = (size_t)sg2100::util::ntohl(auHeader[5]);
+	this->currentEvent.type = Event::Type::SAMPLE_DATA;
+
+	size_t minChunkSize = this->currentEvent.channelCount * sampleSize(this->parseState.au.sampleFormat);
+	size_t maxMinChunkCount = this->BUFFER_CAPACITY / minChunkSize;
+	if( maxMinChunkCount == 0 ) {
+		throw std::runtime_error(sg2100::util::ssprintf("Oh no, too many channels; can't fit %zu-sized chunks into parse buffer", minChunkSize));
+	}
+
+	this->parseState.au.auMinDataChunkSize = minChunkSize;
+	this->parseState.au.auMaxDataChunkSize = maxMinChunkCount * minChunkSize;
+
+	this->charState = CharState::AU_DATA;
+	this->buffered = 0;
+}
+
+void InputProcessor::flushAuData() {
+	using namespace sg2100::sgtatool::format::au;
+
+	const size_t chunkCount = this->buffered / this->parseState.au.auMinDataChunkSize;
+	const size_t usableByteCount = chunkCount * this->parseState.au.auMinDataChunkSize;
+	if( usableByteCount != this->buffered ) {
+		this->info(Event::Type::WARNING, "Unusable %zu bytes of Au sample data", this->buffered - usableByteCount);
+	}
+	const uint32_t sampleSyze = sampleSize(this->parseState.au.sampleFormat);
+	// Actual data points, not 'per channel' (maybe 'duration' was a better term for the latter):
+	const size_t sampleCount = usableByteCount / sampleSyze;
+	assert(sampleCount * sampleSyze == usableByteCount);
+
+	this->currentEvent.type = Event::Type::SAMPLE_DATA;
+	this->currentEvent.sampleCount = sampleCount * this->currentEvent.channelCount;
+	size_t toBeInsertedSampleIndex = this->currentEvent.sampleData.size();
+	this->currentEvent.sampleData.resize(toBeInsertedSampleIndex + sampleCount);
+	decode(this->buffer, this->currentEvent.sampleData.data() + toBeInsertedSampleIndex, sampleCount, this->parseState.au.sampleFormat);
+	this->flushCurrentEvent();
+
+	this->buffered = 0;
+}
+
+//// SGTA handling
+
 void InputProcessor::sgtaTokenRead() {
 	this->charState = CharState::SGTA_NEXT_TOKEN; // Unless later determined otherwise
 
 	sg2100::StringView token(this->buffer, this->buffered);
-	this->info(Event::Type::TRACE, "InputProcessor::sgtaTokenRead(): token: '%.*s'", token.size(), token.data());
+	SG_TRACE("InputProcessor::sgtaTokenRead", "token: '%.*s'", token.size(), token.data());
 	switch( this->sgtaTokenState ) {
 	case SGTATokenState::CHANNEL_COUNT:
 		assert(this->currentEvent.sampleData.empty());
@@ -97,7 +155,7 @@ void InputProcessor::sgtaTokenRead() {
 		this->sgtaTokenState = SGTATokenState::NONE_EXPECTED;
 		break;
 	case SGTATokenState::COMMAND:
-		this->info(Event::Type::TRACE, "InputProcessor::sgtaTokenRead(): new command: '%.*s'", token.size(), token.data());
+		SG_TRACE("InputProcessor::sgtaTokenRead", "new command: '%.*s'", token.size(), token.data());
 		if( sg2100::util::startsWith(token, "#SGTA/1.") ) {
 			// All is well, we are indeed processing that.
 			this->sgtaTokenState = SGTATokenState::NONE_EXPECTED;
@@ -140,7 +198,7 @@ void InputProcessor::sgtaTokenRead() {
 		}
 		break;
 	case SGTATokenState::ECHO:
-		this->info(Event::Type::TRACE, "InputProcessor::sgtaTokenRead(): Adding token to 'echo' event: '%.*s'", token.size(), token.data());
+		SG_TRACE("InputProcessor::sgtaTokenRead", "Adding token to 'echo' event: '%.*s'", token.size(), token.data());
 		this->currentEvent.args.emplace_back((const char *)this->buffer, (size_t)this->buffered);
 		break;
 	case SGTATokenState::MQTT_KEY:
@@ -155,14 +213,14 @@ void InputProcessor::sgtaTokenRead() {
 		this->sgtaTokenState = SGTATokenState::NONE_EXPECTED_PLEASE_FLUSH;
 		break;
 	case SGTATokenState::NONE_EXPECTED:
-		this->info(Event::Type::TRACE, "InputProcessor::sgtaTokenRead(): Ignoring token '.*s'", (int)token.size(), token.data());
+		SG_TRACE("InputProcessor::sgtaTokenRead", "Ignoring token '.*s'", (int)token.size(), token.data());
 		break;
 	case SGTATokenState::SAMPLES:
 		this->currentEvent.sampleData.push_back((float)sg2100::util::parseFloat(token, SourceLocation<sg2100::StringView>(this->filename, this->lineOffset+1, this->columnOffset+1)));
 		break;
 	case SGTATokenState::SAMPLES_NONE:
 		this->currentEvent.sampleCount = (size_t)sg2100::util::parseFloat(token, SourceLocation<sg2100::StringView>(this->filename, this->lineOffset+1, this->columnOffset+1));
-		this->info(Event::Type::TRACE, "InputProcessor::sgtaTokenRead(): Parsing sample-data/none count, '%.*s' as %zu", token.size(), token.data(), this->currentEvent.sampleCount);
+		SG_TRACE("InputProcessor::sgtaTokenRead", "Parsing sample-data/none count, '%.*s' as %zu", token.size(), token.data(), this->currentEvent.sampleCount);
 		this->sgtaTokenState = SGTATokenState::NONE_EXPECTED_PLEASE_FLUSH;
 		break;
 	case SGTATokenState::SAMPLE_RATE:
@@ -178,7 +236,7 @@ void InputProcessor::sgtaTokenRead() {
 void InputProcessor::sgtaCommandClosed() {
 	this->charState = CharState::SGTA_READY; // Unless later determined otherwise
 
-	this->info(Event::Type::TRACE, "InputProcessor::sgtaCommandClosed(): sgtaCommandClosed()");
+	SG_TRACE("InputProcessor::sgtaCommandClosed", "sgtaCommandClosed()");
 	switch( this->sgtaTokenState ) {
 	case SGTATokenState::SAMPLES:
 		this->flushCurrentEvent();
@@ -199,33 +257,91 @@ void InputProcessor::sgtaCommandClosed() {
 }
 
 void InputProcessor::process(char c) {
+	using sg2100::sgtatool::format::au::AU_HEADER_SIZE;
+
+	goto handle_the_char;
+
+switch_to_sgta_token:
+	this->charState = CharState::SGTA_TOKEN;
+	goto sgta_token;
+
 handle_the_char:
 	switch( this->charState ) {
 	case CharState::MAGIC_0:
-		this->append(c);
 		switch( c ) {
 		case '.':
+			this->append(c);
+			SG_TRACE("InputProcessor::process()", "Ooh, might be reading Au file?", c);
 			this->charState = CharState::AU_1;
 			goto handled;
 		case 'f':
+			this->append(c);
 			this->charState = CharState::FLAC_1;
 			goto handled;
 		default:
-			this->info(Event::Type::TRACE, "InputProcessor::process(): CharState::SGTA_MAGIC_0: Read a '%c'; assuming SGTA...", c);
+			SG_TRACE("InputProcessor::process", "CharState::SGTA_MAGIC_0: Read a '%c'; assuming SGTA...", c);
 			// Anything else, treat it as sgta
 			this->charState = CharState::SGTA_READY;
 			goto sgta_ready;
 		}
 	case CharState::AU_1: // '.'
-		this->append(c);
 		switch( c ) {
 		case 's':
+			this->append(c);
 			this->charState = CharState::AU_2;
 			goto handled;
 		default:
-			this->invalidCharRead(c);
+			goto switch_to_sgta_token;
+		}
+	case CharState::AU_2: // '.s'
+		switch(c) {
+		case 'n':
+			this->append(c);
+			this->charState = CharState::AU_3;
+			goto handled;
+		default:
+			goto switch_to_sgta_token;
+		}
+	case CharState::AU_3: // '.sn'
+		switch(c) {
+		case 'd':
+			this->append(c);
+			this->charState = CharState::AU_HEADER;
+			goto handled;
+		default:
+			goto switch_to_sgta_token;
+		}
+	case CharState::AU_HEADER: // '.snd' + up to 24 bytes
+		SG_TRACE("InputProcessor::process", "Reading byte %zu of Au header", this->buffered);
+		this->append(c);
+		if( this->buffered == AU_HEADER_SIZE ) {
+			this->auHeaderRead((uint32_t *)this->buffer, AU_HEADER_SIZE);
+			goto handled;
+		} else if(this->buffered > AU_HEADER_SIZE) {
+			throw std::runtime_error("Somehow read past the normal Au header size while still being in AU_HEADER char state!");
+		} else {
 			goto handled;
 		}
+	case CharState::AU_DATA:
+		if( this->parseState.au.remainingPadding > 0 ) {
+			--this->parseState.au.remainingPadding;
+			goto handled;
+		}
+		this->append(c);
+		SG_TRACE("InputProcessor::process", "Reading Au data! %zu bytes byffered", this->buffered);
+
+		if(this->buffered == this->parseState.au.auMaxDataChunkSize) {
+			SG_TRACE("InputProcessor::process", "Reached max size of sample data (%zu bytes); flushing...", this->buffered);
+			this->flushAuData();
+		}
+		if( this->parseState.au.remainingData != 0xFFFFFF ) {
+			if( --this->parseState.au.remainingData == 0 ) {
+				SG_TRACE("InputProcessor::process", "Reached end of Au data!  Who knows what will come next?", c);
+				this->flushAuData();
+				this->charState = CharState::MAGIC_0;
+			}
+		}
+		break;
 	sgta_ready:
 	case CharState::SGTA_READY:
 		switch( c ) {
@@ -236,7 +352,7 @@ handle_the_char:
 			this->charState = CharState::SGTA_SHARP;
 			goto handled;
 		default:
-			this->info(Event::Type::TRACE, "InputProcessor::process(): CharState::SGTA_READY: a token is begun, starting with '%c'", c);
+			SG_TRACE("InputProcessor::process", "CharState::SGTA_READY: a token is begun, starting with '%c'", c);
 			this->startSgtaCommand(c);
 			goto handled;
 		}
@@ -258,6 +374,7 @@ handle_the_char:
 			this->append(c);
 			goto handled;
 		}
+	sgta_token:
 	case CharState::SGTA_TOKEN:
 		switch( c ) {
 		WHITESPACE_CASES:
@@ -298,7 +415,7 @@ handle_the_char:
 			this->charState = CharState::SGTA_READY;
 			goto handled;
 		default:
-			this->info(Event::Type::TRACE, "InputProcessor::process(): CharState::SGTA_SHARP: a stream directive? '#%c...'", c);
+			SG_TRACE("InputProcessor::process", "CharState::SGTA_SHARP: a stream directive? '#%c...'", c);
 			// A stream directive!
 			this->startSgtaCommand('#');
 			this->append(c);
@@ -328,6 +445,12 @@ void InputProcessor::process(char *data, size_t size) {
 	}
 }
 void InputProcessor::end() {
+	switch( this->charState ) {
+	case CharState::AU_DATA:
+		this->flushAuData();
+		break;
+	}
+
 	this->flushCurrentEvent();
 
 	this->currentEvent.type = Event::Type::FLUSH;

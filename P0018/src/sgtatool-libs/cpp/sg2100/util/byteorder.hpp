@@ -11,6 +11,8 @@ extern "C" {
 #endif
 
 namespace sg2100 { namespace util {
-		using ::htonl;
-		using ::ntohl;
+	using ::htonl;
+	using ::ntohl;
+	using ::htons;
+	using ::ntohs;
 }}

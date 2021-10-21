@@ -32,7 +32,11 @@ which includes a simplified C++ framework for building audio processing devices
     - Should work; needs test!
   - [X] May add ability to do parallel chains and advanced routing in the future,
     but for now let's keep it simple!
-- [ ] Support Au input
+- [-] Support Au input
+  - [X] Test SGTA -> Au -> SGTA, 30 samples of zero
+  - [ ] Test SGTA -> Au -> SGTA, 31 samples
+  - [ ] Test SGTA -> Au -> SGTA, various floating point values
+  - [ ] Test SGTA -> Au (16 bit integer) -> SGTA, 1.0 to -1.0
 - [ ] Better organize code in wavetable.*pp
 - [ ] Can we share math.hpp with VCVPluginTemplate, etc?
   - A shared library from which referenced .hpp and matching .cpp

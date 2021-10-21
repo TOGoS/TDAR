@@ -2,7 +2,9 @@
 #include <limits>
 #include <vector>
 #include <cassert>
+#include <sg2100/sgtatool/format/au.hpp>
 #include <sg2100/util/exchange.hpp>
+#include <sg2100/util/byteorder.hpp>
 #include <sg2100/util/ssprintf.hpp>
 
 namespace sg2100 { namespace sgtatool {
@@ -87,21 +89,21 @@ public:
 	};
 
 public:
-	InputProcessor() : sgtaTokenState(SGTATokenState::NONE_EXPECTED) {
-		this->info(Event::Type::TRACE, "InputProcessor::InputProcessor(): Constructing!");
-	}
+	InputProcessor() { }
 
 	enum class CharState {
 		MAGIC_0, // At beginning of file, ready to read magic number, if any
-		AU_1,
-		AU_2,
-		AU_3,
-		AU_4,
 
-		FLAC_1,
-		FLAC_2,
-		FLAC_3,
-		FLAC_4, // Definitely read
+		AU_1, // "." read
+		AU_2, // ".s" read
+		AU_3, // ".sn" read
+		AU_HEADER, // ".snd" (0x2e736e6) + partial Au header read
+		AU_DATA, // Reading AU sample data
+
+		FLAC_1, // "f"
+		FLAC_2, // "fL"
+		FLAC_3, // "fLa"
+		FLAC_4, // "fLaC"
 
 		SGTA_READY,   // Ready to read a line (may have already read and ignored whitespace)
 		SGTA_SHARP,   // Read a '#', which is *not* in the buffer
@@ -145,13 +147,26 @@ protected:
 	size_t columnOffset = 0;
 	size_t byteOffset = 0;
 
+	union {
+		struct {
+			size_t remainingPadding;
+			size_t remainingData;
+			sg2100::sgtatool::format::au::SampleFormat sampleFormat;
+			size_t auMinDataChunkSize;
+			size_t auMaxDataChunkSize; // Flush buffer to samples every this many (at most) bytes
+		} au;
+		struct {
+			SGTATokenState tokenState;
+			size_t tokenLineOffset, tokenColumnOffset;
+		} sgta;
+	} parseState;
+
+	SGTATokenState &sgtaTokenState = parseState.sgta.tokenState;
+
 	// Accumulated events
 	std::vector<Event> events;
 	// Event currently being constructed, if any, one with type=NONE otherwise.
 	Event currentEvent;
-
-	SGTATokenState sgtaTokenState;
-	size_t tokenLineOffset, tokenColumnOffset;
 
 	void flushCurrentEvent();
 
@@ -167,18 +182,23 @@ protected:
 		this->charState = s;
 		this->buffered = 0;
 	}
+
+	void auHeaderRead(uint32_t *auHeader, uint32_t size);
+	void flushAuData();
+
+	// Switch to new char state and append a character
 	void reset(CharState s, char c) {
 		this->charState = s;
 		this->buffer[0] = c;
 		this->buffered = 1;
 		if( s == CharState::SGTA_TOKEN ) {
-			this->tokenLineOffset = this->lineOffset;
-			this->tokenColumnOffset = this->columnOffset;
+			this->parseState.sgta.tokenLineOffset = this->lineOffset;
+			this->parseState.sgta.tokenColumnOffset = this->columnOffset;
 		}
 	}
 	void startSgtaCommand(char c) {
 		this->reset(CharState::SGTA_TOKEN, c);
-		this->sgtaTokenState = SGTATokenState::COMMAND;
+		this->parseState.sgta.tokenState = SGTATokenState::COMMAND;
 	}
 	void process(char c);
 

@@ -4,6 +4,11 @@
 #include <cmath>
 #include <cstddef>
 
+// Sometimes these are macros and that messes us up.
+// So undefine them.
+#undef min
+#undef max
+
 // TODO: Move to a dedicated SG2100 library
 namespace sg2100 { namespace math {
 

@@ -6,6 +6,7 @@
 #include <sg2100/log.hpp>
 #include <sg2100/sgtatool/inputprocessor.hpp>
 #include <sg2100/sgtatool/numformat.hpp>
+#include <sg2100/sgtatool/format/au.hpp>
 #include <sg2100/stringview.hpp>
 #include <sg2100/util/parsefloat.hpp>
 #include <sg2100/util/ssprintf.hpp>
@@ -53,19 +54,7 @@ std::vector<sg2100::spf18::SampleArray> makeSampleArrays(std::vector<float> &buf
 
 namespace sg2100 {
 	namespace sgtatool {
-		enum class AuEncoding : uint32_t {
-			G711ULAW8 = 1,
-			INT8 = 2,
-			INT16_LINEAR = 3,
-			INT24_LINEAR = 4,
-			INT32_LINEAR = 5,
-			FLOAT32 = 6,
-			FLOAT64 = 7,
-		};
-
-		static const uint32_t AU_MAGIC_NUMBER = 0x2e736e64;
-		static const uint32_t AU_HEADER_ELEMENT_COUNT = 6;
-		static const uint32_t AU_HEADER_SIZE = AU_HEADER_ELEMENT_COUNT * 4;
+		using SampleFormat = sg2100::sgtatool::format::au::SampleFormat;
 
 		class AuOutput : public sg2100::spf18::Processor {
 			using EventList = sg2100::spf18::EventList;
@@ -73,12 +62,12 @@ namespace sg2100 {
 			using ChannelConfiguration = sg2100::spf18::ChannelConfiguration;
 
 			std::ostream &ostream;
-			AuEncoding encoding;
+			SampleFormat sampleFormat;
 			bool headerWritten = false;
 			float sampleRate;
 			size_t channelCount;
 		public:
-			AuOutput(std::ostream &ostream, AuEncoding encoding) : ostream(ostream), encoding(encoding) {}
+			AuOutput(std::ostream &ostream, SampleFormat sampleFormat) : ostream(ostream), sampleFormat(sampleFormat) {}
 			void writeHeader();
 			void ensureHeaderWritten(float sampleRate, size_t channelCount);
 			virtual void processEvents(const EventList &inEvents, EventList &outEvents) override;
@@ -126,9 +115,11 @@ using ChannelConfiguration = sg2100::spf18::ChannelConfiguration;
 using ChannelConfigurationEvent = sg2100::spf18::ChannelConfigurationEvent;
 
 void sg2100::sgtatool::AuOutput::writeHeader() {
+	using namespace sg2100::sgtatool::format::au;
+
 	uint32_t headerBuf[] = {
 		AU_MAGIC_NUMBER, AU_HEADER_SIZE, 0xFFFFFFFF,
-		(uint32_t)AuEncoding::FLOAT32, (uint32_t)this->sampleRate, (uint32_t)this->channelCount
+		(uint32_t)this->sampleFormat, (uint32_t)this->sampleRate, (uint32_t)this->channelCount
 	};
 	for(unsigned int i = 0; i < AU_HEADER_ELEMENT_COUNT; ++i) {
 		headerBuf[i] = sg2100::util::htonl(headerBuf[i]);
@@ -152,7 +143,7 @@ void sg2100::sgtatool::AuOutput::processSamples(size_t sampleCount, float sample
 	for( size_t s=0; s<sampleCount; ++s ) {
 		for( size_t c=0; c<this->channelCount; ++c ) {
 			float v = c >= inSamples.channelCount ? 0 : inSamples.sampleArrays[c].data[s];
-			assert(this->encoding == AuEncoding::FLOAT32);
+			assert(this->sampleFormat == SampleFormat::FLOAT32);
 			int *i = (int *)&v;
 			i[0] = sg2100::util::htonl(i[0]);
 			this->ostream.write((const char *)i, 4);
@@ -378,7 +369,7 @@ public:
 	T &operator*() const { return &this->rawPointer; }
 	T *operator->() const { return this->rawPointer; }
 	~PointerOfSorts() {
-		SG_TRACE("PointerOfSorts>", "destructor; %s", owned ? "owned" : "not owned");
+		SG_TRACE("PointerOfSorts::~PointerOfSorts", "%s", owned ? "owned" : "not owned");
 		if( owned && rawPointer != nullptr ) {
 			delete rawPointer;
 			rawPointer = nullptr;
@@ -482,7 +473,7 @@ int main(int argc, const char **argv) {
 		tool.outputter.reset(new sg2100::sgtatool::SGTAOutput(std::cout));
 		break;
 	case FileFormat::AU:
-		tool.outputter.reset(new sg2100::sgtatool::AuOutput(std::cout, sg2100::sgtatool::AuEncoding::FLOAT32));
+		tool.outputter.reset(new sg2100::sgtatool::AuOutput(std::cout, sg2100::sgtatool::format::au::SampleFormat::FLOAT32));
 		break;
 	default:
 		std::cerr << selfName << ": Error: Bad output format!\n";

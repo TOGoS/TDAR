@@ -5,7 +5,7 @@ export sgta_self_test_exe=${target_dir}/sgtatool-self-test
 ${sgta_exe} ${sgta_self_test_exe}: ${target_dir}/Makefile
 	${MAKE} -C ${target_dir}
 
-${target_dir}/Makefile: CMakeLists.txt $(shell find src -name "*.cpp")
+${target_dir}/Makefile: CMakeLists.txt $(shell find src)
 	mkdir -p ${target_dir}
 	cd ${target_dir} && cmake ..
 

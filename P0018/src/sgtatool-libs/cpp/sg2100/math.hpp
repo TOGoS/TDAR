@@ -20,6 +20,10 @@ inline ptrdiff_t flooredDivisionModulo(ptrdiff_t dividend, ptrdiff_t divisor) {
 	return dividend - floor;
 }
 
+inline int flooredDivisionModulo(int dividend, int divisor) {
+	return (int)flooredDivisionModulo((ptrdiff_t)dividend, (ptrdiff_t)divisor);
+}
+
 constexpr inline float min(float a, float b) {
 	return a < b ? a : b;
 }

@@ -13,11 +13,16 @@
 
 using InputProcessor = sg2100::sgtatool::InputProcessor;
 
-std::string stateName(InputProcessor::CharState s) {
+const size_t invalidStateMessageBufferSize = 128;
+static char invalidStateMessageBuffer[invalidStateMessageBufferSize];
+
+const char *charStateName(InputProcessor::CharState s) {
 	switch( s ) {
 	SSC(MAGIC_0);
 	SSC(SGTA_TOKEN);
-	default: return sg2100::util::ssprintf("%d", (int)s);
+	default:
+		snprintf(invalidStateMessageBuffer, invalidStateMessageBufferSize, "invalid char state with ID %d", (int)s);
+		return invalidStateMessageBuffer;
 	}
 }
 
@@ -34,7 +39,8 @@ const char *eventTypeName(InputProcessor::Event::Type t) {
 	case Type::DEBUG_INFO: return "debug info";
 	case Type::TRACE: return "trace";
 	default:
-		return "invalid event type";
+		snprintf(invalidStateMessageBuffer, invalidStateMessageBufferSize, "invalid event type with ID %d", (int)t);
+		return invalidStateMessageBuffer;
 	}
 }
 
@@ -75,7 +81,7 @@ void InputProcessor::flushCurrentEvent() {
 void InputProcessor::invalidCharRead(char c) {
 	this->unrecoverableParseError(
 		"Invalid char '%c' read while in state %s at offset %zu (line %zu, column %zu)",
-		c, stateName(this->charState).c_str(), this->byteOffset, this->lineOffset, this->columnOffset
+		c, charStateName(this->charState), this->byteOffset, this->lineOffset, this->columnOffset
 	);
 }
 
@@ -302,7 +308,7 @@ handle_the_char:
 		// Do nothing!!!
 		goto handled;
 	default:
-		this->unrecoverableParseError("Unimplemented char state: %s", stateName(this->charState).c_str());
+		this->unrecoverableParseError("Unimplemented char state: %s", charStateName(this->charState));
 	}
 
 handled:

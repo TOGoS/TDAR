@@ -14,19 +14,8 @@
 #include <sg2100/spf18/builtins/wavetable.hpp>
 #include <sg2100/spf18/util.hpp>
 #include <sg2100/util/exchange.hpp>
+#include <sg2100/util/byteorder.hpp>
 #include <sg2100/util/stringutil.hpp>
-
-#ifdef _WIN32
-extern "C" {
-#include <io.h>
-#include <fcntl.h>
-#include <winsock.h>
-}
-#else
-extern "C" {
-#include <arpa/inet.h>
-}
-#endif
 
 using InputProcessor = sg2100::sgtatool::InputProcessor;
 using SGTAInputEvent = sg2100::sgtatool::InputProcessor::Event;
@@ -142,7 +131,7 @@ void sg2100::sgtatool::AuOutput::writeHeader() {
 		(uint32_t)AuEncoding::FLOAT32, (uint32_t)this->sampleRate, (uint32_t)this->channelCount
 	};
 	for(unsigned int i = 0; i < AU_HEADER_ELEMENT_COUNT; ++i) {
-		headerBuf[i] = htonl(headerBuf[i]);
+		headerBuf[i] = sg2100::util::htonl(headerBuf[i]);
 	}
 	this->ostream.write((char *)headerBuf, AU_HEADER_SIZE);
 }
@@ -165,7 +154,7 @@ void sg2100::sgtatool::AuOutput::processSamples(size_t sampleCount, float sample
 			float v = c >= inSamples.channelCount ? 0 : inSamples.sampleArrays[c].data[s];
 			assert(this->encoding == AuEncoding::FLOAT32);
 			int *i = (int *)&v;
-			i[0] = htonl(i[0]);
+			i[0] = sg2100::util::htonl(i[0]);
 			this->ostream.write((const char *)i, 4);
 		}
 	}

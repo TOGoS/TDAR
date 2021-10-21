@@ -15,9 +15,9 @@ using InputProcessor = sg2100::sgtatool::InputProcessor;
 
 std::string stateName(InputProcessor::CharState s) {
 	switch( s ) {
-		SSC(MAGIC_0);
-		SSC(SGTA_TOKEN);
-	default: return sg2100::util::ssprintf("%d", s);
+	SSC(MAGIC_0);
+	SSC(SGTA_TOKEN);
+	default: return sg2100::util::ssprintf("%d", (int)s);
 	}
 }
 
@@ -302,7 +302,7 @@ handle_the_char:
 		// Do nothing!!!
 		goto handled;
 	default:
-		this->unrecoverableParseError("Unimplemented char state: %s", stateName(this->charState));
+		this->unrecoverableParseError("Unimplemented char state: %s", stateName(this->charState).c_str());
 	}
 
 handled:

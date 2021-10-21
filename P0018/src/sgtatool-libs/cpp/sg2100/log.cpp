@@ -1,14 +1,15 @@
-#include <string_view>
 #include <ostream>
 
 #include <sg2100/log.hpp>
+#include <sg2100/stringview.hpp>
+#include <sg2100/util/stringviewtostream.hpp>
 
 namespace sg2100 {
 	namespace log {
 		Logger *defaultLogger;
 		int logLevel = LL_WARN;
 
-		void log( int flags, const std::string_view &path, const std::string_view &message ) {
+		void log( int flags, const sg2100::StringView &path, const sg2100::StringView &message ) {
 			if( defaultLogger == nullptr ) return;
 			if( (flags & 0xFF) < logLevel ) return;
 			
@@ -29,8 +30,8 @@ const char *sg2100::log::logLevelAsString(int logLevel) {
 	}
 }
 
-sg2100::log::StreamLogger::StreamLogger(std::ostream &ostream, const std::string_view &prefix) : ostream(ostream), prefix(prefix) {}
-void sg2100::log::StreamLogger::log(int flags, const std::string_view &path, const std::string_view &message) {
+sg2100::log::StreamLogger::StreamLogger(std::ostream &ostream, const sg2100::StringView &prefix) : ostream(ostream), prefix(prefix) {}
+void sg2100::log::StreamLogger::log(int flags, const sg2100::StringView &path, const sg2100::StringView &message) {
 	// TODO: A proper compiled template system lololmao
 	if( this->prefix == "# ${logLevelName} " ) {
 		this->ostream << "# " << logLevelAsString(flags & 0xFF) << " ";

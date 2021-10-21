@@ -1,6 +1,7 @@
 #ifndef SG2100_SPF18_H
 #define SG2100_SPF18_H
 
+#include <cstddef>
 #include <memory>
 #include <sg2100/log.hpp>
 #include <string>

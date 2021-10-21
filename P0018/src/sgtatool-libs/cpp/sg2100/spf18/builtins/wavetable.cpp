@@ -1,5 +1,5 @@
 #include <algorithm>
-#include <string_view>
+#include <sg2100/stringview.hpp>
 #include <sg2100/math.hpp>
 #include <sg2100/sourcelocation.hpp>
 #include <sg2100/util/parsefloat.hpp>
@@ -37,7 +37,7 @@ void SimpleWavetableSynth::processEvents(const EventList &inEvents, EventList &o
 				if( strcmp(paramName, "pitch") == 0 ) {
 					if( args.size() >= 2 ) {
 						try {
-							this->frequency = (float)sg2100::util::parseFloat(args[1], sg2100::SourceLocation<std::string_view>(args[0], 1, 1));
+							this->frequency = (float)sg2100::util::parseFloat(args[1], sg2100::SourceLocation<sg2100::StringView>(args[0], 1, 1));
 						} catch( std::runtime_error &e ) {
 							SG_WARN("SimpleWavetableSynth::processEvents", "Failed to parse %s value, '%s': %s", args[0].c_str(), args[1].c_str(), e.what());
 						}
@@ -45,7 +45,7 @@ void SimpleWavetableSynth::processEvents(const EventList &inEvents, EventList &o
 				} else if(strcmp(paramName, "oversampling") == 0) {
 					if(args.size() >= 2) {
 						try {
-							this->oversampling = std::max(1, (int)sg2100::util::parseFloat(args[1], sg2100::SourceLocation<std::string_view>(args[0], 1, 1)));
+							this->oversampling = std::max(1, (int)sg2100::util::parseFloat(args[1], sg2100::SourceLocation<sg2100::StringView>(args[0], 1, 1)));
 						} catch(std::runtime_error &e) {
 							SG_WARN("SimpleWavetableSynth::processEvents", "Failed to parse %s value, '%s': %s", args[0].c_str(), args[1].c_str(), e.what());
 						}

@@ -1,10 +1,11 @@
 #ifndef SG2100_SGTATOOL_SOURCELOCATION_H
 #define SG2100_SGTATOOL_SOURCELOCATION_H
 
+#include <cstddef>
 #include <ostream>
-#include <string_view>
-
+#include <sg2100/stringview.hpp>
 #include <sg2100/util/ssprintf.hpp>
+#include <sg2100/util/stringviewtostream.hpp>
 
 namespace sg2100 {
 	template <typename String>

@@ -1,4 +1,6 @@
 #include <cassert>
+#include <limits>
+#include <cmath>
 #include <sg2100/sgtatool/crash.hpp>
 #include <sg2100/sgtatool/inputprocessor.hpp>
 #include <sg2100/util/parsefloat.hpp>
@@ -66,7 +68,7 @@ void InputProcessor::flushCurrentEvent() {
 
 	this->events.push_back(std::move(this->currentEvent));
 
-	assert(this->currentEvent.sampleRate == oldSampleRate || isnan(oldSampleRate) && isnan(this->currentEvent.sampleRate));
+	assert(this->currentEvent.sampleRate == oldSampleRate || std::isnan(oldSampleRate) && std::isnan(this->currentEvent.sampleRate));
 	assert(this->currentEvent.channelCount == oldChannelCount);
 }
 
@@ -80,12 +82,12 @@ void InputProcessor::invalidCharRead(char c) {
 void InputProcessor::sgtaTokenRead() {
 	this->charState = CharState::SGTA_NEXT_TOKEN; // Unless later determined otherwise
 
-	std::string_view token(this->buffer, this->buffered);
+	sg2100::StringView token(this->buffer, this->buffered);
 	this->info(Event::Type::TRACE, "InputProcessor::sgtaTokenRead(): token: '%.*s'", token.size(), token.data());
 	switch( this->sgtaTokenState ) {
 	case SGTATokenState::CHANNEL_COUNT:
 		assert(this->currentEvent.sampleData.empty());
-		this->currentEvent.channelCount = (size_t)sg2100::util::parseFloat(token, SourceLocation<std::string_view>(this->filename, this->lineOffset + 1, this->columnOffset + 1));
+		this->currentEvent.channelCount = (size_t)sg2100::util::parseFloat(token, SourceLocation<sg2100::StringView>(this->filename, this->lineOffset + 1, this->columnOffset + 1));
 		this->sgtaTokenState = SGTATokenState::NONE_EXPECTED;
 		break;
 	case SGTATokenState::COMMAND:
@@ -150,16 +152,16 @@ void InputProcessor::sgtaTokenRead() {
 		this->info(Event::Type::TRACE, "InputProcessor::sgtaTokenRead(): Ignoring token '.*s'", (int)token.size(), token.data());
 		break;
 	case SGTATokenState::SAMPLES:
-		this->currentEvent.sampleData.push_back((float)sg2100::util::parseFloat(token, SourceLocation<std::string_view>(this->filename, this->lineOffset+1, this->columnOffset+1)));
+		this->currentEvent.sampleData.push_back((float)sg2100::util::parseFloat(token, SourceLocation<sg2100::StringView>(this->filename, this->lineOffset+1, this->columnOffset+1)));
 		break;
 	case SGTATokenState::SAMPLES_NONE:
-		this->currentEvent.sampleCount = (size_t)sg2100::util::parseFloat(token, SourceLocation<std::string_view>(this->filename, this->lineOffset+1, this->columnOffset+1));
+		this->currentEvent.sampleCount = (size_t)sg2100::util::parseFloat(token, SourceLocation<sg2100::StringView>(this->filename, this->lineOffset+1, this->columnOffset+1));
 		this->info(Event::Type::TRACE, "InputProcessor::sgtaTokenRead(): Parsing sample-data/none count, '%.*s' as %zu", token.size(), token.data(), this->currentEvent.sampleCount);
 		this->sgtaTokenState = SGTATokenState::NONE_EXPECTED_PLEASE_FLUSH;
 		break;
 	case SGTATokenState::SAMPLE_RATE:
 		assert(this->currentEvent.sampleData.empty());
-		this->currentEvent.sampleRate = (float)sg2100::util::parseFloat(token, SourceLocation<std::string_view>(this->filename, this->lineOffset+1, this->columnOffset+1));
+		this->currentEvent.sampleRate = (float)sg2100::util::parseFloat(token, SourceLocation<sg2100::StringView>(this->filename, this->lineOffset+1, this->columnOffset+1));
 		this->sgtaTokenState = SGTATokenState::NONE_EXPECTED_PLEASE_FLUSH;
 		break;
 	default:

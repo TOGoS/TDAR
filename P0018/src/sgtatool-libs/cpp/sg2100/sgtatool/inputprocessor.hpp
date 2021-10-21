@@ -1,6 +1,8 @@
 #include <iostream>
+#include <limits>
 #include <vector>
 #include <cassert>
+#include <sg2100/util/exchange.hpp>
 #include <sg2100/util/ssprintf.hpp>
 
 namespace sg2100 { namespace sgtatool {
@@ -56,10 +58,10 @@ public:
 		 * are left alone.
 		 */
 		Event(Event &&o) noexcept :
-			type(std::exchange(o.type, Event::Type::NONE)),
+			type(sg2100::util::exchange(o.type, Event::Type::NONE)),
 			args(std::move(o.args)),
 			channelCount(o.channelCount), // Leave channel count alone for parsing purposes
-			sampleCount(std::exchange(o.sampleCount, 0)),
+			sampleCount(sg2100::util::exchange(o.sampleCount, 0)),
 			sampleRate(o.sampleRate), // Leave sample rate alone for parsing purposes
 			sampleData(std::move(o.sampleData)) { }
 

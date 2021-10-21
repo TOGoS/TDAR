@@ -1,7 +1,8 @@
+#include <cmath>
 #include <sg2100/util/parsefloat.hpp>
 #include <sg2100/util/ssprintf.hpp>
 
-double sg2100::util::parseFloat(const std::string_view &s, const SourceLocation<std::string_view> &sl) {
+double sg2100::util::parseFloat(const sg2100::StringView &s, const SourceLocation<sg2100::StringView> &sl) {
 	bool isNegative = false;
 	double preDecimalValue = 0;
 	double postDecimalValue = 0;
@@ -24,7 +25,7 @@ double sg2100::util::parseFloat(const std::string_view &s, const SourceLocation<
 			++i;
 			goto post_decimal_point;
 		} else {
-			SourceLocation<std::string_view> sl2 = sl.charDelta(i - s.begin());
+			SourceLocation<sg2100::StringView> sl2 = sl.charDelta(i - s.begin());
 			throw std::runtime_error(ssprintf("Invalid character '%c' in float representation at %s", c, ((std::string)sl).c_str()));
 		}
 		++i;
@@ -37,11 +38,11 @@ post_decimal_point:
 			postDecimalValue = postDecimalValue * 10 + (c - '0');
 			postDecimalDigits += 1;
 		} else {
-			SourceLocation<std::string_view> sl2(sl.filename, sl.lineNumber, sl.columnNumber + (int)(i - s.begin()));
+			SourceLocation<sg2100::StringView> sl2(sl.filename, sl.lineNumber, sl.columnNumber + (int)(i - s.begin()));
 			throw std::runtime_error(ssprintf("Invalid character '%c' in float representation at %s", c, ((std::string)sl2).c_str()));
 		}
 		++i;
 	}
 done:
-	return (isNegative ? -1 : +1) * (preDecimalValue + postDecimalValue / pow(10, postDecimalDigits));
+	return (isNegative ? -1 : +1) * (preDecimalValue + postDecimalValue / std::pow(10, postDecimalDigits));
 }

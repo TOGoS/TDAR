@@ -10,6 +10,7 @@ call make.bat
 if errorlevel 1 goto build_failed
 
 deno run ^
+     --allow-env ^
      --allow-read=res --allow-write=temp ^
      --allow-run=%sgta_self_test_exe:\=/%,%sgta_exe:\=/% ^
      scripts\test.ts %*

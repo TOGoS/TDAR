@@ -2,8 +2,8 @@
 #define SG2100_LOG_HPP
 
 #include <string>
-#include <string_view>
 #include <ostream>
+#include <sg2100/stringview.hpp>
 #include <sg2100/util/ssprintf.hpp>
 
 namespace sg2100 {
@@ -21,24 +21,24 @@ namespace sg2100 {
 
 		class Logger {
 		public:
-			virtual void log( int flags, const std::string_view &path, const std::string_view &message ) {};
+			virtual void log( int flags, const sg2100::StringView &path, const sg2100::StringView &message ) {};
 		};
 		
 		class StreamLogger : public Logger {
 			std::ostream &ostream;
 			std::string prefix;
 		public:
-			StreamLogger(std::ostream &ostream, const std::string_view &prefix);
-			virtual void log( int flags, const std::string_view &path, const std::string_view &message ) override;
+			StreamLogger(std::ostream &ostream, const sg2100::StringView &prefix);
+			virtual void log( int flags, const sg2100::StringView &path, const sg2100::StringView &message ) override;
 		};
 		
 		extern Logger *defaultLogger;
 		extern int logLevel; // Only log messages with (flags & 0xFF) >= this
 		
-		void log( int flags, const std::string_view &path, const std::string_view &message );
+		void log( int flags, const sg2100::StringView &path, const sg2100::StringView &message );
 
 		template<typename ... Args>
-		void LOG( int flags, const std::string_view &path, const char *format, Args ... args ) {
+		void LOG( int flags, const sg2100::StringView &path, const char *format, Args ... args ) {
 			if( defaultLogger == nullptr ) return;
 			if( (flags & 0xFF) < logLevel ) return;
 			
@@ -49,22 +49,22 @@ namespace sg2100 {
 }
 
 template<typename ... Args>
-void SG_TRACE(const std::string_view &path, const char *format, Args ... args ) {
+void SG_TRACE(const sg2100::StringView &path, const char *format, Args ... args ) {
 	sg2100::log::LOG(sg2100::log::LL_TRACE, path, format, args ...);
 }
 
 template<typename ... Args>
-void SG_DEBUG(const std::string_view &path, const char *format, Args ... args ) {
+void SG_DEBUG(const sg2100::StringView &path, const char *format, Args ... args ) {
 	sg2100::log::LOG(sg2100::log::LL_DEBUG, path, format, args ...);
 }
 
 template<typename ... Args>
-void SG_INFO(const std::string_view &path, const char *format, Args ... args ) {
+void SG_INFO(const sg2100::StringView &path, const char *format, Args ... args ) {
 	sg2100::log::LOG(sg2100::log::LL_INFO, path, format, args ...);
 }
 
 template<typename ... Args>
-void SG_WARN(const std::string_view &path, const char *format, Args ... args ) {
+void SG_WARN(const sg2100::StringView &path, const char *format, Args ... args ) {
 	sg2100::log::LOG(sg2100::log::LL_WARN, path, format, args ...);
 }
 

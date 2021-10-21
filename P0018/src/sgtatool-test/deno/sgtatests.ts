@@ -1,7 +1,15 @@
 import {readAll} from "https://deno.land/std/io/util.ts";
 
-let sgtaExe = "build/Debug/sgtatool.exe";
-let sgtaSelfTestExe = "build/Debug/sgtatool-self-test.exe";
+function requireEnv(name:string):string {
+	const v = Deno.env.get(name);
+	if( v == undefined ) {
+		throw new Error(`'${name}' environment variable must be set`);
+	}
+	return v;
+}
+
+let sgtaExe = requireEnv("sgta_exe");
+let sgtaSelfTestExe = requireEnv("sgta_self_test_exe");
 
 
 function prettifyCommandArgument(arg:string) {

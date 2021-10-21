@@ -3,17 +3,17 @@
 #include <vector>
 #include <cassert>
 #include <memory>
-#include <string_view>
-
 #include <sg2100/log.hpp>
 #include <sg2100/sgtatool/inputprocessor.hpp>
 #include <sg2100/sgtatool/numformat.hpp>
+#include <sg2100/stringview.hpp>
 #include <sg2100/util/parsefloat.hpp>
 #include <sg2100/util/ssprintf.hpp>
 #include <sg2100/spf18.hpp>
 #include <sg2100/spf18/builtins/chain.hpp>
 #include <sg2100/spf18/builtins/wavetable.hpp>
 #include <sg2100/spf18/util.hpp>
+#include <sg2100/util/exchange.hpp>
 #include <sg2100/util/stringutil.hpp>
 
 #ifdef _WIN32
@@ -364,7 +364,7 @@ std::shared_ptr<sg2100::spf18::builtins::SimpleWavetable> getSawWavetable() {
 }
 
 using SSL = sg2100::SourceLocation<std::string>;
-using SVSL = sg2100::SourceLocation<std::string_view>;
+using SVSL = sg2100::SourceLocation<sg2100::StringView>;
 
 std::unique_ptr<sg2100::spf18::Processor> parseProcessorArg(const char *arg, const SVSL &sourceLoc) {
 	if( const char *hzStr = sg2100::util::startsWith(arg, "saw:") ) {
@@ -385,7 +385,7 @@ class PointerOfSorts {
 public:
 	PointerOfSorts(T *v, bool owned) : rawPointer(v), owned(owned) { }
 	PointerOfSorts(const PointerOfSorts<T> &v) = delete;
-	PointerOfSorts(PointerOfSorts<T> &&v) : rawPointer(std::exchange(v->rawPointer, nullptr), v->owned) { }
+	PointerOfSorts(PointerOfSorts<T> &&v) : rawPointer(sg2100::util::exchange(v.rawPointer, nullptr)), owned(v.owned) { }
 	T &operator*() const { return &this->rawPointer; }
 	T *operator->() const { return this->rawPointer; }
 	~PointerOfSorts() {

@@ -7,14 +7,14 @@
 
 static char const * selfName;
 
-using SVSL = sg2100::SourceLocation<std::string_view>;
+using SVSL = sg2100::SourceLocation<sg2100::StringView>;
 
 namespace sg2100 { namespace sgtatool {
 	int assertEqual(const SVSL &context, ptrdiff_t expected, ptrdiff_t actual);
 	int testFlooredDivisionModulo();
-	int testSourceLocation(const SVSL &context, const std::string_view &expected, const SVSL &subject);
+	int testSourceLocation(const SVSL &context, const sg2100::StringView &expected, const SVSL &subject);
 	int testSourceLocation();
-	int testParseFloat(const SVSL &context, double expected, const std::string_view &input);
+	int testParseFloat(const SVSL &context, double expected, const sg2100::StringView &input);
 	int testParseFloat();
 	template<typename Number>
 	int testFormatNumber(const SVSL &context, const char *expected, Number v);
@@ -26,7 +26,7 @@ SVSL sl(const char *filename, int lineNumber) {
 	return SVSL(filename, lineNumber, -1);
 }
 
-int sg2100::sgtatool::testSourceLocation(const SVSL &context, const std::string_view &expected, const SVSL &subject) {
+int sg2100::sgtatool::testSourceLocation(const SVSL &context, const sg2100::StringView &expected, const SVSL &subject) {
 	std::string actual = (std::string)subject;
 	if( expected != actual ) {
 		std::cerr << selfName << ": " << context << ": " << sg2100::util::ssprintf("expected '%.*s' but got '%s'", expected.size(), expected.data(), actual.c_str()) << "\n";
@@ -81,7 +81,7 @@ int sg2100::sgtatool::testFlooredDivisionModulo() {
 
 
 
-int sg2100::sgtatool::testParseFloat(const SVSL &context, double expected, const std::string_view &input) {
+int sg2100::sgtatool::testParseFloat(const SVSL &context, double expected, const sg2100::StringView &input) {
 	double actual = sg2100::util::parseFloat(input, context);
 	if( expected != actual ) {
 		std::cerr << selfName << ": " << context << ": " << sg2100::util::ssprintf("expected '%lf' but got '%lf'", expected, actual) << "\n";

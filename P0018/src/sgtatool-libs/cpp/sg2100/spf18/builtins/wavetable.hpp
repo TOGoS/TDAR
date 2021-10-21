@@ -1,10 +1,11 @@
 #ifndef SG2100_SPF18_BUILTINS_WAVETABLE_H
 #define SG2100_SPF18_BUILTINS_WAVETABLE_H
 
+#include <cassert>
+#include <cstddef>
 #include <sg2100/math.hpp>
 #include <sg2100/spf18.hpp>
 #include <vector>
-#include <cassert>
 
 namespace sg2100 { namespace spf18 { namespace builtins {
 	class PhaseTracker {
@@ -62,8 +63,8 @@ namespace sg2100 { namespace spf18 { namespace builtins {
 				float i = sg2100::math::sampleInstantToIndex(phase * phaseLength);
 				float flooredI = std::floor(i);
 				float subI = i - flooredI;
-				size_t i0 = sg2100::math::flooredDivisionModulo((ptrdiff_t)flooredI, phaseLength);
-				size_t i1 = sg2100::math::flooredDivisionModulo((ptrdiff_t)i0+1, phaseLength);
+				size_t i0 = sg2100::math::flooredDivisionModulo((ptrdiff_t)flooredI, (ptrdiff_t)phaseLength);
+				size_t i1 = sg2100::math::flooredDivisionModulo((ptrdiff_t)i0+1, (ptrdiff_t)phaseLength);
 				assert(i0 < phaseLength);
 				assert(i1 < phaseLength);
 				// Interpolate

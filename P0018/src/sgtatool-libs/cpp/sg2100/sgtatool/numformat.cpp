@@ -1,6 +1,14 @@
 #include "numformat.hpp"
 #include <string>
 
+#if __cplusplus >= 201703L
+#define INTENTIONAL_FALLTHROUGH [[fallthrough]];
+#else
+#define INTENTIONAL_FALLTHROUGH /* intentional fallthrough */
+#endif
+
+
+
 static void fixFloatStr(char *str) {
 	size_t len = strlen(str);
 	size_t lastDecimalPos = len;
@@ -15,7 +23,7 @@ static void fixFloatStr(char *str) {
 		case ',':
 			// FIX!
 			str[i] = '.';
-			[[fallthrough]];
+			INTENTIONAL_FALLTHROUGH
 		case '.':
 			lastDecimalPos = i;
 			break;

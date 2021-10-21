@@ -8,8 +8,8 @@
 #include <sg2100/log.hpp>
 #include <sg2100/sgtatool/inputprocessor.hpp>
 #include <sg2100/sgtatool/numformat.hpp>
-#include <sg2100/sgtatool/parsefloat.hpp>
-#include <sg2100/sgtatool/ssprintf.hpp>
+#include <sg2100/util/parsefloat.hpp>
+#include <sg2100/util/ssprintf.hpp>
 #include <sg2100/spf18.hpp>
 #include <sg2100/spf18/builtins/chain.hpp>
 #include <sg2100/spf18/builtins/wavetable.hpp>
@@ -42,7 +42,7 @@ std::ostream &printWords(std::ostream &ostream, const std::vector<std::string> w
 			ostream << " ";
 		}
 		if( a == "${processed-sample-count}" ) {
-			ostream << sg2100::sgtatool::ssprintf("%zu", processedSampleCount);
+			ostream << sg2100::util::ssprintf("%zu", processedSampleCount);
 		} else {
 			ostream << a;
 		}
@@ -355,7 +355,7 @@ std::shared_ptr<sg2100::spf18::builtins::SimpleWavetable> getSawWavetable() {
 		sg2100::spf18::builtins::initSawtooth(data.data(), data.size());
 		std::string debug("Sawtooth data:");
 		for( size_t i=0; i<data.size(); ++i ) {
-			debug += sg2100::sgtatool::ssprintf(" %f", data[i]);
+			debug += sg2100::util::ssprintf(" %f", data[i]);
 		}
 		SG_TRACE("getSawWavetable", "%s", debug.c_str());
 		sawWavetable.reset(new sg2100::spf18::builtins::SimpleWavetable(std::move(data)));
@@ -363,12 +363,12 @@ std::shared_ptr<sg2100::spf18::builtins::SimpleWavetable> getSawWavetable() {
 	return sawWavetable;
 }
 
-using SSL = sg2100::sgtatool::SourceLocation<std::string>;
-using SVSL = sg2100::sgtatool::SourceLocation<std::string_view>;
+using SSL = sg2100::SourceLocation<std::string>;
+using SVSL = sg2100::SourceLocation<std::string_view>;
 
 std::unique_ptr<sg2100::spf18::Processor> parseProcessorArg(const char *arg, const SVSL &sourceLoc) {
 	if( const char *hzStr = sg2100::util::startsWith(arg, "saw:") ) {
-		double hz = sg2100::sgtatool::parseFloat(hzStr, SVSL(sourceLoc.filename, sourceLoc.lineNumber, sourceLoc.columnNumber+(hzStr - arg)));
+		double hz = sg2100::util::parseFloat(hzStr, SVSL(sourceLoc.filename, sourceLoc.lineNumber, sourceLoc.columnNumber+(hzStr - arg)));
 		sg2100::spf18::builtins::SimpleWavetableSynth *wt = new sg2100::spf18::builtins::SimpleWavetableSynth();
 		wt->frequency = (float)hz;
 		wt->wavetable = getSawWavetable();
@@ -450,9 +450,9 @@ int main(int argc, const char **argv) {
 				std::cerr << selfName << ": Error: --processor requires another argument\n";
 				return 1;
 			}
-			processorStrings.emplace_back(SSL(sg2100::sgtatool::ssprintf("Argument %i", i), 1, 1), argv[i]);
+			processorStrings.emplace_back(SSL(sg2100::util::ssprintf("Argument %i", i), 1, 1), argv[i]);
 		} else if( (argArg = sg2100::util::startsWith(argv[i], "--processor=")) != nullptr ) {
-			processorStrings.emplace_back(SSL(sg2100::sgtatool::ssprintf("Argument %i", i), 1, 1+(int)(argArg-argv[i])), argArg);
+			processorStrings.emplace_back(SSL(sg2100::util::ssprintf("Argument %i", i), 1, 1+(int)(argArg-argv[i])), argArg);
 		} else if( argv[i][0] != '-' || argv[i][1] == '\0' ) {
 			if( inputFile == nullptr ) {
 				inputFile = argv[i];

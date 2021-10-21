@@ -1,7 +1,7 @@
-#include <sg2100/sgtatool/parsefloat.hpp>
-#include <sg2100/sgtatool/ssprintf.hpp>
+#include <sg2100/util/parsefloat.hpp>
+#include <sg2100/util/ssprintf.hpp>
 
-double sg2100::sgtatool::parseFloat(const std::string_view &s, const SourceLocation<std::string_view> &sl) {
+double sg2100::util::parseFloat(const std::string_view &s, const SourceLocation<std::string_view> &sl) {
 	bool isNegative = false;
 	double preDecimalValue = 0;
 	double postDecimalValue = 0;

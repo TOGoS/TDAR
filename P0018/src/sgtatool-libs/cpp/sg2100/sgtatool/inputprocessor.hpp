@@ -1,7 +1,7 @@
 #include <iostream>
 #include <vector>
 #include <cassert>
-#include <sg2100/sgtatool/ssprintf.hpp>
+#include <sg2100/util/ssprintf.hpp>
 
 namespace sg2100 { namespace sgtatool {
 	class InputProcessor;
@@ -188,7 +188,7 @@ protected:
 
 	template<typename ... Args>
 	void info(Event::Type type, const char *format, Args ... args) {
-		this->events.emplace_back(type, sg2100::sgtatool::ssprintf(format, args ...));
+		this->events.emplace_back(type, sg2100::util::ssprintf(format, args ...));
 	}
 	
 	void invalidCharRead(char c);

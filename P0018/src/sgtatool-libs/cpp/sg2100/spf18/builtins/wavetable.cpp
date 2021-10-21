@@ -1,5 +1,6 @@
 #include "wavetable.hpp"
 #include <sg2100/math.hpp>
+#include <sg2100/util/stringutil.hpp>
 
 using ChannelConfigurationEvent = sg2100::spf18::ChannelConfigurationEvent;
 using EventList = sg2100::spf18::EventList;

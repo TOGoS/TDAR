@@ -4,7 +4,7 @@
 #include <string>
 #include <string_view>
 #include <ostream>
-#include <sg2100/sgtatool/ssprintf.hpp>
+#include <sg2100/util/ssprintf.hpp>
 
 namespace sg2100 {
 	namespace log {
@@ -42,7 +42,7 @@ namespace sg2100 {
 			if( defaultLogger == nullptr ) return;
 			if( (flags & 0xFF) < logLevel ) return;
 			
-			std::string message = sg2100::sgtatool::ssprintf(format, args ...);
+			std::string message = sg2100::util::ssprintf(format, args ...);
 			defaultLogger->log( flags, path, message );
 		}
 	}

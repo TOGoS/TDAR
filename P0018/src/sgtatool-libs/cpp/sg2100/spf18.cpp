@@ -1,5 +1,5 @@
-#include <sg2100/sgtatool/ssprintf.hpp>
 #include <sg2100/spf18.hpp>
+#include <sg2100/util/ssprintf.hpp>
 #include <stdexcept>
 
 const char *sg2100::spf18::eventTypeName(const sg2100::spf18::Event::Type &type) {
@@ -14,11 +14,11 @@ const char *sg2100::spf18::eventTypeName(const sg2100::spf18::Event::Type &type)
 }
 
 const sg2100::spf18::ChannelConfiguration &sg2100::spf18::Event::getChannelConfig() const {
-	throw std::runtime_error(sg2100::sgtatool::ssprintf("getChannelConfig on %s", this->describe().c_str()));
+	throw std::runtime_error(sg2100::util::ssprintf("getChannelConfig on %s", this->describe().c_str()));
 }
 const std::vector<std::string> &sg2100::spf18::Event::getArgs() const {
-	throw std::runtime_error(sg2100::sgtatool::ssprintf("getArgs on %s", this->describe().c_str()));
+	throw std::runtime_error(sg2100::util::ssprintf("getArgs on %s", this->describe().c_str()));
 }
 std::string sg2100::spf18::Event::describe() const {
-	return sg2100::sgtatool::ssprintf("%s event", eventTypeName(this->getType()));
+	return sg2100::util::ssprintf("%s event", eventTypeName(this->getType()));
 }

@@ -6,7 +6,6 @@
 #include <string>
 #include <vector>
 
-
 // Simple processing framework!!
 namespace sg2100 { namespace spf18 {
 

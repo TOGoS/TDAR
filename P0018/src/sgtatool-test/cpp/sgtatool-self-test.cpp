@@ -1,13 +1,13 @@
 #include <iostream>
 
 #include <sg2100/math.hpp>
-#include <sg2100/sgtatool/parsefloat.hpp>
 #include <sg2100/sgtatool/numformat.hpp>
-#include <sg2100/sgtatool/ssprintf.hpp>
+#include <sg2100/util/parsefloat.hpp>
+#include <sg2100/util/ssprintf.hpp>
 
 static char const * selfName;
 
-using SVSL = sg2100::sgtatool::SourceLocation<std::string_view>;
+using SVSL = sg2100::SourceLocation<std::string_view>;
 
 namespace sg2100 { namespace sgtatool {
 	int assertEqual(const SVSL &context, ptrdiff_t expected, ptrdiff_t actual);
@@ -29,7 +29,7 @@ SVSL sl(const char *filename, int lineNumber) {
 int sg2100::sgtatool::testSourceLocation(const SVSL &context, const std::string_view &expected, const SVSL &subject) {
 	std::string actual = (std::string)subject;
 	if( expected != actual ) {
-		std::cerr << selfName << ": " << context << ": " << sg2100::sgtatool::ssprintf("expected '%.*s' but got '%s'", expected.size(), expected.data(), actual.c_str()) << "\n";
+		std::cerr << selfName << ": " << context << ": " << sg2100::util::ssprintf("expected '%.*s' but got '%s'", expected.size(), expected.data(), actual.c_str()) << "\n";
 		return 1;
 	}
 	return 0;
@@ -45,7 +45,7 @@ int sg2100::sgtatool::testSourceLocation() {
 
 int sg2100::sgtatool::assertEqual(const SVSL &context, ptrdiff_t expected, ptrdiff_t actual) {
 	if( actual != expected ) {
-		std::cerr << selfName << ": " << context << ": " << sg2100::sgtatool::ssprintf("expected %zd but got %zd", expected, actual) << "\n";
+		std::cerr << selfName << ": " << context << ": " << sg2100::util::ssprintf("expected %zd but got %zd", expected, actual) << "\n";
 		return 1;
 	}
 	return 0;
@@ -82,9 +82,9 @@ int sg2100::sgtatool::testFlooredDivisionModulo() {
 
 
 int sg2100::sgtatool::testParseFloat(const SVSL &context, double expected, const std::string_view &input) {
-	double actual = parseFloat(input, context);
+	double actual = sg2100::util::parseFloat(input, context);
 	if( expected != actual ) {
-		std::cerr << selfName << ": " << context << ": " << sg2100::sgtatool::ssprintf("expected '%lf' but got '%lf'", expected, actual) << "\n";
+		std::cerr << selfName << ": " << context << ": " << sg2100::util::ssprintf("expected '%lf' but got '%lf'", expected, actual) << "\n";
 		return 1;
 	}
 	return 0;
@@ -106,7 +106,7 @@ int sg2100::sgtatool::testFormatNumber(const SVSL &context, const char *expected
 	char actual[100];
 	sgtaFormat(v, actual, 100);
 	if( strcmp(actual, expected) != 0 ) {
-		std::cerr << selfName << ": " << context << ": " << sg2100::sgtatool::ssprintf("expected '%s' but got '%s'", expected, actual) << "\n";
+		std::cerr << selfName << ": " << context << ": " << sg2100::util::ssprintf("expected '%s' but got '%s'", expected, actual) << "\n";
 		return 1;
 	}
 	return 0;
@@ -154,7 +154,7 @@ int main( int argc, const char **argv ) {
 
   int result = sg2100::sgtatool::testAll();
   if( result > 0 ) {
-		std::cerr << selfName << ": " << sg2100::sgtatool::ssprintf("Oh no; %d tests failed\n", result);
+		std::cerr << selfName << ": " << sg2100::util::ssprintf("Oh no; %d tests failed\n", result);
 		return 1;
 	} else {
 		std::cerr << selfName << ": Hooray, all unit tests passed!\n";

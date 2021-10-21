@@ -21,6 +21,8 @@ which includes a simplified C++ framework for building audio processing devices
 - [X] Allow output format to be specified on the command-line
   - Can if it's au
 - [X] Support Au output
+- [X] Replace std::string_view with sg2100::StringView (can copy https://github.com/TOGoS/TOGoSArduinoLibs2021/blob/master/TOGoSStringView/src/TOGoS/StringView.h)
+- [X] Make it compile on C++11 and GCC
 
 ** TODO
 
@@ -42,7 +44,6 @@ which includes a simplified C++ framework for building audio processing devices
 - [ ] sgtatool should be able to take multiple files as arguments and play them in series
 - [ ] Maybe handy: sgtatool could take an M3U file and play its contents in series
   - Or this could be done by a preprocessor
-
 - [ ] Look into libraries for loading different audio formats
   - [ ] Maybe look into libsndfile or libaudiodecoder
     as per https://stackoverflow.com/questions/12915892/library-for-reading-audio-files.

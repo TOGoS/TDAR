@@ -80,10 +80,13 @@ namespace sg2100 { namespace spf18 { namespace builtins {
 
 	/** A simple (but relatively precise and anti-aliased) monophonic sawtooth wave generator */
 	class SimpleWavetableSynth : public Processor {
+		std::string mqttPrefix = "wavetable/"; // TODO: Make configurable
 		PhaseTracker phaseTracker;
 	public:
 		std::shared_ptr<const SimpleWavetable> wavetable;
 		float frequency;
+		unsigned int oversampling = 1; // Must be at least 1!!
+
 		virtual void processEvents(const EventList &inEvents, EventList &outEvents) override;
 		virtual void processSamples(size_t sampleCount, float sampleRate, const SampleData &inSamples, SampleData &outSamples, EventList &outEvents) override;
 	};

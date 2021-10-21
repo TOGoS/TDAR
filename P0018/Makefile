@@ -6,7 +6,7 @@ ${sgta_exe} ${sgta_self_test_exe}: ${target_dir}/Makefile
 	${MAKE} -C ${target_dir}
 
 ${target_dir}/Makefile: CMakeLists.txt $(shell find src -name "*.cpp")
-	mkdir ${target_dir}
+	mkdir -p ${target_dir}
 	cd ${target_dir} && cmake ..
 
 .PHONY: run-tests

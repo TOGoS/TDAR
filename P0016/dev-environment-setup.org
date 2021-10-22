@@ -172,7 +172,7 @@ Can be installed with chocolatey:
 choco install vsthost
 #+END_SRC
 
-*** Rack SDK
+*** [VCV] Rack SDK
 
 Relies on mingw, which I think can be installed with ~choco~
 
@@ -222,3 +222,19 @@ pathprepend() {
 # Then add it.
 pathprepend /mingw64/bin
 #+END_SRC
+
+*** Reason SDK, a.k.a. 'Jukebox', and Recon
+
+The Rack extension SDK, also called the "Jukebox SDK",
+can be downloaded from https://developer.reasonstudios.com/downloads/rack-extension-sdk
+
+Here's a direct link from [2021-10-22]: https://a.phcdn.se/developers/RackExtensionSDK/4/420/JukeboxSDK_420_132_Win.zip
+urn:bitprint:DKL6ED3AE7RGELFSBWSK6QAUNUHXUNAJ.5X7YZM3S5QPS6T2QII7VWKTA324E6NWHBA3VX3I
+
+I like to unzip that to ~C:\Apps\JukeboxSDK_420_132_Win~, but you can put it wherever,
+so long as you remember where it is.
+
+Within that zip file is ~Recon/ReasonRecon_1121_d8-RESDK4_896_22.zip~ (urn:bitprint:ICTDFWUD4A3CS7GBG2HI3JFS4LGTNJNY.DYT4J5X2RWRGEGBWFUMWFIWFZA7M7G4DS645DUA)
+
+TODO: Write about how to use the tools.
+One could also check [[../P0011/DEVLOG.org::#2021-05-01-Recon][my notes from messing with it from 2021-05-01]].

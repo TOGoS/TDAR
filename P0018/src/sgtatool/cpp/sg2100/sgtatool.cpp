@@ -1,8 +1,10 @@
+#include <chrono>
 #include <fstream>
 #include <iostream>
 #include <vector>
 #include <cassert>
 #include <memory>
+#include <thread>
 #include <sg2100/log.hpp>
 #include <sg2100/sgtatool/inputprocessor.hpp>
 #include <sg2100/sgtatool/numformat.hpp>
@@ -407,12 +409,15 @@ int main(int argc, const char **argv) {
 		AU
 	};
 	FileFormat outputFormat = FileFormat::SGTA;
+	bool loopEnabled = false;
 
 	for( int i=1; i<argc; ++i ) {
 		if( (argArg = sg2100::util::startsWith(argv[i], "--log-prefix=")) != nullptr ) {
 			logPrefix = std::string(argArg, strlen(argArg));
 		} else if( strcmp(argv[i], "--debug") == 0 ) {
 			sg2100::log::logLevel = sg2100::log::LL_DEBUG;
+		} else if(strcmp(argv[i], "--loop") == 0) {
+			loopEnabled = true;
 		} else if( strcmp(argv[i], "--trace") == 0 ) {
 			sg2100::log::logLevel = sg2100::log::LL_TRACE;
 		} else if( strcmp(argv[i], "--verbose") == 0 ) {
@@ -442,6 +447,8 @@ int main(int argc, const char **argv) {
 			return 1;
 		}
 	}
+
+	SG_WARN("sgtatool", "Test warning");
 
 	sg2100::log::defaultLogger = new sg2100::log::StreamLogger(std::cerr, logPrefix);
 
@@ -473,15 +480,35 @@ int main(int argc, const char **argv) {
 		return 1;
 	}
 
-	if( inputFiles.size() == 0 ) {
+	if( inputFiles.empty() ) {
 		std::cerr << selfName << ": Warning: No input files specified; use '-' to indicate standard input\n";
 	}
 
+	bool stdinProcessedAlready = false;
+play_files:
+	bool playedAnything = false;
 	for( const auto &inputFile : inputFiles ) {
 		if( "-" == inputFile ) {
-			tool.processStream(std::cin, "(standard input)");
+			if( !stdinProcessedAlready ) {
+				tool.processStream(std::cin, "(standard input)");
+				stdinProcessedAlready = true;
+				playedAnything = true;
+			} else {
+				std::cerr << selfName << ": Warning: Ignoring stdin because it was already processed\n";
+			}
 		} else {
 			tool.processFile(inputFile.c_str());
+			playedAnything = true;
+		}
+	}
+	if( loopEnabled ) {
+		if( playedAnything ) {
+			goto play_files;
+		} else {
+			std::cerr << selfName << ": Since there is nothing to loop over, I'll just sleep forever\n";
+		sleep_forever:
+			std::this_thread::sleep_for(std::chrono::hours(1));
+			goto sleep_forever;
 		}
 	}
 	

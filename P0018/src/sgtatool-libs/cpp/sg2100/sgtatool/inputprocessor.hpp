@@ -89,7 +89,8 @@ public:
 	};
 
 public:
-	InputProcessor() { }
+	InputProcessor(const char *filename)
+		: filename(filename), byteOffset(0), lineOffset(0), columnOffset(0) { }
 
 	enum class CharState {
 		MAGIC_0, // At beginning of file, ready to read magic number, if any
@@ -142,7 +143,7 @@ protected:
 	size_t buffered = 0;
 
 	// Current position in the stream; incremented *after* character is processed
-	std::string filename = "XXXWHATEVER"; // TODO
+	std::string filename;
 	size_t lineOffset = 0;
 	size_t columnOffset = 0;
 	size_t byteOffset = 0;

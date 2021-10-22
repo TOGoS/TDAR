@@ -105,7 +105,10 @@ namespace sg2100 {
 		public:
 			std::shared_ptr<sg2100::spf18::Processor> processor;
 			std::shared_ptr<sg2100::spf18::Processor> outputter;
+			uint32_t bytesProcessed = 0;
 			void processInputStreamEvents(const std::vector<SGTAInputEvent> &events);
+			void processStream(std::istream &stream, const char *filename);
+			void processFile(const char *filename);
 		};
 	}
 }
@@ -326,6 +329,36 @@ void sg2100::sgtatool::SGTATool::processInputStreamEvents(
 	}
 }
 
+void sg2100::sgtatool::SGTATool::processStream(std::istream &inputStream, const char *filename) {
+	const std::streamsize bufSize = 128; //65536;
+	char inBuf[bufSize];
+	std::streamsize read;
+	InputProcessor sproc(filename);;
+	bool timeToQuit = false;
+	while(!timeToQuit) {
+		int c = inputStream.get();
+		if(c != -1 && !sproc.isDone()) {
+			inBuf[0] = c;
+			SG_TRACE("sgtatool", "Seems we might be able to read some data");
+			read = inputStream.readsome(inBuf + 1, bufSize - 1);
+			SG_TRACE("sgtatool", "Read %d additional bytes after the wait-ey one", read);
+			assert(read >= 0);
+			assert((size_t)read == read); // VS 2017 giving us trouble
+			sproc.process(inBuf, (size_t)read + 1);
+			this->bytesProcessed += (size_t)read + 1;
+		} else {
+			sproc.end();
+			timeToQuit = true;
+		}
+		this->processInputStreamEvents(sproc.takeEvents());
+	}
+}
+
+void sg2100::sgtatool::SGTATool::processFile(const char *filename) {
+	std::ifstream inputStream(filename, std::ios_base::binary|std::ios_base::in);
+	this->processStream(inputStream, filename);
+}
+
 std::shared_ptr<sg2100::spf18::builtins::SimpleWavetable> sawWavetable;
 
 std::shared_ptr<sg2100::spf18::builtins::SimpleWavetable> getSawWavetable() {
@@ -357,47 +390,16 @@ std::unique_ptr<sg2100::spf18::Processor> parseProcessorArg(const char *arg, con
 	return std::unique_ptr<sg2100::spf18::Processor>(nullptr);
 }
 
-/** A unique pointer that might not actually own the pointed-to thing. */
-template<class T>
-class PointerOfSorts {
-	T *rawPointer;
-	const bool owned;
-public:
-	PointerOfSorts(T *v, bool owned) : rawPointer(v), owned(owned) { }
-	PointerOfSorts(const PointerOfSorts<T> &v) = delete;
-	PointerOfSorts(PointerOfSorts<T> &&v) : rawPointer(sg2100::util::exchange(v.rawPointer, nullptr)), owned(v.owned) { }
-	T &operator*() const { return &this->rawPointer; }
-	T *operator->() const { return this->rawPointer; }
-	~PointerOfSorts() {
-		SG_TRACE("PointerOfSorts::~PointerOfSorts", "%s", owned ? "owned" : "not owned");
-		if( owned && rawPointer != nullptr ) {
-			delete rawPointer;
-			rawPointer = nullptr;
-		}
-	}
-};
-
-PointerOfSorts<std::istream> openInputStream(const char *filename) {
-	if( filename == nullptr || strcmp(filename,"-") == 0 ) {
-		SG_TRACE("sgtatool", "Using standard input as input", filename);
-		return PointerOfSorts<std::istream>(&std::cin, false);
-	} else {
-		SG_TRACE("sgtatool", "Opening '%s' for input", filename);
-		return PointerOfSorts<std::istream>(new std::ifstream(filename, std::ios_base::in | std::ios_base::binary), true);
-	}
-}
-
 int main(int argc, const char **argv) {
 	std::string logPrefix = "# ${logLevelName} ";
 	
-	InputProcessor sproc;
 	sg2100::sgtatool::SGTATool tool;
 	std::vector<std::unique_ptr<sg2100::spf18::Processor>> processors;
 
 	const char *selfName = argv[0];
 	const char *argArg;
-	const char *inputFile = nullptr;
 
+	std::vector<std::string> inputFiles;
 	std::vector<std::pair<SSL,std::string>> processorStrings;
 
 	enum class FileFormat {
@@ -434,12 +436,7 @@ int main(int argc, const char **argv) {
 		} else if( (argArg = sg2100::util::startsWith(argv[i], "--processor=")) != nullptr ) {
 			processorStrings.emplace_back(SSL(sg2100::util::ssprintf("Argument %i", i), 1, 1+(int)(argArg-argv[i])), argArg);
 		} else if( argv[i][0] != '-' || argv[i][1] == '\0' ) {
-			if( inputFile == nullptr ) {
-				inputFile = argv[i];
-			} else {
-				std::cerr << selfName << ": Error: More than one input file specified\n";
-				return 1;
-			}
+			inputFiles.emplace_back(argv[i]);
 		} else {
 			std::cerr << selfName << ": Unrecognized argument: " << argv[i] << "\n";
 			return 1;
@@ -459,10 +456,6 @@ int main(int argc, const char **argv) {
 		processors.push_back(parseProcessorArg(ps.second.c_str(), SVSL(ps.first.filename, ps.first.lineNumber, ps.first.columnNumber)));
 	}
 
-	if( inputFile == nullptr ) inputFile = "-";
-	
-	PointerOfSorts<std::istream> inputStream = openInputStream(inputFile);
-
 	// TODO: Allow others to be specified!
 	tool.processor.reset(new sg2100::spf18::builtins::Chain(std::move(processors)));
 
@@ -480,31 +473,18 @@ int main(int argc, const char **argv) {
 		return 1;
 	}
 
-	const std::streamsize bufSize = 128; //65536;
-	char inBuf[bufSize];
-	std::streamsize read;
-	size_t bytesProcessed = 0;
-	
-	bool timeToQuit = false;
-	
-	while( !timeToQuit ) {
-		int c = inputStream->get();
-		if( c != -1 && !sproc.isDone() ) {
-			inBuf[0] = c;
-			SG_TRACE("sgtatool", "Seems we might be able to read some data");
-			read = inputStream->readsome(inBuf + 1, bufSize - 1);
-			SG_TRACE("sgtatool", "Read %d additional bytes after the wait-ey one", read);
-			assert(read >= 0);
-			assert((size_t)read == read); // VS 2017 giving us trouble
-			sproc.process(inBuf, (size_t)read+1);
-			bytesProcessed += (size_t)read+1;
+	if( inputFiles.size() == 0 ) {
+		std::cerr << selfName << ": Warning: No input files specified; use '-' to indicate standard input\n";
+	}
+
+	for( const auto &inputFile : inputFiles ) {
+		if( "-" == inputFile ) {
+			tool.processStream(std::cin, "(standard input)");
 		} else {
-			sproc.end();
-			timeToQuit = true;
+			tool.processFile(inputFile.c_str());
 		}
-		tool.processInputStreamEvents(sproc.takeEvents());
 	}
 	
-	SG_DEBUG("sgtatool", "Done processing stream (%zu bytes).  Have a great day.", bytesProcessed);
+	SG_DEBUG("sgtatool", "Done processing stream (%zu bytes).  Have a great day.", tool.bytesProcessed);
 	return 0;
 }

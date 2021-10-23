@@ -5,6 +5,7 @@ const pythonExePattern = "${drive-letters}/*/python.exe";
 const kernel32LibPattern = "${drive-letters}/Program Files (x86)/Windows Kits/10/Lib/*/um/x64/kernel32.lib";
 const libucrtLibPattern = "${drive-letters}/Program Files (x86)/Windows Kits/10/Lib/*/ucrt/x64/libucrt.lib";
 const libcmtLibPattern = "${drive-letters}/Program Files (x86)/Microsoft Visual Studio/*/Community/VC/Tools/MSVC/*/lib/x64/libcmt.lib";
+const jukeboxSdkDirPattern = "${drive-letters}/apps/JukeboxSDK_420_132_Win/SDK";
 
 interface FileSearchPatternVariable {
 	classRef: "x:PatternVariable",
@@ -170,7 +171,7 @@ function emitBatStatement(statement:ScriptStatement, emitter:TextSink):void {
 		emitBatLine(`if not defined ${statement.variableName} set "${statement.variableName}=${batEscape(statement.defaultValue)}"`, emitter);
 		break;
 	case "x:EnvironmentVariableRequire":
-		emitBatLine(`if not defined ${statement.variableName} (echo Error: ${statement.variableName} not defined && set jaja_usage_errors=1)`, emitter);
+		emitBatLine(`if not defined ${statement.variableName} (echo Error: ${statement.variableName} not defined >&2 && set jaja_usage_errors=1)`, emitter);
 		break;
 		
 	}
@@ -178,7 +179,6 @@ function emitBatStatement(statement:ScriptStatement, emitter:TextSink):void {
 const batHeader : ScriptStatement = {
 	classRef : "x:LiteralStatement",
 	textLines : [
-		"@echo off",
 		"set jaja_self_name=%~nx0",
 	]
 };
@@ -191,8 +191,8 @@ const batUsageBlockHeader : ScriptStatement = {
 const batUsageBlockFooter : ScriptStatement = {
 	classRef: "x:LiteralStatement",
 	textLines: [
-		"if %jaja_usage_errors% == 0 goto jaja_no_usage_errors",
-		"echo %jaja_self_name%: Aborting due to aforementioned problems",
+		"if \"%jaja_usage_errors%\" == \"0\" goto jaja_no_usage_errors",
+		"echo %jaja_self_name%: Aborting due to aforementioned problems >&2",
 		"exit /B 1",
 		"",
 		":jaja_no_usage_errors",
@@ -239,6 +239,7 @@ export async function generateEnvBat() : Promise<ScriptStatement> {
 			await xaag("KERNEL32_LIB_DIR", kernel32LibPattern, 1),
 			await xaag("LIBUCRT_LIB_DIR", libucrtLibPattern, 1),
 			await xaag("LIBCMT_LIB_DIR", libcmtLibPattern, 1),
+			await xaag("JUKEBOX_SDK_DIR", jukeboxSdkDirPattern),
 		]),
 		batUsageBlockFooter,
 		{

@@ -1,0 +1,18 @@
+#+TITLE: P0015: Proof-of-concept Reason Rack extensions
+
+Based on examples from the 'Jukebox SDK',
+which is what they call the SDK for building Reason Rack extensions.
+
+Each subdirectory has a ~make.bat~ that will try to build the thing.
+
+The Jukebox SDK build system uses Python.
+I have added ~.bat~ goop and Deno scripts to help massage the environment into the proper state.
+
+** Potential improvements
+
+- It might be good to write more of the automation in Python, since it is needed anyway.
+- But before going and rewriting mounds of code, just make sure things build on the ReasonStudios servers.
+  I am not sure which parts of the build process happen there, whether they use our ~build45.py~
+  or rely on things being in any certain location, etc.
+- Eventually I want to automate creation of the entire codebase for a '45'
+  by SynthGen itself.  Keep that in mind when writing intermediate automation.

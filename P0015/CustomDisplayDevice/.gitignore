@@ -1,9 +1,6 @@
-/JukeboxABI.plist
-/CustomDisplayDevice.plist
 # Just grab those PNG files from the SDK, since we need it anyway:
 /GUI/Output/*.png
 /Intermediate-llvm
-/picolibc.plist
-/.setpath.bat
+*.plist
 *~
 \#*#

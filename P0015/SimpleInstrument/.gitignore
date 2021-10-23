@@ -1,0 +1,8 @@
+# Just grab those PNG files from the SDK, since we need it anyway:
+/GUI/Output/*.png
+/Intermediate-llvm
+/Resources/Public
+/Resources/Private
+*.plist
+*~
+\#*#

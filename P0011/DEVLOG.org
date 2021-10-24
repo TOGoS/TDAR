@@ -3935,3 +3935,8 @@ Regarding [[https://gitlab.com/TOGoS/SynthGen2100/-/issues/15][choosing a build 
   Dan hates, but might regardless be a good choice since
   'everyone knows what to do with a Rakefile'
 - And also noted [[http://www.newlisp.org/][newLISP]].
+
+** TODO Read stuff about how to sell stuff
+
+- [ ] Read https://news.ycombinator.com/item?id=28945450 (article and any relevant comments)
+- [ ] https://www.reddit.com/r/edmproduction/comments/qb3al7/how_do_i_get_my_music_out/

@@ -8,6 +8,26 @@ local k4 = 5.5669
 custom_properties = jbox.property_set{
 	document_owner = {
 		properties = {
+			noise_gain = jbox.number{
+				default = 0.01,
+				ui_name = jbox.ui_text("propertyname Noise Gain"),
+				ui_type = jbox.ui_nonlinear{
+					-- convert data range 0-1 to dB value using an x^4 curve. Data value 0.701 is 0 dB.
+					data_to_gui = function(data_value)
+						local gain = math.pow(data_value / 0.8, 4)
+						local ui_value =  20 * math.log10(gain)
+						return ui_value
+					end, 
+					-- convert UI dB value to data range 0-1
+					gui_to_data = function(gui_value)
+						local data_value = math.pow(math.pow(10, gui_value / 20), 1/4) * 0.8
+						return data_value
+					end, 
+					units = {
+						{min_value=0, unit = {template=jbox.ui_text("ui_type template Noise Gain"), base=1}, decimals=2}, 
+					},
+				},
+			},
 
 			-- number, nonlinear decibel: 
 			volume = jbox.number{
@@ -109,6 +129,11 @@ remote_implementation_chart = {
 		internal_name = "Volume",	-- Max 64 chars
 		short_ui_name = jbox.ui_text("short property name for remote Volume"),			-- Max 8 chars
 		shortest_ui_name = jbox.ui_text("shortest property name for remote Volume")		-- Max 4 chars
+	},
+	["/custom_properties/noise_gain"] = { 
+		internal_name = "Noise Gain",	-- Max 64 chars
+		short_ui_name = jbox.ui_text("short property name for remote Noise Gain"),			-- Max 8 chars
+		shortest_ui_name = jbox.ui_text("shortest property name for remote Noise Gain")		-- Max 4 chars
 	},
 	["/custom_properties/frequency"] = 	{ internal_name = "Frequency",	short_ui_name = jbox.ui_text("short property name for remote Frequency"),	shortest_ui_name = jbox.ui_text("shortest property name for remote Frequency") },
 	["/custom_properties/noteon"] = 		{ internal_name = "Note On",	short_ui_name = jbox.ui_text("short property name for remote Note On"),	shortest_ui_name = jbox.ui_text("shortest property name for remote Note On") },

@@ -23,7 +23,7 @@ if not defined LIB (echo %self_name%: Warning: LIB not set; you might try using 
 mkdir GUI\Output
 copy %JUKEBOX_SDK_DIR%\Examples\SimpleInstrument\GUI\Output\*.png GUI\Output\
 mkdir Resources\Public
-copy %JUKEBOX_SDK_DIR%\Examples\SimpleInstrument\Resources\Public\ Resources\Public\
+copy %JUKEBOX_SDK_DIR%\Examples\SimpleInstrument\Resources\Public\*.wav Resources\Public\
 mkdir Resources\Private
 copy %JUKEBOX_SDK_DIR%\Examples\SimpleInstrument\Resources\Private\ Resources\Private\
 

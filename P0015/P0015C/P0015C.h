@@ -4,6 +4,7 @@
 
 #include "Jukebox.h"
 #include "VoicePool.h"
+#include "heck/randomgenerator.hpp"
 
 /**
  * @brief	This is the main class for the rack extension. 
@@ -12,6 +13,9 @@
  **/
 class CP0015C
 {
+protected:
+	heck::RandomGenerator heckRand;
+
 	public: CP0015C();
 	// No destructor since this class is allocated by JBox_Export_CreateNativeObject,
 	//	which means that the destructor would never be called anyway (though any memory we allocated will be automatically deallocated)
@@ -53,11 +57,13 @@ class CP0015C
 	private: TJBox_PropertyRef fSamplePlayRef;
 	private: TJBox_PropertyRef fWaveformRef;
 	private: TJBox_PropertyRef fVolumePropertyRef;
+	private: TJBox_PropertyRef fNoiseGainPropertyRef;
 	private: TJBox_PropertyRef fFrequencyPropertyRef;
 	private: TJBox_PropertyRef fSampleSoundNativeObjectRef;
 
 	 // State only valid during a RenderBatch call
 	private: TJBox_Float32 fVolumeGain;
+	private: TJBox_Float32 fNoiseGain;
 	private: TJBox_Float64 fFrequencyShift;
 	private: EWaveFormType fWaveForm;
 	private: TJBox_Float64 fSampleRate;

@@ -1,0 +1,34 @@
+#+TITLE: P0015C - Dan learning to make Reason devices by messing around
+
+This is based on SimpleInstrument, but making changes willy-nilly
+in order to learn how to make Reason Rack plugins.
+
+** When making a new device by copying an old one...
+
+- Might want to rename main class and source file, though I think it
+  does not matter as far as the computer is concerned.
+  Looks like the compilation step obfuscates everything anyway.
+- Change device name and ID in ~info.lua~
+- Change product ID of any patches in ~Resources\Public~
+
+** To add new UI elements...
+
+- Add properties as needed to ~motherboard_def.lua~.
+  This gives the property a name and defines how its value is displayed.
+- Add info about the property to ~Resources/English/texts.lua~.
+  This gives English translations to various different names of the property.
+- Add control(s) for the property to ~GUI/Output/gui.lua~.
+  It seems that Reason automatically updates UI elements when
+  properties are updated, and you can have more than one element
+  representing the same property, as SimpleInstrument shows.
+- Add a ~fVolumePropertyRef fPropertyNameGoesHere~ field to your device class.
+- In your device's constructor, initialize that property reference,
+  using the name that you gave in ~motherboard_def.lua~,
+  e.g.
+  #+BEGIN_SRC c++
+  fNoiseGainPropertyRef = JBox_MakePropertyRef(props, "noise_gain");
+  #+END_SRC
+- You can then get the value as needed using JBox_LoadMOMProperty and JBox_GetNumber, like:
+  #+BEGIN_SRC C++
+  float noiseGain = static_cast<TJBox_Float32>(JBox_GetNumber(JBox_LoadMOMProperty(fNoiseGainPropertyRef)));
+  #+END_SRC

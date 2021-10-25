@@ -1,8 +1,8 @@
-#include "P0015C.h"
-
 #include <cmath>
-#include "VoicePool.h"
+#include "heck/heck.hpp"
+#include "P0015C.h"
 #include "SampleSound.h"
+#include "VoicePool.h"
 
 /**
  * @brief clamp is documented in the SDK and is just a constrained float -> int conversion
@@ -13,11 +13,13 @@ static TJBox_Tag clamp(TJBox_Float64 value, int lower, int upper)
 }
 
 CP0015C::CP0015C()
-	: fVolumeGain(0.f),
-	fLastVolumeGain(0.f),
-	fLastGateCV(0),
-	fLastNoteCV(64),
-	fSecondsBeforeNoteOnTurnOff(-1.f)
+	: heckRand(1234)
+	, fVolumeGain(0.f)
+  , fNoiseGain(0.f)
+	, fLastVolumeGain(0.f)
+	, fLastGateCV(0)
+	, fLastNoteCV(64)
+	, fSecondsBeforeNoteOnTurnOff(-1.f)
 {
 	// Obtain references to the properties we want to use.		
 	fAudioOutLeftObjectRef = JBox_GetMotherboardObjectRef("/audio_outputs/left");
@@ -30,6 +32,7 @@ CP0015C::CP0015C()
 
 	TJBox_ObjectRef props = JBox_GetMotherboardObjectRef("/custom_properties");
 	fVolumePropertyRef = JBox_MakePropertyRef(props, "volume");
+  fNoiseGainPropertyRef = JBox_MakePropertyRef(props, "noise_gain");
 	fFrequencyPropertyRef = JBox_MakePropertyRef(props, "frequency");
 	fWaveformRef = JBox_MakePropertyRef(props, "waveform");
 	fNoteOnPropertyRef = JBox_MakePropertyRef(props, "noteon");
@@ -86,6 +89,9 @@ void CP0015C::HandleVolumeChangesAndSetVolume()
 		fVolumeGain += (targetGain - fLastVolumeGain) / 100.0f;
 	}
 	fLastVolumeGain = fVolumeGain;
+
+  TJBox_Float32 noiseGainDataValue = static_cast<TJBox_Float32>(JBox_GetNumber(JBox_LoadMOMProperty(fNoiseGainPropertyRef)));
+  this->fNoiseGain = std::pow(noiseGainDataValue / 0.8f, 4.0f);
 }
 
 
@@ -212,6 +218,9 @@ void CP0015C::RenderBatch(const TJBox_PropertyDiff iPropertyDiffs[], TJBox_UInt3
 
 	// Let voice pool render all active voices/sounds
 	fVoicePool.RenderVoices(leftBuffer, rightBuffer, fSampleRate, pitchBend, modWheel, masterTune, sampleSound);
+
+	heck::addRandom(this->fNoiseGain, leftBuffer, kBatchSize, heckRand);
+	heck::addRandom(this->fNoiseGain, rightBuffer, kBatchSize, heckRand);
 
 	// Multiply audio buffers by our volume property value
 	for (size_t i = 0; i < kBatchSize; i++) {

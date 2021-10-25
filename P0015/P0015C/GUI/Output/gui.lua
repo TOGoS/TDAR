@@ -23,6 +23,14 @@ front = jbox.panel{
 			show_remote_box = true,
 		},
 		jbox.analog_knob{
+			transform = {575,48},
+			animation = jbox.image_sequence{path = "Reason_GUI_front_root_Knob_Volume", frames = 63},
+			margins = {left = 12, top = 12, right = 12, bottom = 12},
+			value = "/custom_properties/noise_gain",
+			show_remote_box = true,
+			show_automation_rect = true,
+		},
+		jbox.analog_knob{
 			transform = {616,48},
 			animation = jbox.image_sequence{path = "Reason_GUI_front_root_Knob_Volume", frames = 63},
 			margins = {left = 12, top = 12, right = 12, bottom = 12},

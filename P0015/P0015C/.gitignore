@@ -5,7 +5,7 @@
 /Intermediate
 /Jukebox.h
 /JukeboxTypes.h
-/Resources/Public
+/Resources/Public/*.wav
 /Resources/Private
 /P0015C.sln
 /P0015C.vcxproj*

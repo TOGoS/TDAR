@@ -1,8 +1,14 @@
 # Just grab those PNG files from the SDK, since we need it anyway:
+/.vs
 /GUI/Output/*.png
 /Intermediate-llvm
+/Intermediate
+/Jukebox.h
+/JukeboxTypes.h
 /Resources/Public
 /Resources/Private
+/SimpleInstrument.sln
+/SimpleInstrument.vcxproj*
 *.plist
 *~
 \#*#

@@ -1,4 +1,4 @@
-rem Copied from the SDK, don't want to bloat out Git repo:
+rem Copied from the SDK at build time to avoid bloating our Git repo:
 del GUI\Output\*.png
 rmdir /S /Q Resources\Public
 rmdir /S /Q Resources\Private

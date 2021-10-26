@@ -2,19 +2,28 @@ import { BufReader } from "https://deno.land/std@0.113.0/io/buffer.ts"
 import { TextProtoReader } from "https://deno.land/std@0.113.0/textproto/mod.ts";
 
 type SourceDisposition = "header"|"source";
-type IncludeStyle = "quoted"|"angled"|"partner";
+type IncludeStyle = "quoted"|"angled"|"associated-source"|"root";
+
+interface RelativePath {
+	/** Path of direrctory */
+	dir: string,
+	/** The relative part of the path (may contain '/'s) */
+	relativePath: string,
+	/** The full path */
+	fullPath: string,
+}
 
 interface Collected {
-	targetFile : string,
-	targetName? : string,
-	includeStyle? : IncludeStyle,
+	targetFile: RelativePath,
+	//targetName : string,
+	includeStyle : IncludeStyle,
 	disposition : SourceDisposition,
 }
 
 interface Include {
-	sourceFile : string, // File from which the target is included
+	sourceFile: RelativePath,
 	sourceDisposition : SourceDisposition,
-	targetIncludeName : string,
+	targetName : string,
 	includeStyle : IncludeStyle,
 }
 
@@ -24,11 +33,38 @@ function dirname(fn:string):string {
 	return fn.substr(0,dirf);
 }
 
+function splitLastPathSegment(fn:string, defaultDir="."):RelativePath {
+	const dirf = fn.lastIndexOf('/');
+	if( dirf == -1 ) [defaultDir, fn];
+	return {
+		dir: fn.substr(0,dirf),
+		relativePath: fn.substr(dirf+1),
+		fullPath: fn,
+	};
+}
+
+function makeRelativePath(dirOrFullPath:string, relativePath:string|undefined=undefined):RelativePath {
+	if( relativePath == undefined ) {
+		return splitLastPathSegment(dirOrFullPath);
+	} else {
+		return {
+			dir: dirOrFullPath,
+			relativePath,
+			fullPath: appendPath(dirOrFullPath, relativePath),
+		}
+	}
+}
+
+function makeRelativePathFromFile( sourceFile:RelativePath, targetNamee:string ) : RelativePath {
+	const sourceRelativeDir = dirname( sourceFile.relativePath );
+	return makeRelativePath( sourceFile.dir, appendPath(sourceRelativeDir, targetNamee) );
+}
+
 function formatInclude(inc:Include) : string {
 	if( inc.includeStyle == "quoted" ) {
-		return `"${inc.targetIncludeName}"`;
+		return `"${inc.targetName}"`;
 	} else {
-		return `<${inc.targetIncludeName}>`;
+		return `<${inc.targetName}>`;
 	}
 }
 
@@ -57,13 +93,19 @@ function appendPath(dir:string, rel:string) : string {
 		rel = rel.substr(3);
 		dir = dir.substr(0, z);
 	}
+	if( rel == "" ) return dir;
 	return dir + "/" + rel;
 }
 
-class CCollector {
-	public sourceFilesToBeAnalyzed : string[] = [];
-	public includeDirs : string[] = [];
-	public collected : Collected[] = [];
+interface IncludeDir {
+	dir : string,
+	collectAssociatedCpps : boolean,
+}
+
+export class CCollector {
+	protected sourceFilesToBeAnalyzed : RelativePath[] = [];
+	protected includeDirs : IncludeDir[] = [];
+	protected collected : Collected[] = [];
 	public whitelist : RegExp[] = [];
 	public blacklist : RegExp[] = [];
 	public onNotFound : "error"|"ignore" = "error";
@@ -72,16 +114,25 @@ class CCollector {
 	protected filesEnqueued : {[filename:string]: boolean} = {};
 	protected foundHeaders : {[name:string]: boolean} = {};
 
-	async maybeEnqueue(file:string) : Promise<void> {
-		if( this.filesAnalyzed[file] || this.filesEnqueued[file] ) return;
-		this.filesEnqueued[file] = true;
-		if( await fileExists(file) ) {
-			console.info(`Adding ${file} to the queue to be analyzed`);
+	public addRoot(dir:string, name?:string|undefined) : void {
+		const root = makeRelativePath(dir, name);
+		this.sourceFilesToBeAnalyzed.push(root);
+	}
+
+	public addIncludeDir(includeDir:IncludeDir) {
+		this.includeDirs.push(includeDir);
+	}
+
+	async maybeEnqueue(file:RelativePath) : Promise<void> {
+		if( this.filesAnalyzed[file.fullPath] || this.filesEnqueued[file.fullPath] ) return;
+		this.filesEnqueued[file.fullPath] = true;
+		if( await fileExists(file.fullPath) ) {
+			console.info(`Adding ${file.fullPath} to the queue to be analyzed`);
 			this.sourceFilesToBeAnalyzed.push(file);
 		}
 	}
 
-	async analyzeLine(line:string, sourceFile:string, sourceLineNumber:number, sourceDisposition:SourceDisposition) : Promise<void> {
+	async analyzeLine(line:string, sourceFile:RelativePath, sourceLineNumber:number, sourceDisposition:SourceDisposition) : Promise<void> {
 		const m = /^\s*#include\s+(.*)/.exec(line);
 		if( m == null ) return;
 		const includeyThing = m[1];
@@ -89,14 +140,14 @@ class CCollector {
 		let include:Include|undefined;
 		if( (n = /<([^>]+)>/.exec(includeyThing)) != null ) {
 			include = {
-				targetIncludeName: n[1],
+				targetName: n[1],
 				sourceFile,
 				sourceDisposition,
 				includeStyle: "angled",
 			};
 		} else if( (n = /"([^"]+)"/.exec(includeyThing)) != null ) {
 			include = {
-				targetIncludeName: n[1],
+				targetName: n[1],
 				sourceFile,
 				sourceDisposition,
 				includeStyle: "quoted",
@@ -109,7 +160,7 @@ class CCollector {
 		}
 	}
 
-	async analyzeStream(reader:Deno.Reader, sourceFile:string, sourceDisposition:SourceDisposition) : Promise<void> {
+	async analyzeStream(reader:Deno.Reader, sourceFile:RelativePath, sourceDisposition:SourceDisposition) : Promise<void> {
 		const textReader = new TextProtoReader(new BufReader(reader));
 		let line:string|null;
 		let lineNumber = 1;
@@ -119,58 +170,58 @@ class CCollector {
 		}
 	}
 
-	async analyzeFile(file:string, disposition?:SourceDisposition, name?:string, includeStyle?:IncludeStyle) {
-		if( this.filesAnalyzed[file] !== undefined ) {
+	protected async analyzeFile(file:RelativePath, disposition?:SourceDisposition, name?:string, includeStyle?:IncludeStyle) {
+		if( this.filesAnalyzed[file.fullPath] !== undefined ) {
 			return;
 		}
 
 		if( disposition === undefined ) {
-			if( /\.(?:h|hpp|hxx)$/i.exec(file) ) {
+			if( /\.(?:h|hpp|hxx)$/i.exec(file.fullPath) ) {
 				disposition = "header";
 			} else {
 				disposition = "source";
 			}
 		}
 
-		const reader = await Deno.open(file);
+		const reader = await Deno.open(file.fullPath);
 		try {
 			await this.analyzeStream(reader, file, disposition);
 			//console.info(`analyzeFile("${file}"): done analyzing stream}`);
 		} finally {
 			await reader.close();
 		}
-		const result = {
+		const result : Collected = {
 			targetFile: file,
-			targetName: name,
-			includeStyle,
+			includeStyle: includeStyle ?? "root",
 			disposition: disposition,
 		};
-		this.filesAnalyzed[file] = result;
+		this.filesAnalyzed[file.fullPath] = result;
 		this.collected.push(result);
 
 		let m : RegExpExecArray|null;
-		if( disposition == "header" && (m = /^(.*?)\.(?:h|hpp|hxx)$/.exec(file)) != null ) {
-			await this.maybeEnqueue(m[1]+".c");
-			await this.maybeEnqueue(m[1]+".cpp");
+		if( disposition == "header" && (m = /^(.*?)\.(?:h|hpp|hxx)$/.exec(file.relativePath)) != null ) {
+			await this.maybeEnqueue(makeRelativePath(file.dir, m[1]+".c"));
+			await this.maybeEnqueue(makeRelativePath(file.dir, m[1]+".cpp"));
+			await this.maybeEnqueue(makeRelativePath(file.dir, m[1]+".cxx"));
 		}
 		//console.info(`analyzeFile("${file}"): returning`);
 	}
 
-	async * find(filename:string, includeDirs:string[]) {
-		for( const dir of includeDirs ) {
-			const candidate = appendPath(dir, filename);
-			if( await fileExists(candidate) ) yield candidate;
+	async * find(relativePath:string, includeDirs:IncludeDir[]) : AsyncGenerator<RelativePath> {
+		for( const incDir of includeDirs ) {
+			const candidate = makeRelativePath(incDir.dir, relativePath);
+			if( await fileExists(candidate.fullPath) ) yield candidate;
 		}
 	}
 
 	shouldFollowInclude(inc:Include) : boolean {
 		for( const regex of this.whitelist ) {
-			if( regex.exec(inc.targetIncludeName) ) {
+			if( regex.exec(inc.targetName) ) {
 				return true;
 			}
 		}
 		for( const regex of this.blacklist ) {
-			if( regex.exec(inc.targetIncludeName) ) {
+			if( regex.exec(inc.targetName) ) {
 				return false;
 			}
 		}
@@ -178,29 +229,33 @@ class CCollector {
 	}
 
 	async analyzeInclude(inc:Include) {
-		let includeDirs : string[];
 		if( !this.shouldFollowInclude(inc) ) return;
+
+		const incDisposition:SourceDisposition|undefined = inc.sourceDisposition == "header" ? "header" : undefined;
 		if( inc.includeStyle == "quoted" ) {
-			includeDirs = [dirname(inc.sourceFile)];
+			const incFile : RelativePath = makeRelativePathFromFile(inc.sourceFile, inc.targetName);
+			if( await fileExists(incFile.fullPath) ) {
+				this.analyzeFile(incFile, incDisposition, inc.targetName, inc.includeStyle);
+			}
 		} else {
-			includeDirs = this.includeDirs;
-		}
-		for await( const file of this.find(inc.targetIncludeName, includeDirs)) {
-			this.analyzeFile(file, inc.sourceDisposition == "header" ? "header" : undefined, inc.targetIncludeName, inc.includeStyle);
-			return;
+			for await( const file of this.find(inc.targetName, this.includeDirs)) {
+				this.analyzeFile(file, incDisposition, inc.targetName, inc.includeStyle);
+				return;
+			}
 		}
 		if( this.onNotFound == "error" ) {
 			throw new Error(`Couldn't find '${formatInclude(inc)}', which is referenced from ${inc.sourceFile}`);
 		}
 	}
 
-	async collect() : Promise<void> {
-		let file:string|undefined;
+	async collect() : Promise<Collected[]> {
+		let file:RelativePath|undefined;
 		while( (file = this.sourceFilesToBeAnalyzed.shift()) != undefined ) {
-			console.info("Analyzing "+file);
+			//console.info("Analyzing "+file);
 			await this.analyzeFile(file);
 		}
 		//console.info("Collect done");
+		return this.collected;
 	}
 }
 
@@ -209,9 +264,15 @@ if( import.meta.main ) {
 	for( const arg of Deno.args ) {
 		let m : RegExpExecArray|null;
 		if( !arg.startsWith("-") ) {
-			ccollector.sourceFilesToBeAnalyzed.push(arg.replaceAll('\\','/'));
+			ccollector.addRoot(arg.replaceAll('\\','/'));
 		} else if( (m = /^--include-dir=(.*)$/.exec(arg)) != null ) {
-			ccollector.includeDirs.push(m[1]);
+			ccollector.addIncludeDir({
+				dir: m[1], collectAssociatedCpps: false,
+			});
+		} else if( (m = /^--include\+source-dir=(.*)$/.exec(arg)) != null ) {
+			ccollector.addIncludeDir({
+				dir: m[1], collectAssociatedCpps: true,
+			});
 		} else if( (m = /^--header-output-dir=(.*)$/.exec(arg)) != null ) {
 			// TODO...
 		} else if( (m = /^--source-output-dir=(.*)$/.exec(arg)) != null ) {
@@ -231,8 +292,9 @@ if( import.meta.main ) {
 			Deno.exit(1);
 		}
 	}
-	await ccollector.collect();
-	for( const collected of ccollector.collected ) {
-		console.info(`${collected.targetFile} as ${collected.targetName} (${collected.disposition}, ${collected.includeStyle})`);
+	const collected = await ccollector.collect();
+	for( const item of collected ) {
+		console.info(`${item.targetFile.fullPath} as ${item.targetFile.relativePath} (${item.disposition}, ${item.includeStyle})`);
 	}
+	// TODO: Do something with it
 }

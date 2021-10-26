@@ -24,7 +24,7 @@ mkdir GUI\Output
 copy %JUKEBOX_SDK_DIR%\Examples\SimpleInstrument\GUI\Output\*.png GUI\Output\
 mkdir Resources\Public
 copy %JUKEBOX_SDK_DIR%\Examples\SimpleInstrument\Resources\Public\ Resources\Public\
-mkdir Resouces\Private
+mkdir Resources\Private
 copy %JUKEBOX_SDK_DIR%\Examples\SimpleInstrument\Resources\Private\ Resources\Private\
 
 %PYTHON_EXE% ../scripts/build45.py local45 Testing

@@ -1,1 +1,1 @@
-@call deno run --allow-read %~dpn0.ts %*
+@call deno run --allow-read %~dp0\src\main\deno\ccollect.ts %*

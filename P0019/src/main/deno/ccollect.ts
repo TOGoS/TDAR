@@ -16,7 +16,7 @@ interface RelativePath {
 interface Collected {
 	targetFile: RelativePath,
 	//targetName : string,
-	includeStyle : IncludeStyle,
+	//includeStyle : IncludeStyle,
 	disposition : SourceDisposition,
 }
 
@@ -104,12 +104,11 @@ interface IncludeDir {
 
 export class CCollector {
 	protected sourceFilesToBeAnalyzed : RelativePath[] = [];
-	protected includeDirs : IncludeDir[] = [];
+	protected includeDirs : {[dir:string]: IncludeDir} = {};
 	protected collected : Collected[] = [];
 	public whitelist : RegExp[] = [];
 	public blacklist : RegExp[] = [];
-	public onNotFound : "error"|"ignore" = "error";
-
+	public onNotFound : "error"|"warn"|"ignore" = "error";
 	protected filesAnalyzed : {[filename:string]: Collected} = {};
 	protected filesEnqueued : {[filename:string]: boolean} = {};
 	protected foundHeaders : {[name:string]: boolean} = {};
@@ -120,21 +119,22 @@ export class CCollector {
 	}
 
 	public addIncludeDir(includeDir:IncludeDir) {
-		this.includeDirs.push(includeDir);
+		this.includeDirs[includeDir.dir] = includeDir;
 	}
 
-	async maybeEnqueue(file:RelativePath) : Promise<void> {
+	protected async maybeAddSource(file:RelativePath) : Promise<void> {
 		if( this.filesAnalyzed[file.fullPath] || this.filesEnqueued[file.fullPath] ) return;
 		this.filesEnqueued[file.fullPath] = true;
 		if( await fileExists(file.fullPath) ) {
-			console.info(`Adding ${file.fullPath} to the queue to be analyzed`);
+			//console.info(`Adding ${file.fullPath} to the queue to be analyzed`);
 			this.sourceFilesToBeAnalyzed.push(file);
 		}
 	}
 
-	async analyzeLine(line:string, sourceFile:RelativePath, sourceLineNumber:number, sourceDisposition:SourceDisposition) : Promise<void> {
+	protected async analyzeLine(line:string, sourceFile:RelativePath, sourceLineNumber:number, sourceDisposition:SourceDisposition) : Promise<void> {
 		const m = /^\s*#include\s+(.*)/.exec(line);
 		if( m == null ) return;
+
 		const includeyThing = m[1];
 		let n:RegExpExecArray|null;
 		let include:Include|undefined;
@@ -160,7 +160,7 @@ export class CCollector {
 		}
 	}
 
-	async analyzeStream(reader:Deno.Reader, sourceFile:RelativePath, sourceDisposition:SourceDisposition) : Promise<void> {
+	protected async analyzeStream(reader:Deno.Reader, sourceFile:RelativePath, sourceDisposition:SourceDisposition) : Promise<void> {
 		const textReader = new TextProtoReader(new BufReader(reader));
 		let line:string|null;
 		let lineNumber = 1;
@@ -170,10 +170,13 @@ export class CCollector {
 		}
 	}
 
-	protected async analyzeFile(file:RelativePath, disposition?:SourceDisposition, name?:string, includeStyle?:IncludeStyle) {
+	protected async analyzeFile(file:RelativePath, disposition?:SourceDisposition) : Promise<void> {
 		if( this.filesAnalyzed[file.fullPath] !== undefined ) {
+			//console.info(`${file.fullPath} already collected; skipping`);
 			return;
 		}
+
+		//console.info(`Analyzing file (disposition=${disposition})`, file);
 
 		if( disposition === undefined ) {
 			if( /\.(?:h|hpp|hxx)$/i.exec(file.fullPath) ) {
@@ -192,29 +195,31 @@ export class CCollector {
 		}
 		const result : Collected = {
 			targetFile: file,
-			includeStyle: includeStyle ?? "root",
+			//includeStyle: includeStyle ?? "root",
 			disposition: disposition,
 		};
 		this.filesAnalyzed[file.fullPath] = result;
 		this.collected.push(result);
 
 		let m : RegExpExecArray|null;
-		if( disposition == "header" && (m = /^(.*?)\.(?:h|hpp|hxx)$/.exec(file.relativePath)) != null ) {
-			await this.maybeEnqueue(makeRelativePath(file.dir, m[1]+".c"));
-			await this.maybeEnqueue(makeRelativePath(file.dir, m[1]+".cpp"));
-			await this.maybeEnqueue(makeRelativePath(file.dir, m[1]+".cxx"));
+		const includeDir = this.includeDirs[file.dir];
+		if( includeDir != undefined && includeDir.collectAssociatedCpps && (m = /^(.*?)\.(?:h|hpp|hxx)$/.exec(file.relativePath)) != null ) {
+			await this.maybeAddSource(makeRelativePath(file.dir, m[1]+".c"));
+			await this.maybeAddSource(makeRelativePath(file.dir, m[1]+".cpp"));
+			await this.maybeAddSource(makeRelativePath(file.dir, m[1]+".cxx"));
 		}
-		//console.info(`analyzeFile("${file}"): returning`);
+		//console.info(`analyzeFile("${file.fullPath}"): returning`);
 	}
 
-	async * find(relativePath:string, includeDirs:IncludeDir[]) : AsyncGenerator<RelativePath> {
-		for( const incDir of includeDirs ) {
+	protected async * find(relativePath:string, includeDirs:{[k:string]: IncludeDir}) : AsyncGenerator<RelativePath> {
+		for( const k in includeDirs ) {
+			const incDir = includeDirs[k];
 			const candidate = makeRelativePath(incDir.dir, relativePath);
 			if( await fileExists(candidate.fullPath) ) yield candidate;
 		}
 	}
 
-	shouldFollowInclude(inc:Include) : boolean {
+	protected shouldFollowInclude(inc:Include) : boolean {
 		for( const regex of this.whitelist ) {
 			if( regex.exec(inc.targetName) ) {
 				return true;
@@ -228,27 +233,34 @@ export class CCollector {
 		return true;
 	}
 
-	async analyzeInclude(inc:Include) {
+	protected async analyzeInclude(inc:Include) : Promise<void> {
 		if( !this.shouldFollowInclude(inc) ) return;
+
+		//console.info("Analyzing include", inc);
 
 		const incDisposition:SourceDisposition|undefined = inc.sourceDisposition == "header" ? "header" : undefined;
 		if( inc.includeStyle == "quoted" ) {
 			const incFile : RelativePath = makeRelativePathFromFile(inc.sourceFile, inc.targetName);
 			if( await fileExists(incFile.fullPath) ) {
-				this.analyzeFile(incFile, incDisposition, inc.targetName, inc.includeStyle);
+				return this.analyzeFile(incFile, incDisposition);
 			}
 		} else {
 			for await( const file of this.find(inc.targetName, this.includeDirs)) {
-				this.analyzeFile(file, incDisposition, inc.targetName, inc.includeStyle);
-				return;
+				return this.analyzeFile(file, incDisposition);
 			}
 		}
-		if( this.onNotFound == "error" ) {
+		switch( this.onNotFound ) {
+		case "error":
 			throw new Error(`Couldn't find '${formatInclude(inc)}', which is referenced from ${inc.sourceFile}`);
+		case "warn":
+			console.warn(`Couldn't find '${formatInclude(inc)}', which is referenced from ${inc.sourceFile}`);
+			break;
+		case "ignore":
+			// Do nothing!
 		}
 	}
 
-	async collect() : Promise<Collected[]> {
+	public async collect() : Promise<Collected[]> {
 		let file:RelativePath|undefined;
 		while( (file = this.sourceFilesToBeAnalyzed.shift()) != undefined ) {
 			//console.info("Analyzing "+file);
@@ -294,7 +306,7 @@ if( import.meta.main ) {
 	}
 	const collected = await ccollector.collect();
 	for( const item of collected ) {
-		console.info(`${item.targetFile.fullPath} as ${item.targetFile.relativePath} (${item.disposition}, ${item.includeStyle})`);
+		console.info(`${item.targetFile.fullPath} as ${item.targetFile.relativePath} (${item.disposition})`);
 	}
 	// TODO: Do something with it
 }

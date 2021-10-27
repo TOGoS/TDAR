@@ -15,8 +15,6 @@ interface RelativePath {
 
 interface Collected {
 	targetFile: RelativePath,
-	//targetName : string,
-	//includeStyle : IncludeStyle,
 	disposition : SourceDisposition,
 }
 
@@ -25,6 +23,12 @@ interface Include {
 	sourceDisposition : SourceDisposition,
 	targetName : string,
 	includeStyle : IncludeStyle,
+}
+
+function basename(fn:string):string {
+	const dirf = fn.lastIndexOf('/');
+	if( dirf == -1 ) return fn;
+	return fn.substr(dirf+1);
 }
 
 function dirname(fn:string):string {
@@ -99,9 +103,17 @@ function appendPath(dir:string, rel:string) : string {
 
 interface IncludeDir {
 	dir : string,
+	/**
+	 * If any .h[pp] file is included from this directory
+	 * that has a corresponding .c[pp] file,
+	 * that means that .c[pp] file must be included in the project.
+	*/
 	collectAssociatedCpps : boolean,
 }
 
+/**
+ * Walks through your C[++] source and header files to build up a list of every file that is used.
+*/
 export class CCollector {
 	protected sourceFilesToBeAnalyzed : RelativePath[] = [];
 	protected includeDirs : {[dir:string]: IncludeDir} = {};
@@ -271,8 +283,241 @@ export class CCollector {
 	}
 }
 
+//// What to do with it, huh?
+
+export interface OutputTarget {
+	includeHeaders : boolean,
+	includeSource : boolean,
+	path : string,
+	type : "file"|"directory"|"flat-directory",
+}
+
+interface WriteFile {
+	classRef: "x:WriteFile",
+	sourceFile: string,
+	destFile: string,
+}
+interface AppendFile {
+	classRef: "x:AppendFile",
+	sourceFile: string,
+	destFile: string,
+}
+interface MakeDirectory {
+	classRef: "x:MakeDirectory",
+	dir: string,
+}
+interface RemoveFile {
+	classRef: "x:RemoveFileOrDirectory",
+	targetPath: string,
+}
+interface SerialFSAction {
+	classRef: "x:SerialFSAction",
+	components: FSAction[],
+}
+type FSAction = WriteFile|AppendFile|MakeDirectory|RemoveFile|SerialFSAction;
+
+import { multipleArguments as shellEscape } from 'https://deno.land/x/shell_escape@1.0.0/index.ts';
+
+// TODO: Danducer time!
+interface FSActionHandler<Result> {
+	handle(act:FSAction, output:Result[]) : Promise<void>;
+}
+
+function shellify(act:FSAction, into:string[]=[]) : string[] {
+	switch( act.classRef ) {
+	case "x:SerialFSAction":
+		for( const subAct of act.components ) {
+			shellify(subAct, into);
+		}
+		return into;
+	case "x:MakeDirectory":
+		into.push(shellEscape(['mkdir', '-p', act.dir]));
+		return into;
+	case "x:RemoveFileOrDirectory":
+		into.push(shellEscape(['rm', '-rf', act.targetPath]));
+		return into;
+	case "x:WriteFile":
+		into.push(shellEscape(['cp', act.sourceFile, act.destFile]));
+		return into;
+	case "x:AppendFile":
+		into.push(shellEscape(['cat', act.sourceFile])+" >> "+shellEscape([act.destFile]));
+		return into;
+	}
+}
+
+function fsActionIsEmpty(act:FSAction) {
+	if( act.classRef != "x:SerialFSAction" ) return false;
+	for( const subact of act.components ) {
+		if( !fsActionIsEmpty(subact) ) return false;
+	}
+	return true;
+}
+function serialFsAction(...actions:FSAction[]) : FSAction {
+	const filteredActions:FSAction[] = actions.filter(a => !fsActionIsEmpty(a));
+	if( filteredActions.length == 1 ) return filteredActions[0];
+	return {
+		classRef: "x:SerialFSAction",
+		components: filteredActions,
+	}
+}
+
+class ShellifyingFSActionHandler {
+	handle(act:FSAction, outlines:string[]) : Promise<void> {
+		for(const l of shellify(act, outlines)) console.log(l);
+		return Promise.resolve();
+	}
+}
+
+/** Takes actions and produces a new and improved list! */
+class FSActionMassager implements FSActionHandler<FSAction> {
+	dirsMade : {[path:string]: string} = {};
+
+	maybeMkdir(dir:string, into:FSAction[]) {
+		if( this.dirsMade[dir] != undefined ) return;
+		this.mkdir(dir, into);
+	}
+
+	mkdir(dir:string, into:FSAction[]) {
+		into.push({
+			classRef: "x:MakeDirectory",
+			dir
+		});
+		this.dirsMade[dir] = dir;
+	}
+
+	massage(act:FSAction, into:FSAction[]) : FSAction[] {
+		switch(act.classRef) {
+		case "x:SerialFSAction":
+			for( const component of act.components ) {
+				this.massage(component, into);
+			}
+			return into;
+		case "x:AppendFile":
+		// deno-lint-ignore no-fallthrough
+		case "x:WriteFile":
+			this.maybeMkdir(dirname(act.destFile), into);
+		default:
+			into.push(act);
+			return into;
+		}
+	}
+
+	handle(act:FSAction, output:FSAction[]) : Promise<void> {
+		this.massage(act, output);
+		return Promise.resolve();
+	}
+}
+
+function addMkdirs(act:FSAction) : FSAction {
+	return serialFsAction(...new FSActionMassager().massage(act, []));
+}
+
+async function pipe(source:Deno.Reader, dest:Deno.Writer) : Promise<number> {
+	const buffer = new Uint8Array(65536);
+	let totalCopied = 0;
+	let read : number|null;
+	while( (read = await source.read(buffer)) != null ) {
+		totalCopied += await dest.write(buffer.slice(0,read));
+	}
+	return totalCopied;
+}
+
+async function readFileInto(sourceFile:string, dest:Deno.Writer) : Promise<number> {
+	const source = await Deno.open(sourceFile, {read:true});
+	const totalCopied = await pipe(source, dest);
+	source.close();
+	return totalCopied;
+}
+
+class ForRealFSActionHandler {
+	async handle(act:FSAction) : Promise<void> {
+		switch(act.classRef) {
+		case "x:SerialFSAction":
+			for( const component of act.components ) {
+				await this.handle(component);
+			}
+			return;
+		case "x:MakeDirectory":
+			return Deno.mkdir(dirname(act.dir), {recursive:true});
+		case "x:WriteFile":
+			return Deno.copyFile(act.sourceFile, act.destFile);
+		case "x:AppendFile":
+			return Deno.open(act.destFile, {append: true, create: true}).then(
+				w => readFileInto(act.sourceFile, w).then(
+					() => w.close(),
+					(e:Error) => {
+						w.close()
+						//console.error(`Failed to append ${act.sourceFile} onto ${act.destFile}; deleting ${act.destFile}");
+						//Deno.remove(act.destFile);
+						return Promise.reject(e);
+					}
+				)
+			);
+		case "x:RemoveFileOrDirectory":
+			if( act.targetPath == '.' || act.targetPath == '' || act.targetPath == '/' ) {
+				throw new Error(`Refusing to rm -rf '${act.targetPath}`);
+			}
+			console.log(shellify(act).join("; ")+" # Cancel now if wrong!");
+			// return Deno.remove(act.targetPath, {recursive: false});
+			return Promise.reject("rm -rf not implemented");
+		default:
+			return Promise.reject(`ForRealFSActionHandler#handle(${(act as FSAction).classRef}) not implemented lmao`);
+		}		
+		//await ;
+		//await Deno.copyFile(item.targetFile.fullPath, targetFile);
+		//await Deno.mkdir(dirname(this.file), {recursive:true});
+		//const writer = await this.getWriter();
+		//await readFileInto(item.targetFile.fullPath, writer);
+	}
+}
+
+
+
+export interface CollectedHandler {
+	toOutput(item:Collected) : Promise<FSAction>;
+}
+
+export class DirOutputter implements CollectedHandler {
+	constructor(protected dir:string, protected flattening:boolean) { }
+
+	toOutput(item:Collected) : Promise<FSAction> {
+		const targetFile = appendPath(this.dir, this.flattening ? basename(item.targetFile.relativePath) : item.targetFile.relativePath);
+		return Promise.resolve({
+			classRef: "x:WriteFile",
+			sourceFile: item.targetFile.fullPath,
+			destFile: targetFile
+		});
+	}
+}
+
+export class FileOutputter implements CollectedHandler {
+	constructor(protected file:string) {}
+
+	toOutput(item:Collected) : Promise<FSAction> {
+		return Promise.resolve({
+			classRef: "x:AppendFile",
+			sourceFile: item.targetFile.fullPath,
+			destFile: this.file
+		});
+	}
+}
+
+function makeCollectedHandler(targ:OutputTarget) : CollectedHandler {
+	switch( targ.type ) {
+	case "directory": return new DirOutputter(targ.path, false);
+	case "file": return new FileOutputter(targ.path);
+	case "flat-directory": return new DirOutputter(targ.path, true);
+	}
+}
+
 if( import.meta.main ) {
+	let clearOutput = false;
+	const outputTargets : OutputTarget[] = [];
 	const ccollector = new CCollector();
+	let resultMode : "emit-sh-commands"|"do" = "emit-sh-commands";
+	
+	console.info(Deno.args);
+
 	for( const arg of Deno.args ) {
 		let m : RegExpExecArray|null;
 		if( !arg.startsWith("-") ) {
@@ -285,12 +530,6 @@ if( import.meta.main ) {
 			ccollector.addIncludeDir({
 				dir: m[1], collectAssociatedCpps: true,
 			});
-		} else if( (m = /^--header-output-dir=(.*)$/.exec(arg)) != null ) {
-			// TODO...
-		} else if( (m = /^--source-output-dir=(.*)$/.exec(arg)) != null ) {
-			// TODO...
-		} else if( (m = /^--source-output-file=(.*)$/.exec(arg)) != null ) {
-			// TODO (concatenate all source files together!)
 		} else if( (m = /^--ignore-included=(.*)$/.exec(arg)) != null ) {
 			ccollector.blacklist.push(new RegExp(escapeRegex(m[1])));
 		} else if( (m = /^--ignore-included-regex=(.*)$/.exec(arg)) != null ) {
@@ -299,14 +538,50 @@ if( import.meta.main ) {
 			ccollector.onNotFound = "ignore";
 		} else if( (m = /^--include-included-regex=(.*)$/.exec(arg)) != null ) {
 			ccollector.whitelist.push(new RegExp(m[1]));
+		} else if( arg == '--clear-output' ) {
+			clearOutput = true;
+		} else if( arg == "--emit-sh-commands" ) {
+			resultMode = "emit-sh-commands";
+		} else if( (m = /^--(?<flattening>flattened-)?(?:(?<which>header|source)-)?output-(?<type>file|dir)=(?<path>.*)/.exec(arg)) != null ) {
+			const which:string = m.groups!.which;
+			const flattening:boolean = m.groups!.flattening != undefined;
+			outputTargets.push({
+				includeHeaders: which == undefined || which == "header",
+				includeSource: which == undefined || which == "source",
+				type: m.groups!.type == "file" ? "file" : flattening ? "flat-directory" : "directory",
+				path: m.groups!.path,
+			});
 		} else {
 			console.error(`Error: Unrecognized argument ${arg}`);
 			Deno.exit(1);
 		}
 	}
+
+	if( outputTargets.length == 0 ) {
+		console.warn("Warning: No output targets specified");
+	}
+
+	const handlers : CollectedHandler[] = outputTargets.map(makeCollectedHandler);
+	const actions : FSAction[] = [];
+
+	if( clearOutput ) {
+		for( const targ of outputTargets ) {
+			actions.push({classRef:"x:RemoveFileOrDirectory", targetPath:targ.path});
+		}
+	}
+
 	const collected = await ccollector.collect();
 	for( const item of collected ) {
-		console.info(`${item.targetFile.fullPath} as ${item.targetFile.relativePath} (${item.disposition})`);
+		for( const o in outputTargets ) {
+			const targ = outputTargets[o];
+			const outputter = handlers[o];
+			const yummy = item.disposition == "header" ? targ.includeHeaders : targ.includeSource;
+			if( yummy ) {
+				actions.push(await outputter.toOutput(item));
+			}
+		}
 	}
-	// TODO: Do something with it
+
+	const actionHandler:FSActionHandler<unknown> = resultMode == "emit-sh-commands" ? new ShellifyingFSActionHandler() : new ForRealFSActionHandler();
+	actionHandler.handle(addMkdirs(serialFsAction(...actions)), []);
 }

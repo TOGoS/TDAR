@@ -294,17 +294,17 @@ export interface OutputTarget {
 
 interface WriteFile {
 	classRef: "x:WriteFile",
-	sourceFile: string,
-	destFile: string,
+	sourcePath: string,
+	targetPath: string,
 }
 interface AppendFile {
 	classRef: "x:AppendFile",
-	sourceFile: string,
-	destFile: string,
+	sourcePath: string,
+	targetPath: string,
 }
 interface MakeDirectory {
 	classRef: "x:MakeDirectory",
-	dir: string,
+	targetPath: string,
 }
 interface RemoveFile {
 	classRef: "x:RemoveFileOrDirectory",
@@ -351,16 +351,52 @@ function shellify(act:FSAction, into:string[]=[]) : string[] {
 		}
 		return into;
 	case "x:MakeDirectory":
-		into.push(shellEscape(['mkdir', '-p', act.dir]));
+		into.push(shellEscape(['mkdir', '-p', act.targetPath]));
 		return into;
 	case "x:RemoveFileOrDirectory":
 		into.push(shellEscape(['rm', '-rf', act.targetPath]));
 		return into;
 	case "x:WriteFile":
-		into.push(shellEscape(['cp', act.sourceFile, act.destFile]));
+		into.push(shellEscape(['cp', act.sourcePath, act.targetPath]));
 		return into;
 	case "x:AppendFile":
-		into.push(shellEscape(['cat', act.sourceFile])+" >> "+shellEscape([act.destFile]));
+		into.push(shellEscape(['cat', act.sourcePath])+" >> "+shellEscape([act.targetPath]));
+		return into;
+	}
+}
+
+function cmdEncodeArg(arg:string) {
+	if( /^[a-zA-Z0-9_+]+$/.exec(arg) ) return arg;
+
+	if( /\\"/.exec(arg) ) {
+		throw new Error(`Don't know how to escape '${arg}'; it is too weird`);
+	}
+
+	return `"${arg.replaceAll('"','\\"')}"`;
+}
+
+function cmdEncode(...args:string[]) : string {
+	return args.map(cmdEncodeArg).join(" ");
+}
+
+function cmdify(act:FSAction, into:string[]=[]) : string[] {
+	switch( act.classRef ) {
+	case "x:SerialFSAction":
+		for( const subAct of act.components ) {
+			cmdify(subAct, into);
+		}
+		return into;
+	case "x:MakeDirectory":
+		into.push(cmdEncode('md', act.targetPath.replaceAll('/','\\')));
+		return into;
+	case "x:RemoveFileOrDirectory":
+		into.push(cmdEncode('rmdir','/Q','/S',act.targetPath.replaceAll('/','\\')));
+		return into;
+	case "x:WriteFile":
+		into.push(cmdEncode("copy", act.sourcePath.replaceAll('/','\\'), act.targetPath.replaceAll('/','\\')));
+		return into;
+	case "x:AppendFile":
+		into.push(cmdEncode('type', act.sourcePath.replaceAll('/','\\'))+" >> "+cmdEncode(act.targetPath.replaceAll('/','\\')));
 		return into;
 	}
 }
@@ -369,6 +405,15 @@ class ShellifyingFSActionHandler implements Danducer19B<FSAction,string> {
 	handle(actions:FSAction[], isLast:boolean, outlines:string[]) : Promise<boolean> {
 		for( const act of actions ) {
 			shellify(act, outlines);
+		}
+		return Promise.resolve(isLast);
+	}
+}
+
+class CmdifyingFSActionHandler implements Danducer19B<FSAction,string> {
+	handle(actions:FSAction[], isLast:boolean, outlines:string[]) : Promise<boolean> {
+		for( const act of actions ) {
+			cmdify(act, outlines);
 		}
 		return Promise.resolve(isLast);
 	}
@@ -397,7 +442,7 @@ class FSActionMassager implements Danducer19B<FSAction,FSAction> {
 	mkdir(dir:string, into:FSAction[]) {
 		into.push({
 			classRef: "x:MakeDirectory",
-			dir
+			targetPath: dir
 		});
 		this.dirsMade[dir] = dir;
 	}
@@ -412,7 +457,7 @@ class FSActionMassager implements Danducer19B<FSAction,FSAction> {
 		case "x:AppendFile":
 		// deno-lint-ignore no-fallthrough
 		case "x:WriteFile":
-			this.maybeMkdir(dirname(act.destFile), into);
+			this.maybeMkdir(dirname(act.targetPath), into);
 		default:
 			into.push(act);
 			return into;
@@ -444,6 +489,8 @@ async function readFileInto(sourceFile:string, dest:Deno.Writer) : Promise<numbe
 
 class ForRealFSActionHandler implements Danducer19B<FSAction,void> {
 	async _handle(act:FSAction) : Promise<void> {
+		console.info("Doing "+cmdify(act));
+
 		switch(act.classRef) {
 		case "x:SerialFSAction":
 			for( const component of act.components ) {
@@ -451,12 +498,12 @@ class ForRealFSActionHandler implements Danducer19B<FSAction,void> {
 			}
 			return;
 		case "x:MakeDirectory":
-			return Deno.mkdir(dirname(act.dir), {recursive:true});
+			return Deno.mkdir(act.targetPath, {recursive:true});
 		case "x:WriteFile":
-			return Deno.copyFile(act.sourceFile, act.destFile);
+			return Deno.copyFile(act.sourcePath, act.targetPath);
 		case "x:AppendFile":
-			return Deno.open(act.destFile, {append: true, create: true}).then(
-				w => readFileInto(act.sourceFile, w).then(
+			return Deno.open(act.targetPath, {append: true, create: true}).then(
+				w => readFileInto(act.sourcePath, w).then(
 					() => w.close(),
 					(e:Error) => {
 						w.close()
@@ -499,8 +546,8 @@ export class DirOutputter implements Danducer19B<Collected,FSAction> {
 			const targetFile = appendPath(this.dir, this.flattening ? basename(item.targetFile.relativePath) : item.targetFile.relativePath);
 			output.push({
 				classRef: "x:WriteFile",
-				sourceFile: item.targetFile.fullPath,
-				destFile: targetFile
+				sourcePath: item.targetFile.fullPath,
+				targetPath: targetFile
 			});
 		}
 		return Promise.resolve(isLast);
@@ -514,8 +561,8 @@ export class FileOutputter implements Danducer19B<Collected,FSAction> {
 		for( const item of items ) {
 			output.push({
 				classRef: "x:AppendFile",
-				sourceFile: item.targetFile.fullPath,
-				destFile: this.file
+				sourcePath: item.targetFile.fullPath,
+				targetPath: this.file
 			});
 		}
 		return Promise.resolve(isLast);
@@ -541,11 +588,33 @@ class ComposedDanducer19B<I,X,O> implements Danducer19B<I,O> {
 	}
 }
 
+type CCollectRunMode = "print-help"|"list"|"emit-sh-commands"|"emit-cmd-commands"|"do";
+
+function makeFinalActionHandler(mode:CCollectRunMode) : Danducer19B<FSAction,unknown> {
+	switch( mode ) {
+	case "emit-sh-commands":
+		return new ComposedDanducer19B(
+			new ShellifyingFSActionHandler(),
+			new ConsumingHandler(console.log),
+		);
+	case "emit-cmd-commands":
+		return new ComposedDanducer19B(
+			new CmdifyingFSActionHandler(),
+			new ConsumingHandler(console.log),
+		);
+	case "do":
+		return new ForRealFSActionHandler()
+	default:
+		throw new Error(`Can't make FSAction handler for mode '${mode}'`)
+	}
+}
+
 if( import.meta.main ) {
+	const selfName = basename(Deno.mainModule);
 	let clearOutput = false;
 	const outputTargets : OutputTarget[] = [];
 	const ccollector = new CCollector();
-	let resultMode : "emit-sh-commands"|"do" = "emit-sh-commands";
+	let mode : CCollectRunMode = "emit-sh-commands";
 	
 	//console.info(Deno.args);
 
@@ -572,7 +641,13 @@ if( import.meta.main ) {
 		} else if( arg == '--clear-output' ) {
 			clearOutput = true;
 		} else if( arg == "--emit-sh-commands" ) {
-			resultMode = "emit-sh-commands";
+			mode = "emit-sh-commands";
+		} else if( arg == "--emit-cmd-commands" ) {
+			mode = "emit-cmd-commands";
+		} else if( arg == "--do" ) {
+			mode = "do";
+		} else if( arg == "--list" ) {
+			mode = "list";
 		} else if( (m = /^--(?<flattening>flattened-)?(?:(?<which>header|source)-)?output-(?<type>file|dir)=(?<path>.*)/.exec(arg)) != null ) {
 			const which:string = m.groups!.which;
 			const flattening:boolean = m.groups!.flattening != undefined;
@@ -582,10 +657,42 @@ if( import.meta.main ) {
 				type: m.groups!.type == "file" ? "file" : flattening ? "flat-directory" : "directory",
 				path: m.groups!.path,
 			});
+		} else if( arg == '--help' ) {
+			mode = "print-help";
 		} else {
 			console.error(`Error: Unrecognized argument ${arg}`);
 			Deno.exit(1);
 		}
+	}
+
+	if( mode == "print-help" ) {
+		console.log(`${selfName}: Analyze C/C++ source and header files, deriving dependency`);
+		console.log("information from #includes");
+		console.log();
+		console.log(`Usage: deno run --allow-read [--allow-write] ${selfName} <options> <root source files>`);
+		console.log();
+		console.log("Options:")
+		console.log("  --help                     ; print help");
+		console.log("  --include-dir=<dir>        ; find header files in <dir>");
+		console.log("  --include+source-dir=<dir> ; find header files in <dir>, and treat any");
+		console.log("                             ; associated (by name) .c[pp] files as dependencies");
+		console.log("  --ignore-missing           ; disregard references to not-found header files");
+		console.log("  --source-output-file=<fil> ; concatenate all source files to <fil>")
+		console.log("  --header-output-dir=<dir>  ; copy all headers into <dir>")
+		console.log("Output modes:");
+		console.log("  --list                     ; List dependencies as JSON lines")
+		console.log("  --emit-sh-commands         ; Emit an sh script to copy files");
+		console.log("  --emit-cmd-commands        ; Emit a Window cmd (i.e. .bat) script to copy files");
+		console.log("  --do                       ; Go ahead and actually do the I/O");
+		Deno.exit(0);
+	}
+	const collected = await ccollector.collect();
+
+	if( mode == "list" ) {
+		for( const col of collected ) {
+			console.log(JSON.stringify(col));
+		}
+		Deno.exit(0);
 	}
 
 	if( outputTargets.length == 0 ) {
@@ -602,7 +709,6 @@ if( import.meta.main ) {
 		}
 	}
 
-	const collected = await ccollector.collect();
 	for( const item of collected ) {
 		for( const o in outputTargets ) {
 			const targ = outputTargets[o];
@@ -617,10 +723,7 @@ if( import.meta.main ) {
 		await chand.handle([], true, actions);
 	}
 	
-	const finalActionHandler : Danducer19B<FSAction,unknown> = resultMode == "emit-sh-commands" ? new ComposedDanducer19B(
-		new ShellifyingFSActionHandler(),
-		new ConsumingHandler(console.log),
-	 ) : new ForRealFSActionHandler();
+	const finalActionHandler : Danducer19B<FSAction,unknown> = makeFinalActionHandler(mode);
 	const actionHandler : Danducer19B<FSAction,unknown> = new ComposedDanducer19B(
 		new FSActionMassager,
 		finalActionHandler,

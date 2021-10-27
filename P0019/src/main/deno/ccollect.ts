@@ -318,9 +318,29 @@ type FSAction = WriteFile|AppendFile|MakeDirectory|RemoveFile|SerialFSAction;
 
 import { multipleArguments as shellEscape } from 'https://deno.land/x/shell_escape@1.0.0/index.ts';
 
-// TODO: Danducer time!
-interface FSActionHandler<Result> {
-	handle(act:FSAction, output:Result[]) : Promise<void>;
+/** P0019 version A of the danducer API -- the pure functional one */
+
+interface Danducer19AValue<S,T> {
+	state: S,
+	/**
+	 * Value should normally be some squence type, such as a list or string,
+	 * so that any number of results can be returned.
+	 */
+	value: T,
+	done: boolean
+}
+
+type x = (a:number) => number;
+
+type Danducer19A<SI,SO,I,O> = (i:Danducer19AValue<SI,I>) => Danducer19AValue<SO,O>;
+
+/**
+ * P0019, TypeScript version of a Danducer, more suited to the OO-style.
+ * State is in the object that implements Danducer19B, and outputs are added
+ * to a passed-in list instead of returned.
+ */
+interface Danducer19B<I,O> {
+	handle(input:I[], isLast:boolean, output:O[]) : Promise<boolean>
 }
 
 function shellify(act:FSAction, into:string[]=[]) : string[] {
@@ -345,31 +365,28 @@ function shellify(act:FSAction, into:string[]=[]) : string[] {
 	}
 }
 
-function fsActionIsEmpty(act:FSAction) {
-	if( act.classRef != "x:SerialFSAction" ) return false;
-	for( const subact of act.components ) {
-		if( !fsActionIsEmpty(subact) ) return false;
-	}
-	return true;
-}
-function serialFsAction(...actions:FSAction[]) : FSAction {
-	const filteredActions:FSAction[] = actions.filter(a => !fsActionIsEmpty(a));
-	if( filteredActions.length == 1 ) return filteredActions[0];
-	return {
-		classRef: "x:SerialFSAction",
-		components: filteredActions,
+class ShellifyingFSActionHandler implements Danducer19B<FSAction,string> {
+	handle(actions:FSAction[], isLast:boolean, outlines:string[]) : Promise<boolean> {
+		for( const act of actions ) {
+			shellify(act, outlines);
+		}
+		return Promise.resolve(isLast);
 	}
 }
 
-class ShellifyingFSActionHandler {
-	handle(act:FSAction, outlines:string[]) : Promise<void> {
-		for(const l of shellify(act, outlines)) console.log(l);
-		return Promise.resolve();
+class ConsumingHandler<I> implements Danducer19B<I,unknown> {
+	constructor(protected mapper:(input:I)=>unknown|Promise<unknown>) { }
+
+	async handle(inputs:I[], isLast:boolean, _outputs:unknown) : Promise<boolean> {
+		for( const input of inputs ) {
+			await this.mapper(input);
+		}
+		return isLast;
 	}
 }
 
 /** Takes actions and produces a new and improved list! */
-class FSActionMassager implements FSActionHandler<FSAction> {
+class FSActionMassager implements Danducer19B<FSAction,FSAction> {
 	dirsMade : {[path:string]: string} = {};
 
 	maybeMkdir(dir:string, into:FSAction[]) {
@@ -402,14 +419,10 @@ class FSActionMassager implements FSActionHandler<FSAction> {
 		}
 	}
 
-	handle(act:FSAction, output:FSAction[]) : Promise<void> {
-		this.massage(act, output);
-		return Promise.resolve();
+	handle(actions:FSAction[], isLast:boolean, output:FSAction[]) : Promise<boolean> {
+		for( const act of actions ) this.massage(act, output);
+		return Promise.resolve(isLast);
 	}
-}
-
-function addMkdirs(act:FSAction) : FSAction {
-	return serialFsAction(...new FSActionMassager().massage(act, []));
 }
 
 async function pipe(source:Deno.Reader, dest:Deno.Writer) : Promise<number> {
@@ -429,12 +442,12 @@ async function readFileInto(sourceFile:string, dest:Deno.Writer) : Promise<numbe
 	return totalCopied;
 }
 
-class ForRealFSActionHandler {
-	async handle(act:FSAction) : Promise<void> {
+class ForRealFSActionHandler implements Danducer19B<FSAction,void> {
+	async _handle(act:FSAction) : Promise<void> {
 		switch(act.classRef) {
 		case "x:SerialFSAction":
 			for( const component of act.components ) {
-				await this.handle(component);
+				await this._handle(component);
 			}
 			return;
 		case "x:MakeDirectory":
@@ -469,44 +482,62 @@ class ForRealFSActionHandler {
 		//const writer = await this.getWriter();
 		//await readFileInto(item.targetFile.fullPath, writer);
 	}
+
+	async handle(actions:FSAction[], isLast:boolean, _output:void[]) : Promise<boolean> {
+		for( const act of actions ) {
+			await this._handle(act);
+		}
+		return isLast;
+	}
 }
 
-
-
-export interface CollectedHandler {
-	toOutput(item:Collected) : Promise<FSAction>;
-}
-
-export class DirOutputter implements CollectedHandler {
+export class DirOutputter implements Danducer19B<Collected,FSAction> {
 	constructor(protected dir:string, protected flattening:boolean) { }
 
-	toOutput(item:Collected) : Promise<FSAction> {
-		const targetFile = appendPath(this.dir, this.flattening ? basename(item.targetFile.relativePath) : item.targetFile.relativePath);
-		return Promise.resolve({
-			classRef: "x:WriteFile",
-			sourceFile: item.targetFile.fullPath,
-			destFile: targetFile
-		});
+	handle(items:Collected[], isLast:boolean, output:FSAction[]) : Promise<boolean> {
+		for( const item of items ) {
+			const targetFile = appendPath(this.dir, this.flattening ? basename(item.targetFile.relativePath) : item.targetFile.relativePath);
+			output.push({
+				classRef: "x:WriteFile",
+				sourceFile: item.targetFile.fullPath,
+				destFile: targetFile
+			});
+		}
+		return Promise.resolve(isLast);
 	}
 }
 
-export class FileOutputter implements CollectedHandler {
+export class FileOutputter implements Danducer19B<Collected,FSAction> {
 	constructor(protected file:string) {}
 
-	toOutput(item:Collected) : Promise<FSAction> {
-		return Promise.resolve({
-			classRef: "x:AppendFile",
-			sourceFile: item.targetFile.fullPath,
-			destFile: this.file
-		});
+	handle(items:Collected[], isLast:boolean, output:FSAction[]) : Promise<boolean> {
+		for( const item of items ) {
+			output.push({
+				classRef: "x:AppendFile",
+				sourceFile: item.targetFile.fullPath,
+				destFile: this.file
+			});
+		}
+		return Promise.resolve(isLast);
 	}
 }
 
-function makeCollectedHandler(targ:OutputTarget) : CollectedHandler {
+function makeCollectedHandler(targ:OutputTarget) : Danducer19B<Collected,FSAction> {
 	switch( targ.type ) {
 	case "directory": return new DirOutputter(targ.path, false);
 	case "file": return new FileOutputter(targ.path);
 	case "flat-directory": return new DirOutputter(targ.path, true);
+	}
+}
+
+class ComposedDanducer19B<I,X,O> implements Danducer19B<I,O> {
+	constructor(protected a:Danducer19B<I,X>, protected b:Danducer19B<X,O>) { }
+
+	async handle(inputs:I[], isLast:boolean, outputs:O[]) : Promise<boolean> {
+		const intermediates : X[] = [];
+		const isLastA = await this.a.handle(inputs, isLast, intermediates);
+		const isLastB = await this.b.handle(intermediates, isLastA, outputs);
+		return isLast || isLastA || isLastB;
 	}
 }
 
@@ -516,7 +547,7 @@ if( import.meta.main ) {
 	const ccollector = new CCollector();
 	let resultMode : "emit-sh-commands"|"do" = "emit-sh-commands";
 	
-	console.info(Deno.args);
+	//console.info(Deno.args);
 
 	for( const arg of Deno.args ) {
 		let m : RegExpExecArray|null;
@@ -561,7 +592,8 @@ if( import.meta.main ) {
 		console.warn("Warning: No output targets specified");
 	}
 
-	const handlers : CollectedHandler[] = outputTargets.map(makeCollectedHandler);
+	const chandlers : Danducer19B<Collected,FSAction>[] = outputTargets.map(makeCollectedHandler);
+
 	const actions : FSAction[] = [];
 
 	if( clearOutput ) {
@@ -574,14 +606,25 @@ if( import.meta.main ) {
 	for( const item of collected ) {
 		for( const o in outputTargets ) {
 			const targ = outputTargets[o];
-			const outputter = handlers[o];
+			const chand = chandlers[o];
 			const yummy = item.disposition == "header" ? targ.includeHeaders : targ.includeSource;
 			if( yummy ) {
-				actions.push(await outputter.toOutput(item));
+				await chand.handle([item], false, actions);
 			}
 		}
 	}
-
-	const actionHandler:FSActionHandler<unknown> = resultMode == "emit-sh-commands" ? new ShellifyingFSActionHandler() : new ForRealFSActionHandler();
-	actionHandler.handle(addMkdirs(serialFsAction(...actions)), []);
+	for( const chand of chandlers ) {
+		await chand.handle([], true, actions);
+	}
+	
+	const finalActionHandler : Danducer19B<FSAction,unknown> = resultMode == "emit-sh-commands" ? new ComposedDanducer19B(
+		new ShellifyingFSActionHandler(),
+		new ConsumingHandler(console.log),
+	 ) : new ForRealFSActionHandler();
+	const actionHandler : Danducer19B<FSAction,unknown> = new ComposedDanducer19B(
+		new FSActionMassager,
+		finalActionHandler,
+	);
+	
+	await actionHandler.handle(actions, true, []);
 }

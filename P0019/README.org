@@ -1,0 +1,10 @@
+#+TITLE: SynthGen2100 P0019: Shared utilities and libraries
+
+To run tests: `script/test-sgutils.bat`
+
+** Structure
+
+- ~scripts~ :: command-line scripts
+- ~src/sgutils~ :: Source code (probably Deno-flavored TypeScript) for utilities
+- ~src/sgutils-test~ :: Source code (probably Deno-flavored TypeScript) for utilities' unit tests
+- ~src/example*~ :: Example project source code, used by unit tests

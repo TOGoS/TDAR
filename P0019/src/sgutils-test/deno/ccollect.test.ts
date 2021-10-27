@@ -1,4 +1,4 @@
-import { CCollector } from "../../main/deno/ccollect.ts";
+import { CCollector } from "../../sgutils/deno/ccollect.ts";
 import { assert, assertEquals } from "https://deno.land/std@0.113.0/testing/asserts.ts"
 
 const testProj1Dir = "src/example-cpp-project-1/cpp";

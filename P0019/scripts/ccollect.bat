@@ -1,1 +1,1 @@
-@call deno run --allow-read %~dp0\..\src\main\deno\ccollect.ts %*
+@call deno run --allow-read %~dp0\..\src\sgutils\deno\ccollect.ts %*

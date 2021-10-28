@@ -13,7 +13,7 @@ short_name = "SimpInstr"
 
 product_id = "net.nuke24.sg2100.p0015.p0015c"
 manufacturer = "SynthGen, LLC"
-version_number = "1.0.0d1"
+version_number = "0.0.1d3"
 device_type = "instrument"
 supports_patches = true
 default_patch = "/Public/Plain Sinus.repatch"

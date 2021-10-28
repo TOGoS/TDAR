@@ -3940,3 +3940,373 @@ Regarding [[https://gitlab.com/TOGoS/SynthGen2100/-/issues/15][choosing a build 
 
 - [ ] Read https://news.ycombinator.com/item?id=28945450 (article and any relevant comments)
 - [ ] https://www.reddit.com/r/edmproduction/comments/qb3al7/how_do_i_get_my_music_out/
+
+** [2021-10-25] Thoughts on PhaseTracker and stuff
+
+A dedicated 'PhaseTracker' component might be useful,
+since tracking phase directly might be annoying.
+
+But basically, you tell the phase tracker to give you the next $sampleCount phases at $sampleRate,
+and then use the result the same you would any other value in synthgen-ese.
+
+
+** [2021-10-27] P0015 stuff
+
+*** DONE Can I change the layout of the .cpp files?
+
+I think so.  It's defined in build45.py.
+
+Moreover, the thing that we upload to
+[[https://developer.reasonstudios.com/developer-area/builds]] is a .u45
+file, so whatever the build scripts to to make a ~u45~ is fine.
+We could change the build scripts if we wanted.
+
+*** DONE Upload p0015c.u45
+
+MD5: 85716bb4275576edc6ef791e869b1920
+
+*** DONE What's in a .u45?
+
+It's a zip file.  7-Zip knows this.
+
+p0015c.u45 contains:
+- All the stuff from ~Resources/~: ~English/~, ~Public/~, ~Private/~
+- ~motherboard_def.lua~
+- ~realtime_controller.lua~
+- ~version.txt~
+- ~chip_binaries/~
+  - ~Testiong/~
+    - ~p0015c32.ll~
+    - ~p0015c64.ll~
+
+Those ~.ll~ files are LLVM bitcode, I guess!
+That's how they make these universal!
+
+*** DONE Does the 'local45' have these .ll files?
+
+No; check in ~C:\Users\TOGoS\AppData\Roaming\Propellerhead
+Software\RackExtensions_Dev\p0015c~ and see that there's a
+~p0015c64.dll~, instead.
+
+*** TODO Where'd it put all the graphics and stuff?
+
+A: I messed up; the u45's probably going to be found to be invalid by the build server.
+
+e.g. what happened to ~hdgui_2D.lua~?
+
+Does that get built into the ~.ll~s?  I wouldn't think so.
+
+Oh no, my "GUI2D" is a single .png file.  That ain't right!
+
+*** DONE Is GUI built from GUI2D?
+
+A: Yes.
+
+Let's try copying GUI2D *properly*, blowing away GUI/Output, and trying again.
+
+https://developer.reasonstudios.com/documentation/rack-extension-sdk/4.3.0/gui-designer-manual-2d#Exporting_to_Reason says:
+
+#+BEGIN_QUOTE
+a 2D Rack Extension GUI consists of
+
+- 2D GUI graphics resources (i.e., hi-res static and film strip images)
+- A device_2D.lua file that contains graphics defintions
+- A hdgui_2D.lua file that contains widget definitions
+
+These files are included in the universal 45 that you submit to Reason Studios.
+
+Reason Recon, however, currently requires the GUI to be in a slightly
+different format - the image resources must be resized, and the GUI
+metadata (such as the widget definitions) have to be tweaked
+slightly. The Jukebox SDK contains a tool called RE2DRender that does
+this job for you.
+#+END_QUOTE
+
+Okay, so: GUI2D is the real deal, but to test using Recon you gotta transform.
+
+They say to run it from the RE2DRender directory like this:
+
+#+BEGIN_SRC bat
+RE2DRender C:\Users\gustavtaxen\Desktop\MyRE\GUI2D C:\Users\gustavtaxen\Desktop\MyRE\GUI
+#+END_SRC
+
+Oh wow it said a lot of stuff.
+
+:RE2DRenderOutput:
+#+BEGIN_EXAMPLE
+C:\Apps\JukeboxSDK_420_132_Win\RE2DRender\RE2DRender>RE2DRender.exe C:\Users\TOGoS\stuff\proj\SynthGen2100\P0015\P0015C\GUI2D C:\Users\TOGoS\stuff\proj\SynthGen2100\P0015\P0015C\GUI
+RE2DRender 1.6.5d2
+
+OS says system has 4 logical cores
+Deleting Output folder
+
+Reading device_2D.lua
+Validating image files
+Progress: [###############]
+          [###############] - Done.
+    "PatchBrowseGroup.png"
+    "Reason_GUI_front_root_Knob_Volume.png"
+    "204x10_5x5.png"
+    "Reason_GUI_front_root_Wheel_Pitch.png"
+    "Reason_GUI_front_root_Button_SamplePlay.png"
+    "Reason_GUI_front_root_Wheel_Mod.png"
+    "Reason_GUI_front_root_Display_Waveform.png"
+    "Reason_GUI_front_root_Knob_Frequency.png"
+    "Reason_GUI_front_root_Display_Waveform_UpDown_Button.png"
+    "Reason_GUI_front_root_Lamp_NoteOn.png"
+    "Reason_GUI_front_root_Fader_Volume.png"
+    "TapeVert.png"
+    "70x26_5x5.png"
+    "Reason_GUI_front_root_Panel.png"
+    "TapeHorz.png"
+    "Reason_GUI_front_folded_root_Panel.png"
+    "Placeholder.png"
+    "SharedCVJack.png"
+    "SharedAudioJack.png"
+    "Reason_GUI_back_root_Panel.png"
+    "Reason_GUI_back_folded_root_Panel.png"
+
+Panel 'front' uses background image 'Reason_GUI_front_root_Panel'
+Panel 'folded_front' uses background image 'Reason_GUI_front_folded_root_Panel'
+Panel 'back' uses background image 'Reason_GUI_back_root_Panel'
+Panel 'folded_back' uses background image 'Reason_GUI_back_folded_root_Panel'
+
+Device is 2U rack units
+
+Panels in device scenegraph:
+
+---- Panel 'front':
+
+Node "S_analog_knob_frequency" is visual "Reason_GUI_front_root_Knob_Frequency" at offset = { 1610, 345 }
+Node "S_analog_knob_modWheel" is visual "Reason_GUI_front_root_Wheel_Mod" at offset = { 745, 90 }
+Node "S_analog_knob_volume" is visual "Reason_GUI_front_root_Knob_Volume" at offset = { 3080, 240 }
+Node "S_analog_knob_waveform" is visual "Reason_GUI_front_root_Display_Waveform" at offset = { 1070, 430 }
+Node "S_backdrop" is visual "Reason_GUI_front_root_Panel" at offset = { 0, 0 }
+Node "S_device_name" is visual "TapeVert" at offset = { 130, 185 }
+Node "S_patch_browse_group" is visual "PatchBrowseGroup" at offset = { 2230, 100 }
+Node "S_patch_name" is visual "204x10_5x5" at offset = { 1140, 125 }
+Node "S_pitch_wheel_pitchBend" is visual "Reason_GUI_front_root_Wheel_Pitch" at offset = { 510, 90 }
+Node "S_sequence_fader_volume" is visual "Reason_GUI_front_root_Fader_Volume" at offset = { 3485, 155 }
+Node "S_sequence_meter_noteon" is visual "Reason_GUI_front_root_Lamp_NoteOn" at offset = { 320, 170 }
+Node "S_toggle_button_sampleplay" is visual "Reason_GUI_front_root_Button_SamplePlay" at offset = { 2625, 430 }
+Node "S_up_down_button_waveform" is visual "Reason_GUI_front_root_Display_Waveform_UpDown_Button" at offset = { 1300, 435 }
+Node "S_value_display_frequency" is visual "70x26_5x5" at offset = { 1945, 435 }
+
+Unnamed node #1 is invisible
+
+---- Panel 'folded_front':
+
+Node "S_backdrop" is visual "Reason_GUI_front_folded_root_Panel" at offset = { 0, 0 }
+Node "S_device_name" is visual "TapeHorz" at offset = { 2855, 40 }
+
+Unnamed node #1 is invisible
+
+---- Panel 'back':
+
+Node "S_audio_output_socket_left" is visual "SharedAudioJack" at offset = { 2215, 295 }
+Node "S_audio_output_socket_right" is visual "SharedAudioJack" at offset = { 2405, 295 }
+Node "S_backdrop" is visual "Reason_GUI_back_root_Panel" at offset = { 0, 0 }
+Node "S_cv_input_socket_gate_cv" is visual "SharedCVJack" at offset = { 1555, 305 }
+Node "S_cv_input_socket_note_cv" is visual "SharedCVJack" at offset = { 1260, 305 }
+Node "S_device_name" is visual "TapeVert" at offset = { 225, 145 }
+Node "S_placeholder" is visual "Placeholder" at offset = { 365, 510 }
+
+Unnamed node #1 is invisible
+
+---- Panel 'folded_back':
+
+Node "S_backdrop" is visual "Reason_GUI_back_folded_root_Panel" at offset = { 0, 0 }
+Node "S_device_name" is visual "TapeHorz" at offset = { 2855, 40 }
+
+Node "S_cable_origin" is invisible
+Unnamed node #1 is invisible
+
+-----------------------------------------------------------------------------
+
+Reading hdgui_2D.lua
+Reading widgets for panel 'front'
+    Checking settings for analog_knob
+        value: OK!
+    Checking settings for value_display
+        text_color: OK!
+        show_automation_rect: OK!
+        value: OK!
+        text_style: OK!
+    Checking settings for analog_knob
+        value: OK!
+    Checking settings for sequence_fader
+        inset2: OK!
+        inset1: OK!
+        value: OK!
+        handle_size: OK!
+    Checking settings for pitch_wheel
+        value: OK!
+    Checking settings for analog_knob
+        value: OK!
+    Checking settings for patch_browse_group
+    Checking settings for patch_name
+        center: OK!
+        loader_alt_color: OK!
+        fg_color: OK!
+        text_style: OK!
+    Checking settings for sequence_meter
+        value: OK!
+    Checking settings for device_name
+    Checking settings for toggle_button
+        value: OK!
+    Checking settings for analog_knob
+        value: OK!
+    Checking settings for up_down_button
+        value: OK!
+        show_automation_rect: OK!
+Reading widgets for panel 'folded_front'
+    Checking settings for device_name
+Reading widgets for panel 'back'
+    Checking settings for audio_output_socket
+        socket: OK!
+    Checking settings for audio_output_socket
+        socket: OK!
+    Checking settings for placeholder
+    Checking settings for device_name
+    Checking settings for cv_input_socket
+        socket: OK!
+    Checking settings for cv_input_socket
+        socket: OK!
+Reading widgets for panel 'folded_back'
+    Checking settings for device_name
+
+Processing GUI definition
+
+    Panel 'front'
+    Detecting unsupported overlaps if any...
+    It was fine.
+    Checking if all nodes are contained in the panel bounds...
+    It was fine.
+
+    Panel 'folded_front'
+    Detecting unsupported overlaps if any...
+    It was fine.
+    Checking if all nodes are contained in the panel bounds...
+    It was fine.
+
+    Panel 'back'
+    Detecting unsupported overlaps if any...
+    It was fine.
+    Checking if all nodes are contained in the panel bounds...
+    It was fine.
+
+    Panel 'folded_back'
+    Detecting unsupported overlaps if any...
+    It was fine.
+    Checking if all nodes are contained in the panel bounds...
+    It was fine.
+
+Validating any custom_display backgrounds...
+None found.
+
+-----------------------------------------------------------------------------
+
+Exporting gui.lua
+
+Compositing background image for each panel
+compositing image '70x26_5x5' onto background image 'Reason_GUI_front_root_Panel'
+compositing image '204x10_5x5' onto background image 'Reason_GUI_front_root_Panel'
+
+Scaling images and filmstrips to target resolution
+'Reason_GUI_front_root_Wheel_Mod.png'
+'Reason_GUI_front_root_Lamp_NoteOn.png'
+'Reason_GUI_front_root_Display_Waveform.png'
+'Reason_GUI_front_root_Display_Waveform_UpDown_Button.png'
+'Reason_GUI_front_root_Knob_Frequency.png'
+'Reason_GUI_front_root_Knob_Volume.png'
+'Reason_GUI_front_root_Wheel_Pitch.png'
+'Reason_GUI_front_root_Fader_Volume.png'
+'Reason_GUI_front_root_Button_SamplePlay.png'
+'Reason_GUI_front_root_Panel.png'
+'Reason_GUI_front_folded_root_Panel.png'
+'Reason_GUI_back_root_Panel.png'
+'Reason_GUI_back_folded_root_Panel.png'
+Progress: [###############]
+          [###############] - Done.
+
+Gathering snapshots for navigator, icons, etc.
+No thumb snapshots supplied - generating...
+
+Generating full snapshot of panel 'front'
+cropping in first frame of filmstrip 'Reason_GUI_front_root_Knob_Volume'
+cropping in first frame of filmstrip 'Reason_GUI_front_root_Wheel_Pitch'
+cropping in first frame of filmstrip 'Reason_GUI_front_root_Button_SamplePlay'
+cropping in first frame of filmstrip 'Reason_GUI_front_root_Wheel_Mod'
+cropping in first frame of filmstrip 'Reason_GUI_front_root_Display_Waveform'
+cropping in first frame of filmstrip 'Reason_GUI_front_root_Knob_Frequency'
+cropping in first frame of filmstrip 'Reason_GUI_front_root_Display_Waveform_UpDown_Button'
+cropping in first frame of filmstrip 'Reason_GUI_front_root_Lamp_NoteOn'
+cropping in first frame of filmstrip 'Reason_GUI_front_root_Fader_Volume'
+Progress: [###############]
+          [###############] - Done.
+compositing image 'PatchBrowseGroup' onto background image 'Reason_GUI_front_root_Panel'
+compositing image 'Reason_GUI_front_root_Knob_Volume' onto background image 'Reason_GUI_front_root_Panel'
+compositing image '204x10_5x5' onto background image 'Reason_GUI_front_root_Panel'
+compositing image 'Reason_GUI_front_root_Wheel_Pitch' onto background image 'Reason_GUI_front_root_Panel'
+compositing image 'Reason_GUI_front_root_Button_SamplePlay' onto background image 'Reason_GUI_front_root_Panel'
+compositing image 'Reason_GUI_front_root_Wheel_Mod' onto background image 'Reason_GUI_front_root_Panel'
+compositing image 'Reason_GUI_front_root_Display_Waveform' onto background image 'Reason_GUI_front_root_Panel'
+compositing image 'Reason_GUI_front_root_Knob_Frequency' onto background image 'Reason_GUI_front_root_Panel'
+compositing image 'Reason_GUI_front_root_Display_Waveform_UpDown_Button' onto background image 'Reason_GUI_front_root_Panel'
+compositing image 'Reason_GUI_front_root_Lamp_NoteOn' onto background image 'Reason_GUI_front_root_Panel'
+compositing image 'Reason_GUI_front_root_Fader_Volume' onto background image 'Reason_GUI_front_root_Panel'
+compositing image 'TapeVert' onto background image 'Reason_GUI_front_root_Panel'
+compositing image '70x26_5x5' onto background image 'Reason_GUI_front_root_Panel'
+compositing, path is 'C:\Users\TOGoS\stuff\proj\SynthGen2100\P0015\P0015C\GUI\Intermediate\tmpkol0bfd4.png'
+
+Generating full snapshot of panel 'folded_front'
+compositing image 'TapeHorz' onto background image 'Reason_GUI_front_folded_root_Panel'
+compositing, path is 'C:\Users\TOGoS\stuff\proj\SynthGen2100\P0015\P0015C\GUI\Intermediate\tmpcmonse8v.png'
+
+Copying GUI filmstrips from 'C:\Users\TOGoS\stuff\proj\SynthGen2100\P0015\P0015C\GUI\Intermediate\Filmstrips' to 'C:\Users\TOGoS\stuff\proj\SynthGen2100\P0015\P0015C\GUI\Output'
+Copying 'Reason_GUI_back_folded_root_Panel.png'
+Copying 'Reason_GUI_back_root_Panel.png'
+Copying 'Reason_GUI_front_folded_root_Panel.png'
+Copying 'Reason_GUI_front_root_Button_SamplePlay.png'
+Copying 'Reason_GUI_front_root_Display_Waveform.png'
+Copying 'Reason_GUI_front_root_Display_Waveform_UpDown_Button.png'
+Copying 'Reason_GUI_front_root_Fader_Volume.png'
+Copying 'Reason_GUI_front_root_Knob_Frequency.png'
+Copying 'Reason_GUI_front_root_Knob_Volume.png'
+Copying 'Reason_GUI_front_root_Lamp_NoteOn.png'
+Copying 'Reason_GUI_front_root_Panel.png'
+Copying 'Reason_GUI_front_root_Wheel_Mod.png'
+Copying 'Reason_GUI_front_root_Wheel_Pitch.png'
+Done.
+
+Copying panel snapshots from 'C:\Users\TOGoS\stuff\proj\SynthGen2100\P0015\P0015C\GUI\Intermediate\Filmstrips' to 'C:\Users\TOGoS\stuff\proj\SynthGen2100\P0015\P0015C\GUI\Output'
+Copying 'Reason_TrackListIcon_Snapshot_Reason_GUI_front_root_Panel.png' to 'DeviceTrackListThumbnail.png'
+Copying 'Reason_Navigator_Snapshot_Reason_GUI_front_root_Panel.png' to 'DeviceNavigator.png'
+Copying 'Reason_Navigator_Snapshot_Reason_GUI_front_folded_root_Panel.png' to 'DeviceNavigatorFolded.png'
+Copying 'Reason_Palette_Snapshot_Reason_GUI_front_root_Panel.png' to 'DevicePaletteImage.png'
+Done.
+
+Making DeviceIcon.png ...
+C:\Apps\JukeboxSDK_420_132_Win\RE2DRender\RE2DRender\GraphicsMagick\Win64\gm conjure -source128 C:\Users\TOGoS\stuff\proj\SynthGen2100\P0015\P0015C\GUI\Intermediate\Filmstrips\Reason_Icon128x128_Snapshot_Reason_GUI_front_root_Panel.png C:\Apps\JukeboxSDK_420_132_Win\RE2DRender\RE2DRender\PostProcess\DeviceIcon.msl
+Done.
+
+Fitting Reason_GUI_front_root_Panel.png onto rack rails ...
+C:\Apps\JukeboxSDK_420_132_Win\RE2DRender\RE2DRender\GraphicsMagick\Win64\gm conjure -backdrop C:\Users\TOGoS\stuff\proj\SynthGen2100\P0015\P0015C\GUI\Intermediate\Filmstrips\Reason_GUI_front_root_Panel.png -rail_L C:\Apps\JukeboxSDK_420_132_Win\RE2DRender\RE2DRender\PostProcess\ReasonBitmaps\RackGenRackStrip01.png -rail_R C:\Apps\JukeboxSDK_420_132_Win\RE2DRender\RE2DRender\PostProcess\ReasonBitmaps\RackGenRackStrip02.png -result C:\Users\TOGoS\stuff\proj\SynthGen2100\P0015\P0015C\GUI\Output\Reason_GUI_front_root_Panel.png C:\Apps\JukeboxSDK_420_132_Win\RE2DRender\RE2DRender\PostProcess\RackRails.msl
+Done.
+Fitting Reason_GUI_back_root_Panel.png onto rack rails ...
+C:\Apps\JukeboxSDK_420_132_Win\RE2DRender\RE2DRender\GraphicsMagick\Win64\gm conjure -backdrop C:\Users\TOGoS\stuff\proj\SynthGen2100\P0015\P0015C\GUI\Intermediate\Filmstrips\Reason_GUI_back_root_Panel.png -rail_L C:\Apps\JukeboxSDK_420_132_Win\RE2DRender\RE2DRender\PostProcess\ReasonBitmaps\RackGenRackStrip06.png -rail_R C:\Apps\JukeboxSDK_420_132_Win\RE2DRender\RE2DRender\PostProcess\ReasonBitmaps\RackGenRackStrip07.png -result C:\Users\TOGoS\stuff\proj\SynthGen2100\P0015\P0015C\GUI\Output\Reason_GUI_back_root_Panel.png C:\Apps\JukeboxSDK_420_132_Win\RE2DRender\RE2DRender\PostProcess\RackRails.msl
+Done.
+Fitting Reason_GUI_front_folded_root_Panel.png onto rack rails ...
+C:\Apps\JukeboxSDK_420_132_Win\RE2DRender\RE2DRender\GraphicsMagick\Win64\gm conjure -backdrop C:\Users\TOGoS\stuff\proj\SynthGen2100\P0015\P0015C\GUI\Intermediate\Filmstrips\Reason_GUI_front_folded_root_Panel.png -rail_L C:\Apps\JukeboxSDK_420_132_Win\RE2DRender\RE2DRender\PostProcess\ReasonBitmaps\RackGenRackStrip01.png -rail_R C:\Apps\JukeboxSDK_420_132_Win\RE2DRender\RE2DRender\PostProcess\ReasonBitmaps\RackGenRackStrip02.png -result C:\Users\TOGoS\stuff\proj\SynthGen2100\P0015\P0015C\GUI\Output\Reason_GUI_front_folded_root_Panel.png C:\Apps\JukeboxSDK_420_132_Win\RE2DRender\RE2DRender\PostProcess\RackRails.msl
+Done.
+Fitting Reason_GUI_back_folded_root_Panel.png onto rack rails ...
+C:\Apps\JukeboxSDK_420_132_Win\RE2DRender\RE2DRender\GraphicsMagick\Win64\gm conjure -backdrop C:\Users\TOGoS\stuff\proj\SynthGen2100\P0015\P0015C\GUI\Intermediate\Filmstrips\Reason_GUI_back_folded_root_Panel.png -rail_L C:\Apps\JukeboxSDK_420_132_Win\RE2DRender\RE2DRender\PostProcess\ReasonBitmaps\RackGenRackStrip06.png -rail_R C:\Apps\JukeboxSDK_420_132_Win\RE2DRender\RE2DRender\PostProcess\ReasonBitmaps\RackGenRackStrip07.png -result C:\Users\TOGoS\stuff\proj\SynthGen2100\P0015\P0015C\GUI\Output\Reason_GUI_back_folded_root_Panel.png C:\Apps\JukeboxSDK_420_132_Win\RE2DRender\RE2DRender\PostProcess\RackRails.msl
+Done.
+#+END_EXAMPLE
+:END:
+
+Notably, it did create ~GUI/Output/gui.lua~
+
+*** DONE Can I run RE2DRender without cding into it?
+
+Yeah, that seems to have worked.

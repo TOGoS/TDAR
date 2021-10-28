@@ -3950,7 +3950,41 @@ But basically, you tell the phase tracker to give you the next $sampleCount phas
 and then use the result the same you would any other value in synthgen-ese.
 
 
+** [2021-10-27] Iidea: Virtual machinesa
+:PROPERTIES:
+:CUSTOM_ID: 2021-10-27-SG2100-VM
+:END:
+
+Virtual machine!!!
+Maybe 32-bit instructions.  Maybe use float32.NaNs for instructions, everything else is a literal float?  idk.
+Or a zero-op VM (moving to registers does stuff)
+
+Anyway, more important than the instruction format is buffers.
+Similar to (and maybe can replace) the ones in P0002-generated VCV Rack instruments
+(for one thing, positive indexes should probably always mean forward in time)
+each buffer knows its current start point, and the global time at which that point was current.
+Might want each buffer to know its sample rate, too.
+Then resampling can be in the scope of these processors
+(in spf18 Processor, it is not; it is assumed in and out are the same sample rate)
+
+
+Programs are similar to Factorio noise programs,
+in that they are made of basic blocks, within which there are no branches,
+so they should be fast!
+
+Different basic blocks for different outputs, so we don't need to compute things
+that are not hooked up.
+
+Unlike Factorio noise programs, programs may also deal with single values,
+do loops, do things with vectors of different sizes, etc.
+e.g. you might have a 'select' op that is given two vectors:
+one with values, and one with indexes into the values one.
+
+
 ** [2021-10-27] P0015 stuff
+:PROPERTIES:
+:CUSTOM_ID: 2021-10-27-u45-and-gui2d
+:END:
 
 *** DONE Can I change the layout of the .cpp files?
 

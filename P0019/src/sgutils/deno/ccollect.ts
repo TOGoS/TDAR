@@ -609,6 +609,22 @@ function makeFinalActionHandler(mode:CCollectRunMode) : Danducer19B<FSAction,unk
 	}
 }
 
+function normalizeFilename(fn:string) : string {
+	fn = fn.replaceAll('\\','/');
+	let m : RegExpExecArray|null;
+	// Change drive letters to uppercase
+	if( (m = /^([a-z]):\/(.*)$/.exec(fn)) !== null ) {
+		fn = m[1].toUpperCase() + ":/" + fn;
+	}
+	// Remove duplicate slashes
+	fn = fn.replace(/\/\/+/g, '/');
+	// Remove trailing slashes
+	if( (m = /^(.*?)\/+$/.exec(fn)) !== null ) {
+		fn = m[1];
+	}
+	return fn;
+}
+
 if( import.meta.main ) {
 	const selfName = basename(Deno.mainModule);
 	let clearOutput = false;
@@ -624,11 +640,11 @@ if( import.meta.main ) {
 			ccollector.addRoot(arg.replaceAll('\\','/'));
 		} else if( (m = /^--include-dir=(.*)$/.exec(arg)) != null ) {
 			ccollector.addIncludeDir({
-				dir: m[1], collectAssociatedCpps: false,
+				dir: normalizeFilename(m[1]), collectAssociatedCpps: false,
 			});
 		} else if( (m = /^--include\+source-dir=(.*)$/.exec(arg)) != null ) {
 			ccollector.addIncludeDir({
-				dir: m[1], collectAssociatedCpps: true,
+				dir: normalizeFilename(m[1]), collectAssociatedCpps: true,
 			});
 		} else if( (m = /^--ignore-included=(.*)$/.exec(arg)) != null ) {
 			ccollector.blacklist.push(new RegExp(escapeRegex(m[1])));

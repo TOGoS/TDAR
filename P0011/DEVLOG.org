@@ -4489,3 +4489,50 @@ ReAlizerApp/Portable/./Portable_Shame/RackExtensionValidator.cpp(404): TEST_VERI
 :END:
 
 So I guess I gotta figure that out.  Tomrorrow.
+
+** [2021-10-29] AssemblyScript
+
+Taking an unplanned vacation from SynthGen work this afternoon to try out AssemblyScript.
+
+I got it to work by upgrading to Node 17 (~choco install nodejs~) and then...
+
+#+BEGIN_SRC bat
+mkdir %UserProfile%\AssemblyScriptDemo
+cd %UserProfile%\AssemblyScriptDemo
+rem Accept all the defaults
+npm init
+npm install --save @assemblyscript/loader
+npm install --save-dev assemblyscript
+npx asinit .
+rem 'asinit' recommended doing a 'npm install' next.
+npm install
+npm run asbuild
+npm test
+#+END_SRC
+
+It transformed ~assembly/index.js~:
+
+#+BEGIN_SRC javascript
+// The entry file of your WebAssembly module.
+
+export function add(a: i32, b: i32): i32 {
+  return a + b;
+}
+#+END_SRC
+
+#+BEGIN_SRC wat
+(module
+ (type $i32_i32_=>_i32 (func (param i32 i32) (result i32)))
+ (memory $0 0)
+ (export "add" (func $assembly/index/add))
+ (export "memory" (memory $0))`
+ (func $assembly/index/add (param $0 i32) (param $1 i32) (result i32)
+  local.get $0
+  local.get $1
+  i32.add
+ )
+#+END_SRC
+
+Neat.
+
+[2021-10-29T17:40:05-05:00] Okay now I'd better go do animal chores because sunset is imminent.

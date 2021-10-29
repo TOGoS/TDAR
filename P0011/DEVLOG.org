@@ -4022,7 +4022,7 @@ No; check in ~C:\Users\TOGoS\AppData\Roaming\Propellerhead
 Software\RackExtensions_Dev\p0015c~ and see that there's a
 ~p0015c64.dll~, instead.
 
-*** TODO Where'd it put all the graphics and stuff?
+*** DONE Where'd it put all the graphics and stuff?
 
 A: I messed up; the u45's probably going to be found to be invalid by the build server.
 
@@ -4031,6 +4031,8 @@ e.g. what happened to ~hdgui_2D.lua~?
 Does that get built into the ~.ll~s?  I wouldn't think so.
 
 Oh no, my "GUI2D" is a single .png file.  That ain't right!
+
+[2021-10-29T00] Yep.  When I run RE2DRender (and it works), mu .u45 contains a bunch of graphics.
 
 *** DONE Is GUI built from GUI2D?
 
@@ -4344,3 +4346,44 @@ Notably, it did create ~GUI/Output/gui.lua~
 *** DONE Can I run RE2DRender without cding into it?
 
 Yeah, that seems to have worked.
+
+*** TODO Put gain knob back
+
+#+BEGIN_EXAMPLE
+Processing GUI definition
+
+    Panel 'front'
+    Detecting unsupported overlaps if any...
+        'S_analog_knob_noise_gain (analog_knob)' overlaps 'S_analog_knob_volume (analog_knob)'
+                left=2875, top=240, right=3190, bottom=555 (S_analog_knob_noise_gain (analog_knob) ) and
+                left=3080, top=240, right=3395, bottom=555 (S_analog_knob_volume (analog_knob) )
+Traceback (most recent call last):
+  File "C:\stuff\scm_p4\Projects\RE2D\RE2DRender\Dev\Source\RE2DRenderStart.py", line 48, in RE2DRender
+  File "C:\stuff\scm_p4\Projects\RE2D\RE2DRender\Dev\Source\Process2DGUI.py", line 299, in Process2DGUI
+  File "C:\stuff\scm_p4\Projects\RE2D\RE2DRender\Dev\Source\CookPanelGUI.py", line 168, in CookPanelGUI
+  File "C:\stuff\scm_p4\Projects\RE2D\RE2DRender\Dev\Source\CookPanelGUI.py", line 10, in __init__
+TypeError: is_type_string() takes 1 positional argument but 2 were given
+#+END_EXAMPLE
+
+CookPanelGUI is compiled code inside ~C:\Apps\JukeboxSDK_420_132_Win\RE2DRender\RE2DRender\lib\library.zip~.
+So I can't go and fix their code.
+Annoyingly it doesn't exit with nonzero status, so my ~make.bat~ can't tell that anything went wrong
+(wiothout parsing the output to see if it ends with some kind of error message).
+Maybe if I fix my knobs overlapping that will make it work.
+
+3190 - 3080 = 110.  Divide by 5 (because that's ~Q~, which I assume is just scaling everything up for HD) to get...22.
+
+Putting that gain knob at x=553 worked better.
+
+RE2DRender says ~Done.~ when it finishes successfully.
+
+Oh no!  When I try to load the thing, Recon says "The Rack Extension is too old to handle this patch/song"; weird!
+
+I wonder if it's my version?  Instead of ~0.0.1d3~ let's try, like ~1.0.0d3~
+
+That didn't help.
+Oh maybe it did, but I needed to restart Recon also.
+It helped to put the version number in my device's name so that I could tell it was seeing the most recent one.
+
+[2021-10-29T00:46] Uploading p0015c-1.0.0d3-67a5049a9daeab5d8b5ae3c0c79fdae3.u45
+[2021-10-29T00:52] Uploaded.  Oh, this time build started right away.

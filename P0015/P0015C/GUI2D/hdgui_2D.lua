@@ -1,3 +1,6 @@
+-- This file specifies "bindings between 2D GUI resources and host UI widgets"
+-- (https://developer.reasonstudios.com/documentation/rack-extension-sdk/4.3.0/jukebox-scripting-specification#hd_gui)
+
 format_version = "2.0"
 Q=5
 
@@ -14,6 +17,10 @@ front = jbox.panel{
 			show_automation_rect = false,
 			text_style = "Bold LCD font",
 			text_color = { 22, 14, 161, 255 },
+		},
+		jbox.analog_knob{
+			graphics = { node = "S_analog_knob_noise_gain", hit_boundaries = { left=Q*12, top=Q*12, right=Q*12, bottom=Q*12 } },
+			value = "/custom_properties/noise_gain",
 		},
 		jbox.analog_knob{
 			graphics = { node = "S_analog_knob_volume", hit_boundaries = { left=Q*12, top=Q*12, right=Q*12, bottom=Q*12 } },

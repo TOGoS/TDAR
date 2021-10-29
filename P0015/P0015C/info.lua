@@ -3,7 +3,7 @@ format_version = "1.0"
 -- Note that changing this file requires a Reason/Recon restart
 
 -- Max 40 chars
-long_name = "P0015C - Lmao what is this!!"
+long_name = "P0015C (1.0.0d3) - Hello world?"
 
 -- Max 20 chars
 medium_name = "P0015C"
@@ -13,7 +13,7 @@ short_name = "SimpInstr"
 
 product_id = "net.nuke24.sg2100.p0015.p0015c"
 manufacturer = "SynthGen, LLC"
-version_number = "0.0.1d3"
+version_number = "1.0.0d3"
 device_type = "instrument"
 supports_patches = true
 default_patch = "/Public/Plain Sinus.repatch"

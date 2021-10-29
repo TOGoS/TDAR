@@ -1,3 +1,5 @@
+-- This file specifies positions and look of GUI elements
+
 format_version = "1.0"
 Q=5
 
@@ -11,6 +13,10 @@ front = {
 		S_value_display_frequency = {
 			offset = {389*Q,87*Q},
 			{path="70x26_5x5"},
+		},
+		S_analog_knob_noise_gain = {
+			offset = {553*Q,48*Q},
+			{path="Reason_GUI_front_root_Knob_Volume", frames = 63},
 		},
 		S_analog_knob_volume = {
 			offset = {616*Q,48*Q},

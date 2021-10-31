@@ -15,15 +15,15 @@ static TJBox_Tag clamp(TJBox_Float64 value, int lower, int upper)
 CP0015C::CP0015C()
 	: heckRand(1234)
 	, fVolumeGain(0.f)
-  , fNoiseGain(0.f)
+	, fNoiseGain(0.f)
 	, fLastVolumeGain(0.f)
 	, fLastGateCV(0)
 	, fLastNoteCV(64)
 	, fSecondsBeforeNoteOnTurnOff(-1.f)
 {
 	// Obtain references to the properties we want to use.		
-	fAudioOutLeftObjectRef = JBox_GetMotherboardObjectRef("/audio_outputs/left");
-	fAudioOutRightObjectRef = JBox_GetMotherboardObjectRef("/audio_outputs/right");
+	//fAudioOutLeftObjectRef = JBox_GetMotherboardObjectRef("/audio_outputs/left");
+	//fAudioOutRightObjectRef = JBox_GetMotherboardObjectRef("/audio_outputs/right");
 	TJBox_ObjectRef noteCVRef = JBox_GetMotherboardObjectRef("/cv_inputs/note_cv");
 	fNoteCVInputRef = JBox_MakePropertyRef(noteCVRef, "value"); //To use CV trim knobs, use "trimmed_value"
 	TJBox_ObjectRef gateCVRef = JBox_GetMotherboardObjectRef("/cv_inputs/gate_cv");
@@ -32,7 +32,7 @@ CP0015C::CP0015C()
 
 	TJBox_ObjectRef props = JBox_GetMotherboardObjectRef("/custom_properties");
 	fVolumePropertyRef = JBox_MakePropertyRef(props, "volume");
-  fNoiseGainPropertyRef = JBox_MakePropertyRef(props, "noise_gain");
+	fNoiseGainPropertyRef = JBox_MakePropertyRef(props, "noise_gain");
 	fFrequencyPropertyRef = JBox_MakePropertyRef(props, "frequency");
 	fWaveformRef = JBox_MakePropertyRef(props, "waveform");
 	fNoteOnPropertyRef = JBox_MakePropertyRef(props, "noteon");
@@ -41,13 +41,15 @@ CP0015C::CP0015C()
 	fSamplePlayRef = JBox_MakePropertyRef(props, "sampleplay");
 	fSampleSoundNativeObjectRef = JBox_MakePropertyRef(props, "sample_sound_native_object");
 
-	fEnvironmentRef = JBox_GetMotherboardObjectRef("/environment");
-	fTransportRef = JBox_GetMotherboardObjectRef("/transport");
-	fNoteStates = JBox_GetMotherboardObjectRef("/note_states");
+	//fEnvironmentRef = JBox_GetMotherboardObjectRef("/environment");
+	//fTransportRef = JBox_GetMotherboardObjectRef("/transport");
+	//fNoteStates = JBox_GetMotherboardObjectRef("/note_states");
 }
 
 void CP0015C::HandleNoteOnNoteOffDiffs(const TJBox_PropertyDiff iPropertyDiffs[], TJBox_UInt32 iDiffCount)
 {
+	TJBox_ObjectRef fNoteStates = JBox_GetMotherboardObjectRef("/note_states");
+
 	for (TJBox_UInt32 i = 0; i < iDiffCount; ++i) {
 
 		// Check "normal" note messages (i.e. from MIDI controller or sequencer)
@@ -161,6 +163,7 @@ void CP0015C::HandleNoteOnLampTurnOff()
 
 void CP0015C::ResetIfRequested()
 {
+	TJBox_ObjectRef fTransportRef = JBox_GetMotherboardObjectRef("/transport");
 	TJBox_Float64 requestResetCounter = JBox_LoadMOMPropertyAsNumber(fTransportRef, kJBox_TransportRequestResetAudio);
 	if (requestResetCounter != 0.f && fLastRequestResetCounter != requestResetCounter) {
 		fVoicePool.Reset();
@@ -173,6 +176,8 @@ void CP0015C::ResetIfRequested()
 void CP0015C::RenderBatch(const TJBox_PropertyDiff iPropertyDiffs[], TJBox_UInt32 iDiffCount)
 {
 	ResetIfRequested();
+
+	TJBox_ObjectRef fEnvironmentRef = JBox_GetMotherboardObjectRef("/environment");
 
 	// Fetch properties used by many functions and store for usage. Note that they're only valid throughout this RenderBatch call
 	// Another option would be two have one class without transitive state using another class that reads these properties
@@ -227,6 +232,9 @@ void CP0015C::RenderBatch(const TJBox_PropertyDiff iPropertyDiffs[], TJBox_UInt3
 		leftBuffer[i] *= fVolumeGain;
 		rightBuffer[i] *= fVolumeGain;
 	}
+
+	TJBox_ObjectRef fAudioOutLeftObjectRef = JBox_GetMotherboardObjectRef("/audio_outputs/left");
+	TJBox_ObjectRef fAudioOutRightObjectRef = JBox_GetMotherboardObjectRef("/audio_outputs/right");
 
 	// Write modified audio buffers to outputs (but only if there is sound as we've already returned if no active voices)
 	TJBox_Value leftAudioOutValue = JBox_LoadMOMPropertyByTag(fAudioOutLeftObjectRef, kJBox_AudioOutputBuffer);

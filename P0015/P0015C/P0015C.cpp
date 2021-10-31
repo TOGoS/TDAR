@@ -1,7 +1,8 @@
 #include <cmath>
 #include "heck/heck.hpp"
 #include "P0015C.h"
-#include "Constants.h"
+#include "SampleSound.h"
+#include "VoicePool.h"
 
 /**
  * @brief clamp is documented in the SDK and is just a constrained float -> int conversion
@@ -38,7 +39,7 @@ CP0015C::CP0015C()
 	fPitchBendPropertyRef = JBox_MakePropertyRef(props, "pitchBend");
 	fModWheelPropertyRef = JBox_MakePropertyRef(props, "modWheel");	
 	fSamplePlayRef = JBox_MakePropertyRef(props, "sampleplay");
-	//fSampleSoundNativeObjectRef = JBox_MakePropertyRef(props, "sample_sound_native_object");
+	fSampleSoundNativeObjectRef = JBox_MakePropertyRef(props, "sample_sound_native_object");
 
 	//fEnvironmentRef = JBox_GetMotherboardObjectRef("/environment");
 	//fTransportRef = JBox_GetMotherboardObjectRef("/transport");
@@ -64,9 +65,11 @@ void CP0015C::HandleNoteOnNoteOffDiffs(const TJBox_PropertyDiff iPropertyDiffs[]
 
 			if (velocity > 0.0f) {
 				bool playSample = JBox_GetBoolean(JBox_LoadMOMProperty(fSamplePlayRef)) ? true : false;
+				fVoicePool.NoteOn(noteIndex, velocity, fFrequencyShift, fWaveForm, false, playSample);
 				FlashNoteOnLamp();
 			}
 			else {
+				fVoicePool.NoteOff(noteIndex);
 			}
 		}
 	}			
@@ -122,10 +125,12 @@ void CP0015C::HandleCVInputChanges()
 		if (gateCV != 0 && fLastGateCV != 0) {
 			//Legato
 			if (noteCV != fLastNoteCV) {
+				fVoicePool.ChangeCVLegato(noteCV, fFrequencyShift);
 			}
 		}
 		else {
 			bool playSample = JBox_GetBoolean(JBox_LoadMOMProperty(fSamplePlayRef)) ? true : false;
+			fVoicePool.CVNoteOnOff(noteCV, gateCV, fFrequencyShift, fWaveForm, playSample);
 			if (gateCV > 0) {
 				FlashNoteOnLamp();
 			}
@@ -161,6 +166,7 @@ void CP0015C::ResetIfRequested()
 	TJBox_ObjectRef fTransportRef = JBox_GetMotherboardObjectRef("/transport");
 	TJBox_Float64 requestResetCounter = JBox_LoadMOMPropertyAsNumber(fTransportRef, kJBox_TransportRequestResetAudio);
 	if (requestResetCounter != 0.f && fLastRequestResetCounter != requestResetCounter) {
+		fVoicePool.Reset();
 		fLastRequestResetCounter = requestResetCounter;
 
 		JBOX_TRACE("Reset audio");
@@ -176,6 +182,7 @@ void CP0015C::RenderBatch(const TJBox_PropertyDiff iPropertyDiffs[], TJBox_UInt3
 	// Fetch properties used by many functions and store for usage. Note that they're only valid throughout this RenderBatch call
 	// Another option would be two have one class without transitive state using another class that reads these properties
 	fFrequencyShift = JBox_GetNumber(JBox_LoadMOMProperty(fFrequencyPropertyRef)) * 19.0;
+	fWaveForm = static_cast<EWaveFormType>(static_cast<int>(JBox_GetNumber(JBox_LoadMOMProperty(fWaveformRef))));
 	fSampleRate = JBox_LoadMOMPropertyAsNumber(fEnvironmentRef, kJBox_EnvironmentSystemSampleRate); // e.g. 44100
 
 	// MIDI
@@ -187,6 +194,11 @@ void CP0015C::RenderBatch(const TJBox_PropertyDiff iPropertyDiffs[], TJBox_UInt3
 	HandleVolumeChangesAndSetVolume();
 
 	HandleNoteOnLampTurnOff();
+
+	// Don't do anything if nothing is playing
+	if (fVoicePool.GetActiveVoiceCount() == 0) {
+		return;
+	}
 
 	// Fetch interesting properties from host before rendering
 	// Note that we always have at least two ways of getting these values: either we subscribe to changes in 
@@ -200,11 +212,17 @@ void CP0015C::RenderBatch(const TJBox_PropertyDiff iPropertyDiffs[], TJBox_UInt3
 	// buffers on stack. See the SilenceDetectionDemo for more information.
 	TJBox_AudioSample leftBuffer[kBatchSize];
 	TJBox_AudioSample rightBuffer[kBatchSize];
-	for( size_t i=0; i<kBatchSize; ++i ) {
-		leftBuffer[i] = rightBuffer[i] = 0;
-	}
+
+	// We get our sample sound object. Note that this object is only guaranteed to live throughout this function 
+	// call as we create new objects when we change sample rates. Thus we can't store CSampleSound pointers on our
+	// CVoice objects but have to pass it as a parameter in the render phase.
+	const CSampleSound* sampleSound = static_cast<const CSampleSound*>(
+		JBox_GetNativeObjectRO(JBox_LoadMOMProperty(fSampleSoundNativeObjectRef)));
 
 	// sampleSound can be NULL
+
+	// Let voice pool render all active voices/sounds
+	fVoicePool.RenderVoices(leftBuffer, rightBuffer, fSampleRate, pitchBend, modWheel, masterTune, sampleSound);
 
 	heck::addRandom(this->fNoiseGain, leftBuffer, kBatchSize, heckRand);
 	heck::addRandom(this->fNoiseGain, rightBuffer, kBatchSize, heckRand);

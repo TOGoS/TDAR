@@ -6,7 +6,7 @@ rtc_bindings = {
 	-- before the first call to RenderRealtime
 	{ source = "/environment/instance_id", dest = "/global_rtc/init_instance" },
 	{ source = "/environment/system_sample_rate", dest = "/global_rtc/on_samplerate_changed" },
-	--{ source = "/custom_properties/sample_sound", dest = "/global_rtc/on_sample_sound_progress" },
+	{ source = "/custom_properties/sample_sound", dest = "/global_rtc/on_sample_sound_progress" },
 }
 
 global_rtc = {
@@ -26,8 +26,8 @@ global_rtc = {
 		-- in rtc_bindings we will get callback in on_sample_sound_progress when it has finished loading. 
 		-- Note that there is a guarantee that race conditions can't occur given this setup. If we change sample rate often
 		-- and loading takes time only the last loaded sound will in the end be stored in the property.
-		--local new_sound = jbox.load_sample_async("/Private/Sample_" .. new_sample_rate .. ".wav")
-		--jbox.store_property("/custom_properties/sample_sound", new_sound)
+		local new_sound = jbox.load_sample_async("/Private/Sample_" .. new_sample_rate .. ".wav")
+		jbox.store_property("/custom_properties/sample_sound", new_sound)
 	end,
 	
 	on_sample_sound_progress = function (source_property_path, new_sample)		
@@ -38,8 +38,8 @@ global_rtc = {
 		if info.state == 2 then -- 2 means fully loaded		
 			-- In this example, we wrap our sound in a native object to demonstrate that it's a viable solution. The C++ class
 			-- created is CSampleSound which is created in CreateNativeObject (JukeboxExports.cpp)
-			--local new_no = jbox.make_native_object_ro("SampleSound", {new_sample})
-			--jbox.store_property("/custom_properties/sample_sound_native_object", new_no);			
+			local new_no = jbox.make_native_object_ro("SampleSound", {new_sample})
+			-- jbox.store_property("/custom_properties/sample_sound_native_object", new_no);			
 		end
 	end,
 }

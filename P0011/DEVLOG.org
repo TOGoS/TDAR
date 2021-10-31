@@ -4347,7 +4347,7 @@ Notably, it did create ~GUI/Output/gui.lua~
 
 Yeah, that seems to have worked.
 
-*** TODO Put gain knob back
+*** DONE Put gain knob back
 
 #+BEGIN_EXAMPLE
 Processing GUI definition
@@ -4390,6 +4390,11 @@ It helped to put the version number in my device's name so that I could tell it 
 [2021-10-29T00:52] Uploaded.  Oh, this time build started right away.
 
 [2021-10-29T01:01] It had an error.  Darn.  But they sent me an e-mail explaining why:
+
+*** The build error
+:PROPERTIES:
+:CUSTOM_ID: 2021-10-29-p0015-1.0.0d4-build-errors
+:END:
 
 :p0015_1_0_0d4_build_errors:
 #+BEGIN_EXAMPLE
@@ -4536,3 +4541,276 @@ export function add(a: i32, b: i32): i32 {
 Neat.
 
 [2021-10-29T17:40:05-05:00] Okay now I'd better go do animal chores because sunset is imminent.
+
+*** Read / write memory
+
+~assembly/indeex.js~
+
+#+BEGIN_SRC 
+export function add(a: i32, b: i32): i32 {
+	return a + b;
+}
+
+export function sumBytes(index: i32, length:i32): u8 {
+	let sum:u8 = 0;
+	const endIndex = index+length;
+	while( index < endIndex ) {
+		sum += load<u8>(index++);
+	}
+	return sum;
+}
+#+END_SRC
+
+~npm run asbuild~ to compile it (this just runs
+~node_modules/.bin/asc~, so don't need ~npm~ to run the thing -- just
+to install the dependencies).
+
+Deno/TypeScript to load and run it (~tests/bettertest.ts~):
+
+#+BEGIN_SRC 
+#!/usr/bin/env deno run --allow-read
+
+const wasmPath = "build/optimized.wasm";
+
+const wasm : Uint8Array = await Deno.readFile(wasmPath);
+const wasmMod : WebAssembly.Module = await WebAssembly.compile(wasm);
+const theMem = new WebAssembly.Memory({initial: 1});
+const imports : WebAssembly.Imports = {
+	env: {
+		memory: theMem,
+	}
+};
+const wasmInst : WebAssembly.Instance = await WebAssembly.instantiate(wasmMod, imports);
+
+function assertEqual<T>(expected:T, actual:T) {
+	if( expected !== actual ) {
+		throw new Error(expected + " !== " + actual);
+	}
+}
+
+const wasmModAdd = wasmInst.exports.add as CallableFunction;
+const wasmModSumBytes = wasmInst.exports.sumBytes as CallableFunction;
+
+assertEqual(3, wasmModAdd(1, 2));
+console.log("add ok");
+
+console.log("Memory length is: "+theMem.buffer.byteLength+" bytes");
+const someArray = new Uint8Array(theMem.buffer, 0, 3);
+someArray[0] = 1;
+someArray[1] = 2;
+someArray[2] = 3;
+assertEqual(6, wasmModSumBytes(0, 3));
+console.log("sumBytes ok");
+#+END_SRC
+
+Output of ~deno run --allow-read tests/bettertest.ts~:
+
+#+BEGIN_EXAMPLE
+add ok
+Memory length is: 65536 bytes
+sumBytes ok
+#+END_EXAMPLE
+
+Neat.
+
+** [2021-10-30] Okay, back to that Reason Rack plugin
+
+*** TODO Figure out why the build failed
+
+**** 1.0.0d3
+
+[[#2021-10-29-p0015-1.0.0d4-build-errors][the error]] ; the relevant part:
+
+#+BEGIN_EXAMPLE
+--- Running test: TestREMemory (net.nuke24.sg2100.p0015.p0015c) ---
+[STOP][Debug Info]An error has occurred in device 'SimpInstr 1' (P0015C (1.0.0d3) - Hello world?)
+ModFunc: JBox_Export_RenderRealtime()
+HostFunc:
+Message: Error! ScanRE failed (after RenderRealtime) - found at least one pointer from one native object to another, which must be removed.[OK]
+ReAlizerApp/Portable/./Portable_Shame/RackExtensionValidator.cpp(404): TEST_VERIFY failure (sSuccessfulTestCount == kTestCount)
+#+END_EXAMPLE
+
+[[https://developer.reasonstudios.com/documentation/rack-extension-sdk/4.2.0/jukebox-readme#_known_issues][Jukebox Readme / Known Issues]] says:
+
+#+BEGIN_QUOTE
+Some examples contain code that will not pass tests on the build
+servers, specifically storing pointers into native objects, which
+point memory allocated in a different call to CreateNativeObject. See
+Jukebox C++ API reference under
+Functions/JBox_Export_CreateNativeObject: “There must be no pointers
+pointing outside of the native object’s allocations.“
+#+END_QUOTE
+
+Oy, so I have to fix their code for them.
+
+From ~Jukebox.h~, that referenced comment:
+
+#+BEGIN_QUOTE
+Native objects are ordinary C/C++ data structures and may contain
+pointers and references. During JBox_Export_CreateNativeObject you 
+can allocate memory with malloc, new, stl containers etc. All these
+allocations are stored inside the native object and they can refer
+to each other. There must be no pointers pointing outside of the native 
+object's allocations.
+#+END_QUOTE
+
+So it's fine to point to things your native object has malloced, just
+not pointers into other native objects.  Which makes sense!
+
+The only classes this plugin instantiates are ~CP0015C~ and ~CSampleSound~.
+
+~CSampleSound~ allocates an array of floats in its constructor, which should be fine.
+
+:fsamplebuffer_code:
+
+#+BEGIN_SRC C++
+TJBox_Float32* fSampleBuffer;
+#+END_SRC
+
+#+BEGIN_SRC C++
+fSampleBuffer = new TJBox_Float32[static_cast<unsigned int>(fSampleInfo.fFrameCount)];
+#+END_SRC
+
+:END:
+
+~P0015C~ has a bunch of TJBox_ObjectRef properties.
+I don't think those are pointers, but maybe those are the problem?
+
+#+BEGIN_SRC C++
+	 // State created in CreateNativeObject, references to different kind of properties in host
+	private: TJBox_ObjectRef fEnvironmentRef;
+	private: TJBox_ObjectRef fTransportRef;
+	private: TJBox_ObjectRef fNoteStates;
+
+	 // SimpleInstrument specific property references
+	private: TJBox_ObjectRef fAudioOutLeftObjectRef;
+	private: TJBox_ObjectRef fAudioOutRightObjectRef;
+#+END_SRC
+
+Well, for 1.0.0d4 I removed them.  Local version still works fine.
+Uploading to ReasoStudios servers, now.  Time for animal chores.
+
+[2021-10-30T21:25:52-05:00] I have not made it out to animals yet, but....
+grrrr there was an error
+
+:the_error:
+#+BEGIN_EXAMPLE
+Your build of net.nuke24.sg2100.p0015.p0015c 1.0.0d4 failed. Please check the build log excerpt below to see if you can find the cause of the problem. Should you have further problems, please contact our developer support at development@propellerheads.se.
+
+Regards,
+Propellerhead Software
+
+Hornsbruksgatan 23, SE-117 34 Stockholm, Sweden
+Tel: Int+46 8 556 08 400. Fax: Int+46 8 556 08 401
+www.propellerheads.se
+
+
+
+------------ LOG ------------
+Error running tests for Mac
+---- Start testing of Validate Rack Extension ----
+------- Running test: Create Rack Extension (net.nuke24.sg2100.p0015.p0015c) ------
+Creating Rack Extension Device
+...doing extra empty rack test for non note_player device
+PASS    : Create RE
+--- Running test: TestNonLinearDataConversions (net.nuke24.sg2100.p0015.p0015c) ---
+non-linear property found; (0, 0, volume)
+doConversionRoundtrip: data_to_gui(0) =>-infgui_to_data(-inf) => 0[OK]
+doConversionRoundtrip: data_to_gui(0.05) =>-68.7677gui_to_data(-68.7677) => 0.05[OK]
+doConversionRoundtrip: data_to_gui(0.1) =>-50.7059gui_to_data(-50.7059) => 0.1[OK]
+doConversionRoundtrip: data_to_gui(0.15) =>-40.1404gui_to_data(-40.1404) => 0.15[OK]
+doConversionRoundtrip: data_to_gui(0.2) =>-32.6441gui_to_data(-32.6441) => 0.2[OK]
+doConversionRoundtrip: data_to_gui(0.25) =>-26.8295gui_to_data(-26.8295) => 0.25[OK]
+doConversionRoundtrip: data_to_gui(0.3) =>-22.0786gui_to_data(-22.0786) => 0.3[OK]
+doConversionRoundtrip: data_to_gui(0.35) =>-18.0618gui_to_data(-18.0618) => 0.35[OK]
+doConversionRoundtrip: data_to_gui(0.4) =>-14.5823gui_to_data(-14.5823) => 0.4[OK]
+doConversionRoundtrip: data_to_gui(0.45) =>-11.5131gui_to_data(-11.5131) => 0.45[OK]
+doConversionRoundtrip: data_to_gui(0.5) =>-8.76768gui_to_data(-8.76768) => 0.5[OK]
+doConversionRoundtrip: data_to_gui(0.55) =>-6.28412gui_to_data(-6.28412) => 0.55[OK]
+doConversionRoundtrip: data_to_gui(0.6) =>-4.01681gui_to_data(-4.01681) => 0.6[OK]
+doConversionRoundtrip: data_to_gui(0.65) =>-1.93108gui_to_data(-1.93108) => 0.65[OK]
+doConversionRoundtrip: data_to_gui(0.7) =>5.78596e-15gui_to_data(5.78596e-15) => 0.7[OK]
+doConversionRoundtrip: data_to_gui(0.75) =>1.79779gui_to_data(1.79779) => 0.75[OK]
+doConversionRoundtrip: data_to_gui(0.8) =>3.47952gui_to_data(3.47952) => 0.8[OK]
+doConversionRoundtrip: data_to_gui(0.85) =>5.05925gui_to_data(5.05925) => 0.85[OK]
+doConversionRoundtrip: data_to_gui(0.9) =>6.54867gui_to_data(6.54867) => 0.9[OK]
+doConversionRoundtrip: data_to_gui(0.95) =>7.95753gui_to_data(7.95753) => 0.95[OK]
+doConversionRoundtrip: data_to_gui(1) =>9.29412gui_to_data(9.29412) => 1[OK]
+non-linear property found; (0, 0, frequency)
+doConversionRoundtrip: data_to_gui(0) =>75.1308gui_to_data(75.1308) => -3.08395e-17[OK]
+doConversionRoundtrip: data_to_gui(0.05) =>96.4249gui_to_data(96.4249) => 0.05[OK]
+doConversionRoundtrip: data_to_gui(0.1) =>123.754gui_to_data(123.754) => 0.1[OK]
+doConversionRoundtrip: data_to_gui(0.15) =>158.83gui_to_data(158.83) => 0.15[OK]
+doConversionRoundtrip: data_to_gui(0.2) =>203.846gui_to_data(203.846) => 0.2[OK]
+doConversionRoundtrip: data_to_gui(0.25) =>261.622gui_to_data(261.622) => 0.25[OK]
+doConversionRoundtrip: data_to_gui(0.3) =>335.773gui_to_data(335.773) => 0.3[OK]
+doConversionRoundtrip: data_to_gui(0.35) =>430.94gui_to_data(430.94) => 0.35[OK]
+doConversionRoundtrip: data_to_gui(0.4) =>553.08gui_to_data(553.08) => 0.4[OK]
+doConversionRoundtrip: data_to_gui(0.45) =>709.837gui_to_data(709.837) => 0.45[OK]
+doConversionRoundtrip: data_to_gui(0.5) =>911.025gui_to_data(911.025) => 0.5[OK]
+doConversionRoundtrip: data_to_gui(0.55) =>1169.23gui_to_data(1169.23) => 0.55[OK]
+doConversionRoundtrip: data_to_gui(0.6) =>1500.63gui_to_data(1500.63) => 0.6[OK]
+doConversionRoundtrip: data_to_gui(0.65) =>1925.94gui_to_data(1925.94) => 0.65[OK]
+doConversionRoundtrip: data_to_gui(0.7) =>2471.81gui_to_data(2471.81) => 0.7[OK]
+doConversionRoundtrip: data_to_gui(0.75) =>3172.39gui_to_data(3172.39) => 0.75[OK]
+doConversionRoundtrip: data_to_gui(0.8) =>4071.53gui_to_data(4071.53) => 0.8[OK]
+doConversionRoundtrip: data_to_gui(0.85) =>5225.51gui_to_data(5225.51) => 0.85[OK]
+doConversionRoundtrip: data_to_gui(0.9) =>6706.56gui_to_data(6706.56) => 0.9[OK]
+doConversionRoundtrip: data_to_gui(0.95) =>8607.39gui_to_data(8607.39) => 0.95[OK]
+doConversionRoundtrip: data_to_gui(1) =>11047gui_to_data(11047) => 1[OK]
+non-linear property found; (0, 0, noise_gain)
+doConversionRoundtrip: data_to_gui(0) =>-infgui_to_data(-inf) => 0[OK]
+doConversionRoundtrip: data_to_gui(0.05) =>-96.3296gui_to_data(-96.3296) => 0.05[OK]
+doConversionRoundtrip: data_to_gui(0.1) =>-72.2472gui_to_data(-72.2472) => 0.1[OK]
+doConversionRoundtrip: data_to_gui(0.15) =>-58.1599gui_to_data(-58.1599) => 0.15[OK]
+doConversionRoundtrip: data_to_gui(0.2) =>-48.1648gui_to_data(-48.1648) => 0.2[OK]
+doConversionRoundtrip: data_to_gui(0.25) =>-40.412gui_to_data(-40.412) => 0.25[OK]
+doConversionRoundtrip: data_to_gui(0.3) =>-34.0775gui_to_data(-34.0775) => 0.3[OK]
+doConversionRoundtrip: data_to_gui(0.35) =>-28.7218gui_to_data(-28.7218) => 0.35[OK]
+doConversionRoundtrip: data_to_gui(0.4) =>-24.0824gui_to_data(-24.0824) => 0.4[OK]
+doConversionRoundtrip: data_to_gui(0.45) =>-19.9902gui_to_data(-19.9902) => 0.45[OK]
+doConversionRoundtrip: data_to_gui(0.5) =>-16.3296gui_to_data(-16.3296) => 0.5[OK]
+doConversionRoundtrip: data_to_gui(0.55) =>-13.0182gui_to_data(-13.0182) => 0.55[OK]
+doConversionRoundtrip: data_to_gui(0.6) =>-9.9951gui_to_data(-9.9951) => 0.6[OK]
+doConversionRoundtrip: data_to_gui(0.65) =>-7.21413gui_to_data(-7.21413) => 0.65[OK]
+doConversionRoundtrip: data_to_gui(0.7) =>-4.63936gui_to_data(-4.63936) => 0.7[OK]
+doConversionRoundtrip: data_to_gui(0.75) =>-2.2423gui_to_data(-2.2423) => 0.75[OK]
+doConversionRoundtrip: data_to_gui(0.8) =>7.71462e-15gui_to_data(7.71462e-15) => 0.8[OK]
+doConversionRoundtrip: data_to_gui(0.85) =>2.10632gui_to_data(2.10632) => 0.85[OK]
+doConversionRoundtrip: data_to_gui(0.9) =>4.0922gui_to_data(4.0922) => 0.9[OK]
+doConversionRoundtrip: data_to_gui(0.95) =>5.97069gui_to_data(5.97069) => 0.95[OK]
+doConversionRoundtrip: data_to_gui(1) =>7.7528gui_to_data(7.7528) => 1[OK]
+PASS    : TestNonLinearDataConversions
+--- Running test: TestREMemory (net.nuke24.sg2100.p0015.p0015c) ---
+[STOP][Debug Info]An error has occurred in device 'P0015C 1' (P0015C (1.0.0d4) - Hello world?)
+ModFunc: JBox_Export_RenderRealtime()
+HostFunc:
+Message: Error! ScanRE failed (after RenderRealtime) - found at least one pointer from one native object to another, which must be removed.[OK]
+ReAlizerApp/Portable/./Portable_Shame/RackExtensionValidator.cpp(404): TEST_VERIFY failure (sSuccessfulTestCount == kTestCount)
+#+END_EXAMPLE
+:END:
+
+Maybe I should start a new plugin from scratch instead of messing with SimpleInstrument.
+
+**** 1.0.0d5
+
+Yay, getting rid of VoicePool, Voice, and the 'sample_sound_native_object' fixed it!
+
+...aaaaand I got it to load in Reason after adding myself as a beta tester
+and then being distracted by a bunch of cool 'showcase' presets.
+
+I kind of wonder if it was that 'sample sound native object' that caused the problem.
+Maybe for 1.0.0d6 I will put everything back *except* that.
+
+From ~realtime_controller.lua~:
+
+#+BEGIN_SRC 
+-- In this example, we wrap our sound in a native object to demonstrate that it's a viable solution. The C++ class
+-- created is CSampleSound which is created in CreateNativeObject (JukeboxExports.cpp)
+local new_no = jbox.make_native_object_ro("SampleSound", {new_sample})
+jbox.store_property("/custom_properties/sample_sound_native_object", new_no);
+#+END_SRC
+
+**** 1.0.0.d6
+
+Nope.  "found at least one pointer from one native object to another, which must be removed."

@@ -3,7 +3,6 @@
 #define SIMPLEINSTRUMENTSTATE_H
 
 #include "Jukebox.h"
-#include "VoicePool.h"
 #include "heck/randomgenerator.hpp"
 
 /**
@@ -59,13 +58,12 @@ protected:
 	private: TJBox_PropertyRef fVolumePropertyRef;
 	private: TJBox_PropertyRef fNoiseGainPropertyRef;
 	private: TJBox_PropertyRef fFrequencyPropertyRef;
-	private: TJBox_PropertyRef fSampleSoundNativeObjectRef;
+	//private: TJBox_PropertyRef fSampleSoundNativeObjectRef;
 
 	 // State only valid during a RenderBatch call
 	private: TJBox_Float32 fVolumeGain;
 	private: TJBox_Float32 fNoiseGain;
 	private: TJBox_Float64 fFrequencyShift;
-	private: EWaveFormType fWaveForm;
 	private: TJBox_Float64 fSampleRate;
 
 	 // State to be used between calls (remembering last values)
@@ -74,9 +72,6 @@ protected:
 	private: TJBox_Tag fLastGateCV;
 	private: TJBox_Tag fLastNoteCV;
 	private: TJBox_Float64 fSecondsBeforeNoteOnTurnOff;
-
-	 // Our main pool of voices that render audio data
-	private: CVoicePool fVoicePool;
 };
 
 #endif

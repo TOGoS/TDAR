@@ -99,8 +99,8 @@ custom_properties = jbox.property_set{
 	rtc_owner = {
 		properties = {
 			instance = jbox.native_object{ },
-			sample_sound = jbox.sample{  },
-			sample_sound_native_object = jbox.native_object{  },
+			-- sample_sound = jbox.sample{  },
+			-- sample_sound_native_object = jbox.native_object{  },
 		}
 	},	
 	

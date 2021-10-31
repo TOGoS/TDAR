@@ -6,9 +6,13 @@ set self_name=%~nx0
 set any_usage_errors=0
 set target=%~1
 
-if "%target%"=="local45" goto target_okay
-if "%target%"=="universal45" goto target_okay
-if "%target%"=="" (echo %self_name%: Error: No target specified (try 'local45' or 'universal45') >&2 && goto fail)
+set build_local45=
+set build_universal45=
+
+if "%target%"=="local45" (set build_local45=1 & goto target_okay)
+if "%target%"=="universal45" (set build_universal45 & goto target_okay)
+if "%target%"=="all" (set build_local45=1 & set build_universal45=1 & goto target_okay)
+if "%target%"=="" (set build_local45=1 & set build_universal45=1 & goto target_okay)
 
 echo %self_name%: Error: Bad target: '%target%' >&2
 goto fail
@@ -56,8 +60,10 @@ rem Man I need to make a whole build system, don't I.
 rem Maybe it's time to port tjbuild to Deno.
 %RE2DRENDER_EXE% GUI2D GUI
 
-if "%target%"=="local45" %PYTHON_EXE% ../scripts/build45.py local45 Testing
-if "%target%"=="universal45" %PYTHON_EXE% ../scripts/build45.py universal45
+if defined build_local45 %PYTHON_EXE% ../scripts/build45.py local45 Testing
+if errorlevel 1 goto fail
+if defined build_universal45 %PYTHON_EXE% ../scripts/build45.py universal45
+if errorlevel 1 goto fail
 
 goto eof
 

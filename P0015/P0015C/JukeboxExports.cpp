@@ -1,7 +1,6 @@
 #include "Jukebox.h"
 #include <cstring>
 #include "P0015C.h"
-#include "SampleSound.h"
 
 /**
  * @brief	This is our entry point when we're calling jbox.make_native_object_rw from realtime_controller.lua.
@@ -21,12 +20,6 @@ void* JBox_Export_CreateNativeObject(const char iOperation[], const TJBox_Value 
 		JBOX_TRACEVALUES("instance ID = ^0", array, 1);
 
 		return new CP0015C();
-	}
-	else if(std::strcmp(iOperation, "SampleSound") == 0) {
-		JBOX_TRACE("Sample sound loaded");
-
-		JBOX_ASSERT(iCount == 1);
-		return new CSampleSound(iParams[0]);
 	}
 
 	JBOX_ASSERT_MESSAGE(false, "Unknown operation passed to CreateNativeObject");

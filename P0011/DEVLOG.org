@@ -4835,7 +4835,7 @@ I would not expect this to fix anything, since it was never set to anything!  i.
 
 **** 1.0.0d10 < 1.0.0d9 - Put fSampleSoundNativeObjectRef back - WORKS!
 
-**** 1.0.0d11 < 1.0.0d10 - Put VoicePool back -
+**** 1.0.0d11 < 1.0.0d10 - Put VoicePool back - WORKS!
 
 
 *** TODO So how is one *supposed* to load sample data?

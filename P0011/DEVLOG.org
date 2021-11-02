@@ -4792,7 +4792,7 @@ ReAlizerApp/Portable/./Portable_Shame/RackExtensionValidator.cpp(404): TEST_VERI
 
 Maybe I should start a new plugin from scratch instead of messing with SimpleInstrument.
 
-**** 1.0.0d5
+**** 1.0.0d5 < 1.0.0d4 - zealous removal of voice stuff - WORKS!
 
 Yay, getting rid of VoicePool, Voice, and the 'sample_sound_native_object' fixed it!
 
@@ -4811,6 +4811,41 @@ local new_no = jbox.make_native_object_ro("SampleSound", {new_sample})
 jbox.store_property("/custom_properties/sample_sound_native_object", new_no);
 #+END_SRC
 
-**** 1.0.0.d6
+**** 1.0.0d6 < 1.0.0d4 - just don't set fSampleSoundNativeObjectRef from realtime_controller.lua - error
+
+Puts everything from d4 back except comments out this line:
+
+#+BEGIN_SRC lua
+-- jbox.store_property("/custom_properties/sample_sound_native_object", new_no);
+#+END_SRC
 
 Nope.  "found at least one pointer from one native object to another, which must be removed."
+
+**** 1.0.0d7 < 1.0.0d6 - Remove VoicePool - error
+
+Okay so, what if no VoicePool?
+
+Nope.
+
+**** 1.0.0d8 < 1.0.0d7 - Remove fSampleSoundNativeObjectRef - error
+
+I would not expect this to fix anything, since it was never set to anything!  i.e. always null.
+
+**** 1.0.0d9 < 1.0.0d8 - Don't set sample_sound, either - WORKS!
+
+**** 1.0.0d10 < 1.0.0d9 - Put fSampleSoundNativeObjectRef back - WORKS!
+
+**** 1.0.0d11 < 1.0.0d10 - Put VoicePool back -
+
+
+*** TODO So how is one *supposed* to load sample data?
+
+#+BEGIN_QUOTE
+A data block allocated in JBox_Export_CreateNativeObject() may only
+contain pointers to addresses within the data block itself, never to
+addresses outside the data block! This means that data allocated in
+JBox_Export_CreateNativeObject() must never contain pointers into
+sample or BLOB data, for example. Furthermore, the data block may
+never contain any TJBox_Value instances, nor any pointers to
+TJBox_Value instances.
+#+END_QUOTE

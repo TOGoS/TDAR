@@ -39,7 +39,7 @@ CP0015C::CP0015C()
 	fPitchBendPropertyRef = JBox_MakePropertyRef(props, "pitchBend");
 	fModWheelPropertyRef = JBox_MakePropertyRef(props, "modWheel");	
 	fSamplePlayRef = JBox_MakePropertyRef(props, "sampleplay");
-	//fSampleSoundNativeObjectRef = JBox_MakePropertyRef(props, "sample_sound_native_object");
+	fSampleSoundNativeObjectRef = JBox_MakePropertyRef(props, "sample_sound_native_object");
 
 	//fEnvironmentRef = JBox_GetMotherboardObjectRef("/environment");
 	//fTransportRef = JBox_GetMotherboardObjectRef("/transport");
@@ -218,8 +218,8 @@ void CP0015C::RenderBatch(const TJBox_PropertyDiff iPropertyDiffs[], TJBox_UInt3
 	// We get our sample sound object. Note that this object is only guaranteed to live throughout this function 
 	// call as we create new objects when we change sample rates. Thus we can't store CSampleSound pointers on our
 	// CVoice objects but have to pass it as a parameter in the render phase.
-	//const CSampleSound* sampleSound = static_cast<const CSampleSound*>(
-	//	JBox_GetNativeObjectRO(JBox_LoadMOMProperty(fSampleSoundNativeObjectRef)));
+	const CSampleSound* sampleSound = static_cast<const CSampleSound*>(
+		JBox_GetNativeObjectRO(JBox_LoadMOMProperty(fSampleSoundNativeObjectRef)));
 
 	// sampleSound can be NULL
 

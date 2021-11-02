@@ -5,6 +5,7 @@ setlocal
 set self_name=%~nx0
 set any_usage_errors=0
 set target=%~1
+set checkdeps_cmd=deno run --allow-read %~dp0..\scripts\checkdeps.ts
 
 set build_local45=
 set build_universal45=
@@ -46,19 +47,43 @@ rem TODO: Move shared libs from P0018 to P0019
 :	--include+source-dir=..\..\P0018\src\sgtatool-libs\cpp ^
 :	--header+source-output-dir=src\sglibs
 
+
+%checkdeps_cmd% GUI2D %JUKEBOX_SDK_DIR%\Examples\SimpleInstrument\GUI2D
+if errorlevel 10 goto gui2d_updated
+if errorlevel 1 goto fail
 copy %JUKEBOX_SDK_DIR%\Examples\SimpleInstrument\GUI2D\*.png GUI2D\
+call touchdir GUI2D
+:gui2d_updated
+
 :mkdir GUI\Output
 :copy %JUKEBOX_SDK_DIR%\Examples\SimpleInstrument\GUI\Output\*.png GUI\Output\
+
+%checkdeps_cmd% Resources\Public %JUKEBOX_SDK_DIR%\Examples\SimpleInstrument\Resources\Public\
+if errorlevel 10 goto public_updated
+if errorlevel 1 goto fail
 mkdir Resources\Public
 copy %JUKEBOX_SDK_DIR%\Examples\SimpleInstrument\Resources\Public\*.wav Resources\Public\
+call touchdir Resources\Public
+:public_updated
+
+%checkdeps_cmd% Resources\Private %JUKEBOX_SDK_DIR%\Examples\SimpleInstrument\Resources\Private
+if errorlevel 10 goto private_updated
+if errorlevel 1 goto fail
 mkdir Resources\Private
 copy %JUKEBOX_SDK_DIR%\Examples\SimpleInstrument\Resources\Private\ Resources\Private\
+call touchdir Resources\Private
+:private_updated
 
 rem Running RE2DRender takes a while.
 rem Maybe only run it when contents change
 rem Man I need to make a whole build system, don't I.
 rem Maybe it's time to port tjbuild to Deno.
+%checkdeps_cmd% GUI\Output GUI2D
+if errorlevel 10 goto gui_updated
 %RE2DRENDER_EXE% GUI2D GUI
+rem Hopefully RE2DRender actually worked??
+call touchdir Resources\Private
+:gui_updated
 
 if defined build_local45 %PYTHON_EXE% ../scripts/build45.py local45 Testing
 if errorlevel 1 goto fail
@@ -66,6 +91,13 @@ if defined build_universal45 %PYTHON_EXE% ../scripts/build45.py universal45
 if errorlevel 1 goto fail
 
 goto eof
+
+
+:touchdir
+mkdir /p "%~1"
+echo >"%~1\.dummy.txt"
+del "%~1\dummy.txt"
+exit /b 0
 
 
 :fail

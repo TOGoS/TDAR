@@ -1,6 +1,6 @@
 format_version = "1.0"
 
-version_number = "1.0.0d7"
+version_number = "1.0.0d8"
 
 -- Note that changing this file requires a Reason/Recon restart
 

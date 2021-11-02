@@ -59,7 +59,7 @@ protected:
 	private: TJBox_PropertyRef fVolumePropertyRef;
 	private: TJBox_PropertyRef fNoiseGainPropertyRef;
 	private: TJBox_PropertyRef fFrequencyPropertyRef;
-	private: TJBox_PropertyRef fSampleSoundNativeObjectRef;
+	//private: TJBox_PropertyRef fSampleSoundNativeObjectRef;
 
 	 // State only valid during a RenderBatch call
 	private: TJBox_Float32 fVolumeGain;

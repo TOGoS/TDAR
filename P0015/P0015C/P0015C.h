@@ -76,7 +76,7 @@ protected:
 	private: TJBox_Float64 fSecondsBeforeNoteOnTurnOff;
 
 	 // Our main pool of voices that render audio data
-	//private: CVoicePool fVoicePool;
+	private: CVoicePool fVoicePool;
 };
 
 #endif

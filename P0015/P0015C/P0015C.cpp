@@ -65,11 +65,11 @@ void CP0015C::HandleNoteOnNoteOffDiffs(const TJBox_PropertyDiff iPropertyDiffs[]
 
 			if (velocity > 0.0f) {
 				bool playSample = JBox_GetBoolean(JBox_LoadMOMProperty(fSamplePlayRef)) ? true : false;
-				//fVoicePool.NoteOn(noteIndex, velocity, fFrequencyShift, fWaveForm, false, playSample);
+				fVoicePool.NoteOn(noteIndex, velocity, fFrequencyShift, fWaveForm, false, playSample);
 				FlashNoteOnLamp();
 			}
 			else {
-				//fVoicePool.NoteOff(noteIndex);
+				fVoicePool.NoteOff(noteIndex);
 			}
 		}
 	}			
@@ -125,12 +125,12 @@ void CP0015C::HandleCVInputChanges()
 		if (gateCV != 0 && fLastGateCV != 0) {
 			//Legato
 			if (noteCV != fLastNoteCV) {
-				//fVoicePool.ChangeCVLegato(noteCV, fFrequencyShift);
+				fVoicePool.ChangeCVLegato(noteCV, fFrequencyShift);
 			}
 		}
 		else {
 			bool playSample = JBox_GetBoolean(JBox_LoadMOMProperty(fSamplePlayRef)) ? true : false;
-			//fVoicePool.CVNoteOnOff(noteCV, gateCV, fFrequencyShift, fWaveForm, playSample);
+			fVoicePool.CVNoteOnOff(noteCV, gateCV, fFrequencyShift, fWaveForm, playSample);
 			if (gateCV > 0) {
 				FlashNoteOnLamp();
 			}
@@ -166,7 +166,7 @@ void CP0015C::ResetIfRequested()
 	TJBox_ObjectRef fTransportRef = JBox_GetMotherboardObjectRef("/transport");
 	TJBox_Float64 requestResetCounter = JBox_LoadMOMPropertyAsNumber(fTransportRef, kJBox_TransportRequestResetAudio);
 	if (requestResetCounter != 0.f && fLastRequestResetCounter != requestResetCounter) {
-		//fVoicePool.Reset();
+		fVoicePool.Reset();
 		fLastRequestResetCounter = requestResetCounter;
 
 		JBOX_TRACE("Reset audio");
@@ -196,11 +196,9 @@ void CP0015C::RenderBatch(const TJBox_PropertyDiff iPropertyDiffs[], TJBox_UInt3
 	HandleNoteOnLampTurnOff();
 
 	// Don't do anything if nothing is playing
-	/*
 	if (fVoicePool.GetActiveVoiceCount() == 0) {
 		return;
 	}
-	*/
 
 	// Fetch interesting properties from host before rendering
 	// Note that we always have at least two ways of getting these values: either we subscribe to changes in 
@@ -224,11 +222,7 @@ void CP0015C::RenderBatch(const TJBox_PropertyDiff iPropertyDiffs[], TJBox_UInt3
 	// sampleSound can be NULL
 
 	// Let voice pool render all active voices/sounds
-	//fVoicePool.RenderVoices(leftBuffer, rightBuffer, fSampleRate, pitchBend, modWheel, masterTune, sampleSound);
-
-	// Since no voice pool, need to zero everything!
-	// Otherwise nonsensical data and assertion errors.
-	for( size_t i=0; i<kBatchSize; ++i ) leftBuffer[i] = rightBuffer[i] = 0;
+	fVoicePool.RenderVoices(leftBuffer, rightBuffer, fSampleRate, pitchBend, modWheel, masterTune, sampleSound);
 
 	heck::addRandom(this->fNoiseGain, leftBuffer, kBatchSize, heckRand);
 	heck::addRandom(this->fNoiseGain, rightBuffer, kBatchSize, heckRand);

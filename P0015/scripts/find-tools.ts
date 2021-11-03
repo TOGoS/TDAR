@@ -6,6 +6,7 @@ const kernel32LibPattern = "${drive-letters}/Program Files (x86)/Windows Kits/10
 const libucrtLibPattern = "${drive-letters}/Program Files (x86)/Windows Kits/10/Lib/*/ucrt/x64/libucrt.lib";
 const libcmtLibPattern = "${drive-letters}/Program Files (x86)/Microsoft Visual Studio/*/Community/VC/Tools/MSVC/*/lib/x64/libcmt.lib";
 const jukeboxSdkDirPattern = "${drive-letters}/apps/JukeboxSDK_420_132_Win/SDK";
+const re2dRenderExePattern = "${drive-letters}/apps/JukeboxSDK_420_132_Win//RE2DRender/RE2DRender/RE2DRender.exe";
 
 interface FileSearchPatternVariable {
 	classRef: "x:PatternVariable",
@@ -240,6 +241,7 @@ export async function generateEnvBat() : Promise<ScriptStatement> {
 			await xaag("LIBUCRT_LIB_DIR", libucrtLibPattern, 1),
 			await xaag("LIBCMT_LIB_DIR", libcmtLibPattern, 1),
 			await xaag("JUKEBOX_SDK_DIR", jukeboxSdkDirPattern),
+			await xaag("RE2DRENDER_EXE", re2dRenderExePattern),
 		]),
 		batUsageBlockFooter,
 		{

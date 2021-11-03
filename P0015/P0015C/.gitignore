@@ -1,6 +1,7 @@
 # Just grab those PNG files from the SDK, since we need it anyway:
 /.vs
-/GUI/Output/*.png
+/GUI
+/GUI2D/*.png
 /Intermediate-llvm
 /Intermediate
 /Jukebox.h

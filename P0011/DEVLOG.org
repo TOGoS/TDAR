@@ -3935,3 +3935,917 @@ Regarding [[https://gitlab.com/TOGoS/SynthGen2100/-/issues/15][choosing a build 
   Dan hates, but might regardless be a good choice since
   'everyone knows what to do with a Rakefile'
 - And also noted [[http://www.newlisp.org/][newLISP]].
+
+** TODO Read stuff about how to sell stuff
+
+- [ ] Read https://news.ycombinator.com/item?id=28945450 (article and any relevant comments)
+- [ ] https://www.reddit.com/r/edmproduction/comments/qb3al7/how_do_i_get_my_music_out/
+
+** [2021-10-25] Thoughts on PhaseTracker and stuff
+
+A dedicated 'PhaseTracker' component might be useful,
+since tracking phase directly might be annoying.
+
+But basically, you tell the phase tracker to give you the next $sampleCount phases at $sampleRate,
+and then use the result the same you would any other value in synthgen-ese.
+
+
+** [2021-10-27] Iidea: Virtual machinesa
+:PROPERTIES:
+:CUSTOM_ID: 2021-10-27-SG2100-VM
+:END:
+
+Virtual machine!!!
+Maybe 32-bit instructions.  Maybe use float32.NaNs for instructions, everything else is a literal float?  idk.
+Or a zero-op VM (moving to registers does stuff)
+
+Anyway, more important than the instruction format is buffers.
+Similar to (and maybe can replace) the ones in P0002-generated VCV Rack instruments
+(for one thing, positive indexes should probably always mean forward in time)
+each buffer knows its current start point, and the global time at which that point was current.
+Might want each buffer to know its sample rate, too.
+Then resampling can be in the scope of these processors
+(in spf18 Processor, it is not; it is assumed in and out are the same sample rate)
+
+
+Programs are similar to Factorio noise programs,
+in that they are made of basic blocks, within which there are no branches,
+so they should be fast!
+
+Different basic blocks for different outputs, so we don't need to compute things
+that are not hooked up.
+
+Unlike Factorio noise programs, programs may also deal with single values,
+do loops, do things with vectors of different sizes, etc.
+e.g. you might have a 'select' op that is given two vectors:
+one with values, and one with indexes into the values one.
+
+
+** [2021-10-27] P0015 stuff
+:PROPERTIES:
+:CUSTOM_ID: 2021-10-27-u45-and-gui2d
+:END:
+
+*** DONE Can I change the layout of the .cpp files?
+
+I think so.  It's defined in build45.py.
+
+Moreover, the thing that we upload to
+[[https://developer.reasonstudios.com/developer-area/builds]] is a .u45
+file, so whatever the build scripts to to make a ~u45~ is fine.
+We could change the build scripts if we wanted.
+
+*** DONE Upload p0015c.u45
+
+MD5: 85716bb4275576edc6ef791e869b1920
+
+*** DONE What's in a .u45?
+
+It's a zip file.  7-Zip knows this.
+
+p0015c.u45 contains:
+- All the stuff from ~Resources/~: ~English/~, ~Public/~, ~Private/~
+- ~motherboard_def.lua~
+- ~realtime_controller.lua~
+- ~version.txt~
+- ~chip_binaries/~
+  - ~Testiong/~
+    - ~p0015c32.ll~
+    - ~p0015c64.ll~
+
+Those ~.ll~ files are LLVM bitcode, I guess!
+That's how they make these universal!
+
+*** DONE Does the 'local45' have these .ll files?
+
+No; check in ~C:\Users\TOGoS\AppData\Roaming\Propellerhead
+Software\RackExtensions_Dev\p0015c~ and see that there's a
+~p0015c64.dll~, instead.
+
+*** DONE Where'd it put all the graphics and stuff?
+
+A: I messed up; the u45's probably going to be found to be invalid by the build server.
+
+e.g. what happened to ~hdgui_2D.lua~?
+
+Does that get built into the ~.ll~s?  I wouldn't think so.
+
+Oh no, my "GUI2D" is a single .png file.  That ain't right!
+
+[2021-10-29T00] Yep.  When I run RE2DRender (and it works), mu .u45 contains a bunch of graphics.
+
+*** DONE Is GUI built from GUI2D?
+
+A: Yes.
+
+Let's try copying GUI2D *properly*, blowing away GUI/Output, and trying again.
+
+https://developer.reasonstudios.com/documentation/rack-extension-sdk/4.3.0/gui-designer-manual-2d#Exporting_to_Reason says:
+
+#+BEGIN_QUOTE
+a 2D Rack Extension GUI consists of
+
+- 2D GUI graphics resources (i.e., hi-res static and film strip images)
+- A device_2D.lua file that contains graphics defintions
+- A hdgui_2D.lua file that contains widget definitions
+
+These files are included in the universal 45 that you submit to Reason Studios.
+
+Reason Recon, however, currently requires the GUI to be in a slightly
+different format - the image resources must be resized, and the GUI
+metadata (such as the widget definitions) have to be tweaked
+slightly. The Jukebox SDK contains a tool called RE2DRender that does
+this job for you.
+#+END_QUOTE
+
+Okay, so: GUI2D is the real deal, but to test using Recon you gotta transform.
+
+They say to run it from the RE2DRender directory like this:
+
+#+BEGIN_SRC bat
+RE2DRender C:\Users\gustavtaxen\Desktop\MyRE\GUI2D C:\Users\gustavtaxen\Desktop\MyRE\GUI
+#+END_SRC
+
+Oh wow it said a lot of stuff.
+
+:RE2DRenderOutput:
+#+BEGIN_EXAMPLE
+C:\Apps\JukeboxSDK_420_132_Win\RE2DRender\RE2DRender>RE2DRender.exe C:\Users\TOGoS\stuff\proj\SynthGen2100\P0015\P0015C\GUI2D C:\Users\TOGoS\stuff\proj\SynthGen2100\P0015\P0015C\GUI
+RE2DRender 1.6.5d2
+
+OS says system has 4 logical cores
+Deleting Output folder
+
+Reading device_2D.lua
+Validating image files
+Progress: [###############]
+          [###############] - Done.
+    "PatchBrowseGroup.png"
+    "Reason_GUI_front_root_Knob_Volume.png"
+    "204x10_5x5.png"
+    "Reason_GUI_front_root_Wheel_Pitch.png"
+    "Reason_GUI_front_root_Button_SamplePlay.png"
+    "Reason_GUI_front_root_Wheel_Mod.png"
+    "Reason_GUI_front_root_Display_Waveform.png"
+    "Reason_GUI_front_root_Knob_Frequency.png"
+    "Reason_GUI_front_root_Display_Waveform_UpDown_Button.png"
+    "Reason_GUI_front_root_Lamp_NoteOn.png"
+    "Reason_GUI_front_root_Fader_Volume.png"
+    "TapeVert.png"
+    "70x26_5x5.png"
+    "Reason_GUI_front_root_Panel.png"
+    "TapeHorz.png"
+    "Reason_GUI_front_folded_root_Panel.png"
+    "Placeholder.png"
+    "SharedCVJack.png"
+    "SharedAudioJack.png"
+    "Reason_GUI_back_root_Panel.png"
+    "Reason_GUI_back_folded_root_Panel.png"
+
+Panel 'front' uses background image 'Reason_GUI_front_root_Panel'
+Panel 'folded_front' uses background image 'Reason_GUI_front_folded_root_Panel'
+Panel 'back' uses background image 'Reason_GUI_back_root_Panel'
+Panel 'folded_back' uses background image 'Reason_GUI_back_folded_root_Panel'
+
+Device is 2U rack units
+
+Panels in device scenegraph:
+
+---- Panel 'front':
+
+Node "S_analog_knob_frequency" is visual "Reason_GUI_front_root_Knob_Frequency" at offset = { 1610, 345 }
+Node "S_analog_knob_modWheel" is visual "Reason_GUI_front_root_Wheel_Mod" at offset = { 745, 90 }
+Node "S_analog_knob_volume" is visual "Reason_GUI_front_root_Knob_Volume" at offset = { 3080, 240 }
+Node "S_analog_knob_waveform" is visual "Reason_GUI_front_root_Display_Waveform" at offset = { 1070, 430 }
+Node "S_backdrop" is visual "Reason_GUI_front_root_Panel" at offset = { 0, 0 }
+Node "S_device_name" is visual "TapeVert" at offset = { 130, 185 }
+Node "S_patch_browse_group" is visual "PatchBrowseGroup" at offset = { 2230, 100 }
+Node "S_patch_name" is visual "204x10_5x5" at offset = { 1140, 125 }
+Node "S_pitch_wheel_pitchBend" is visual "Reason_GUI_front_root_Wheel_Pitch" at offset = { 510, 90 }
+Node "S_sequence_fader_volume" is visual "Reason_GUI_front_root_Fader_Volume" at offset = { 3485, 155 }
+Node "S_sequence_meter_noteon" is visual "Reason_GUI_front_root_Lamp_NoteOn" at offset = { 320, 170 }
+Node "S_toggle_button_sampleplay" is visual "Reason_GUI_front_root_Button_SamplePlay" at offset = { 2625, 430 }
+Node "S_up_down_button_waveform" is visual "Reason_GUI_front_root_Display_Waveform_UpDown_Button" at offset = { 1300, 435 }
+Node "S_value_display_frequency" is visual "70x26_5x5" at offset = { 1945, 435 }
+
+Unnamed node #1 is invisible
+
+---- Panel 'folded_front':
+
+Node "S_backdrop" is visual "Reason_GUI_front_folded_root_Panel" at offset = { 0, 0 }
+Node "S_device_name" is visual "TapeHorz" at offset = { 2855, 40 }
+
+Unnamed node #1 is invisible
+
+---- Panel 'back':
+
+Node "S_audio_output_socket_left" is visual "SharedAudioJack" at offset = { 2215, 295 }
+Node "S_audio_output_socket_right" is visual "SharedAudioJack" at offset = { 2405, 295 }
+Node "S_backdrop" is visual "Reason_GUI_back_root_Panel" at offset = { 0, 0 }
+Node "S_cv_input_socket_gate_cv" is visual "SharedCVJack" at offset = { 1555, 305 }
+Node "S_cv_input_socket_note_cv" is visual "SharedCVJack" at offset = { 1260, 305 }
+Node "S_device_name" is visual "TapeVert" at offset = { 225, 145 }
+Node "S_placeholder" is visual "Placeholder" at offset = { 365, 510 }
+
+Unnamed node #1 is invisible
+
+---- Panel 'folded_back':
+
+Node "S_backdrop" is visual "Reason_GUI_back_folded_root_Panel" at offset = { 0, 0 }
+Node "S_device_name" is visual "TapeHorz" at offset = { 2855, 40 }
+
+Node "S_cable_origin" is invisible
+Unnamed node #1 is invisible
+
+-----------------------------------------------------------------------------
+
+Reading hdgui_2D.lua
+Reading widgets for panel 'front'
+    Checking settings for analog_knob
+        value: OK!
+    Checking settings for value_display
+        text_color: OK!
+        show_automation_rect: OK!
+        value: OK!
+        text_style: OK!
+    Checking settings for analog_knob
+        value: OK!
+    Checking settings for sequence_fader
+        inset2: OK!
+        inset1: OK!
+        value: OK!
+        handle_size: OK!
+    Checking settings for pitch_wheel
+        value: OK!
+    Checking settings for analog_knob
+        value: OK!
+    Checking settings for patch_browse_group
+    Checking settings for patch_name
+        center: OK!
+        loader_alt_color: OK!
+        fg_color: OK!
+        text_style: OK!
+    Checking settings for sequence_meter
+        value: OK!
+    Checking settings for device_name
+    Checking settings for toggle_button
+        value: OK!
+    Checking settings for analog_knob
+        value: OK!
+    Checking settings for up_down_button
+        value: OK!
+        show_automation_rect: OK!
+Reading widgets for panel 'folded_front'
+    Checking settings for device_name
+Reading widgets for panel 'back'
+    Checking settings for audio_output_socket
+        socket: OK!
+    Checking settings for audio_output_socket
+        socket: OK!
+    Checking settings for placeholder
+    Checking settings for device_name
+    Checking settings for cv_input_socket
+        socket: OK!
+    Checking settings for cv_input_socket
+        socket: OK!
+Reading widgets for panel 'folded_back'
+    Checking settings for device_name
+
+Processing GUI definition
+
+    Panel 'front'
+    Detecting unsupported overlaps if any...
+    It was fine.
+    Checking if all nodes are contained in the panel bounds...
+    It was fine.
+
+    Panel 'folded_front'
+    Detecting unsupported overlaps if any...
+    It was fine.
+    Checking if all nodes are contained in the panel bounds...
+    It was fine.
+
+    Panel 'back'
+    Detecting unsupported overlaps if any...
+    It was fine.
+    Checking if all nodes are contained in the panel bounds...
+    It was fine.
+
+    Panel 'folded_back'
+    Detecting unsupported overlaps if any...
+    It was fine.
+    Checking if all nodes are contained in the panel bounds...
+    It was fine.
+
+Validating any custom_display backgrounds...
+None found.
+
+-----------------------------------------------------------------------------
+
+Exporting gui.lua
+
+Compositing background image for each panel
+compositing image '70x26_5x5' onto background image 'Reason_GUI_front_root_Panel'
+compositing image '204x10_5x5' onto background image 'Reason_GUI_front_root_Panel'
+
+Scaling images and filmstrips to target resolution
+'Reason_GUI_front_root_Wheel_Mod.png'
+'Reason_GUI_front_root_Lamp_NoteOn.png'
+'Reason_GUI_front_root_Display_Waveform.png'
+'Reason_GUI_front_root_Display_Waveform_UpDown_Button.png'
+'Reason_GUI_front_root_Knob_Frequency.png'
+'Reason_GUI_front_root_Knob_Volume.png'
+'Reason_GUI_front_root_Wheel_Pitch.png'
+'Reason_GUI_front_root_Fader_Volume.png'
+'Reason_GUI_front_root_Button_SamplePlay.png'
+'Reason_GUI_front_root_Panel.png'
+'Reason_GUI_front_folded_root_Panel.png'
+'Reason_GUI_back_root_Panel.png'
+'Reason_GUI_back_folded_root_Panel.png'
+Progress: [###############]
+          [###############] - Done.
+
+Gathering snapshots for navigator, icons, etc.
+No thumb snapshots supplied - generating...
+
+Generating full snapshot of panel 'front'
+cropping in first frame of filmstrip 'Reason_GUI_front_root_Knob_Volume'
+cropping in first frame of filmstrip 'Reason_GUI_front_root_Wheel_Pitch'
+cropping in first frame of filmstrip 'Reason_GUI_front_root_Button_SamplePlay'
+cropping in first frame of filmstrip 'Reason_GUI_front_root_Wheel_Mod'
+cropping in first frame of filmstrip 'Reason_GUI_front_root_Display_Waveform'
+cropping in first frame of filmstrip 'Reason_GUI_front_root_Knob_Frequency'
+cropping in first frame of filmstrip 'Reason_GUI_front_root_Display_Waveform_UpDown_Button'
+cropping in first frame of filmstrip 'Reason_GUI_front_root_Lamp_NoteOn'
+cropping in first frame of filmstrip 'Reason_GUI_front_root_Fader_Volume'
+Progress: [###############]
+          [###############] - Done.
+compositing image 'PatchBrowseGroup' onto background image 'Reason_GUI_front_root_Panel'
+compositing image 'Reason_GUI_front_root_Knob_Volume' onto background image 'Reason_GUI_front_root_Panel'
+compositing image '204x10_5x5' onto background image 'Reason_GUI_front_root_Panel'
+compositing image 'Reason_GUI_front_root_Wheel_Pitch' onto background image 'Reason_GUI_front_root_Panel'
+compositing image 'Reason_GUI_front_root_Button_SamplePlay' onto background image 'Reason_GUI_front_root_Panel'
+compositing image 'Reason_GUI_front_root_Wheel_Mod' onto background image 'Reason_GUI_front_root_Panel'
+compositing image 'Reason_GUI_front_root_Display_Waveform' onto background image 'Reason_GUI_front_root_Panel'
+compositing image 'Reason_GUI_front_root_Knob_Frequency' onto background image 'Reason_GUI_front_root_Panel'
+compositing image 'Reason_GUI_front_root_Display_Waveform_UpDown_Button' onto background image 'Reason_GUI_front_root_Panel'
+compositing image 'Reason_GUI_front_root_Lamp_NoteOn' onto background image 'Reason_GUI_front_root_Panel'
+compositing image 'Reason_GUI_front_root_Fader_Volume' onto background image 'Reason_GUI_front_root_Panel'
+compositing image 'TapeVert' onto background image 'Reason_GUI_front_root_Panel'
+compositing image '70x26_5x5' onto background image 'Reason_GUI_front_root_Panel'
+compositing, path is 'C:\Users\TOGoS\stuff\proj\SynthGen2100\P0015\P0015C\GUI\Intermediate\tmpkol0bfd4.png'
+
+Generating full snapshot of panel 'folded_front'
+compositing image 'TapeHorz' onto background image 'Reason_GUI_front_folded_root_Panel'
+compositing, path is 'C:\Users\TOGoS\stuff\proj\SynthGen2100\P0015\P0015C\GUI\Intermediate\tmpcmonse8v.png'
+
+Copying GUI filmstrips from 'C:\Users\TOGoS\stuff\proj\SynthGen2100\P0015\P0015C\GUI\Intermediate\Filmstrips' to 'C:\Users\TOGoS\stuff\proj\SynthGen2100\P0015\P0015C\GUI\Output'
+Copying 'Reason_GUI_back_folded_root_Panel.png'
+Copying 'Reason_GUI_back_root_Panel.png'
+Copying 'Reason_GUI_front_folded_root_Panel.png'
+Copying 'Reason_GUI_front_root_Button_SamplePlay.png'
+Copying 'Reason_GUI_front_root_Display_Waveform.png'
+Copying 'Reason_GUI_front_root_Display_Waveform_UpDown_Button.png'
+Copying 'Reason_GUI_front_root_Fader_Volume.png'
+Copying 'Reason_GUI_front_root_Knob_Frequency.png'
+Copying 'Reason_GUI_front_root_Knob_Volume.png'
+Copying 'Reason_GUI_front_root_Lamp_NoteOn.png'
+Copying 'Reason_GUI_front_root_Panel.png'
+Copying 'Reason_GUI_front_root_Wheel_Mod.png'
+Copying 'Reason_GUI_front_root_Wheel_Pitch.png'
+Done.
+
+Copying panel snapshots from 'C:\Users\TOGoS\stuff\proj\SynthGen2100\P0015\P0015C\GUI\Intermediate\Filmstrips' to 'C:\Users\TOGoS\stuff\proj\SynthGen2100\P0015\P0015C\GUI\Output'
+Copying 'Reason_TrackListIcon_Snapshot_Reason_GUI_front_root_Panel.png' to 'DeviceTrackListThumbnail.png'
+Copying 'Reason_Navigator_Snapshot_Reason_GUI_front_root_Panel.png' to 'DeviceNavigator.png'
+Copying 'Reason_Navigator_Snapshot_Reason_GUI_front_folded_root_Panel.png' to 'DeviceNavigatorFolded.png'
+Copying 'Reason_Palette_Snapshot_Reason_GUI_front_root_Panel.png' to 'DevicePaletteImage.png'
+Done.
+
+Making DeviceIcon.png ...
+C:\Apps\JukeboxSDK_420_132_Win\RE2DRender\RE2DRender\GraphicsMagick\Win64\gm conjure -source128 C:\Users\TOGoS\stuff\proj\SynthGen2100\P0015\P0015C\GUI\Intermediate\Filmstrips\Reason_Icon128x128_Snapshot_Reason_GUI_front_root_Panel.png C:\Apps\JukeboxSDK_420_132_Win\RE2DRender\RE2DRender\PostProcess\DeviceIcon.msl
+Done.
+
+Fitting Reason_GUI_front_root_Panel.png onto rack rails ...
+C:\Apps\JukeboxSDK_420_132_Win\RE2DRender\RE2DRender\GraphicsMagick\Win64\gm conjure -backdrop C:\Users\TOGoS\stuff\proj\SynthGen2100\P0015\P0015C\GUI\Intermediate\Filmstrips\Reason_GUI_front_root_Panel.png -rail_L C:\Apps\JukeboxSDK_420_132_Win\RE2DRender\RE2DRender\PostProcess\ReasonBitmaps\RackGenRackStrip01.png -rail_R C:\Apps\JukeboxSDK_420_132_Win\RE2DRender\RE2DRender\PostProcess\ReasonBitmaps\RackGenRackStrip02.png -result C:\Users\TOGoS\stuff\proj\SynthGen2100\P0015\P0015C\GUI\Output\Reason_GUI_front_root_Panel.png C:\Apps\JukeboxSDK_420_132_Win\RE2DRender\RE2DRender\PostProcess\RackRails.msl
+Done.
+Fitting Reason_GUI_back_root_Panel.png onto rack rails ...
+C:\Apps\JukeboxSDK_420_132_Win\RE2DRender\RE2DRender\GraphicsMagick\Win64\gm conjure -backdrop C:\Users\TOGoS\stuff\proj\SynthGen2100\P0015\P0015C\GUI\Intermediate\Filmstrips\Reason_GUI_back_root_Panel.png -rail_L C:\Apps\JukeboxSDK_420_132_Win\RE2DRender\RE2DRender\PostProcess\ReasonBitmaps\RackGenRackStrip06.png -rail_R C:\Apps\JukeboxSDK_420_132_Win\RE2DRender\RE2DRender\PostProcess\ReasonBitmaps\RackGenRackStrip07.png -result C:\Users\TOGoS\stuff\proj\SynthGen2100\P0015\P0015C\GUI\Output\Reason_GUI_back_root_Panel.png C:\Apps\JukeboxSDK_420_132_Win\RE2DRender\RE2DRender\PostProcess\RackRails.msl
+Done.
+Fitting Reason_GUI_front_folded_root_Panel.png onto rack rails ...
+C:\Apps\JukeboxSDK_420_132_Win\RE2DRender\RE2DRender\GraphicsMagick\Win64\gm conjure -backdrop C:\Users\TOGoS\stuff\proj\SynthGen2100\P0015\P0015C\GUI\Intermediate\Filmstrips\Reason_GUI_front_folded_root_Panel.png -rail_L C:\Apps\JukeboxSDK_420_132_Win\RE2DRender\RE2DRender\PostProcess\ReasonBitmaps\RackGenRackStrip01.png -rail_R C:\Apps\JukeboxSDK_420_132_Win\RE2DRender\RE2DRender\PostProcess\ReasonBitmaps\RackGenRackStrip02.png -result C:\Users\TOGoS\stuff\proj\SynthGen2100\P0015\P0015C\GUI\Output\Reason_GUI_front_folded_root_Panel.png C:\Apps\JukeboxSDK_420_132_Win\RE2DRender\RE2DRender\PostProcess\RackRails.msl
+Done.
+Fitting Reason_GUI_back_folded_root_Panel.png onto rack rails ...
+C:\Apps\JukeboxSDK_420_132_Win\RE2DRender\RE2DRender\GraphicsMagick\Win64\gm conjure -backdrop C:\Users\TOGoS\stuff\proj\SynthGen2100\P0015\P0015C\GUI\Intermediate\Filmstrips\Reason_GUI_back_folded_root_Panel.png -rail_L C:\Apps\JukeboxSDK_420_132_Win\RE2DRender\RE2DRender\PostProcess\ReasonBitmaps\RackGenRackStrip06.png -rail_R C:\Apps\JukeboxSDK_420_132_Win\RE2DRender\RE2DRender\PostProcess\ReasonBitmaps\RackGenRackStrip07.png -result C:\Users\TOGoS\stuff\proj\SynthGen2100\P0015\P0015C\GUI\Output\Reason_GUI_back_folded_root_Panel.png C:\Apps\JukeboxSDK_420_132_Win\RE2DRender\RE2DRender\PostProcess\RackRails.msl
+Done.
+#+END_EXAMPLE
+:END:
+
+Notably, it did create ~GUI/Output/gui.lua~
+
+*** DONE Can I run RE2DRender without cding into it?
+
+Yeah, that seems to have worked.
+
+*** DONE Put gain knob back
+
+#+BEGIN_EXAMPLE
+Processing GUI definition
+
+    Panel 'front'
+    Detecting unsupported overlaps if any...
+        'S_analog_knob_noise_gain (analog_knob)' overlaps 'S_analog_knob_volume (analog_knob)'
+                left=2875, top=240, right=3190, bottom=555 (S_analog_knob_noise_gain (analog_knob) ) and
+                left=3080, top=240, right=3395, bottom=555 (S_analog_knob_volume (analog_knob) )
+Traceback (most recent call last):
+  File "C:\stuff\scm_p4\Projects\RE2D\RE2DRender\Dev\Source\RE2DRenderStart.py", line 48, in RE2DRender
+  File "C:\stuff\scm_p4\Projects\RE2D\RE2DRender\Dev\Source\Process2DGUI.py", line 299, in Process2DGUI
+  File "C:\stuff\scm_p4\Projects\RE2D\RE2DRender\Dev\Source\CookPanelGUI.py", line 168, in CookPanelGUI
+  File "C:\stuff\scm_p4\Projects\RE2D\RE2DRender\Dev\Source\CookPanelGUI.py", line 10, in __init__
+TypeError: is_type_string() takes 1 positional argument but 2 were given
+#+END_EXAMPLE
+
+CookPanelGUI is compiled code inside ~C:\Apps\JukeboxSDK_420_132_Win\RE2DRender\RE2DRender\lib\library.zip~.
+So I can't go and fix their code.
+Annoyingly it doesn't exit with nonzero status, so my ~make.bat~ can't tell that anything went wrong
+(wiothout parsing the output to see if it ends with some kind of error message).
+Maybe if I fix my knobs overlapping that will make it work.
+
+3190 - 3080 = 110.  Divide by 5 (because that's ~Q~, which I assume is just scaling everything up for HD) to get...22.
+
+Putting that gain knob at x=553 worked better.
+
+RE2DRender says ~Done.~ when it finishes successfully.
+
+Oh no!  When I try to load the thing, Recon says "The Rack Extension is too old to handle this patch/song"; weird!
+
+I wonder if it's my version?  Instead of ~0.0.1d3~ let's try, like ~1.0.0d3~
+
+That didn't help.
+Oh maybe it did, but I needed to restart Recon also.
+It helped to put the version number in my device's name so that I could tell it was seeing the most recent one.
+
+[2021-10-29T00:46] Uploading p0015c-1.0.0d3-67a5049a9daeab5d8b5ae3c0c79fdae3.u45
+
+[2021-10-29T00:52] Uploaded.  Oh, this time build started right away.
+
+[2021-10-29T01:01] It had an error.  Darn.  But they sent me an e-mail explaining why:
+
+*** The build error
+:PROPERTIES:
+:CUSTOM_ID: 2021-10-29-p0015-1.0.0d4-build-errors
+:END:
+
+:p0015_1_0_0d4_build_errors:
+#+BEGIN_EXAMPLE
+Your build of net.nuke24.sg2100.p0015.p0015c 1.0.0d3 failed. Please check the build log excerpt below to see if you can find the cause of the problem. Should you have further problems, please contact our developer support at development@propellerheads.se.
+
+Regards,
+Propellerhead Software
+
+Hornsbruksgatan 23, SE-117 34 Stockholm, Sweden
+Tel: Int+46 8 556 08 400. Fax: Int+46 8 556 08 401
+www.propellerheads.se
+
+
+
+------------ LOG ------------
+Error running tests for Mac
+---- Start testing of Validate Rack Extension ----
+------- Running test: Create Rack Extension (net.nuke24.sg2100.p0015.p0015c) ------
+Creating Rack Extension Device
+...doing extra empty rack test for non note_player device
+PASS    : Create RE
+--- Running test: TestNonLinearDataConversions (net.nuke24.sg2100.p0015.p0015c) ---
+non-linear property found; (0, 0, volume)
+doConversionRoundtrip: data_to_gui(0) =>-infgui_to_data(-inf) => 0[OK]
+doConversionRoundtrip: data_to_gui(0.05) =>-68.7677gui_to_data(-68.7677) => 0.05[OK]
+doConversionRoundtrip: data_to_gui(0.1) =>-50.7059gui_to_data(-50.7059) => 0.1[OK]
+doConversionRoundtrip: data_to_gui(0.15) =>-40.1404gui_to_data(-40.1404) => 0.15[OK]
+doConversionRoundtrip: data_to_gui(0.2) =>-32.6441gui_to_data(-32.6441) => 0.2[OK]
+doConversionRoundtrip: data_to_gui(0.25) =>-26.8295gui_to_data(-26.8295) => 0.25[OK]
+doConversionRoundtrip: data_to_gui(0.3) =>-22.0786gui_to_data(-22.0786) => 0.3[OK]
+doConversionRoundtrip: data_to_gui(0.35) =>-18.0618gui_to_data(-18.0618) => 0.35[OK]
+doConversionRoundtrip: data_to_gui(0.4) =>-14.5823gui_to_data(-14.5823) => 0.4[OK]
+doConversionRoundtrip: data_to_gui(0.45) =>-11.5131gui_to_data(-11.5131) => 0.45[OK]
+doConversionRoundtrip: data_to_gui(0.5) =>-8.76768gui_to_data(-8.76768) => 0.5[OK]
+doConversionRoundtrip: data_to_gui(0.55) =>-6.28412gui_to_data(-6.28412) => 0.55[OK]
+doConversionRoundtrip: data_to_gui(0.6) =>-4.01681gui_to_data(-4.01681) => 0.6[OK]
+doConversionRoundtrip: data_to_gui(0.65) =>-1.93108gui_to_data(-1.93108) => 0.65[OK]
+doConversionRoundtrip: data_to_gui(0.7) =>5.78596e-15gui_to_data(5.78596e-15) => 0.7[OK]
+doConversionRoundtrip: data_to_gui(0.75) =>1.79779gui_to_data(1.79779) => 0.75[OK]
+doConversionRoundtrip: data_to_gui(0.8) =>3.47952gui_to_data(3.47952) => 0.8[OK]
+doConversionRoundtrip: data_to_gui(0.85) =>5.05925gui_to_data(5.05925) => 0.85[OK]
+doConversionRoundtrip: data_to_gui(0.9) =>6.54867gui_to_data(6.54867) => 0.9[OK]
+doConversionRoundtrip: data_to_gui(0.95) =>7.95753gui_to_data(7.95753) => 0.95[OK]
+doConversionRoundtrip: data_to_gui(1) =>9.29412gui_to_data(9.29412) => 1[OK]
+non-linear property found; (0, 0, frequency)
+doConversionRoundtrip: data_to_gui(0) =>75.1308gui_to_data(75.1308) => -3.08395e-17[OK]
+doConversionRoundtrip: data_to_gui(0.05) =>96.4249gui_to_data(96.4249) => 0.05[OK]
+doConversionRoundtrip: data_to_gui(0.1) =>123.754gui_to_data(123.754) => 0.1[OK]
+doConversionRoundtrip: data_to_gui(0.15) =>158.83gui_to_data(158.83) => 0.15[OK]
+doConversionRoundtrip: data_to_gui(0.2) =>203.846gui_to_data(203.846) => 0.2[OK]
+doConversionRoundtrip: data_to_gui(0.25) =>261.622gui_to_data(261.622) => 0.25[OK]
+doConversionRoundtrip: data_to_gui(0.3) =>335.773gui_to_data(335.773) => 0.3[OK]
+doConversionRoundtrip: data_to_gui(0.35) =>430.94gui_to_data(430.94) => 0.35[OK]
+doConversionRoundtrip: data_to_gui(0.4) =>553.08gui_to_data(553.08) => 0.4[OK]
+doConversionRoundtrip: data_to_gui(0.45) =>709.837gui_to_data(709.837) => 0.45[OK]
+doConversionRoundtrip: data_to_gui(0.5) =>911.025gui_to_data(911.025) => 0.5[OK]
+doConversionRoundtrip: data_to_gui(0.55) =>1169.23gui_to_data(1169.23) => 0.55[OK]
+doConversionRoundtrip: data_to_gui(0.6) =>1500.63gui_to_data(1500.63) => 0.6[OK]
+doConversionRoundtrip: data_to_gui(0.65) =>1925.94gui_to_data(1925.94) => 0.65[OK]
+doConversionRoundtrip: data_to_gui(0.7) =>2471.81gui_to_data(2471.81) => 0.7[OK]
+doConversionRoundtrip: data_to_gui(0.75) =>3172.39gui_to_data(3172.39) => 0.75[OK]
+doConversionRoundtrip: data_to_gui(0.8) =>4071.53gui_to_data(4071.53) => 0.8[OK]
+doConversionRoundtrip: data_to_gui(0.85) =>5225.51gui_to_data(5225.51) => 0.85[OK]
+doConversionRoundtrip: data_to_gui(0.9) =>6706.56gui_to_data(6706.56) => 0.9[OK]
+doConversionRoundtrip: data_to_gui(0.95) =>8607.39gui_to_data(8607.39) => 0.95[OK]
+doConversionRoundtrip: data_to_gui(1) =>11047gui_to_data(11047) => 1[OK]
+non-linear property found; (0, 0, noise_gain)
+doConversionRoundtrip: data_to_gui(0) =>-infgui_to_data(-inf) => 0[OK]
+doConversionRoundtrip: data_to_gui(0.05) =>-96.3296gui_to_data(-96.3296) => 0.05[OK]
+doConversionRoundtrip: data_to_gui(0.1) =>-72.2472gui_to_data(-72.2472) => 0.1[OK]
+doConversionRoundtrip: data_to_gui(0.15) =>-58.1599gui_to_data(-58.1599) => 0.15[OK]
+doConversionRoundtrip: data_to_gui(0.2) =>-48.1648gui_to_data(-48.1648) => 0.2[OK]
+doConversionRoundtrip: data_to_gui(0.25) =>-40.412gui_to_data(-40.412) => 0.25[OK]
+doConversionRoundtrip: data_to_gui(0.3) =>-34.0775gui_to_data(-34.0775) => 0.3[OK]
+doConversionRoundtrip: data_to_gui(0.35) =>-28.7218gui_to_data(-28.7218) => 0.35[OK]
+doConversionRoundtrip: data_to_gui(0.4) =>-24.0824gui_to_data(-24.0824) => 0.4[OK]
+doConversionRoundtrip: data_to_gui(0.45) =>-19.9902gui_to_data(-19.9902) => 0.45[OK]
+doConversionRoundtrip: data_to_gui(0.5) =>-16.3296gui_to_data(-16.3296) => 0.5[OK]
+doConversionRoundtrip: data_to_gui(0.55) =>-13.0182gui_to_data(-13.0182) => 0.55[OK]
+doConversionRoundtrip: data_to_gui(0.6) =>-9.9951gui_to_data(-9.9951) => 0.6[OK]
+doConversionRoundtrip: data_to_gui(0.65) =>-7.21413gui_to_data(-7.21413) => 0.65[OK]
+doConversionRoundtrip: data_to_gui(0.7) =>-4.63936gui_to_data(-4.63936) => 0.7[OK]
+doConversionRoundtrip: data_to_gui(0.75) =>-2.2423gui_to_data(-2.2423) => 0.75[OK]
+doConversionRoundtrip: data_to_gui(0.8) =>7.71462e-15gui_to_data(7.71462e-15) => 0.8[OK]
+doConversionRoundtrip: data_to_gui(0.85) =>2.10632gui_to_data(2.10632) => 0.85[OK]
+doConversionRoundtrip: data_to_gui(0.9) =>4.0922gui_to_data(4.0922) => 0.9[OK]
+doConversionRoundtrip: data_to_gui(0.95) =>5.97069gui_to_data(5.97069) => 0.95[OK]
+doConversionRoundtrip: data_to_gui(1) =>7.7528gui_to_data(7.7528) => 1[OK]
+PASS    : TestNonLinearDataConversions
+--- Running test: TestREMemory (net.nuke24.sg2100.p0015.p0015c) ---
+[STOP][Debug Info]An error has occurred in device 'SimpInstr 1' (P0015C (1.0.0d3) - Hello world?)
+ModFunc: JBox_Export_RenderRealtime()
+HostFunc:
+Message: Error! ScanRE failed (after RenderRealtime) - found at least one pointer from one native object to another, which must be removed.[OK]
+ReAlizerApp/Portable/./Portable_Shame/RackExtensionValidator.cpp(404): TEST_VERIFY failure (sSuccessfulTestCount == kTestCount)
+#+END_EXAMPLE
+:END:
+
+So I guess I gotta figure that out.  Tomrorrow.
+
+** [2021-10-29] AssemblyScript
+
+Taking an unplanned vacation from SynthGen work this afternoon to try out AssemblyScript.
+
+I got it to work by upgrading to Node 17 (~choco install nodejs~) and then...
+
+#+BEGIN_SRC bat
+mkdir %UserProfile%\AssemblyScriptDemo
+cd %UserProfile%\AssemblyScriptDemo
+rem Accept all the defaults
+npm init
+npm install --save @assemblyscript/loader
+npm install --save-dev assemblyscript
+npx asinit .
+rem 'asinit' recommended doing a 'npm install' next.
+npm install
+npm run asbuild
+npm test
+#+END_SRC
+
+It transformed ~assembly/index.js~:
+
+#+BEGIN_SRC javascript
+// The entry file of your WebAssembly module.
+
+export function add(a: i32, b: i32): i32 {
+  return a + b;
+}
+#+END_SRC
+
+#+BEGIN_SRC wat
+(module
+ (type $i32_i32_=>_i32 (func (param i32 i32) (result i32)))
+ (memory $0 0)
+ (export "add" (func $assembly/index/add))
+ (export "memory" (memory $0))`
+ (func $assembly/index/add (param $0 i32) (param $1 i32) (result i32)
+  local.get $0
+  local.get $1
+  i32.add
+ )
+#+END_SRC
+
+Neat.
+
+[2021-10-29T17:40:05-05:00] Okay now I'd better go do animal chores because sunset is imminent.
+
+*** Read / write memory
+
+~assembly/indeex.js~
+
+#+BEGIN_SRC 
+export function add(a: i32, b: i32): i32 {
+	return a + b;
+}
+
+export function sumBytes(index: i32, length:i32): u8 {
+	let sum:u8 = 0;
+	const endIndex = index+length;
+	while( index < endIndex ) {
+		sum += load<u8>(index++);
+	}
+	return sum;
+}
+#+END_SRC
+
+~npm run asbuild~ to compile it (this just runs
+~node_modules/.bin/asc~, so don't need ~npm~ to run the thing -- just
+to install the dependencies).
+
+Deno/TypeScript to load and run it (~tests/bettertest.ts~):
+
+#+BEGIN_SRC 
+#!/usr/bin/env deno run --allow-read
+
+const wasmPath = "build/optimized.wasm";
+
+const wasm : Uint8Array = await Deno.readFile(wasmPath);
+const wasmMod : WebAssembly.Module = await WebAssembly.compile(wasm);
+const theMem = new WebAssembly.Memory({initial: 1});
+const imports : WebAssembly.Imports = {
+	env: {
+		memory: theMem,
+	}
+};
+const wasmInst : WebAssembly.Instance = await WebAssembly.instantiate(wasmMod, imports);
+
+function assertEqual<T>(expected:T, actual:T) {
+	if( expected !== actual ) {
+		throw new Error(expected + " !== " + actual);
+	}
+}
+
+const wasmModAdd = wasmInst.exports.add as CallableFunction;
+const wasmModSumBytes = wasmInst.exports.sumBytes as CallableFunction;
+
+assertEqual(3, wasmModAdd(1, 2));
+console.log("add ok");
+
+console.log("Memory length is: "+theMem.buffer.byteLength+" bytes");
+const someArray = new Uint8Array(theMem.buffer, 0, 3);
+someArray[0] = 1;
+someArray[1] = 2;
+someArray[2] = 3;
+assertEqual(6, wasmModSumBytes(0, 3));
+console.log("sumBytes ok");
+#+END_SRC
+
+Output of ~deno run --allow-read tests/bettertest.ts~:
+
+#+BEGIN_EXAMPLE
+add ok
+Memory length is: 65536 bytes
+sumBytes ok
+#+END_EXAMPLE
+
+Neat.
+
+** [2021-10-30] Okay, back to that Reason Rack plugin
+
+*** TODO Figure out why the build failed
+
+**** 1.0.0d3
+
+[[#2021-10-29-p0015-1.0.0d4-build-errors][the error]] ; the relevant part:
+
+#+BEGIN_EXAMPLE
+--- Running test: TestREMemory (net.nuke24.sg2100.p0015.p0015c) ---
+[STOP][Debug Info]An error has occurred in device 'SimpInstr 1' (P0015C (1.0.0d3) - Hello world?)
+ModFunc: JBox_Export_RenderRealtime()
+HostFunc:
+Message: Error! ScanRE failed (after RenderRealtime) - found at least one pointer from one native object to another, which must be removed.[OK]
+ReAlizerApp/Portable/./Portable_Shame/RackExtensionValidator.cpp(404): TEST_VERIFY failure (sSuccessfulTestCount == kTestCount)
+#+END_EXAMPLE
+
+[[https://developer.reasonstudios.com/documentation/rack-extension-sdk/4.2.0/jukebox-readme#_known_issues][Jukebox Readme / Known Issues]] says:
+
+#+BEGIN_QUOTE
+Some examples contain code that will not pass tests on the build
+servers, specifically storing pointers into native objects, which
+point memory allocated in a different call to CreateNativeObject. See
+Jukebox C++ API reference under
+Functions/JBox_Export_CreateNativeObject: “There must be no pointers
+pointing outside of the native object’s allocations.“
+#+END_QUOTE
+
+Oy, so I have to fix their code for them.
+
+From ~Jukebox.h~, that referenced comment:
+
+#+BEGIN_QUOTE
+Native objects are ordinary C/C++ data structures and may contain
+pointers and references. During JBox_Export_CreateNativeObject you 
+can allocate memory with malloc, new, stl containers etc. All these
+allocations are stored inside the native object and they can refer
+to each other. There must be no pointers pointing outside of the native 
+object's allocations.
+#+END_QUOTE
+
+So it's fine to point to things your native object has malloced, just
+not pointers into other native objects.  Which makes sense!
+
+The only classes this plugin instantiates are ~CP0015C~ and ~CSampleSound~.
+
+~CSampleSound~ allocates an array of floats in its constructor, which should be fine.
+
+:fsamplebuffer_code:
+
+#+BEGIN_SRC C++
+TJBox_Float32* fSampleBuffer;
+#+END_SRC
+
+#+BEGIN_SRC C++
+fSampleBuffer = new TJBox_Float32[static_cast<unsigned int>(fSampleInfo.fFrameCount)];
+#+END_SRC
+
+:END:
+
+~P0015C~ has a bunch of TJBox_ObjectRef properties.
+I don't think those are pointers, but maybe those are the problem?
+
+#+BEGIN_SRC C++
+	 // State created in CreateNativeObject, references to different kind of properties in host
+	private: TJBox_ObjectRef fEnvironmentRef;
+	private: TJBox_ObjectRef fTransportRef;
+	private: TJBox_ObjectRef fNoteStates;
+
+	 // SimpleInstrument specific property references
+	private: TJBox_ObjectRef fAudioOutLeftObjectRef;
+	private: TJBox_ObjectRef fAudioOutRightObjectRef;
+#+END_SRC
+
+Well, for 1.0.0d4 I removed them.  Local version still works fine.
+Uploading to ReasoStudios servers, now.  Time for animal chores.
+
+[2021-10-30T21:25:52-05:00] I have not made it out to animals yet, but....
+grrrr there was an error
+
+:the_error:
+#+BEGIN_EXAMPLE
+Your build of net.nuke24.sg2100.p0015.p0015c 1.0.0d4 failed. Please check the build log excerpt below to see if you can find the cause of the problem. Should you have further problems, please contact our developer support at development@propellerheads.se.
+
+Regards,
+Propellerhead Software
+
+Hornsbruksgatan 23, SE-117 34 Stockholm, Sweden
+Tel: Int+46 8 556 08 400. Fax: Int+46 8 556 08 401
+www.propellerheads.se
+
+
+
+------------ LOG ------------
+Error running tests for Mac
+---- Start testing of Validate Rack Extension ----
+------- Running test: Create Rack Extension (net.nuke24.sg2100.p0015.p0015c) ------
+Creating Rack Extension Device
+...doing extra empty rack test for non note_player device
+PASS    : Create RE
+--- Running test: TestNonLinearDataConversions (net.nuke24.sg2100.p0015.p0015c) ---
+non-linear property found; (0, 0, volume)
+doConversionRoundtrip: data_to_gui(0) =>-infgui_to_data(-inf) => 0[OK]
+doConversionRoundtrip: data_to_gui(0.05) =>-68.7677gui_to_data(-68.7677) => 0.05[OK]
+doConversionRoundtrip: data_to_gui(0.1) =>-50.7059gui_to_data(-50.7059) => 0.1[OK]
+doConversionRoundtrip: data_to_gui(0.15) =>-40.1404gui_to_data(-40.1404) => 0.15[OK]
+doConversionRoundtrip: data_to_gui(0.2) =>-32.6441gui_to_data(-32.6441) => 0.2[OK]
+doConversionRoundtrip: data_to_gui(0.25) =>-26.8295gui_to_data(-26.8295) => 0.25[OK]
+doConversionRoundtrip: data_to_gui(0.3) =>-22.0786gui_to_data(-22.0786) => 0.3[OK]
+doConversionRoundtrip: data_to_gui(0.35) =>-18.0618gui_to_data(-18.0618) => 0.35[OK]
+doConversionRoundtrip: data_to_gui(0.4) =>-14.5823gui_to_data(-14.5823) => 0.4[OK]
+doConversionRoundtrip: data_to_gui(0.45) =>-11.5131gui_to_data(-11.5131) => 0.45[OK]
+doConversionRoundtrip: data_to_gui(0.5) =>-8.76768gui_to_data(-8.76768) => 0.5[OK]
+doConversionRoundtrip: data_to_gui(0.55) =>-6.28412gui_to_data(-6.28412) => 0.55[OK]
+doConversionRoundtrip: data_to_gui(0.6) =>-4.01681gui_to_data(-4.01681) => 0.6[OK]
+doConversionRoundtrip: data_to_gui(0.65) =>-1.93108gui_to_data(-1.93108) => 0.65[OK]
+doConversionRoundtrip: data_to_gui(0.7) =>5.78596e-15gui_to_data(5.78596e-15) => 0.7[OK]
+doConversionRoundtrip: data_to_gui(0.75) =>1.79779gui_to_data(1.79779) => 0.75[OK]
+doConversionRoundtrip: data_to_gui(0.8) =>3.47952gui_to_data(3.47952) => 0.8[OK]
+doConversionRoundtrip: data_to_gui(0.85) =>5.05925gui_to_data(5.05925) => 0.85[OK]
+doConversionRoundtrip: data_to_gui(0.9) =>6.54867gui_to_data(6.54867) => 0.9[OK]
+doConversionRoundtrip: data_to_gui(0.95) =>7.95753gui_to_data(7.95753) => 0.95[OK]
+doConversionRoundtrip: data_to_gui(1) =>9.29412gui_to_data(9.29412) => 1[OK]
+non-linear property found; (0, 0, frequency)
+doConversionRoundtrip: data_to_gui(0) =>75.1308gui_to_data(75.1308) => -3.08395e-17[OK]
+doConversionRoundtrip: data_to_gui(0.05) =>96.4249gui_to_data(96.4249) => 0.05[OK]
+doConversionRoundtrip: data_to_gui(0.1) =>123.754gui_to_data(123.754) => 0.1[OK]
+doConversionRoundtrip: data_to_gui(0.15) =>158.83gui_to_data(158.83) => 0.15[OK]
+doConversionRoundtrip: data_to_gui(0.2) =>203.846gui_to_data(203.846) => 0.2[OK]
+doConversionRoundtrip: data_to_gui(0.25) =>261.622gui_to_data(261.622) => 0.25[OK]
+doConversionRoundtrip: data_to_gui(0.3) =>335.773gui_to_data(335.773) => 0.3[OK]
+doConversionRoundtrip: data_to_gui(0.35) =>430.94gui_to_data(430.94) => 0.35[OK]
+doConversionRoundtrip: data_to_gui(0.4) =>553.08gui_to_data(553.08) => 0.4[OK]
+doConversionRoundtrip: data_to_gui(0.45) =>709.837gui_to_data(709.837) => 0.45[OK]
+doConversionRoundtrip: data_to_gui(0.5) =>911.025gui_to_data(911.025) => 0.5[OK]
+doConversionRoundtrip: data_to_gui(0.55) =>1169.23gui_to_data(1169.23) => 0.55[OK]
+doConversionRoundtrip: data_to_gui(0.6) =>1500.63gui_to_data(1500.63) => 0.6[OK]
+doConversionRoundtrip: data_to_gui(0.65) =>1925.94gui_to_data(1925.94) => 0.65[OK]
+doConversionRoundtrip: data_to_gui(0.7) =>2471.81gui_to_data(2471.81) => 0.7[OK]
+doConversionRoundtrip: data_to_gui(0.75) =>3172.39gui_to_data(3172.39) => 0.75[OK]
+doConversionRoundtrip: data_to_gui(0.8) =>4071.53gui_to_data(4071.53) => 0.8[OK]
+doConversionRoundtrip: data_to_gui(0.85) =>5225.51gui_to_data(5225.51) => 0.85[OK]
+doConversionRoundtrip: data_to_gui(0.9) =>6706.56gui_to_data(6706.56) => 0.9[OK]
+doConversionRoundtrip: data_to_gui(0.95) =>8607.39gui_to_data(8607.39) => 0.95[OK]
+doConversionRoundtrip: data_to_gui(1) =>11047gui_to_data(11047) => 1[OK]
+non-linear property found; (0, 0, noise_gain)
+doConversionRoundtrip: data_to_gui(0) =>-infgui_to_data(-inf) => 0[OK]
+doConversionRoundtrip: data_to_gui(0.05) =>-96.3296gui_to_data(-96.3296) => 0.05[OK]
+doConversionRoundtrip: data_to_gui(0.1) =>-72.2472gui_to_data(-72.2472) => 0.1[OK]
+doConversionRoundtrip: data_to_gui(0.15) =>-58.1599gui_to_data(-58.1599) => 0.15[OK]
+doConversionRoundtrip: data_to_gui(0.2) =>-48.1648gui_to_data(-48.1648) => 0.2[OK]
+doConversionRoundtrip: data_to_gui(0.25) =>-40.412gui_to_data(-40.412) => 0.25[OK]
+doConversionRoundtrip: data_to_gui(0.3) =>-34.0775gui_to_data(-34.0775) => 0.3[OK]
+doConversionRoundtrip: data_to_gui(0.35) =>-28.7218gui_to_data(-28.7218) => 0.35[OK]
+doConversionRoundtrip: data_to_gui(0.4) =>-24.0824gui_to_data(-24.0824) => 0.4[OK]
+doConversionRoundtrip: data_to_gui(0.45) =>-19.9902gui_to_data(-19.9902) => 0.45[OK]
+doConversionRoundtrip: data_to_gui(0.5) =>-16.3296gui_to_data(-16.3296) => 0.5[OK]
+doConversionRoundtrip: data_to_gui(0.55) =>-13.0182gui_to_data(-13.0182) => 0.55[OK]
+doConversionRoundtrip: data_to_gui(0.6) =>-9.9951gui_to_data(-9.9951) => 0.6[OK]
+doConversionRoundtrip: data_to_gui(0.65) =>-7.21413gui_to_data(-7.21413) => 0.65[OK]
+doConversionRoundtrip: data_to_gui(0.7) =>-4.63936gui_to_data(-4.63936) => 0.7[OK]
+doConversionRoundtrip: data_to_gui(0.75) =>-2.2423gui_to_data(-2.2423) => 0.75[OK]
+doConversionRoundtrip: data_to_gui(0.8) =>7.71462e-15gui_to_data(7.71462e-15) => 0.8[OK]
+doConversionRoundtrip: data_to_gui(0.85) =>2.10632gui_to_data(2.10632) => 0.85[OK]
+doConversionRoundtrip: data_to_gui(0.9) =>4.0922gui_to_data(4.0922) => 0.9[OK]
+doConversionRoundtrip: data_to_gui(0.95) =>5.97069gui_to_data(5.97069) => 0.95[OK]
+doConversionRoundtrip: data_to_gui(1) =>7.7528gui_to_data(7.7528) => 1[OK]
+PASS    : TestNonLinearDataConversions
+--- Running test: TestREMemory (net.nuke24.sg2100.p0015.p0015c) ---
+[STOP][Debug Info]An error has occurred in device 'P0015C 1' (P0015C (1.0.0d4) - Hello world?)
+ModFunc: JBox_Export_RenderRealtime()
+HostFunc:
+Message: Error! ScanRE failed (after RenderRealtime) - found at least one pointer from one native object to another, which must be removed.[OK]
+ReAlizerApp/Portable/./Portable_Shame/RackExtensionValidator.cpp(404): TEST_VERIFY failure (sSuccessfulTestCount == kTestCount)
+#+END_EXAMPLE
+:END:
+
+Maybe I should start a new plugin from scratch instead of messing with SimpleInstrument.
+
+**** 1.0.0d5 < 1.0.0d4 - zealous removal of voice stuff - WORKS!
+
+Yay, getting rid of VoicePool, Voice, and the 'sample_sound_native_object' fixed it!
+
+...aaaaand I got it to load in Reason after adding myself as a beta tester
+and then being distracted by a bunch of cool 'showcase' presets.
+
+I kind of wonder if it was that 'sample sound native object' that caused the problem.
+Maybe for 1.0.0d6 I will put everything back *except* that.
+
+From ~realtime_controller.lua~:
+
+#+BEGIN_SRC 
+-- In this example, we wrap our sound in a native object to demonstrate that it's a viable solution. The C++ class
+-- created is CSampleSound which is created in CreateNativeObject (JukeboxExports.cpp)
+local new_no = jbox.make_native_object_ro("SampleSound", {new_sample})
+jbox.store_property("/custom_properties/sample_sound_native_object", new_no);
+#+END_SRC
+
+**** 1.0.0d6 < 1.0.0d4 - just don't set fSampleSoundNativeObjectRef from realtime_controller.lua - error
+
+Puts everything from d4 back except comments out this line:
+
+#+BEGIN_SRC lua
+-- jbox.store_property("/custom_properties/sample_sound_native_object", new_no);
+#+END_SRC
+
+Nope.  "found at least one pointer from one native object to another, which must be removed."
+
+**** 1.0.0d7 < 1.0.0d6 - Remove VoicePool - error
+
+Okay so, what if no VoicePool?
+
+Nope.
+
+**** 1.0.0d8 < 1.0.0d7 - Remove fSampleSoundNativeObjectRef - error
+
+I would not expect this to fix anything, since it was never set to anything!  i.e. always null.
+
+**** 1.0.0d9 < 1.0.0d8 - Don't set sample_sound, either - WORKS!
+
+**** 1.0.0d10 < 1.0.0d9 - Put fSampleSoundNativeObjectRef back - WORKS!
+
+**** 1.0.0d11 < 1.0.0d10 - Put VoicePool back - WORKS!
+
+
+*** TODO So how is one *supposed* to load sample data?
+
+#+BEGIN_QUOTE
+A data block allocated in JBox_Export_CreateNativeObject() may only
+contain pointers to addresses within the data block itself, never to
+addresses outside the data block! This means that data allocated in
+JBox_Export_CreateNativeObject() must never contain pointers into
+sample or BLOB data, for example. Furthermore, the data block may
+never contain any TJBox_Value instances, nor any pointers to
+TJBox_Value instances.
+#+END_QUOTE

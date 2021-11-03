@@ -27,7 +27,7 @@ global_rtc = {
 		-- Note that there is a guarantee that race conditions can't occur given this setup. If we change sample rate often
 		-- and loading takes time only the last loaded sound will in the end be stored in the property.
 		local new_sound = jbox.load_sample_async("/Private/Sample_" .. new_sample_rate .. ".wav")
-		jbox.store_property("/custom_properties/sample_sound", new_sound)
+		--jbox.store_property("/custom_properties/sample_sound", new_sound)
 	end,
 	
 	on_sample_sound_progress = function (source_property_path, new_sample)		
@@ -39,7 +39,7 @@ global_rtc = {
 			-- In this example, we wrap our sound in a native object to demonstrate that it's a viable solution. The C++ class
 			-- created is CSampleSound which is created in CreateNativeObject (JukeboxExports.cpp)
 			local new_no = jbox.make_native_object_ro("SampleSound", {new_sample})
-			jbox.store_property("/custom_properties/sample_sound_native_object", new_no);			
+			--jbox.store_property("/custom_properties/sample_sound_native_object", new_no);
 		end
 	end,
 }

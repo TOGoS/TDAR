@@ -32,3 +32,16 @@ in order to learn how to make Reason Rack plugins.
   #+BEGIN_SRC C++
   float noiseGain = static_cast<TJBox_Float32>(JBox_GetNumber(JBox_LoadMOMProperty(fNoiseGainPropertyRef)));
   #+END_SRC
+
+** To compile a 'universal45'
+
+Oh no, we need a GUI2D directory!
+
+*** DONE Is GUI built from GUI2D?
+
+Yes.  Including gui.lua, somehow (I guess it's just data).
+See notes in [[P0011/DEVLOG.org::#2021-10-27-u45-and-gui2d][DEVLOG.org]] (c746db863a5282e04be7ca56f67a6681a0b4c3d9).
+
+*** TODO Fix GUI2D to have noise knob, again
+*** TODO Update version
+*** TODO Try uploading again

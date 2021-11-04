@@ -29,10 +29,39 @@ function parseXmlPieces(xml:string, sourceName:string = "some test string") : XM
 
 Deno.test("parse XML text", () => {
 	assertEquals(
-		parseXmlPieces("foo &amp; bar"),
+		parseXmlPieces("foo &amp; bar", "foo+bar"),
 		[{
 			classRef: XMLPieceType.TEXT,
-			value: "foo & bar"
+			value: "foo & bar",
+			sourceLocation: {
+				filename: "foo+bar",
+				lineNumber: 1,
+				columnNumber: 1,
+			},
+		}]
+	)
+});
+
+Deno.test("parse XML self-closing tag", () => {
+	assertEquals(
+		parseXmlPieces("<foo/>", "fooslash"),
+		[{
+			classRef: XMLPieceType.OPEN_TAG,
+			tagName: "foo",
+			sourceLocation: {
+				filename: "fooslash",
+				lineNumber: 1,
+				columnNumber: 1,
+			},
+		}, {
+			classRef: XMLPieceType.CLOSE_TAG,
+			tagName: "foo",
+			isSelfClose: true,
+			sourceLocation: {
+				filename: "fooslash",
+				lineNumber: 1,
+				columnNumber: 1,
+			},
 		}]
 	)
 });

@@ -18,24 +18,29 @@ export enum XMLPieceType {
 interface XMLTagOpen {
 	classRef : XMLPieceType.OPEN_TAG,
 	tagName : string,
+	sourceLocation? : SourceLocation,
 }
 interface XMLAttribute {
 	classRef : XMLPieceType.ATTRIBUTE,
 	name : string,
 	value: string,
+	sourceLocation? : SourceLocation,
 }
 interface XMLTagClose {
 	classRef : XMLPieceType.CLOSE_TAG,
 	tagName : string,
 	isSelfClose : boolean, // We read <foo />, not <foo></foo>
+	sourceLocation? : SourceLocation,
 }
 interface XMLText {
 	classRef : XMLPieceType.TEXT,
 	value : string
+	sourceLocation? : SourceLocation,
 }
 
 interface EOF {
 	classRef: XMLPieceType.EOF,
+	sourceLocation? : SourceLocation,
 }
 
 export const EOF_INSTANCE : EOF = { classRef: XMLPieceType.EOF };
@@ -44,17 +49,20 @@ export function isEof(item:any) : item is EOF {
 	return typeof(item) == "object" && item.classRef == XMLPieceType.EOF;
 }
 
+// Types of states the parser can be in.
+// Generally named after the char we expect to read next.
 enum XMLParseState {
+	UNINITIALIZED,
 	TEXT,
 	TAG, // Just read '<' -- expecting '/' or tag name
-	CLOSE_TAG_NAME, // Read '</', expecting tag name
-	SELF_CLOSING_ANGLE, // Read '/', expecting '>'
-	OPEN_TAG_NAME, // Reading tag name into textBuffer
-	TAG_SPACE, // Expecting whitespace, '/>' or '>'
-	TAG_ATTRIBUTES, // Expecting whitespace, attribute name, 
+	OPEN_TAG_NAME, // Reading open tag name into textBuffer
+	CLOSE_TAG_NAME, // Reading close tag name into textBuffer
+	TAG_ATTRIBUTES, // Expecting whitespace, attribute name, '>', or '/>'
 	TAG_ATTRIBUTE_NAME, // Reading attribute name into textBuffer
-	TAG_ATTRIBUTE_OPEN_QUOTE, // Ready to read a double-quote
+	TAG_ATTRIBUTE_OPEN_QUOTE, // Ready to read a double-quote or skip whitespace
 	TAG_ATTRIBUTE_VALUE, // Somewhere inside the value, which is going into textBuffer
+	SELF_CLOSING_ANGLE, // Read '/', expecting '>'
+	CLOSE_CLOSING_ANGLE, // Read close tag name, expecting '>'
 }
 
 type ParseCallback<T> = (value:T|EOF) => void;
@@ -79,41 +87,152 @@ interface SourceLocation {
 	filename: string,
 	lineNumber: number,
 	columnNumber: number,
-	
-	// This part's extra
-	comment?: string,
 }
 
-function sourceLocationPlus(sl:SourceLocation, text:string) {
-	let nl;
-	let currentOffset = 0;
-	let currentLineNumber = sl.lineNumber;
-	let currentColumnNumber = sl.columnNumber;
-	nl = text.indexOf("\n", currentOffset);
-	while( nl != -1 ) {
-		currentOffset = nl+1;
-		nl = text.indexOf("\n", currentOffset);
-		++currentLineNumber;
-		currentColumnNumber = 0;
+/** Object version of SourceLocation, but still immutable */
+class SmartSourceLocation {
+	protected _filename: string;
+	protected _lineNumber: number;
+	protected _columnNumber: number;
+
+	constructor(copyFrom:SourceLocation) {
+		this._filename = copyFrom.filename;
+		this._lineNumber = copyFrom.lineNumber;
+		this._columnNumber = copyFrom.columnNumber;
 	}
-	currentColumnNumber += text.length - currentOffset;
-	return {
-		filename: sl.filename,
-		lineNumber: currentLineNumber,
-		columnNumber: currentColumnNumber
+
+	toSourceLocation() : SourceLocation {
+		return {
+			filename: this._filename,
+			lineNumber: this._lineNumber,
+			columnNumber: this._columnNumber,
+		}
+	}
+
+	toString() : string {
+		return this._filename+":"+this._lineNumber+","+this._columnNumber;
+	}
+
+	plus(c:number) : SmartSourceLocation {
+		return new SmartSourceLocation({
+			filename: this._filename,
+			lineNumber: this._lineNumber,
+			columnNumber: this._columnNumber + c,
+		});
+	}
+
+	get filename() { return this._filename; }
+	get lineNumber() { return this._lineNumber; }
+	get columnNumber() { return this._columnNumber; }
+}
+
+/** Mutable sourcelocation that updates itself based on input strings */
+class SourceLocationTracker extends SmartSourceLocation {
+	// For older TypeScript than 3.5, sl could just be :any
+	into<T extends SourceLocation>(sl:Omit<T, "filename"|"lineNumber"|"columnNumber">) : T {
+		(<T>sl).filename = this._filename;
+		(<T>sl).lineNumber = this._lineNumber;
+		(<T>sl).columnNumber = this._columnNumber;
+		return <T>sl;
+	}
+
+	feed(input : string) {
+		let nl;
+		let currentOffset = 0;
+		nl = input.indexOf("\n", currentOffset);
+		while( nl != -1 ) {
+			currentOffset = nl+1;
+			nl = input.indexOf("\n", currentOffset);
+			++this._lineNumber;
+			this._columnNumber = 1;
+		}
+		this._columnNumber += input.length - currentOffset;
+	}
+
+	addToColumnNumber(c:number) {
+		this._columnNumber += c;
 	}
 }
 
 function sourceLocationToString(sl:SourceLocation) : string {
-	return sl.filename+":"+sl.lineNumber+","+sl.columnNumber + (sl.comment ? ` (${sl.comment})` : '');
+	return sl.filename+":"+sl.lineNumber+","+sl.columnNumber;
+}
+
+const SLASH_CHARCODE = "/".charCodeAt(0);
+const SPACE_CHARCODE = " ".charCodeAt(0);
+const TAB_CHARCODE = "\t".charCodeAt(0);
+const NL_CHARCODE = "\t".charCodeAt(0);
+const APOS_CHARCODE = "'".charCodeAt(0);
+const QUOTE_CHARCODE = '"'.charCodeAt(0);
+const LT_CHARCODE = "<".charCodeAt(0);
+const GT_CHARCODE = ">".charCodeAt(0);
+const EQUALS_CHARCODE = "=".charCodeAt(0);
+const NUL_CHARCODE = 0;
+
+function isValidXmlNameCharCode(cc:number) : boolean {
+	switch(cc) {
+	case NUL_CHARCODE:
+	case SPACE_CHARCODE:
+	case TAB_CHARCODE:
+	case NL_CHARCODE:
+	case SLASH_CHARCODE:
+	case QUOTE_CHARCODE:
+	case APOS_CHARCODE:
+	case LT_CHARCODE:
+	case GT_CHARCODE:
+	case EQUALS_CHARCODE:
+		return false;
+	default:
+		return true;
+	}
+}
+
+interface XMLTagStackEntry extends SourceLocation {
+	tagName : string,
 }
 
 export class XMLParser {
-	state : XMLParseState = XMLParseState.TEXT;
-	tagName : string|undefined;
-	textBuffer : string = "";
+	protected state : XMLParseState = XMLParseState.UNINITIALIZED;
+	protected textBuffer : string = ""; // Text, tag/attribute names, attribute values are built here
+	protected openTags : XMLTagStackEntry[] = [];
+	// Line/column of beginning of text, attribute, or tag:
+	protected itemLineNumber = 0;
+	protected itemColumnNumber = 0;
+
+	/** A mutable sourcelocation object */
+	protected sourceLocationTracker : SourceLocationTracker;
 	
-	constructor(protected pieceCallback:ParseCallback<XMLPiece>, protected sourceLocation:SourceLocation) {}
+	constructor(protected pieceCallback:ParseCallback<XMLPiece>, sourceLocation:SourceLocation) {
+		this.sourceLocationTracker = new SourceLocationTracker(sourceLocation);
+		this.setStateAndMarkItemStart(XMLParseState.TEXT);
+	}
+
+	protected get itemSourceLocation() : SourceLocation {
+		return {
+			filename: this.sourceLocationTracker.filename,
+			lineNumber: this.itemLineNumber,
+			columnNumber: this.itemColumnNumber,
+		};
+	}
+
+	protected setStateAndMarkItemStart(state:XMLParseState) {
+		this.state = state;
+		this.itemLineNumber = this.sourceLocationTracker.lineNumber;
+		this.itemColumnNumber = this.sourceLocationTracker.columnNumber;
+	}
+
+	protected pushToTagStack(tagName:string) {
+		this.openTags.push(this.sourceLocationTracker.into({tagName}));
+	}
+	protected popFromTagStack(tagName:string|undefined=undefined) : XMLTagStackEntry {
+		const lastOpened = this.openTags.pop();
+		if( lastOpened == undefined ) {
+			throw new Error(`Tag stack underflow at ${this.itemSourceLocation}`);
+		} else if( tagName != undefined && lastOpened.tagName != tagName ) {
+			throw new Error(`Close tag '${tagName}' at ${this.itemSourceLocation} does not match open tag '${lastOpened.tagName}' at ${sourceLocationToString(lastOpened)}`);
+		}
+		return lastOpened;
+	}
 	
 	protected takeTakeableXmlText() {
 		let lastAmp = this.textBuffer.lastIndexOf('&');
@@ -132,33 +251,84 @@ export class XMLParser {
 		this.textBuffer = this.textBuffer.substring(takeableTo);
 		return taken;
 	}
+
+	protected takeTextBuffer() {
+		let text = this.textBuffer;
+		this.textBuffer = "";
+		return text;
+	}
 	
 	protected flushFlushableText() {
 		if( this.state != XMLParseState.TEXT ) {
 			throw new Error(`flushFlushableText called when XMLParser#state = ${this.state}`);
 		}
+		if( this.textBuffer.length == 0 ) {
+			// Skip it!
+			return;
+		}
 		this.pieceCallback({
 			classRef: XMLPieceType.TEXT,
 			value: xmlDecodeText(this.takeTakeableXmlText()),
+			sourceLocation: {
+				filename: this.sourceLocationTracker.filename,
+				lineNumber: this.itemLineNumber,
+				columnNumber: this.itemColumnNumber,
+			}
 		});
 	}
 	
-	protected assertTextBufferEmpty() {
+	protected assertTextBufferEmpty(comment?:string) {
 		if( this.textBuffer.length > 0 ) {
-			throw new Error(`Invalid XML text at ${sourceLocationToString(this.sourceLocation)}: \"${+this.textBuffer}\"`);
+			throw new Error(`Invalid XML text at ${this.sourceLocationTracker}${comment ? ` (${comment})` : ''}: \"${this.textBuffer}\"`);
 		}
 	}
+
+	protected adjustSourceLocation(input:string, offset:number) : number {
+		this.sourceLocationTracker.feed(input);
+		return offset + input.length;
+	}
 	
-	protected bufferTextAndAdjustSourceLocation(text:string) {
+	protected bufferTextAndAdjustSourceLocation(text:string, offset:number) : number {
 		this.textBuffer += text;
-		this.sourceLocation = sourceLocationPlus(this.sourceLocation, text);
-		this.flushFlushableText();
+		let newOffset = this.adjustSourceLocation(text, offset);
+		return newOffset;
+	}
+
+	protected readTagNameIntoBuffer(input:string, offset:number) : number {
+		let tagEnd = offset;
+		while( tagEnd < input.length && isValidXmlNameCharCode(input.charCodeAt(tagEnd)) ) {
+			++tagEnd;
+		}
+		this.bufferTextAndAdjustSourceLocation(input.substring(offset, tagEnd), offset);
+		return tagEnd;
+	}
+
+	protected skipWhitespace(input:string, offset:number) : number {
+		let whitespaceEnd = offset;
+		findNonWhitespace: while( whitespaceEnd < input.length ) {
+			switch( input.charCodeAt(offset) ) {
+			case SPACE_CHARCODE:
+			case TAB_CHARCODE:
+			case NL_CHARCODE:
+				// TODO: There are other whitespace chars!
+				++whitespaceEnd;
+				break;
+			default:
+				break findNonWhitespace;
+			}
+		}
+		return this.adjustSourceLocation(input.substring(offset, whitespaceEnd), offset);
 	}
 	
 	feed(input:string|EOF) {
 		if( isEof(input) ) {
-			this.sourceLocation.comment = "end of file";
-			this.assertTextBufferEmpty();
+			this.assertTextBufferEmpty("end of file");
+			if( this.state != XMLParseState.TEXT ) {
+				throw new Error("EOF reached while in state "+this.state);
+			}
+			if( this.openTags.length != 0 ) {
+				throw new Error("EOF reached while "+this.openTags.length+" deep in XML tags");
+			}
 			this.pieceCallback(input);
 			return;
 		}
@@ -170,16 +340,85 @@ export class XMLParser {
 			{
 				let nextAngle = input.indexOf('<', offset);
 				if( nextAngle == -1 ) {
-					this.bufferTextAndAdjustSourceLocation(input.substring(offset));
+					offset = this.bufferTextAndAdjustSourceLocation(input.substring(offset), offset);
+					this.flushFlushableText();
 					return;
 				} else {
-					this.bufferTextAndAdjustSourceLocation(input.substring(offset, nextAngle));
+					offset = this.bufferTextAndAdjustSourceLocation(input.substring(offset, nextAngle), offset);
+					this.flushFlushableText();
 					this.assertTextBufferEmpty();
-					offset = nextAngle+1;
-					this.state = XMLParseState.TAG;
+					this.setStateAndMarkItemStart(XMLParseState.TAG);
+					offset = this.adjustSourceLocation("<", offset);
 				}
 				break;
 			}
+			case XMLParseState.TAG:
+				if( input.charCodeAt(offset) == SLASH_CHARCODE ) {
+					this.assertTextBufferEmpty("switching to CLOSE_TAG_NAME state");
+					this.state = XMLParseState.CLOSE_TAG_NAME;
+					offset = this.adjustSourceLocation("/", offset);
+					break;
+				} else {
+					this.assertTextBufferEmpty("switching to OPEN_TAG_NAME state");
+					this.state = XMLParseState.OPEN_TAG_NAME;
+					break;
+				}
+			case XMLParseState.OPEN_TAG_NAME:
+				offset = this.readTagNameIntoBuffer(input, offset);
+				if( offset < input.length ) {
+					this.pushToTagStack(this.textBuffer);
+					this.pieceCallback({
+						classRef: XMLPieceType.OPEN_TAG,
+						tagName: this.takeTextBuffer(),
+						sourceLocation: this.itemSourceLocation
+					});
+					this.state = XMLParseState.TAG_ATTRIBUTES;
+				}
+				break;
+			case XMLParseState.CLOSE_TAG_NAME:
+				offset = this.readTagNameIntoBuffer(input, offset);
+				if( offset < input.length ) {
+					this.popFromTagStack(this.textBuffer);
+					this.pieceCallback({
+						classRef: XMLPieceType.CLOSE_TAG,
+						tagName: this.takeTextBuffer(),
+						isSelfClose: false,
+						sourceLocation: this.itemSourceLocation
+					});
+					this.state = XMLParseState.CLOSE_CLOSING_ANGLE;
+				}
+				break;
+			case XMLParseState.TAG_ATTRIBUTES:
+				offset = this.skipWhitespace(input, offset);
+				if( offset < input.length ) {
+					switch( input.charCodeAt(offset) ) {
+					case SLASH_CHARCODE:
+						offset = this.adjustSourceLocation('/', offset);
+						this.state = XMLParseState.SELF_CLOSING_ANGLE;
+						break;
+					case GT_CHARCODE:
+						this.setStateAndMarkItemStart(XMLParseState.TEXT);
+						break;
+					default:
+						this.state = XMLParseState.TAG_ATTRIBUTE_NAME;
+						break;
+					}
+				}
+				break;
+			case XMLParseState.SELF_CLOSING_ANGLE:
+				if( input.charCodeAt(offset) != GT_CHARCODE ) {
+					throw new Error(`Expected '>' after '/', but got ${input.charAt(offset)}' at ${this.sourceLocationTracker}`);
+				}
+				offset = this.adjustSourceLocation(">", offset);
+				const tagInfo = this.popFromTagStack();
+				this.pieceCallback({
+					classRef: XMLPieceType.CLOSE_TAG,
+					tagName: tagInfo.tagName,
+					isSelfClose: true,
+					sourceLocation: this.itemSourceLocation
+				})
+				this.setStateAndMarkItemStart(XMLParseState.TEXT);
+				break;
 			default:
 				throw new Error("XMLParser doesn't yet know how to handle state: "+this.state);
 				// TODO

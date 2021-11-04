@@ -15,6 +15,10 @@ function parseAndReencode(xml:string, sourceLocation:SourceLocation) : string {
 function testXmlRoundTrip(xml:string, sourceName:string) {
 	assertEquals(parseAndReencode(xml, {filename: sourceName, lineNumber: 1, columnNumber: 1}), xml);
 }
+async function testXmlRoundTripFile(filename:string) {
+	const xml = await Deno.readTextFile(filename);
+	assertEquals(parseAndReencode(xml, {filename, lineNumber: 1, columnNumber: 1}), xml);
+}
 
 Deno.test("xmlEncodeText", () => {
 	assertEquals(
@@ -191,7 +195,7 @@ Deno.test("tag with attributes", () => {
 
 Deno.test('parse and re-encode 1', () => {
 	testXmlRoundTrip("<foo>bar <baz quux=\"xyz &quot;123&quot;\"/> four five six\nseven</foo>\n  trailer!\n", "parse-and-reencode-1.xml");
-})
+});
 
 Deno.test('parse and re-encode 2', () => {
 	// Multiple attributes of the same name are not valid XML,
@@ -200,6 +204,10 @@ Deno.test('parse and re-encode 2', () => {
 		"\nPreamble! \"I love cats!\"\n<foo/> <foo xmlns=\"http://example.com/Foo/\" xmlns:love=\"http://example.com/Love/\">" +
 		"<bar baz=\"quux\" baz=\"quux2\" love:cats=\"&quot;Mabel&quot;, 'Wolfie'\"/></foo>",
 		"parse-and-reencode-2.xml");
+});
+
+Deno.test('parse and re-encode tog-music-work-9.rdf', () => {
+	testXmlRoundTripFile('src/test-data/tog-music-work-9.rdf');
 })
 
 /*

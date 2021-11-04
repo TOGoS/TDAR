@@ -32,7 +32,7 @@ function runProc(cmd:string[]) : Promise<void> {
 
 for( const targetName of targetNames ) {
 	if( targetName == "test" ) {
-		await runProc([Deno.execPath(), "test", "src/sgutils-test"]);
+		await runProc([Deno.execPath(), "test", "--allow-read=src/test-data", "src/sgutils-test"]);
 	} else {
 		console.error(`${selfName}: Error: Unrecognized garget: ${targetName}`);
 		Deno.exit(1);

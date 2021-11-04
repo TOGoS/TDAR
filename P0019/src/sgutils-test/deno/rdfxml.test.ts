@@ -1,6 +1,8 @@
 import {
-	SourceLocation, xmlEncodeText, xmlEncodeAttributeValue, xmlDecodeText, XMLParser, SimpleXMLPiece, XMLPieceType, isEof, parseXml, encodeXmlPiece, EOF_INSTANCE
-} from '../../sgutils/deno/rdfparse.ts';
+	SourceLocation, xmlEncodeText, xmlEncodeAttributeValue, xmlDecodeText,
+	XMLParser, XMLPieceType,
+	SimpleXMLPiece, isEof, parseXml, encodeXmlPiece, EOF_INSTANCE
+} from '../../sgutils/deno/rdfxml.ts';
 import { assertEquals } from "https://deno.land/std@0.113.0/testing/asserts.ts";
 
 function parseAndReencode(xml:string, sourceLocation:SourceLocation) : string {

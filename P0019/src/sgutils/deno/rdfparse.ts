@@ -10,9 +10,8 @@ type RDFValue = RDFObject | string | null;
 export enum XMLPieceType {
 	TEXT = "http://ns.nuke24.net/SynthGen2100/P0019/XMLParse/Piece/Text",
 	OPEN_TAG = "http://ns.nuke24.net/SynthGen2100/P0019/XMLParse/Piece/OpenTag",
-	SELF_CLOSING_TAG = "http://ns.nuke24.net/SynthGen2100/P0019/XMLParse/Piece/SelfClosingTag",
-	CLOSE_TAG = "http://ns.nuke24.net/SynthGen2100/P0019/XMLParse/Piece/CloseTag",
 	ATTRIBUTE = "http://ns.nuke24.net/SynthGen2100/P0019/XMLParse/Piece/TagSelfClose",
+	CLOSE_TAG = "http://ns.nuke24.net/SynthGen2100/P0019/XMLParse/Piece/CloseTag",
 	EOF = "http://ns.nuke24.net/SynthGen2100/P0019/XMLParse/Piece/EOF",
 }
 
@@ -25,13 +24,10 @@ interface XMLAttribute {
 	name : string,
 	value: string,
 }
-interface XMLTagSelfClose {
-	classRef : XMLPieceType.SELF_CLOSING_TAG,
-	tagName : string,
-}
 interface XMLTagClose {
-	classRef : XMLPieceType.SELF_CLOSING_TAG,
+	classRef : XMLPieceType.CLOSE_TAG,
 	tagName : string,
+	isSelfClose : boolean, // We read <foo />, not <foo></foo>
 }
 interface XMLText {
 	classRef : XMLPieceType.TEXT,
@@ -63,7 +59,7 @@ enum XMLParseState {
 
 type ParseCallback<T> = (value:T|EOF) => void;
 
-export type XMLPiece = XMLTagOpen | XMLAttribute | XMLTagSelfClose | XMLTagClose | XMLText;
+export type XMLPiece = XMLTagOpen | XMLAttribute | XMLTagClose | XMLText;
 
 export function xmlDecodeText(xmlText:string) : string {
 	return xmlText.replaceAll('&quot;','"').replaceAll('&apos;',"'").replace('&lt;','<').replaceAll('&gt;','>').replaceAll('&amp;','&');

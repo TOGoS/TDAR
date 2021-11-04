@@ -160,7 +160,8 @@ function sourceLocationToString(sl:SourceLocation) : string {
 const SLASH_CHARCODE = "/".charCodeAt(0);
 const SPACE_CHARCODE = " ".charCodeAt(0);
 const TAB_CHARCODE = "\t".charCodeAt(0);
-const NL_CHARCODE = "\t".charCodeAt(0);
+const CR_CHARCODE = "\r".charCodeAt(0);
+const NL_CHARCODE = "\n".charCodeAt(0);
 const APOS_CHARCODE = "'".charCodeAt(0);
 const QUOTE_CHARCODE = '"'.charCodeAt(0);
 const LT_CHARCODE = "<".charCodeAt(0);
@@ -173,6 +174,7 @@ function isValidXmlNameCharCode(cc:number) : boolean {
 	case NUL_CHARCODE:
 	case SPACE_CHARCODE:
 	case TAB_CHARCODE:
+	case CR_CHARCODE:
 	case NL_CHARCODE:
 	case SLASH_CHARCODE:
 	case QUOTE_CHARCODE:
@@ -305,11 +307,11 @@ export class XMLParser {
 	protected skipWhitespace(input:string, offset:number) : number {
 		let whitespaceEnd = offset;
 		findNonWhitespace: while( whitespaceEnd < input.length ) {
-			switch( input.charCodeAt(offset) ) {
+			switch( input.charCodeAt(whitespaceEnd) ) {
 			case SPACE_CHARCODE:
 			case TAB_CHARCODE:
+			case CR_CHARCODE:
 			case NL_CHARCODE:
-				// TODO: There are other whitespace chars!
 				++whitespaceEnd;
 				break;
 			default:

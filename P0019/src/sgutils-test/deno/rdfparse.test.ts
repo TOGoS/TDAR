@@ -130,6 +130,48 @@ Deno.test("parse foo tag with bar and baz text 2", () => {
 	);
 });
 
+Deno.test("tag with attributes", () => {
+	assertEquals(
+		parseXmlPieces("<x:foo x:bar=\"quux1\"\n  x:specialChars=\"&quot;&lt;\"/>", "x-foo-with-attributes"),
+		[{
+			classRef: XMLPieceType.OPEN_TAG,
+			tagName: "x:foo",
+			sourceLocation: {
+				filename: "x-foo-with-attributes",
+				lineNumber: 1,
+				columnNumber: 1,
+			},
+		}, {
+			classRef: XMLPieceType.ATTRIBUTE,
+			name: "x:bar",
+			value: "quux1",
+			sourceLocation: {
+				filename: "x-foo-with-attributes",
+				lineNumber: 1,
+				columnNumber: 8,
+			},
+		}, {
+			classRef: XMLPieceType.ATTRIBUTE,
+			name: "x:specialChars",
+			value: "\"<",
+			sourceLocation: {
+				filename: "x-foo-with-attributes",
+				lineNumber: 2,
+				columnNumber: 3,
+			},
+		}, {
+			classRef: XMLPieceType.CLOSE_TAG,
+			tagName: "x:foo",
+			isSelfClose: true,
+			sourceLocation: {
+				filename: "x-foo-with-attributes",
+				lineNumber: 1,
+				columnNumber: 1,
+			},
+		}]
+	);
+});
+
 /*
 const commitRdfFile = await Deno.open("src/example-data/tog-music-work-9.rdf")
 const readableStream : ReadableStream = readableStreamFromReader(commitRdfFile);

@@ -1,0 +1,47 @@
+import { xmlEncodeText, xmlEncodeAttributeValue, xmlDecodeText, XMLParser, XMLPiece, XMLPieceType, isEof, EOF_INSTANCE } from '../../sgutils/deno/rdfparse.ts';
+import { assertEquals } from "https://deno.land/std@0.113.0/testing/asserts.ts";
+
+Deno.test("xmlEncodeText", () => {
+	assertEquals(
+		xmlEncodeText("foo&bar<baz&qu>ux\""),
+		"foo&amp;bar&lt;baz&amp;qu&gt;ux\""
+	);
+});
+Deno.test("xmlEncodeAttributeValue", () => {
+	assertEquals(
+		xmlEncodeAttributeValue("foo&bar<baz&qu>ux\""),
+		"foo&amp;bar&lt;baz&amp;qu&gt;ux&quot;"
+	);
+});
+
+function parseXmlPieces(xml:string, sourceName:string = "some test string") : XMLPiece[] {
+	const pieces : XMLPiece[] = [];
+	const sourceLocation = {filename:sourceName, lineNumber: 1, columnNumber: 1};
+	const parser = new XMLParser(p => {
+		if( !isEof(p) ) {
+			pieces.push(p)
+		}
+	}, sourceLocation);
+	parser.feed(xml);
+	parser.feed(EOF_INSTANCE)
+	return pieces;
+}
+
+Deno.test("parse XML text", () => {
+	assertEquals(
+		parseXmlPieces("foo &amp; bar"),
+		[{
+			classRef: XMLPieceType.TEXT,
+			value: "foo & bar"
+		}]
+	)
+});
+
+/*
+const commitRdfFile = await Deno.open("src/example-data/tog-music-work-9.rdf")
+const readableStream : ReadableStream = readableStreamFromReader(commitRdfFile);
+const readableTextStream = readableStream.pipeThrough(new TextDecoderStream("utf-8"));
+for await (const str of readableTextStream) {
+	console.log("Read string: "+str);
+}
+*/

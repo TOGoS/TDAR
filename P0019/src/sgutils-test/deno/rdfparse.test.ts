@@ -1,5 +1,18 @@
-import { xmlEncodeText, xmlEncodeAttributeValue, xmlDecodeText, XMLParser, XMLPiece, XMLPieceType, isEof, EOF_INSTANCE } from '../../sgutils/deno/rdfparse.ts';
+import {
+	SourceLocation, xmlEncodeText, xmlEncodeAttributeValue, xmlDecodeText, XMLParser, SimpleXMLPiece, XMLPieceType, isEof, parseXml, encodeXmlPiece, EOF_INSTANCE
+} from '../../sgutils/deno/rdfparse.ts';
 import { assertEquals } from "https://deno.land/std@0.113.0/testing/asserts.ts";
+
+function parseAndReencode(xml:string, sourceLocation:SourceLocation) : string {
+	const piece = parseXml(xml, sourceLocation);
+	const reEmitted : string[] = [];
+	encodeXmlPiece(piece, chunk => reEmitted.push(chunk));
+	return reEmitted.join('');
+}
+
+function testXmlRoundTrip(xml:string, sourceName:string) {
+	assertEquals(parseAndReencode(xml, {filename: sourceName, lineNumber: 1, columnNumber: 1}), xml);
+}
 
 Deno.test("xmlEncodeText", () => {
 	assertEquals(
@@ -14,8 +27,8 @@ Deno.test("xmlEncodeAttributeValue", () => {
 	);
 });
 
-function parseXmlPieces(xml:string, sourceName:string = "some test string") : XMLPiece[] {
-	const pieces : XMLPiece[] = [];
+function parseXmlPieces(xml:string, sourceName:string = "some test string") : SimpleXMLPiece[] {
+	const pieces : SimpleXMLPiece[] = [];
 	const sourceLocation = {filename:sourceName, lineNumber: 1, columnNumber: 1};
 	const parser = new XMLParser(p => {
 		if( !isEof(p) ) {
@@ -171,6 +184,21 @@ Deno.test("tag with attributes", () => {
 		}]
 	);
 });
+
+//// Round-trip tests
+
+Deno.test('parse and re-encode 1', () => {
+	testXmlRoundTrip("<foo>bar <baz quux=\"xyz &quot;123&quot;\"/> four five six\nseven</foo>\n  trailer!\n", "parse-and-reencode-1.xml");
+})
+
+Deno.test('parse and re-encode 2', () => {
+	// Multiple attributes of the same name are not valid XML,
+	// but enforcing that is out of scope of this simple parser.
+	testXmlRoundTrip(
+		"\nPreamble! \"I love cats!\"\n<foo/> <foo xmlns=\"http://example.com/Foo/\" xmlns:love=\"http://example.com/Love/\">" +
+		"<bar baz=\"quux\" baz=\"quux2\" love:cats=\"&quot;Mabel&quot;, 'Wolfie'\"/></foo>",
+		"parse-and-reencode-2.xml");
+})
 
 /*
 const commitRdfFile = await Deno.open("src/example-data/tog-music-work-9.rdf")

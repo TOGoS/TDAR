@@ -1,6 +1,15 @@
 // No imports allowed!
 // Because I want this to be useable from both regular TypeScript and Deno.
 
+// My standard SourceLocation structure.
+// Don't change names unless you're okay with losing out on
+// compatibility with Game21 and TOGVM SourceLocations.
+export interface SourceLocation {
+	filename: string,
+	lineNumber: number,
+	columnNumber: number,
+}
+
 interface RDFObject {
 	[attr:string] : RDFValue[]
 }
@@ -12,6 +21,7 @@ export enum XMLPieceType {
 	OPEN_TAG = "http://ns.nuke24.net/SynthGen2100/P0019/XMLParse/Piece/OpenTag",
 	ATTRIBUTE = "http://ns.nuke24.net/SynthGen2100/P0019/XMLParse/Piece/TagSelfClose",
 	CLOSE_TAG = "http://ns.nuke24.net/SynthGen2100/P0019/XMLParse/Piece/CloseTag",
+	COMPOUND = "http://ns.nuke24.net/SynthGen2100/P0019/XMLParse/Piece/Compound",
 	EOF = "http://ns.nuke24.net/SynthGen2100/P0019/XMLParse/Piece/EOF",
 }
 
@@ -68,7 +78,7 @@ enum XMLParseState {
 
 type ParseCallback<T> = (value:T|EOF) => void;
 
-export type XMLPiece = XMLTagOpen | XMLAttribute | XMLTagClose | XMLText;
+export type SimpleXMLPiece = XMLTagOpen | XMLAttribute | XMLTagClose | XMLText;
 
 export function xmlDecodeText(xmlText:string) : string {
 	return xmlText.replaceAll('&quot;','"').replaceAll('&apos;',"'").replace('&lt;','<').replaceAll('&gt;','>').replaceAll('&amp;','&');
@@ -79,15 +89,6 @@ export function xmlEncodeText(text:string) : string {
 }
 export function xmlEncodeAttributeValue(text:string) : string {
 	return xmlEncodeText(text).replaceAll('"','&quot;');
-}
-
-// My standard SourceLocation structure.
-// Don't change names unless you're okay with losing out on
-// compatibility with Game21 and TOGVM SourceLocations.
-interface SourceLocation {
-	filename: string,
-	lineNumber: number,
-	columnNumber: number,
 }
 
 /** Object version of SourceLocation, but still immutable */
@@ -227,7 +228,7 @@ export class XMLParser {
 	/** A mutable sourcelocation object */
 	protected sourceLocationTracker : SourceLocationTracker;
 	
-	constructor(protected pieceCallback:ParseCallback<XMLPiece>, sourceLocation:SourceLocation) {
+	constructor(protected pieceCallback:ParseCallback<SimpleXMLPiece>, sourceLocation:SourceLocation) {
 		this.sourceLocationTracker = new SourceLocationTracker(sourceLocation);
 		this.setStateAndMarkItemStart(XMLParseState.TEXT);
 	}
@@ -500,4 +501,89 @@ export class XMLParser {
 			}
 		}
 	}
+}
+
+interface CompoundXMLPiece {
+	classRef: XMLPieceType.COMPOUND,
+	components: XMLPiece[],
+}
+
+type XMLPiece = SimpleXMLPiece | CompoundXMLPiece;
+
+/** Parse a self-contained XML source string and return a self-contained XMLPiece */
+export function parseXml(xml:string, sourceLocation:SourceLocation) : XMLPiece {
+	let eofReached = false;
+	let pieces : XMLPiece[] = [];
+	const parser = new XMLParser(piece => {
+		if( eofReached ) {
+			throw new Error("Somehow more pieces found by XMLParser after EOF, which probably indicates a bug");
+		};
+		if( isEof(piece) ) {
+			eofReached = true;
+		} else {
+			pieces.push(piece);
+		}
+	}, sourceLocation);
+	parser.feed(xml);
+	parser.feed(EOF_INSTANCE);
+	return pieces.length == 1 ? pieces[0] : {
+		classRef: XMLPieceType.COMPOUND,
+		components: pieces
+	}
+}
+
+class XMLEmitter {
+	constructor(protected textEmitter:(xml:string)=>unknown) { }
+
+	protected inTag : boolean = false;
+
+	closeOutTag() {
+		if( this.inTag ) {
+			this.textEmitter(">");
+			this.inTag = false;
+		}
+	}
+
+	feed(piece:XMLPiece) {
+		switch(piece.classRef) {
+		case XMLPieceType.TEXT:
+			this.closeOutTag();
+			this.textEmitter(xmlEncodeText(piece.value));
+			break;
+		case XMLPieceType.ATTRIBUTE:
+			this.textEmitter(` ${piece.name}="${xmlEncodeAttributeValue(piece.value)}"`);
+			break;
+		case XMLPieceType.OPEN_TAG:
+			this.closeOutTag();
+			this.textEmitter(`<${piece.tagName}`);
+			this.inTag = true;
+			break;
+		case XMLPieceType.CLOSE_TAG:
+			if( this.inTag ) {
+				this.inTag = false;
+				if( piece.isSelfClose ) {
+					this.textEmitter("/>");
+					break;
+				} else {
+					this.textEmitter(">");
+				}
+			}
+			this.textEmitter(`</${piece.tagName}>`);
+			break;
+		case XMLPieceType.COMPOUND:
+			// Don't mess with inTag: they could all be attributes,
+			// in which case this is fine!
+			for(const component of piece.components) {
+				this.feed(component);
+			}
+			break;
+		default:
+			throw new Error(`Don't know how to emit XML piece of type '${(<XMLPiece>piece).classRef}'`);
+		}
+	}
+}
+
+/** Encode a piece of XML, calling emitter() for each resulting chunk of source text */
+export function encodeXmlPiece<T>(piece:XMLPiece, emitter:(x:string)=>unknown ) : void {
+	new XMLEmitter(emitter).feed(piece);
 }

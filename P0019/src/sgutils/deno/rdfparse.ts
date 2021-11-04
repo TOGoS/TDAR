@@ -61,8 +61,7 @@ enum XMLParseState {
 	TAG_ATTRIBUTE_NAME, // Reading attribute name into textBuffer
 	TAG_ATTRIBUTE_OPEN_QUOTE, // Ready to read a double-quote or skip whitespace
 	TAG_ATTRIBUTE_VALUE, // Somewhere inside the value, which is going into textBuffer
-	SELF_CLOSING_ANGLE, // Read '/', expecting '>'
-	CLOSE_CLOSING_ANGLE, // Read close tag name, expecting '>'
+	CLOSING_ANGLE, // Expecting '>'
 }
 
 type ParseCallback<T> = (value:T|EOF) => void;
@@ -227,9 +226,9 @@ export class XMLParser {
 	protected popFromTagStack(tagName:string|undefined=undefined) : XMLTagStackEntry {
 		const lastOpened = this.openTags.pop();
 		if( lastOpened == undefined ) {
-			throw new Error(`Tag stack underflow at ${this.itemSourceLocation}`);
+			throw new Error(`Tag stack underflow at ${sourceLocationToString(this.itemSourceLocation)}`);
 		} else if( tagName != undefined && lastOpened.tagName != tagName ) {
-			throw new Error(`Close tag '${tagName}' at ${this.itemSourceLocation} does not match open tag '${lastOpened.tagName}' at ${sourceLocationToString(lastOpened)}`);
+			throw new Error(`Close tag '${tagName}' at ${sourceLocationToString(this.itemSourceLocation)} does not match open tag '${lastOpened.tagName}' at ${sourceLocationToString(lastOpened)}`);
 		}
 		return lastOpened;
 	}
@@ -365,11 +364,12 @@ export class XMLParser {
 				}
 			case XMLParseState.OPEN_TAG_NAME:
 				offset = this.readTagNameIntoBuffer(input, offset);
+				const openTagName = this.takeTextBuffer();
 				if( offset < input.length ) {
-					this.pushToTagStack(this.textBuffer);
+					this.pushToTagStack(openTagName);
 					this.pieceCallback({
 						classRef: XMLPieceType.OPEN_TAG,
-						tagName: this.takeTextBuffer(),
+						tagName: openTagName,
 						sourceLocation: this.itemSourceLocation
 					});
 					this.state = XMLParseState.TAG_ATTRIBUTES;
@@ -377,15 +377,16 @@ export class XMLParser {
 				break;
 			case XMLParseState.CLOSE_TAG_NAME:
 				offset = this.readTagNameIntoBuffer(input, offset);
+				const closeTagName = this.takeTextBuffer();
 				if( offset < input.length ) {
-					this.popFromTagStack(this.textBuffer);
 					this.pieceCallback({
 						classRef: XMLPieceType.CLOSE_TAG,
-						tagName: this.takeTextBuffer(),
+						tagName: closeTagName,
 						isSelfClose: false,
 						sourceLocation: this.itemSourceLocation
 					});
-					this.state = XMLParseState.CLOSE_CLOSING_ANGLE;
+					this.popFromTagStack(closeTagName);
+					this.state = XMLParseState.CLOSING_ANGLE;
 				}
 				break;
 			case XMLParseState.TAG_ATTRIBUTES:
@@ -394,10 +395,17 @@ export class XMLParser {
 					switch( input.charCodeAt(offset) ) {
 					case SLASH_CHARCODE:
 						offset = this.adjustSourceLocation('/', offset);
-						this.state = XMLParseState.SELF_CLOSING_ANGLE;
+						const tagInfo = this.popFromTagStack();
+						this.pieceCallback({
+							classRef: XMLPieceType.CLOSE_TAG,
+							tagName: tagInfo.tagName,
+							isSelfClose: true,
+							sourceLocation: this.itemSourceLocation
+						})
+						this.state = XMLParseState.CLOSING_ANGLE;
 						break;
 					case GT_CHARCODE:
-						this.setStateAndMarkItemStart(XMLParseState.TEXT);
+						this.state = XMLParseState.CLOSING_ANGLE;
 						break;
 					default:
 						this.state = XMLParseState.TAG_ATTRIBUTE_NAME;
@@ -405,18 +413,14 @@ export class XMLParser {
 					}
 				}
 				break;
-			case XMLParseState.SELF_CLOSING_ANGLE:
-				if( input.charCodeAt(offset) != GT_CHARCODE ) {
-					throw new Error(`Expected '>' after '/', but got ${input.charAt(offset)}' at ${this.sourceLocationTracker}`);
+			case XMLParseState.CLOSING_ANGLE:
+				offset = this.skipWhitespace(input, offset);
+				if( offset < input.length ) {
+					if( input.charCodeAt(offset) != GT_CHARCODE ) {
+						throw new Error(`Expected '>', but got ${input.charAt(offset)}' at ${this.sourceLocationTracker}`);
+					}
 				}
 				offset = this.adjustSourceLocation(">", offset);
-				const tagInfo = this.popFromTagStack();
-				this.pieceCallback({
-					classRef: XMLPieceType.CLOSE_TAG,
-					tagName: tagInfo.tagName,
-					isSelfClose: true,
-					sourceLocation: this.itemSourceLocation
-				})
 				this.setStateAndMarkItemStart(XMLParseState.TEXT);
 				break;
 			default:

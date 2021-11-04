@@ -66,6 +66,38 @@ Deno.test("parse XML self-closing tag", () => {
 	)
 });
 
+Deno.test("parse foo tag with bar and baz text", () => {
+	assertEquals(
+		parseXmlPieces("<foo>bar\nbaz</foo>", "foo-with-bar+baz-text"),
+		[{
+			classRef: XMLPieceType.OPEN_TAG,
+			tagName: "foo",
+			sourceLocation: {
+				filename: "foo-with-bar+baz-text",
+				lineNumber: 1,
+				columnNumber: 1,
+			},
+		}, {
+			classRef: XMLPieceType.TEXT,
+			value: "bar\nbaz",
+			sourceLocation: {
+				filename: "foo-with-bar+baz-text",
+				lineNumber: 1,
+				columnNumber: 6,
+			},
+		}, {
+			classRef: XMLPieceType.CLOSE_TAG,
+			tagName: "foo",
+			isSelfClose: false,
+			sourceLocation: {
+				filename: "foo-with-bar+baz-text",
+				lineNumber: 2,
+				columnNumber: 4,
+			},
+		}]
+	);
+});
+
 /*
 const commitRdfFile = await Deno.open("src/example-data/tog-music-work-9.rdf")
 const readableStream : ReadableStream = readableStreamFromReader(commitRdfFile);

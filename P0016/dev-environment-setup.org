@@ -56,6 +56,19 @@ rem https://www.example.com/funky-compiler/downloads/
 set compiler_path=C:\path\to\funkycomp.exe
 #+END_SRC
 
+
+*** [[install-synthgen-dev-tools.bat]] (Windows)
+
+This is a script that attempts to install all the development tools used for SynthGen,
+including Chocolatey!
+
+It requires Administrator permissions.
+You may run it from an elevated command-line,
+or (since you might not have installed Git yet) download both
+[[install-synthgen-dev-tools.bat]] and [[install-synthgen-dev-tools.ps1]] to the same directory,
+right click ~install-synthgen-dev-tools.bat~, and click "Run as Administrator".
+
+
 *** Chocolatey (Package manager for Windows)
 
 Can be used to install some other tools.

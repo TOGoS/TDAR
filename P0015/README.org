@@ -16,3 +16,36 @@ I have added ~.bat~ goop and Deno scripts to help massage the environment into t
   or rely on things being in any certain location, etc.
 - Eventually I want to automate creation of the entire codebase for a '45'
   by SynthGen itself.  Keep that in mind when writing intermediate automation.
+
+** Dimensions
+
+- 1U = 1.75" = 345px (high res), or 69px (low res)
+- For placement of screws, you may assume real-life 19" rack dimensions,
+  scaling based on the inch/pixel ratio given by 1U.
+  It is close enough to look right
+  - the corner hole centers of the low-res graphics form an approximately
+    721px x 50px rectangle, centered in the panel graphic.
+- The Reason rails are wider than real 19" rack rails,
+  so the back of a device must be < 17.5",
+  but the front may be up to 19.123",
+  (3770px (high res) or 754px (low res))
+
+The high-res graphics that we are to feed to RE2DRender are exactly 5x the scale
+of the old low-res graphics that Recon accepts.
+
+Some annotated Reason Rack screenshots diagrams are posted in https://gitlab.com/TOGoS/SynthGen2100/-/issues/25.
+
+#+BEGIN_SRC elisp
+      	(* 721 (/ 1.75 69)) = 18.286 = reason h. hole spacing
+	(+ 17.75 (/ 5 8.0)) = 18.375 = actual h. hole spacing
+	
+	(* 688 (/ 1.75 69)) = 17.449 = reason space between rails
+	                      17.750 = actual space between rails
+
+	(* 754 (/ 1.75 69)) = 19.123
+
+	(* 50 (/ 1.75 69)) = 1.268
+	(/ 5 4.0)          = 1.25
+
+	(* 775 (/ 1.75 69)) = 19.656
+#+END_SRC

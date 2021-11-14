@@ -1,5 +1,7 @@
 // No imports allowed!
 // Because I want this to be useable from both regular TypeScript and Deno.
+// Maybe a better solution would be to have a compilation step that translates Deno imports.
+// Anyway.
 
 // My standard SourceLocation structure.
 // Don't change names unless you're okay with losing out on
@@ -532,7 +534,7 @@ export function parseXml(xml:string, sourceLocation:SourceLocation) : XMLPiece {
 	}
 }
 
-class XMLEmitter {
+export class XMLEmitter {
 	constructor(protected textEmitter:(xml:string)=>unknown) { }
 
 	protected inTag : boolean = false;

@@ -273,6 +273,11 @@ Should not be used for identification by machines.
 
 
 
+=type http://ns.nuke24.net/SynthGen2100/Widget
+optional-attribute: http://ns.nuke24.net/SynthGen2100/Widget/position
+
+A user interface element of some sort, possibly existing in space.
+
 =namespace http://ns.nuke24.net/SynthGen2100/Panel/Component/P0002/
 
 Our own component classes, whee.
@@ -284,6 +289,14 @@ Frame that goes around a VCV input port, including a shortr label, if indicated.
 =type http://ns.nuke24.net/SynthGen2100/Panel/Component/P0002/OutputFrame
 
 Frame that goes around a VCV output port, including a shortr label, if indicated.
+
+=type http://ns.nuke24.net/SynthGen2100/Widget/P0002/Panel
+extends: http://ns.nuke24.net/SynthGen2100/Widget
+required-attribute: http://ns.nuke24.net/SynthGen2100/Widget/bounds
+optional-attribute: http://ns.nuke24.net/SynthGen2100/Widget/components
+
+A panel.  Probably a 2D rectangle.  May contain other elements, in 'components',
+whose positions are relative to the origin of this panel.
 
 
 =namespace http://ns.nuke24.net/SynthGen2100/Panel/Component/VCV/

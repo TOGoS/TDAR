@@ -96,6 +96,7 @@ export default class PrettyXMLEmitter {
 	}
 	
 	endFile() {
+		if( !this.prettificationEnabled ) return;
 		if( this.lastCharCodeEmitted == 10 ) return;
 		if( this.lastCharCodeEmitted == -1 ) return;
 		this.emit("\n");

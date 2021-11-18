@@ -1,0 +1,16 @@
+# Just grab those PNG files from the SDK, since we need it anyway:
+/.vs
+/GUI
+/GUI2D/*.png
+/Intermediate-llvm
+/Intermediate
+/Jukebox.h
+/JukeboxTypes.h
+/Resources/Public/*.wav
+/Resources/Private
+/Output
+/P0015C.sln
+/P0015C.vcxproj*
+*.plist
+*~
+\#*#

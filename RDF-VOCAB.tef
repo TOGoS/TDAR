@@ -1,3 +1,12 @@
+title: SynthGen RDF Schema
+version: 0.1.0
+
+Effort should be made not to change meanings of defined words.  But
+until version 1.0.0 (which would presumably correspond to some sort of
+public release or using these terms outside of the SynthGen2100 project),
+that is not guaranteed, and we might make adjustments.
+
+
 =namespace http://ns.nuke24.net/SynthGen2100/Signal/
 
 Signal types.
@@ -93,9 +102,9 @@ A length, specified in inches.
 
 A length, specified in mm.
 
-=type http://ns.nuke24.net/SynthGen2100/Length/Millimeters
+=type http://ns.nuke24.net/SynthGen2100/Length/VCVPixels
 
-A length, specified in mm.
+A length, specified in VCV Rack pixels, which are 1/75 of an inch.
 
 
 

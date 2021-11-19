@@ -1,0 +1,60 @@
+#+TITLE: P0018 README
+
+** What is this?
+
+A tool for genreating/manupulating sounds from the command-line,
+which includes a simplified C++ framework for building audio processing devices
+(making it a candidate for [[https://gitlab.com/TOGoS/SynthGen2100/-/issues/7][SGSAPI v1]]).
+
+** DONE [2/2]
+
+- [X] Support SGTA input
+- [X] Support SGTA output
+- [X] Respect input channel count instead of always using 2
+  (this should make silence test pass)
+  - [X] Refactoring done
+  - [X] Test with pass-through
+    - res/sounds/some-sample-data.sgta demonstrates 3 channels
+  - [X] Test with something that always outputs N channels
+    - [X] --processor saw:100
+      - [X] Unit test!
+- [X] Allow output format to be specified on the command-line
+  - Can if it's au
+- [X] Support Au output
+- [X] Replace std::string_view with sg2100::StringView (can copy https://github.com/TOGoS/TOGoSArduinoLibs2021/blob/master/TOGoSStringView/src/TOGoS/StringView.h)
+- [X] Make it compile on C++11 and GCC
+
+** TODO
+
+- [2/3] Allow processors to be specified from the command-line
+  - [X] A simple sawtooth generator
+  - [ ] If more than one is specified, they operate in series
+    - Should work; needs test!
+  - [X] May add ability to do parallel chains and advanced routing in the future,
+    but for now let's keep it simple!
+- [-] Support Au input
+  - [X] Test SGTA -> Au -> SGTA, 30 samples of zero
+  - [ ] Test SGTA -> Au -> SGTA, 31 samples
+  - [ ] Test SGTA -> Au -> SGTA, various floating point values
+  - [ ] Test SGTA -> Au (16 bit integer) -> SGTA, 1.0 to -1.0
+- [ ] Better organize code in wavetable.*pp
+- [ ] Can we share math.hpp with VCVPluginTemplate, etc?
+  - A shared library from which referenced .hpp and matching .cpp
+    files can be copied automatically (while ignoring non-referenced ones!)
+    might be nice.
+  - [ ] Look into existing package management systems, either generic or for C/C++,
+    esp. any that work well in a CMake-based project.
+- [ ] Make a cool super{saw|whatever} synth
+- [ ] sgtatool should be able to take multiple files as arguments and play them in series
+- [ ] Maybe handy: sgtatool could take an M3U file and play its contents in series
+  - Or this could be done by a preprocessor
+- [ ] Look into libraries for loading different audio formats
+  - [ ] Maybe look into libsndfile or libaudiodecoder
+    as per https://stackoverflow.com/questions/12915892/library-for-reading-audio-files.
+    - Interestingly, the first answer recommends checking out [[http://www.rawmaterialsoftware.com/juce.php][Juce]].
+      #+BEGIN_QUOTE
+      It's GPL licensed, cross platform, and they claim experimental Android support
+      #+END_QUOTE
+  - [ ] libSDL
+  - [ ] libav ([[https://ffmpeg.org/doxygen/trunk/decode_audio_8c-example.html][example decoder]])
+  - *OR*...wrap sgtatool in a Deno script and shell out to ffmpeg for such things

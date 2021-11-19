@@ -1,0 +1,4 @@
+#SGTA/1.0
+sample-rate 44100
+channel-count 3
+sample-data 1 2 3 2 3 4 3 4 5 -1 -2 -3 -2 -3 -4 -3 -4 -5 1.5 2.25 3.125

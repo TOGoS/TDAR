@@ -1,0 +1,5 @@
+#SGTA/1.0
+# sgtatool-arguments: --processor=saw:8
+# One second of silence at 64 samples per second
+sample-rate 64
+sample-data/none 64

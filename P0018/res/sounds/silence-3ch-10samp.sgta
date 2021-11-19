@@ -1,0 +1,5 @@
+#SGTA/1.0
+sample-rate 44100
+channel-count 3
+# 3 channels x 10 samples each = 30 samples total
+sample-data 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0

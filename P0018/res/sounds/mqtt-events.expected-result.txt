@@ -1,0 +1,6 @@
+#SGTA/1.0
+event/mqtt xyz/123 Hello, world!
+sample-rate 44100
+channel-count 0
+sample-data/none 1000
+event/mqtt xyz/123 Goodbye, world!

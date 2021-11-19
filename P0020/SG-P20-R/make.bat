@@ -37,10 +37,7 @@ goto fail
 
 if not defined LIB (echo %self_name%: Warning: LIB not set; you might try using set-up-environment.bat to initialize it >&2)
 
-:if not exist GUI\Output (echo %self_name%: Error: GUI\Output does not exist>&2 & goto fail)
 if not exist GUI2D (echo %self_name%: Error: GUI2D does not exist>&2 & goto fail)
-
-@echo on
 
 rem Copy in any SynthGen libs
 rem TODO: Move shared libs from P0018 to P0019
@@ -52,29 +49,26 @@ rem TODO: Move shared libs from P0018 to P0019
 
 
 %checkdeps_cmd% GUI2D %JUKEBOX_SDK_DIR%\Examples\SimpleInstrument\GUI2D
-if errorlevel 10 goto gui2d_updated
+if errorlevel 10 (echo GUI2D seems up-to-date; skipping copy&goto gui2d_updated)
 if errorlevel 1 goto fail
 copy %JUKEBOX_SDK_DIR%\Examples\SimpleInstrument\GUI2D\*.png GUI2D\
-call touchdir GUI2D
+call :touchdir GUI2D
 :gui2d_updated
 
-mkdir /p GUI\Output
-:copy %JUKEBOX_SDK_DIR%\Examples\SimpleInstrument\GUI\Output\*.png GUI\Output\
-
 %checkdeps_cmd% Resources\Public %JUKEBOX_SDK_DIR%\Examples\SimpleInstrument\Resources\Public\
-if errorlevel 10 goto public_updated
+if errorlevel 10 (echo Resources\Public seems up-to-date; skipping copy&goto public_updated)
 if errorlevel 1 goto fail
 mkdir Resources\Public
 copy %JUKEBOX_SDK_DIR%\Examples\SimpleInstrument\Resources\Public\*.wav Resources\Public\
-call touchdir Resources\Public
+call :touchdir Resources\Public
 :public_updated
 
 %checkdeps_cmd% Resources\Private %JUKEBOX_SDK_DIR%\Examples\SimpleInstrument\Resources\Private
-if errorlevel 10 goto private_updated
+if errorlevel 10 (echo Resources\Private seems up-to-date; skipping copy&goto private_updated)
 if errorlevel 1 goto fail
 mkdir Resources\Private
 copy %JUKEBOX_SDK_DIR%\Examples\SimpleInstrument\Resources\Private\ Resources\Private\
-call touchdir Resources\Private
+call :touchdir Resources\Private
 :private_updated
 
 rem Running RE2DRender takes a while.
@@ -82,10 +76,11 @@ rem Maybe only run it when contents change
 rem Man I need to make a whole build system, don't I.
 rem Maybe it's time to port tjbuild to Deno.
 %checkdeps_cmd% GUI\Output GUI2D
-if errorlevel 10 goto gui_updated
+if errorlevel 10 (echo GUI\Output seems up-to-date; skipping RE2DRender&goto gui_updated)
+mkdir GUI\Output
 %RE2DRENDER_EXE% GUI2D GUI
 rem Hopefully RE2DRender actually worked??
-call touchdir Resources\Private
+call :touchdir Resources\Private
 :gui_updated
 
 if defined build_local45 %PYTHON_EXE% ../../P0015/scripts/build45.py local45 Testing
@@ -97,9 +92,9 @@ goto eof
 
 
 :touchdir
-mkdir /p "%~1"
+mkdir "%~1"
 echo >"%~1\.dummy.txt"
-del "%~1\dummy.txt"
+del "%~1\.dummy.txt"
 exit /b 0
 
 

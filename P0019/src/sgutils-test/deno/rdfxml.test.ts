@@ -194,20 +194,20 @@ Deno.test("tag with attributes", () => {
 //// Round-trip tests
 
 Deno.test('parse and re-encode 1', () => {
-	testXmlRoundTrip("<foo>bar <baz quux=\"xyz &quot;123&quot;\"/> four five six\nseven</foo>\n  trailer!\n", "parse-and-reencode-1.xml");
+	return testXmlRoundTrip("<foo>bar <baz quux=\"xyz &quot;123&quot;\"/> four five six\nseven</foo>\n  trailer!\n", "parse-and-reencode-1.xml");
 });
 
 Deno.test('parse and re-encode 2', () => {
 	// Multiple attributes of the same name are not valid XML,
 	// but enforcing that is out of scope of this simple parser.
-	testXmlRoundTrip(
+	return testXmlRoundTrip(
 		"\nPreamble! \"I love cats!\"\n<foo/> <foo xmlns=\"http://example.com/Foo/\" xmlns:love=\"http://example.com/Love/\">" +
 		"<bar baz=\"quux\" baz=\"quux2\" love:cats=\"&quot;Mabel&quot;, 'Wolfie'\"/></foo>",
 		"parse-and-reencode-2.xml");
 });
 
 Deno.test('parse and re-encode tog-music-work-9.rdf', () => {
-	testXmlRoundTripFile('src/test-data/tog-music-work-9.rdf');
+	return testXmlRoundTripFile('src/test-data/tog-music-work-9.rdf');
 })
 
 /*

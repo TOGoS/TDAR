@@ -1,4 +1,4 @@
-import Builder from '../src/tdbuilder/deno/Builder.ts';
+import Builder from 'https://deno.land/x/tdbuilder@0.1.0/Builder.ts';
 
 const builder = new Builder();
 builder.targets["test"] = {

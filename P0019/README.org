@@ -1,10 +1,27 @@
 #+TITLE: SynthGen2100 P0019: Shared utilities and libraries
 
-To run tests: `script/test-sgutils.bat`
+To run tests: `make test` or `deno run --allow-all --unstable scripts\make.ts test`
+
+Every prototype folder in the SynthGen2100 project is *supposed to be independent from all others*.
+Referencing these libraries breaks that rule, and so should only be done as a temporary measure
+while developing the library together with the code that uses it.
+
+Otherwise, snapshots should be made of relatively mature versions of libraries
+and published to in a globally-addressable and immutable way,
+such as to a package repository like npm or deno.land, in ContentCouch
+(https://deno-files.nuke24.net/uri-res/raw/...../SOMELIB.ts).
+
+As an alternative to publishing on the internet, there could be a 'SYNTHGEN_LIBS_DIR'
+variable that points to a directory full of versioned library directories
+(maybe of the structure `LIBRARY/VERSION`).  This directory might actually
+be stored under "P0019/packages" or somesuch, but we should use that environment
+variable to avoid using relative paths between prototype folders
+(this way the library folder remains theoretically independent).
 
 ** Structure
 
+I may decide to change this so that each library is under its own package directory.
+
 - ~scripts~ :: command-line scripts
-- ~src/sgutils~ :: Source code (probably Deno-flavored TypeScript) for utilities
-- ~src/sgutils-test~ :: Source code (probably Deno-flavored TypeScript) for utilities' unit tests
-- ~src/example*~ :: Example project source code, used by unit tests
+- ~src/(library)/(language)~ :: Source code for $library, e.g. "src/foolib/java".  For Deno scripts, language="deno".
+- ~src/(library)-test/(language)~ :: Source code for $library's automated tests

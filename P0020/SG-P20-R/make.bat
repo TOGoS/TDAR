@@ -1,3 +1,10 @@
+@deno run --unstable --allow-all make.ts %*
+goto eof
+
+
+
+:the_old_version
+
 @echo off
 
 setlocal

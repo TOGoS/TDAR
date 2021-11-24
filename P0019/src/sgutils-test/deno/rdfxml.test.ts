@@ -1,5 +1,6 @@
+// deno-lint-ignore-file no-inferrable-types
 import {
-	SourceLocation, xmlEncodeText, xmlEncodeAttributeValue, xmlDecodeText,
+	SourceLocation, xmlEncodeText, xmlEncodeAttributeValue,
 	XMLParser, XMLPieceType,
 	SimpleXMLPiece, isEof, parseXml, encodeXmlPiece, EOF_INSTANCE
 } from '../../sgutils/deno/rdfxml.ts';

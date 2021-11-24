@@ -1,3 +1,5 @@
+// deno-lint-ignore-file no-inferrable-types
+
 // LMAO, this duplicates some of the functionality of
 // XMLEmitter in xmlrdf.ts!
 // That is a danger when trying to have modules be entirely self-contained.
@@ -62,10 +64,10 @@ export default class PrettyXMLEmitter {
 			this.preItem();
 		}
 		this.emit("<"+name);
-		let sortedKeys = [];
-		for( let k in attrs ) { sortedKeys.push(k); }
+		const sortedKeys = [];
+		for( const k in attrs ) { sortedKeys.push(k); }
 		sortedKeys.sort();
-		for( let i in sortedKeys ) {
+		for( const i in sortedKeys ) {
 			const k = sortedKeys[i];
 			const v = attrs[k];
 			this.emit(" "+k+"=\""+xmlEscapeAttr(""+v)+"\"");

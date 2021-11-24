@@ -6,6 +6,10 @@ until version 1.0.0 (which would presumably correspond to some sort of
 public release or using these terms outside of the SynthGen2100 project),
 that is not guaranteed, and we might make adjustments.
 
+Some of the attributes use SchemaSchema-like syntax to provide additional metadata.
+This is not a standard TEF thing.
+Maybe this whole file should be a schema.txt.
+
 
 =namespace http://ns.nuke24.net/SynthGen2100/Signal/
 
@@ -378,3 +382,57 @@ The device used by a model.  Value is a http://ns.nuke24.net/SynthGen2100/Device
 =attribute http://ns.nuke24.net/SynthGen2100/VCVRack/Model/panel
 
 Value is a http://ns.nuke24.net/SynthGen2100/Panel
+
+
+
+=namespace http://ns.nuke24.net/SynthGen2100/FSAction/
+
+Filesystem actions.
+
+For simplicity, sources and targets may be specified
+as 'sourcePath[s]' or 'targetPath[s]' that contain filesystem paths
+rather than by using separate objects with URLs.
+
+In some cases, 'source' may instead be 'sourceExpression',
+whose object is a TOGVM expression that generates the data.
+
+=attribute http://ns.nuke24.net/SynthGen2100/FSAction/target
+json-name: target
+collection-json-name: targets
+
+Resource to be acted upon.
+e.g. added, removed, things copied into.
+
+=attribute http://ns.nuke24.net/SynthGen2100/FSAction/source
+json-name: source
+collection-json-name: sources
+
+Path of file or directory to be acted upon, or in the case of a move action,
+to be removed and placed at the target.
+
+=type http://ns.nuke24.net/SynthGen2100/FSAction/RemoveFileOrDirectory
+required-attribute: http://ns.nuke24.net/SynthGen2100/FSAction/target
+
+Equivalent of 'rm -rf'.
+
+=type http://ns.nuke24.net/SynthGen2100/FSAction/MakeDirectory
+required-attribute: http://ns.nuke24.net/SynthGen2100/FSAction/target
+
+Ensure that a directory exists, creating any parent directories as needed.
+
+=type http://ns.nuke24.net/SynthGen2100/FSAction/WriteFile
+required-attribute: http://ns.nuke24.net/SynthGen2100/FSAction/source
+required-attribute: http://ns.nuke24.net/SynthGen2100/FSAction/target
+  : comment @ "File to be written"
+
+Ensure that a directory exists, creating any parent directories as needed.
+
+
+=type http://ns.nuke24.net/SynthGen2100/FSAction/AppendFile
+required-attribute: http://ns.nuke24.net/SynthGen2100/FSAction/source
+  : comment @ "Source of bytes to be written.  May be a file, a literal, or some other resource"
+required-attribute: http://ns.nuke24.net/SynthGen2100/FSAction/target
+  : comment @ "File to be appended"
+
+Write data onto the end of a file.
+If the file does not exist, it will be created.

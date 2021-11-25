@@ -1,11 +1,37 @@
-import Builder, {BuildRule, BuildContext} from 'https://deno.land/x/tdbuilder@0.3.0/Builder.ts';
-import * as fsutil from 'https://deno.land/x/tdbuilder@0.3.0/FSUtil.ts';
+//import Builder, {BuildRule, BuildContext} from '../../../TDBuilder/Builder.ts';
+//import * as fsutil from '../../../TDBuilder/FSUtil.ts';
+import Builder, {BuildRule, BuildContext} from 'https://deno.land/x/tdbuilder@0.3.5/Builder.ts';
+import Logger, {NULL_LOGGER} from 'https://deno.land/x/tdbuilder@0.3.5/Logger.ts';
+import * as fsutil from 'https://deno.land/x/tdbuilder@0.3.5/FSUtil.ts';
 import Unit, {UnitTable} from '../../P0019/src/sgutils/deno/tddims/Unit.ts';
 import {INCH, distanceUnits} from '../../P0019/src/sgutils/deno/tddims/units.ts';
 import ComplexAmount, {decodeComplexAmount} from '../../P0019/src/sgutils/deno/tddims/ComplexAmount.ts';
 import PrettyXMLEmitter from '../../P0019/src/sgutils/deno/prettyxmlemitter.ts';
 
+const DENO_EXE = Deno.execPath();
 const GM_EXE = Deno.env.get("GM_EXE") || "gm.cmd";
+const RE2DRENDER_EXE = Deno.env.get("RE2DRENDER_EXE") || "PLEASE_SET_RE2DRENDER_EXE";
+const PYTHON_EXE = Deno.env.get("PYTHON_EXE") || "python";
+const BUILD45_PY = "../../P0015/scripts/build45.py";
+
+const UNIVERSAL45_PATH = "Output/Universal45/p0020-r.u45";
+
+class PrefixLogger implements Logger {
+	public constructor(protected prefix: string, protected parent:Logger) {}
+
+	// deno-lint-ignore no-explicit-any
+	public log(thing:any, ...stuff:any[]) {
+		this.parent.log(this.prefix, thing, ...stuff);	
+	}
+	// deno-lint-ignore no-explicit-any
+	public warn(thing:any, ...stuff:any[]) {
+		this.parent.warn(this.prefix, thing, ...stuff);
+	}
+	// deno-lint-ignore no-explicit-any
+	public error(thing:any, ...stuff:any[]) {
+		this.parent.error(this.prefix, thing, ...stuff);
+	}
+}
 
 /*
 1U = 1.75 inch = 345 hdrpx
@@ -120,6 +146,37 @@ function panelSvgBuildRule(panelSize:PanelSize) : BuildRule {
 	}
 }
 
+//// Duplicate some command-running stuff
+
+function prettyCmdArg(arg:string) : string {
+	if( /^[A-Za-z0-9_\+\-\.]+$/.exec(arg) ) {
+		return arg;
+	} else {
+		return `"${arg.replaceAll('\\','\\\\').replaceAll('"','\"')}"`;
+	}
+}
+
+function prettyCmd(cmd:string[]) : string {
+	return cmd.map(prettyCmdArg).join(' ');
+}
+
+async function doCmd(cmd:string[], ctx:BuildContext) : Promise<void> {
+	ctx.logger.log(`Running \`${prettyCmd(cmd)}\`...`);
+	let status : Deno.ProcessStatus;
+	try {
+		const proc = await Deno.run({cmd});
+		status = await proc.status();
+	} catch( e ) {
+		const message = e.message || ""+e;
+		throw new Error(`Failed to run command: \`${prettyCmd(cmd)}\`: ${message}`);
+	}
+	if( status.code != 0 ) {
+		throw new Error(`\`${prettyCmd(cmd)}\` exited with status ${status.code}`);
+	}
+	ctx.logger.log(`\`${prettyCmd(cmd)}\` exited with status 0`)
+	return Promise.resolve();
+}
+
 function panelPngBuldRule(name:string) : BuildRule {
 	const inputSvgFile = `src/gen/svg/${name}.svg`;
 	const outputFile = `GUI2D/${name}.png`;
@@ -129,13 +186,105 @@ function panelPngBuldRule(name:string) : BuildRule {
 	}
 }
 
+class Mutex {
+	public logger : Logger = NULL_LOGGER;
+
+	protected lockedBy : string|undefined = undefined;
+	protected waiters : (()=>void)[] = [];
+
+	// deno-lint-ignore no-explicit-any
+	protected log(...stuff:any[]) {
+		this.logger.log(...stuff);
+	}
+
+	protected lock(lockerName="anonymous locker") : Promise<void> {
+		const prom = new Promise<void>( (resolve,_reject) => {
+			this.waiters.push(() => {
+				this.log(`lock: ${lockerName} has acquired my lock!`);
+				this.lockedBy = lockerName;
+				resolve();
+			});
+		});
+
+		this.log(`lock: ${lockerName} wants to lock me; added to waiter list, poking.`);
+		this.poke();
+		return prom;
+	}
+	public async synchronized<X>(block:()=>Promise<X>, lockerName="anonymous locker") : Promise<X> {
+		await this.lock(lockerName);
+		try {
+			this.log(`Running ${lockerName}'s synchronized block`);
+			return await block();
+		} finally {
+			this.release();
+		}
+	}
+	protected release() {
+		this.log(`Releasing lock held by ${this.lockedBy}`);
+		this.lockedBy = undefined;
+		this.poke();
+	}
+	protected poke() {
+		this.log(`poke: poking`);
+		if( this.lockedBy !== undefined ) {
+			this.log(`poke: already locked by ${this.lockedBy}; taking no action`);
+			return;
+		}
+		this.log(`poke: not locked; any waiters?`);
+		
+		const waiter = this.waiters.shift();
+		if( waiter ) {
+			this.log(`poke: a waiter!  Calling them...`);
+			waiter();
+		} else {
+			this.log(`poke: no waiters; taking no action`);
+		}
+	}
+}
+
+const buildMutex = new Mutex();
+buildMutex.logger = new PrefixLogger("P0020 build mutex:", console);
+
 const builder = new Builder({
+	logger: new PrefixLogger("P0020 builder:", console),
 	rules: {
 		"src/gen/svg/front.svg": panelSvgBuildRule(REASON_RACK_DIMS.FRONT),
-		"GUI2D/front.png": panelPngBuldRule("front")
+		"GUI2D/front.png": panelPngBuldRule("front"),
+		"GUI2D": {
+			isDirectory: true,
+			prereqs: ["GUI2D/front.png"],
+		},
+		"GUI/Output": {
+			isDirectory: true,
+			prereqs: ["GUI2D"],
+			invoke(ctx:BuildContext) : Promise<void> {
+				return buildMutex.synchronized( () => {
+					return doCmd([RE2DRENDER_EXE, "GUI2D", "GUI"], ctx);
+				}, ctx.targetName);
+			}
+		},
+		"local45": {
+			prereqs: ["GUI/Output"],
+			invoke(ctx:BuildContext) : Promise<void> {
+				return buildMutex.synchronized( () => {
+					return doCmd([PYTHON_EXE, BUILD45_PY, "local45", "Testing"], ctx);
+				}, ctx.targetName);
+			}
+		},
+		[UNIVERSAL45_PATH]: {
+			prereqs: ["GUI2D"],
+			invoke(ctx:BuildContext) : Promise<void> {
+				return buildMutex.synchronized( () => {
+					return doCmd([PYTHON_EXE, BUILD45_PY, "universal45"], ctx);
+				}, ctx.targetName);
+			}
+		},
+		"universal45": {
+			prereqs: [UNIVERSAL45_PATH]
+		}
 	},
 	globalPrerequisiteNames: ["make.ts"],
-	defaultTargetNames: ["GUI2D/front.png"]
+	defaultTargetNames: ["local45", UNIVERSAL45_PATH],
 });
 
 Deno.exit(await builder.processCommandLine(Deno.args));

@@ -1,8 +1,8 @@
 //import Builder, {BuildRule, BuildContext} from '../../../TDBuilder/Builder.ts';
 //import * as fsutil from '../../../TDBuilder/FSUtil.ts';
-import Builder, {BuildRule, BuildContext} from 'https://deno.land/x/tdbuilder@0.3.5/Builder.ts';
-import Logger, {NULL_LOGGER} from 'https://deno.land/x/tdbuilder@0.3.5/Logger.ts';
-import * as fsutil from 'https://deno.land/x/tdbuilder@0.3.5/FSUtil.ts';
+import Builder, {BuildRule, BuildContext} from 'https://deno.land/x/tdbuilder@0.3.6/Builder.ts';
+import Logger, {NULL_LOGGER} from 'https://deno.land/x/tdbuilder@0.3.6/Logger.ts';
+import * as fsutil from 'https://deno.land/x/tdbuilder@0.3.6/FSUtil.ts';
 import Unit, {UnitTable} from '../../P0019/src/sgutils/deno/tddims/Unit.ts';
 import {INCH, distanceUnits} from '../../P0019/src/sgutils/deno/tddims/units.ts';
 import ComplexAmount, {decodeComplexAmount} from '../../P0019/src/sgutils/deno/tddims/ComplexAmount.ts';
@@ -183,7 +183,8 @@ function panelPngBuldRule(name:string) : BuildRule {
 	const outputFile = `GUI2D/${name}.png`;
 	return {
 		prereqs: [inputSvgFile],
-		cmd: [GM_EXE,"convert","-background","none",inputSvgFile,outputFile]
+		cmd: [GM_EXE,"convert","-background","none",inputSvgFile,outputFile],
+		targetType: "file",
 	}
 }
 
@@ -274,8 +275,14 @@ const builder = new Builder({
 	rules: {
 		"src/gen/svg/front.svg": panelSvgBuildRule(REASON_RACK_DIMS.FRONT),
 		"GUI2D/front.png": panelPngBuldRule("front"),
+		"info.lua": {
+			targetType: "file",
+		},
+		"motherboard_def.lua": {
+			targetType: "file",
+		},
 		"GUI2D": {
-			isDirectory: true,
+			targetType: "directory",
 			prereqs: ["GUI2D/front.png"],
 		},
 		"GUI/Output": {
@@ -288,7 +295,7 @@ const builder = new Builder({
 			}
 		},
 		[LOCAL45_PATH]: {
-			prereqs: join(["GUI/Output", "info.lua"], rackPluginPrereqs),
+			prereqs: join(["GUI/Output", "info.lua", "motherboard_def.lua"], rackPluginPrereqs),
 			isDirectory: true,
 			invoke(ctx:BuildContext) : Promise<void> {
 				return buildMutex.synchronized( () => {
@@ -297,7 +304,7 @@ const builder = new Builder({
 			}
 		},
 		[UNIVERSAL45_PATH]: {
-			prereqs: join(["GUI2D", "info.lua"], rackPluginPrereqs),
+			prereqs: join(["GUI2D", "info.lua", "motherboard_def.lua"], rackPluginPrereqs),
 			invoke(ctx:BuildContext) : Promise<void> {
 				return buildMutex.synchronized( () => {
 					return doCmd([PYTHON_EXE, BUILD45_PY, "universal45"], ctx);
@@ -311,7 +318,7 @@ const builder = new Builder({
 			prereqs: [UNIVERSAL45_PATH]
 		}
 	},
-	//globalPrerequisiteNames: ["make.ts"],
+	globalPrerequisiteNames: ["make.ts"],
 	defaultTargetNames: ["local45", "universal45"],
 });
 

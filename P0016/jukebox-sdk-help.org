@@ -1,0 +1,7 @@
+** Error when creating device: Lua file could not be opened for reading (ItemReference)
+
+- Make sure motherboard_def.lua is in there?  TODO: Verify that actual;ly fixes the problem
+
+** Stuff about native objects and poiinters...
+
+- TODO: See docs in P0015 or devlog; how did I solve this?

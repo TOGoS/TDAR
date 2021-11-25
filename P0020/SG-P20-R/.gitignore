@@ -2,6 +2,7 @@
 /.vs
 /GUI
 /GUI2D/*.png
+/src/gen
 /Intermediate-llvm
 /Intermediate
 /Jukebox.h

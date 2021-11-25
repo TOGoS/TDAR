@@ -13,7 +13,7 @@ medium_name = "SG-P20-R "..version_number
 -- Max 10 chars
 short_name = "SG-P20-R"
 
-product_id = "net.nuke24.sg2100.p0020-r"
+product_id = "net.nuke24.sg2100.p0020r"
 manufacturer = "SynthGen, LLC"
 device_type = "instrument"
 supports_patches = true

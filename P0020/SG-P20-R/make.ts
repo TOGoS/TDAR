@@ -14,7 +14,8 @@ const RE2DRENDER_EXE = Deno.env.get("RE2DRENDER_EXE") || "PLEASE_SET_RE2DRENDER_
 const PYTHON_EXE = Deno.env.get("PYTHON_EXE") || "python";
 const BUILD45_PY = "../../P0015/scripts/build45.py";
 
-const UNIVERSAL45_PATH = "Output/Universal45/p0020-r.u45";
+const UNIVERSAL45_PATH = "Output/Universal45/p0020r.u45";
+const LOCAL45_PATH = "Intermediate-llvm/Testing"; // a somewhat arbitrary choice!
 
 class PrefixLogger implements Logger {
 	public constructor(protected prefix: string, protected parent:Logger) {}
@@ -245,6 +246,29 @@ class Mutex {
 const buildMutex = new Mutex();
 buildMutex.logger = new PrefixLogger("P0020 build mutex:", console);
 
+const finderLogger = new PrefixLogger("filesMatching:", NULL_LOGGER);
+
+async function *filesMatching(dir:string, regex:RegExp, isDir=true) : AsyncGenerator<string> {
+	if( regex.exec(dir) != null ) {
+		finderLogger.log("including", dir)
+		yield(dir);
+	} else if( isDir ) {
+		for await( const entry of Deno.readDir(dir) ) {
+			const sub = dir+"/"+entry.name;
+			finderLogger.log("recursing into", sub);
+			for await( const x of filesMatching(sub, regex, entry.isDirectory) ) yield x;
+		}
+	}
+}
+
+const rackPluginPrereqs = filesMatching(".", /.*(?:\.cpp|\.h)$/);
+
+async function *join(...iterables:(Iterable<string>|AsyncIterable<string>)[]) : AsyncIterable<string> {
+	for(const iterable of iterables) {
+		for await(const v of iterable) yield v;
+	}
+}
+
 const builder = new Builder({
 	logger: new PrefixLogger("P0020 builder:", console),
 	rules: {
@@ -263,8 +287,9 @@ const builder = new Builder({
 				}, ctx.targetName);
 			}
 		},
-		"local45": {
-			prereqs: ["GUI/Output"],
+		[LOCAL45_PATH]: {
+			prereqs: join(["GUI/Output", "info.lua"], rackPluginPrereqs),
+			isDirectory: true,
 			invoke(ctx:BuildContext) : Promise<void> {
 				return buildMutex.synchronized( () => {
 					return doCmd([PYTHON_EXE, BUILD45_PY, "local45", "Testing"], ctx);
@@ -272,19 +297,22 @@ const builder = new Builder({
 			}
 		},
 		[UNIVERSAL45_PATH]: {
-			prereqs: ["GUI2D"],
+			prereqs: join(["GUI2D", "info.lua"], rackPluginPrereqs),
 			invoke(ctx:BuildContext) : Promise<void> {
 				return buildMutex.synchronized( () => {
 					return doCmd([PYTHON_EXE, BUILD45_PY, "universal45"], ctx);
 				}, ctx.targetName);
 			}
 		},
+		"local45": {
+			prereqs: [LOCAL45_PATH]
+		},
 		"universal45": {
 			prereqs: [UNIVERSAL45_PATH]
 		}
 	},
-	globalPrerequisiteNames: ["make.ts"],
-	defaultTargetNames: ["local45", UNIVERSAL45_PATH],
+	//globalPrerequisiteNames: ["make.ts"],
+	defaultTargetNames: ["local45", "universal45"],
 });
 
 Deno.exit(await builder.processCommandLine(Deno.args));

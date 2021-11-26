@@ -1,8 +1,8 @@
 //import Builder, {BuildRule, BuildContext} from '../../../TDBuilder/Builder.ts';
 //import * as fsutil from '../../../TDBuilder/FSUtil.ts';
-import Builder, {BuildRule, BuildContext} from 'https://deno.land/x/tdbuilder@0.3.6/Builder.ts';
+import Builder, {BuildRule, BuildContext} from 'https://deno.land/x/tdbuilder@0.4.0/Builder.ts';
+import * as fsutil from 'https://deno.land/x/tdbuilder@0.4.0/FSUtil.ts';
 import Logger, {NULL_LOGGER} from 'https://deno.land/x/tdbuilder@0.3.6/Logger.ts';
-import * as fsutil from 'https://deno.land/x/tdbuilder@0.3.6/FSUtil.ts';
 import Unit, {UnitTable} from '../../P0019/src/sgutils/deno/tddims/Unit.ts';
 import {INCH, distanceUnits} from '../../P0019/src/sgutils/deno/tddims/units.ts';
 import ComplexAmount, {decodeComplexAmount} from '../../P0019/src/sgutils/deno/tddims/ComplexAmount.ts';
@@ -54,8 +54,17 @@ const REASON_HD_PIXEL : Unit = {
 	aliases: ["reasonhdpx"]
 };
 
+const REASON_LD_PIXEL : Unit = {
+	unitValue: {numerator: 889 * 5, denominator: 8700000},
+	name: "reason-rack-ld-pixel",
+	abbreviation: "reasonldpx",
+	aliases: ["reasonldpx"]
+};
+
+
 const A_UNIT_TABLE : UnitTable = {
 	"reason-rack-hd-pixel": REASON_HD_PIXEL,
+	"reason-rack-ld-pixel": REASON_LD_PIXEL,
 	...distanceUnits
 };
 
@@ -64,12 +73,28 @@ interface PanelSize {
 	height: ComplexAmount
 }
 
+interface PanelPixelSize {
+	width: number,
+	height: number
+}
+
 const REASON_RACK_DIMS : {[k:string]: PanelSize} = {
-	FRONT: {
+	PANEL_1U: {
 		width: {"reason-rack-hd-pixel": {numerator:3770, denominator:1}},
 		height: {"reason-rack-hd-pixel": {numerator:345, denominator:1}},
-	}
+	},
+	PANEL_2U: {
+		width: {"reason-rack-hd-pixel": {numerator:3770, denominator:1}},
+		height: {"reason-rack-hd-pixel": {numerator:345 * 2, denominator:1}},
+	},
 };
+
+function panelToPixelSize(size:PanelSize, unit:Unit) : PanelPixelSize {
+	return {
+		width: decodeComplexAmount(size.width, unit, A_UNIT_TABLE),
+		height: decodeComplexAmount(size.height, unit, A_UNIT_TABLE),
+	};
+}
 
 function getInches(amount:ComplexAmount) : number {
 	return decodeComplexAmount(amount, INCH, A_UNIT_TABLE);
@@ -178,12 +203,12 @@ async function doCmd(cmd:string[], ctx:BuildContext) : Promise<void> {
 	return Promise.resolve();
 }
 
-function panelPngBuldRule(name:string) : BuildRule {
+function panelPngBuldRule(name:string, targetSize:PanelPixelSize) : BuildRule {
 	const inputSvgFile = `src/gen/svg/${name}.svg`;
 	const outputFile = `GUI2D/${name}.png`;
 	return {
 		prereqs: [inputSvgFile],
-		cmd: [GM_EXE,"convert","-background","none",inputSvgFile,outputFile],
+		cmd: [GM_EXE,"convert","-background","none","tdb:prereq","-resize",`${targetSize.width}x${targetSize.height}!`,"tdb:target"],
 		targetType: "file",
 	}
 }
@@ -273,29 +298,43 @@ async function *join(...iterables:(Iterable<string>|AsyncIterable<string>)[]) : 
 const builder = new Builder({
 	logger: new PrefixLogger("P0020 builder:", console),
 	rules: {
-		"src/gen/svg/front.svg": panelSvgBuildRule(REASON_RACK_DIMS.FRONT),
-		"GUI2D/front.png": panelPngBuldRule("front"),
+		"src/gen/svg/front.svg": panelSvgBuildRule(REASON_RACK_DIMS.PANEL_2U),
+		"src/gen/svg/back.svg": panelSvgBuildRule(REASON_RACK_DIMS.PANEL_2U),
+		"GUI2D/front.png": panelPngBuldRule("front", panelToPixelSize(REASON_RACK_DIMS.PANEL_2U, REASON_HD_PIXEL)),
+		"GUI2D/back.png": panelPngBuldRule("back", panelToPixelSize(REASON_RACK_DIMS.PANEL_2U, REASON_HD_PIXEL)),
+		//"GUI/Output/front.png": panelPngBuldRule("front", panelToPixelSize(REASON_RACK_DIMS.FRONT, REASON_LD_PIXEL)),
 		"info.lua": {
 			targetType: "file",
 		},
 		"motherboard_def.lua": {
 			targetType: "file",
 		},
+		"realtime_controller.lua": {
+			targetType: "file",
+		},
 		"GUI2D": {
 			targetType: "directory",
-			prereqs: ["GUI2D/front.png"],
+			prereqs: ["GUI2D/front.png", "GUI2D/back.png"],
+		},
+		"run-re2drender": {
+			cmd: [RE2DRENDER_EXE, "GUI2D", "GUI"]
 		},
 		"GUI/Output": {
-			isDirectory: true,
+			targetType: "directory",
 			prereqs: ["GUI2D"],
 			invoke(ctx:BuildContext) : Promise<void> {
-				return buildMutex.synchronized( () => {
-					return doCmd([RE2DRENDER_EXE, "GUI2D", "GUI"], ctx);
-				}, ctx.targetName);
+				return buildMutex.synchronized( async () => {
+					await ctx.builder.build("run-re2drender", ctx);
+					const isDir = await Deno.stat("GUI/Output").then( stat => stat.isDirectory, e => false );
+					if( !isDir ) {
+						throw new Error("Hmm, GUI/Output doesn't exist. :/")
+					}
+					//await ctx.builder.build("GUI/Output/front.png", ctx);
+				});
 			}
 		},
 		[LOCAL45_PATH]: {
-			prereqs: join(["GUI/Output", "info.lua", "motherboard_def.lua"], rackPluginPrereqs),
+			prereqs: join(["GUI/Output", "info.lua", "motherboard_def.lua", "realtime_controller.lua", "Resources"], rackPluginPrereqs),
 			isDirectory: true,
 			invoke(ctx:BuildContext) : Promise<void> {
 				return buildMutex.synchronized( () => {
@@ -304,7 +343,7 @@ const builder = new Builder({
 			}
 		},
 		[UNIVERSAL45_PATH]: {
-			prereqs: join(["GUI2D", "info.lua", "motherboard_def.lua"], rackPluginPrereqs),
+			prereqs: join(["GUI2D", "info.lua", "motherboard_def.lua", "realtime_controller.lua", "Resources"], rackPluginPrereqs),
 			invoke(ctx:BuildContext) : Promise<void> {
 				return buildMutex.synchronized( () => {
 					return doCmd([PYTHON_EXE, BUILD45_PY, "universal45"], ctx);

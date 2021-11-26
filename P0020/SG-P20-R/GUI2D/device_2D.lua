@@ -4,7 +4,7 @@ format_version = "1.0"
 Q=5
 
 front = {
-	S_backdrop = {{path="Reason_GUI_front_root_Panel"}},
+	S_backdrop = {{path="front"}},
 	{
 		S_analog_knob_frequency = {
 			offset = {322*Q,69*Q},
@@ -76,7 +76,7 @@ folded_front = {
 }
 
 back = {
-	S_backdrop = {{path="Reason_GUI_back_root_Panel"}},
+	S_backdrop = {{path="back"}},
 	{
 		S_audio_output_socket_left = {
 			offset = {443*Q,59*Q},

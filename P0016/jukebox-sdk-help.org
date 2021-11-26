@@ -1,6 +1,13 @@
 ** Error when creating device: Lua file could not be opened for reading (ItemReference)
 
-- Make sure motherboard_def.lua is in there?  TODO: Verify that actual;ly fixes the problem
+- Make sure you have:
+  - ~realtime_controller.lua~
+  - ~motherboard_def.lua~
+
+** Recon complains that my device is too old!
+
+- Make sure no patches specify a newer version of the device
+- Try closing Recon, rebuilding your device, and restarting Recon
 
 ** Stuff about native objects and poiinters...
 

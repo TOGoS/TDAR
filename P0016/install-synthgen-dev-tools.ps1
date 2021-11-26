@@ -45,6 +45,8 @@ if ($install_extras) {
 	Write-Output "# Installing extra stuff!"
 	choco install -y slack
 	choco install -y gimp
+	choco install -y vcvrack
+	choco install -y emacs
 }
 
 $plink = (Get-Command plink -ErrorAction Ignore)

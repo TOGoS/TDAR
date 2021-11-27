@@ -19,6 +19,8 @@ I have added ~.bat~ goop and Deno scripts to help massage the environment into t
 
 ** Dimensions
 
+More info in [[../P0016/jukebox-sdk-help.org]].
+
 - 1U = 1.75" = 345px (high res), or 69px (low res)
 - For placement of screws, you may assume real-life 19" rack dimensions,
   scaling based on the inch/pixel ratio given by 1U.

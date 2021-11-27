@@ -9,6 +9,124 @@
 - Make sure no patches specify a newer version of the device
 - Try closing Recon, rebuilding your device, and restarting Recon
 
+** Graphics
+
+*** DONE Converstion to real-world units
+
+Unit values
+
+| Unit       | Value         | Comment                                                            |
+|            | (meters)      |                                                                    |
+|------------+---------------+--------------------------------------------------------------------|
+| meter      | 1             | Arbitrarily chosen as native 'unit value'                          |
+| inch       | 254 / 10000   |                                                                    |
+| 1U         | 4445 / 100000 | Minimum height of a rack panel                                     |
+| reasonldpx | 889 / 1380000 | Width of a pixel in Reason low-res graphics (69 reasonldpx = 1U)   |
+| reasonhdpx | 889 / 6900000 | Width of a pixel in Reason high-res graphics (345 reasonldpx = 1U) |
+
+Dimensions
+
+| What                            | ldpx | hdpx | meters      |
+|---------------------------------+------+------+-------------|
+| 1U                              |   69 |  345 | 889 / 20000 |
+| Reason Rack panel width         |  754 |      |             |
+| Space between Reason Rack rails |  688 |      |             |
+
+:algebra_to_verify_the_above:
+
+The base dimension unit of by unit conversion system is meters, so 'unit value' of another unit
+is how many meters one of that other unit represents.
+
+So what is the unit value of reason's high and low resolution pixels?
+
+Reason's 19" rack panels seem a little wider than 19" given
+their 1U = 69reasonldpx and width of a panel is 754px.
+~754 * 1.75 / 69~ = 19.123.
+
+But the distance between centers of the mounting holes on Reason's rack
+is about 721px, equivalent to 18.29" apart, just *under* the real-life
+value of 18+3/8".
+
+Therefore I have decided to go use the height of 1U detedmine the cale: 1U = 69reasonldpx = 7/4".
+
+Unit value of an inch is 254/10000:
+
+#+BEGIN_SRC
+- 1 in = 25.4 mm
+       = 254 / 10 mm
+       = 254 / 10000 m
+#+END_SRC
+
+Low-res graphics:
+
+#+BEGIN_SRC
+- 69 readonldpx = 1.75 in
+- 276 reasonldpx = 7 in
+- 276 reasonldpx = 7 in
+                 = 7 * 254 / 10000 m
+                 = 1778 / 10000 m
+                 = 889 / 5000 m
+- 1 reasonldpx = 7 / 276 in
+- 1 reasonldpx = 1778 / 2760000 m
+               = 889 / 1380000 m
+               or
+               = 889 / 5000 / 276
+               = 889 / 1380000 m
+#+END_SRC
+
+Check with Wolfram Alpha:
+
+#+BEGIN_SRC mathematica
+(((7/4) * (254/10000)) / 69)
+#+END_SRC
+
+Result:
+
+#+BEGIN_EXAMPLE
+889/1380000
+#+END_EXAMPLE
+
+Cool.
+
+
+
+The high-res graphics are 1/5 the size, so they should be:
+
+#+BEGIN_SRC
+- 1 reasonhdpx = 1/5 reasonldpix
+               = 1/5 * 889/1380000 m
+               = 889 / (1380000 * 5) m
+               = 889 / 6900000 m
+#+END_SRC
+
+Double-check:
+
+#+BEGIN_SRC
+- 345 reasonhdpx = 1.75 in
+- 345 reasonhdpx = 7/4 in
+- 345*4 reasonhdpx = 7 in
+- 345*4 reasonhdpx = 7 * 254 / 10000 m
+- 1 reasonhdpx = 7 * 254 / 10000 / 345 / 4 m
+               = 1778 / 13800000 m
+               = 889 / 6900000 m
+#+END_SRC
+
+Wolfram Alpha agrees that ~(((7/4) * (254/10000)) / 345)~ = ~889 / 6900000~
+
+:END:
+
+*** TODO Backside?
+
+Backside will not be cropped to fit between rails.
+
+*** TODO Transparency?
+
+*** TODO Shadows?
+
+In low-res graphics, the shadow of the wires appears
+4 pixels to the left and 8 pixels below that of the cable.
+
+
 ** Stuff about native objects and poiinters...
 
 - TODO: See docs in P0015 or devlog; how did I solve this?

@@ -48,14 +48,14 @@ class PrefixLogger implements Logger {
 */
 
 const REASON_HD_PIXEL : Unit = {
-	unitValue: {numerator: 889, denominator: 8700000},
+	unitValue: {numerator: 889, denominator: 6900000},
 	name: "reason-rack-hd-pixel",
 	abbreviation: "reasonhdpx",
 	aliases: ["reasonhdpx"]
 };
 
 const REASON_LD_PIXEL : Unit = {
-	unitValue: {numerator: 889 * 5, denominator: 8700000},
+	unitValue: {numerator: 889, denominator: 1380000},
 	name: "reason-rack-ld-pixel",
 	abbreviation: "reasonldpx",
 	aliases: ["reasonldpx"]
@@ -87,6 +87,10 @@ const REASON_RACK_DIMS : {[k:string]: PanelSize} = {
 		width: {"reason-rack-hd-pixel": {numerator:3770, denominator:1}},
 		height: {"reason-rack-hd-pixel": {numerator:345 * 2, denominator:1}},
 	},
+	BACK_2U: {
+		width: {"reason-rack-hd-pixel": {numerator:688 * 5, denominator:1}},
+		height: {"reason-rack-hd-pixel": {numerator:345 * 2, denominator:1}},
+	}
 };
 
 function panelToPixelSize(size:PanelSize, unit:Unit) : PanelPixelSize {
@@ -100,13 +104,15 @@ function getInches(amount:ComplexAmount) : number {
 	return decodeComplexAmount(amount, INCH, A_UNIT_TABLE);
 }
 
-function generatePanelSvg(panelSize:PanelSize, emitter:(text:string)=>unknown) {
-	const widthIn = getInches(panelSize.width);
-	const heightIn = getInches(panelSize.height);
+type TextEmitter = (text:string)=>unknown;
+type PrettyXMLEmittable = (xmlEmitter:PrettyXMLEmitter) => Promise<void>;
+
+async function generateCenteredSvg(size:PanelSize, content:PrettyXMLEmittable, emitter:TextEmitter) : Promise<void> {
+	const widthIn = getInches(size.width);
+	const heightIn = getInches(size.height);
 	const halfWidthIn = widthIn/2;
 	const halfHeightIn = heightIn/2;
-
-	const xmlEmitter = new PrettyXMLEmitter(emitter, {pretty: true});
+	const xmlEmitter = new PrettyXMLEmitter(emitter, {pretty: true});	
 	emitter('<?xml version="1.0" standalone="no"?>\n');
 	xmlEmitter.openElement("svg", {
 		"xmlns": "http://www.w3.org/2000/svg",
@@ -114,27 +120,84 @@ function generatePanelSvg(panelSize:PanelSize, emitter:(text:string)=>unknown) {
 		"height": `${heightIn}in`,
 		"viewBox": `-${halfWidthIn} -${halfHeightIn} ${widthIn} ${heightIn}`
 	});
-	xmlEmitter.openElement("defs");
-	xmlEmitter.openElement("rect", {
-		"id": "mounting-hole",
-		"fill": "black",
-		"x": "-0.25", "y": "-0.125",
-		"width": "0.5",
-		"height": "0.25",
-		"rx": "0.125"
-	}, true);
-	xmlEmitter.closeElement("defs");
-	xmlEmitter.openElement("g");
-	xmlEmitter.openElement("rect", {
-		"x": -halfWidthIn, "y": -halfHeightIn,
-		"width": widthIn, "height": heightIn,
-		"rx": "0.125", "fill": "gray",
-		"stroke": "black", "stroke-width": "0.01",
-	}, true);
-	// TODO: Corner holes, etc
-	xmlEmitter.closeElement("g");
+	await content(xmlEmitter);
 	xmlEmitter.closeElement("svg");
 	xmlEmitter.endFile();
+}
+
+function generateFrontPanelSvg(panelSize:PanelSize, emitter:TextEmitter) : Promise<void> {
+	const widthIn = getInches(panelSize.width);
+	const heightIn = getInches(panelSize.height);
+	const halfWidthIn = widthIn/2;
+	const halfHeightIn = heightIn/2;
+
+	return generateCenteredSvg( panelSize, xmlEmitter => {
+		xmlEmitter.openElement("defs");
+		xmlEmitter.openElement("rect", {
+			"id": "mounting-hole",
+			"fill": "black",
+			"x": "-0.25", "y": "-0.125",
+			"width": "0.5",
+			"height": "0.25",
+			"rx": "0.125"
+		}, true);
+		xmlEmitter.closeElement("defs");
+		xmlEmitter.openElement("g");
+		xmlEmitter.openElement("rect", {
+			"x": -halfWidthIn, "y": -halfHeightIn,
+			"width": widthIn, "height": heightIn,
+			"rx": "0.125", "fill": "gray",
+			"stroke": "black", "stroke-width": "0.01",
+		}, true);
+		// TODO: Corner holes, etc
+		xmlEmitter.closeElement("g");
+		return Promise.resolve();
+	}, emitter);
+}
+
+function generateBackPanelSvg(imageSize:PanelSize, panelSize:PanelSize, emitter:TextEmitter) : Promise<void> {
+	const widthIn = getInches(imageSize.width);
+	const heightIn = getInches(imageSize.height);
+	const halfWidthIn = widthIn/2;
+	const halfHeightIn = heightIn/2;
+
+	const panelWidthIn = getInches(panelSize.width);
+	const panelHeightIn = getInches(panelSize.height);
+	const panelHalfWidthIn = panelWidthIn/2;
+	const panelHalfHeightIn = panelHeightIn/2;
+
+	const uHeightIn = 1.75;
+	const heightU = heightIn / uHeightIn;
+
+	return generateCenteredSvg( imageSize, xmlEmitter => {
+		xmlEmitter.openElement("defs");
+		xmlEmitter.closeElement("defs");
+		xmlEmitter.openElement("g");
+
+		for( let i=0; i<heightU; ++i) {
+			xmlEmitter.openElement("image", {
+				"x": -halfWidthIn, "y": -halfHeightIn + uHeightIn*i,
+				"width": widthIn, "height": uHeightIn,
+				"href": Deno.cwd() + "/src/images/back-rails+blackness.png"
+			}, true);	
+		}
+		// Any nuts and bolts would go here.
+		for( let i=0; i<heightU; ++i) {
+			xmlEmitter.openElement("image", {
+				"x": -halfWidthIn, "y": -halfHeightIn + uHeightIn*i,
+				"width": widthIn, "height": uHeightIn,
+				"href": Deno.cwd() + "/src/images/back-shadows.png"
+			}, true);
+		}
+		xmlEmitter.openElement("rect", {
+			"x": -panelHalfWidthIn, "y": -panelHalfHeightIn,
+			"width": panelWidthIn, "height": panelHeightIn,
+			"rx": "0.125", "fill": "gray",
+			"stroke": "black", "stroke-width": "0.01",
+		}, true);
+		xmlEmitter.closeElement("g");
+		return Promise.resolve();
+	}, emitter);
 }
 
 interface TextWriter {
@@ -143,7 +206,8 @@ interface TextWriter {
 
 async function openTextWriter(file:string) : Promise<TextWriter & Deno.Closer> {
 	await fsutil.mkParentDirs(file);
-	const writer = await Deno.open(file, {create:true, write: true});
+	await Deno.remove(file, {recursive:true});
+	const writer = await Deno.open(file, {createNew:true, write: true});
 	const textEncoder = new TextEncoder();
 	return {
 		write(text:string) {
@@ -155,15 +219,16 @@ async function openTextWriter(file:string) : Promise<TextWriter & Deno.Closer> {
 	}
 }
 
-function panelSvgBuildRule(panelSize:PanelSize) : BuildRule {
+function textFileBuildRule(emittable:(emitter:TextEmitter)=>Promise<void>) : BuildRule {
 	return {
 		async invoke(ctx:BuildContext) {
 			const textWriter = await openTextWriter(ctx.targetName);
 			try {
 				let writePromise:Promise<unknown> = Promise.resolve();
-				generatePanelSvg(panelSize, (text:string) => {
+				const emitter = (text:string) => {
 					writePromise = writePromise.then(() => textWriter.write(text));
-				});
+				};
+				await emittable(emitter);
 				await writePromise;
 			} finally {
 				textWriter.close();
@@ -177,7 +242,7 @@ function panelSvgBuildRule(panelSize:PanelSize) : BuildRule {
 function panelPngBuldRule(name:string, targetSize:PanelPixelSize) : BuildRule {
 	const inputSvgFile = `src/gen/svg/${name}.svg`;
 	return {
-		prereqs: [inputSvgFile],
+		prereqs: [inputSvgFile, "src/images"],
 		cmd: [GM_EXE,"convert","-background","none","tdb:prereq","-resize",`${targetSize.width}x${targetSize.height}!`,"tdb:target"],
 		targetType: "file",
 	}
@@ -274,8 +339,8 @@ async function *join(...iterables:(Iterable<string>|AsyncIterable<string>)[]) : 
 const builder = new Builder({
 	logger: new PrefixLogger("P0020 builder:", console),
 	rules: {
-		"src/gen/svg/front.svg": panelSvgBuildRule(REASON_RACK_DIMS.PANEL_2U),
-		"src/gen/svg/back.svg": panelSvgBuildRule(REASON_RACK_DIMS.PANEL_2U),
+		"src/gen/svg/front.svg": textFileBuildRule((emitter:TextEmitter) => generateFrontPanelSvg(REASON_RACK_DIMS.PANEL_2U, emitter)),
+		"src/gen/svg/back.svg": textFileBuildRule((emitter:TextEmitter) => generateBackPanelSvg(REASON_RACK_DIMS.PANEL_2U, REASON_RACK_DIMS.BACK_2U, emitter)),
 		"GUI2D/front.png": panelPngBuldRule("front", panelToPixelSize(REASON_RACK_DIMS.PANEL_2U, REASON_HD_PIXEL)),
 		"GUI2D/back.png": panelPngBuldRule("back", panelToPixelSize(REASON_RACK_DIMS.PANEL_2U, REASON_HD_PIXEL)),
 		//"GUI/Output/front.png": panelPngBuldRule("front", panelToPixelSize(REASON_RACK_DIMS.FRONT, REASON_LD_PIXEL)),

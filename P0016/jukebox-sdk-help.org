@@ -11,7 +11,7 @@
 
 ** Graphics
 
-*** DONE Converstion to real-world units
+*** Converstion to real-world units
 
 Unit values
 
@@ -31,6 +31,7 @@ Dimensions
 | 1U                              |   69 |  345 | 889 / 20000 |
 | Reason Rack panel width         |  754 |      |             |
 | Space between Reason Rack rails |  688 |      |             |
+| Apparent rail width             |   33 |      |             |
 
 :algebra_to_verify_the_above:
 
@@ -115,17 +116,31 @@ Wolfram Alpha agrees that ~(((7/4) * (254/10000)) / 345)~ = ~889 / 6900000~
 
 :END:
 
-*** TODO Backside?
+*** Backside
 
-Backside will not be cropped to fit between rails.
+The backside will *not* be cropped to fit between rails.
+It will cover the rails, same as the front.
+You can leave the sides transparent and the rails will show through,
+but Reason automatically draws a shadow below the panel, but *not* on the rails,
+so you need to add your own shadows!
 
-*** TODO Transparency?
+*** Transparency
 
-*** TODO Shadows?
+Reason will draw rails behind your panel, which will show through any transparent parts of your panel image.
+
+*** Shadows
 
 In low-res graphics, the shadow of the wires appears
 4 pixels to the left and 8 pixels below that of the cable.
 
+0x7e gray, shadowed, becomes 0x61, suggesting a multiplication factor of (/ (float #x61) #x7e) = ~0.77 for shadows.
+Shadows on the rails at the bottom-right corner of the backside are completely black, though.
+
+To match the shadows that are drawn under devices, the rails need to be shaded in a very particular way.
+This might be approximated by some black-to-transparent gradients, but to really match,
+you need to also remove the 'shine' from around the bottom/right edges of the holes.
+
+This might be best accomplished with some replacement graphics that you just paste onto the sides.
 
 ** Stuff about native objects and poiinters...
 

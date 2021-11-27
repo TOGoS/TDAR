@@ -1,14 +1,14 @@
-//import Builder, {BuildRule, BuildContext} from '../../../TDBuilder/Builder.ts';
+//import Builder, {BuildContext, BuildFunction, BuildFunctionTransformer, BuildRule} from '../../../TDBuilder/Builder.ts';
 //import * as fsutil from '../../../TDBuilder/FSUtil.ts';
-import Builder, {BuildRule, BuildContext} from 'https://deno.land/x/tdbuilder@0.4.0/Builder.ts';
-import * as fsutil from 'https://deno.land/x/tdbuilder@0.4.0/FSUtil.ts';
-import Logger, {NULL_LOGGER} from 'https://deno.land/x/tdbuilder@0.3.6/Logger.ts';
+import Builder, {BuildContext, BuildFunction, BuildFunctionTransformer, BuildRule} from 'https://deno.land/x/tdbuilder@0.5.0/Builder.ts';
+import * as fsutil from 'https://deno.land/x/tdbuilder@0.5.0/FSUtil.ts';
+import Logger, {NULL_LOGGER} from 'https://deno.land/x/tdbuilder@0.5.0/Logger.ts';
 import Unit, {UnitTable} from '../../P0019/src/sgutils/deno/tddims/Unit.ts';
 import {INCH, distanceUnits} from '../../P0019/src/sgutils/deno/tddims/units.ts';
 import ComplexAmount, {decodeComplexAmount} from '../../P0019/src/sgutils/deno/tddims/ComplexAmount.ts';
 import PrettyXMLEmitter from '../../P0019/src/sgutils/deno/prettyxmlemitter.ts';
 
-const DENO_EXE = Deno.execPath();
+//const DENO_EXE = Deno.execPath();
 const GM_EXE = Deno.env.get("GM_EXE") || "gm.cmd";
 const RE2DRENDER_EXE = Deno.env.get("RE2DRENDER_EXE") || "PLEASE_SET_RE2DRENDER_EXE";
 const PYTHON_EXE = Deno.env.get("PYTHON_EXE") || "python";
@@ -174,38 +174,8 @@ function panelSvgBuildRule(panelSize:PanelSize) : BuildRule {
 
 //// Duplicate some command-running stuff
 
-function prettyCmdArg(arg:string) : string {
-	if( /^[A-Za-z0-9_\+\-\.]+$/.exec(arg) ) {
-		return arg;
-	} else {
-		return `"${arg.replaceAll('\\','\\\\').replaceAll('"','\"')}"`;
-	}
-}
-
-function prettyCmd(cmd:string[]) : string {
-	return cmd.map(prettyCmdArg).join(' ');
-}
-
-async function doCmd(cmd:string[], ctx:BuildContext) : Promise<void> {
-	ctx.logger.log(`Running \`${prettyCmd(cmd)}\`...`);
-	let status : Deno.ProcessStatus;
-	try {
-		const proc = await Deno.run({cmd});
-		status = await proc.status();
-	} catch( e ) {
-		const message = e.message || ""+e;
-		throw new Error(`Failed to run command: \`${prettyCmd(cmd)}\`: ${message}`);
-	}
-	if( status.code != 0 ) {
-		throw new Error(`\`${prettyCmd(cmd)}\` exited with status ${status.code}`);
-	}
-	ctx.logger.log(`\`${prettyCmd(cmd)}\` exited with status 0`)
-	return Promise.resolve();
-}
-
 function panelPngBuldRule(name:string, targetSize:PanelPixelSize) : BuildRule {
 	const inputSvgFile = `src/gen/svg/${name}.svg`;
-	const outputFile = `GUI2D/${name}.png`;
 	return {
 		prereqs: [inputSvgFile],
 		cmd: [GM_EXE,"convert","-background","none","tdb:prereq","-resize",`${targetSize.width}x${targetSize.height}!`,"tdb:target"],
@@ -269,8 +239,14 @@ class Mutex {
 	}
 }
 
+function makeBuildFunctionMutexer(mutex:Mutex) : BuildFunctionTransformer {
+	return (cb:BuildFunction) => (ctx:BuildContext) => mutex.synchronized(() => cb(ctx), ctx.targetName);
+}
+
 const buildMutex = new Mutex();
 buildMutex.logger = new PrefixLogger("P0020 build mutex:", console);
+
+const buildMutexer = makeBuildFunctionMutexer(buildMutex);
 
 const finderLogger = new PrefixLogger("filesMatching:", NULL_LOGGER);
 
@@ -317,38 +293,26 @@ const builder = new Builder({
 			prereqs: ["GUI2D/front.png", "GUI2D/back.png"],
 		},
 		"run-re2drender": {
-			cmd: [RE2DRENDER_EXE, "GUI2D", "GUI"]
+			cmd: [RE2DRENDER_EXE, "GUI2D", "GUI"],
+			buildFunctionTransformer: buildMutexer,
 		},
 		"GUI/Output": {
 			targetType: "directory",
 			prereqs: ["GUI2D"],
-			invoke(ctx:BuildContext) : Promise<void> {
-				return buildMutex.synchronized( async () => {
-					await ctx.builder.build("run-re2drender", ctx);
-					const isDir = await Deno.stat("GUI/Output").then( stat => stat.isDirectory, e => false );
-					if( !isDir ) {
-						throw new Error("Hmm, GUI/Output doesn't exist. :/")
-					}
-					//await ctx.builder.build("GUI/Output/front.png", ctx);
-				});
+			async invoke(ctx:BuildContext) {
+				await ctx.builder.build("run-re2drender", ctx);
 			}
 		},
 		[LOCAL45_PATH]: {
 			prereqs: join(["GUI/Output", "info.lua", "motherboard_def.lua", "realtime_controller.lua", "Resources"], rackPluginPrereqs),
 			isDirectory: true,
-			invoke(ctx:BuildContext) : Promise<void> {
-				return buildMutex.synchronized( () => {
-					return doCmd([PYTHON_EXE, BUILD45_PY, "local45", "Testing"], ctx);
-				}, ctx.targetName);
-			}
+			cmd: [PYTHON_EXE, BUILD45_PY, "local45", "Testing"],
+			buildFunctionTransformer: buildMutexer,
 		},
 		[UNIVERSAL45_PATH]: {
 			prereqs: join(["GUI2D", "info.lua", "motherboard_def.lua", "realtime_controller.lua", "Resources"], rackPluginPrereqs),
-			invoke(ctx:BuildContext) : Promise<void> {
-				return buildMutex.synchronized( () => {
-					return doCmd([PYTHON_EXE, BUILD45_PY, "universal45"], ctx);
-				}, ctx.targetName);
-			}
+			cmd: [PYTHON_EXE, BUILD45_PY, "universal45"],
+			buildFunctionTransformer: buildMutexer,
 		},
 		"local45": {
 			prereqs: [LOCAL45_PATH]

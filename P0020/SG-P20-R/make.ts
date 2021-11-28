@@ -1,8 +1,8 @@
 //import Builder, {BuildContext, BuildFunction, BuildFunctionTransformer, BuildRule} from '../../../TDBuilder/Builder.ts';
 //import * as fsutil from '../../../TDBuilder/FSUtil.ts';
-import Builder, {BuildContext, BuildFunction, BuildFunctionTransformer, BuildRule} from 'https://deno.land/x/tdbuilder@0.5.0/Builder.ts';
-import * as fsutil from 'https://deno.land/x/tdbuilder@0.5.0/FSUtil.ts';
-import Logger, {NULL_LOGGER} from 'https://deno.land/x/tdbuilder@0.5.0/Logger.ts';
+import Builder, {BuildContext, BuildFunction, BuildFunctionTransformer, BuildRule} from 'https://deno.land/x/tdbuilder@0.5.2/Builder.ts';
+import * as fsutil from 'https://deno.land/x/tdbuilder@0.5.2/FSUtil.ts';
+import Logger, {NULL_LOGGER} from 'https://deno.land/x/tdbuilder@0.5.2/Logger.ts';
 import Unit, {UnitTable} from '../../P0019/src/sgutils/deno/tddims/Unit.ts';
 import {INCH, distanceUnits} from '../../P0019/src/sgutils/deno/tddims/units.ts';
 import ComplexAmount, {decodeComplexAmount} from '../../P0019/src/sgutils/deno/tddims/ComplexAmount.ts';
@@ -156,39 +156,16 @@ function generateFrontPanelSvg(panelSize:PanelSize, emitter:TextEmitter) : Promi
 }
 
 function generateBackPanelSvg(imageSize:PanelSize, panelSize:PanelSize, emitter:TextEmitter) : Promise<void> {
-	const widthIn = getInches(imageSize.width);
-	const heightIn = getInches(imageSize.height);
-	const halfWidthIn = widthIn/2;
-	const halfHeightIn = heightIn/2;
-
 	const panelWidthIn = getInches(panelSize.width);
 	const panelHeightIn = getInches(panelSize.height);
 	const panelHalfWidthIn = panelWidthIn/2;
 	const panelHalfHeightIn = panelHeightIn/2;
 
-	const uHeightIn = 1.75;
-	const heightU = heightIn / uHeightIn;
-
 	return generateCenteredSvg( imageSize, xmlEmitter => {
 		xmlEmitter.openElement("defs");
 		xmlEmitter.closeElement("defs");
 		xmlEmitter.openElement("g");
-
-		for( let i=0; i<heightU; ++i) {
-			xmlEmitter.openElement("image", {
-				"x": -halfWidthIn, "y": -halfHeightIn + uHeightIn*i,
-				"width": widthIn, "height": uHeightIn,
-				"href": Deno.cwd() + "/src/images/back-rails+blackness.png"
-			}, true);	
-		}
-		// Any nuts and bolts would go here.
-		for( let i=0; i<heightU; ++i) {
-			xmlEmitter.openElement("image", {
-				"x": -halfWidthIn, "y": -halfHeightIn + uHeightIn*i,
-				"width": widthIn, "height": uHeightIn,
-				"href": Deno.cwd() + "/src/images/back-shadows.png"
-			}, true);
-		}
+		
 		xmlEmitter.openElement("rect", {
 			"x": -panelHalfWidthIn, "y": -panelHalfHeightIn,
 			"width": panelWidthIn, "height": panelHeightIn,
@@ -206,7 +183,7 @@ interface TextWriter {
 
 async function openTextWriter(file:string) : Promise<TextWriter & Deno.Closer> {
 	await fsutil.mkParentDirs(file);
-	await Deno.remove(file, {recursive:true});
+	await fsutil.makeRemoved(file, {recursive:true});
 	const writer = await Deno.open(file, {createNew:true, write: true});
 	const textEncoder = new TextEncoder();
 	return {
@@ -342,7 +319,11 @@ const builder = new Builder({
 		"src/gen/svg/front.svg": textFileBuildRule((emitter:TextEmitter) => generateFrontPanelSvg(REASON_RACK_DIMS.PANEL_2U, emitter)),
 		"src/gen/svg/back.svg": textFileBuildRule((emitter:TextEmitter) => generateBackPanelSvg(REASON_RACK_DIMS.PANEL_2U, REASON_RACK_DIMS.BACK_2U, emitter)),
 		"GUI2D/front.png": panelPngBuldRule("front", panelToPixelSize(REASON_RACK_DIMS.PANEL_2U, REASON_HD_PIXEL)),
-		"GUI2D/back.png": panelPngBuldRule("back", panelToPixelSize(REASON_RACK_DIMS.PANEL_2U, REASON_HD_PIXEL)),
+		"GUI2D/back.png": {
+			prereqs: ["src/images/back.gm-script", "src/gen/svg/back.svg", "src/images/back-rails+blackness.png", "src/images/back-shadows.png"],
+			cmd: [GM_EXE,"batch","-escape","unix","-stop-on-error","on","tdb:prereq"],
+			targetType: "file",
+		},
 		//"GUI/Output/front.png": panelPngBuldRule("front", panelToPixelSize(REASON_RACK_DIMS.FRONT, REASON_LD_PIXEL)),
 		"info.lua": {
 			targetType: "file",

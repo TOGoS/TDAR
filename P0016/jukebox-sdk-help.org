@@ -121,6 +121,10 @@ Wolfram Alpha agrees that ~(((7/4) * (254/10000)) / 345)~ = ~889 / 6900000~
 It may compile your thing without a label.
 Propellerhead might reject your thing, though.
 
+*** TODO Can I put widgets on the folded version?
+
+Well, you can at least have the label there.
+
 *** Backside
 
 The backside will *not* be cropped to fit between rails.

@@ -116,6 +116,7 @@ async function generateCenteredSvg(size:PanelSize, content:PrettyXMLEmittable, e
 	emitter('<?xml version="1.0" standalone="no"?>\n');
 	xmlEmitter.openElement("svg", {
 		"xmlns": "http://www.w3.org/2000/svg",
+		"xmlns:xlink": "http://www.w3.org/1999/xlink",
 		"width": `${widthIn}in`,
 		"height": `${heightIn}in`,
 		"viewBox": `-${halfWidthIn} -${halfHeightIn} ${widthIn} ${heightIn}`
@@ -149,6 +150,13 @@ function generateFrontPanelSvg(panelSize:PanelSize, emitter:TextEmitter) : Promi
 			"rx": "0.125", "fill": "gray",
 			"stroke": "black", "stroke-width": "0.01",
 		}, true);
+		for( const corner of [[-1,-1],[+1,-1],[-1,+1],[+1,+1]]) {
+			const pos = [corner[0]*(19-5/8)/2, corner[1]*(halfHeightIn-0.25)];
+			xmlEmitter.openElement("use",{
+				"xlink:href": "#mounting-hole",
+				x: pos[0], y: pos[1]
+			}, true);
+		}
 		// TODO: Corner holes, etc
 		xmlEmitter.closeElement("g");
 		return Promise.resolve();

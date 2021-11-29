@@ -116,6 +116,11 @@ Wolfram Alpha agrees that ~(((7/4) * (254/10000)) / 345)~ = ~889 / 6900000~
 
 :END:
 
+*** Do I need a device label?
+
+It may compile your thing without a label.
+Propellerhead might reject your thing, though.
+
 *** Backside
 
 The backside will *not* be cropped to fit between rails.

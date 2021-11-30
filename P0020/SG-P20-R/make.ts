@@ -6,7 +6,7 @@ import Logger, {NULL_LOGGER} from 'https://deno.land/x/tdbuilder@0.5.2/Logger.ts
 import Unit, {UnitTable} from '../../P0019/src/sgutils/deno/tddims/Unit.ts';
 import {INCH, distanceUnits} from '../../P0019/src/sgutils/deno/tddims/units.ts';
 import ComplexAmount, {decodeComplexAmount} from '../../P0019/src/sgutils/deno/tddims/ComplexAmount.ts';
-import PrettyXMLEmitter from '../../P0019/src/sgutils/deno/prettyxmlemitter.ts';
+import PrettyXMLEmitter, {XMLElement} from '../../P0019/src/sgutils/deno/prettyxmlemitter.ts';
 
 //const DENO_EXE = Deno.execPath();
 const GM_EXE = Deno.env.get("GM_EXE") || "gm.cmd";
@@ -83,6 +83,10 @@ const REASON_RACK_DIMS : {[k:string]: PanelSize} = {
 		width: {"reason-rack-hd-pixel": {numerator:3770, denominator:1}},
 		height: {"reason-rack-hd-pixel": {numerator:345, denominator:1}},
 	},
+	BACK_1U: {
+		width: {"reason-rack-hd-pixel": {numerator:688 * 5, denominator:1}},
+		height: {"reason-rack-hd-pixel": {numerator:345 * 1, denominator:1}},
+	},
 	PANEL_2U: {
 		width: {"reason-rack-hd-pixel": {numerator:3770, denominator:1}},
 		height: {"reason-rack-hd-pixel": {numerator:345 * 2, denominator:1}},
@@ -126,22 +130,43 @@ async function generateCenteredSvg(size:PanelSize, content:PrettyXMLEmittable, e
 	xmlEmitter.endFile();
 }
 
+function svgTransformed(transform:string, transformed:XMLElement[]) : XMLElement {
+	return {
+		name: "g",
+		attributes: {
+			transform
+		},
+		children: transformed
+	}
+}
+
 function generateFrontPanelSvg(panelSize:PanelSize, emitter:TextEmitter) : Promise<void> {
 	const widthIn = getInches(panelSize.width);
 	const heightIn = getInches(panelSize.height);
 	const halfWidthIn = widthIn/2;
 	const halfHeightIn = heightIn/2;
 
-	return generateCenteredSvg( panelSize, xmlEmitter => {
-		xmlEmitter.openElement("defs");
-		xmlEmitter.openElement("rect", {
-			"id": "mounting-hole",
+	const mountingHoleSvg : XMLElement = {
+		name: "rect",
+		attributes: {
 			"fill": "black",
 			"x": "-0.25", "y": "-0.125",
 			"width": "0.5",
 			"height": "0.25",
 			"rx": "0.125"
-		}, true);
+		},
+		children: [],
+	}
+
+	return generateCenteredSvg( panelSize, xmlEmitter => {
+		xmlEmitter.openElement("defs");
+		xmlEmitter.emit({
+			name: "g",
+			attributes: {
+				id: "mounting-hole",
+			},
+			children: [mountingHoleSvg]
+		});
 		xmlEmitter.closeElement("defs");
 		xmlEmitter.openElement("g");
 		xmlEmitter.openElement("rect", {
@@ -150,14 +175,27 @@ function generateFrontPanelSvg(panelSize:PanelSize, emitter:TextEmitter) : Promi
 			"rx": "0.125", "fill": "gray",
 			"stroke": "black", "stroke-width": "0.01",
 		}, true);
+		// gm, even the newer (2019) version that I installed with choco,
+		// can't seem to emit the text right.
+		xmlEmitter.emit({
+			name: "text",
+			attributes: {
+				x: -8.5, y: -0.325,
+				style: "font-family: Arial Black; font-size:0.5; fill:white; opacity:0.75; stroke:none",
+			},
+			children: ["SG-P20-R"],
+		})
 		for( const corner of [[-1,-1],[+1,-1],[-1,+1],[+1,+1]]) {
 			const pos = [corner[0]*(19-5/8)/2, corner[1]*(halfHeightIn-0.25)];
+			// gm 1.3.32 at least renders the mounting holes though,
+			// so we don't have to include them all inline:
 			xmlEmitter.openElement("use",{
 				"xlink:href": "#mounting-hole",
 				x: pos[0], y: pos[1]
 			}, true);
+			// Otherwise would have to:
+			//xmlEmitter.emit(svgTransformed(`translate(${pos[0]}, ${pos[1]})`, [mountingHoleSvg]));
 		}
-		// TODO: Corner holes, etc
 		xmlEmitter.closeElement("g");
 		return Promise.resolve();
 	}, emitter);
@@ -324,9 +362,9 @@ async function *join(...iterables:(Iterable<string>|AsyncIterable<string>)[]) : 
 const builder = new Builder({
 	logger: new PrefixLogger("P0020 builder:", console),
 	rules: {
-		"src/gen/svg/front.svg": textFileBuildRule((emitter:TextEmitter) => generateFrontPanelSvg(REASON_RACK_DIMS.PANEL_2U, emitter)),
-		"src/gen/svg/back.svg": textFileBuildRule((emitter:TextEmitter) => generateBackPanelSvg(REASON_RACK_DIMS.PANEL_2U, REASON_RACK_DIMS.BACK_2U, emitter)),
-		"GUI2D/front.png": panelPngBuldRule("front", panelToPixelSize(REASON_RACK_DIMS.PANEL_2U, REASON_HD_PIXEL)),
+		"src/gen/svg/front.svg": textFileBuildRule((emitter:TextEmitter) => generateFrontPanelSvg(REASON_RACK_DIMS.PANEL_1U, emitter)),
+		"src/gen/svg/back.svg": textFileBuildRule((emitter:TextEmitter) => generateBackPanelSvg(REASON_RACK_DIMS.PANEL_1U, REASON_RACK_DIMS.BACK_1U, emitter)),
+		"GUI2D/front.png": panelPngBuldRule("front", panelToPixelSize(REASON_RACK_DIMS.PANEL_1U, REASON_HD_PIXEL)),
 		"GUI2D/back.png": {
 			prereqs: ["src/images/back.gm-script", "src/gen/svg/back.svg", "src/images/back-rails+blackness.png", "src/images/back-shadows.png"],
 			cmd: [GM_EXE,"batch","-escape","unix","-stop-on-error","on","tdb:prereq"],

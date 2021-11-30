@@ -29,6 +29,13 @@ export interface PrettyXMLEmitterOptions {
 	pretty?: boolean
 }
 
+export interface XMLElement {
+	name: string,
+	attributes: {[name:string]: string|number},
+	children: XMLNode[]
+}
+export type XMLNode = XMLElement|string;
+
 export default class PrettyXMLEmitter {
 	indentLevel : number = 0;
 	prettificationEnabled : boolean = true;
@@ -39,7 +46,7 @@ export default class PrettyXMLEmitter {
 		this.prettificationEnabled = !!options.pretty;
 	}
 
-	emit(s:string) {
+	protected _emit(s:string) {
 		if( s.length > 0 ) {
 			this.lastCharCodeEmitted = s.charCodeAt(s.length-1);
 			this.emitter(s);
@@ -48,12 +55,12 @@ export default class PrettyXMLEmitter {
 	
 	emitIndent() {
 		for( let i=0; i<this.indentLevel; ++i ) {
-			this.emit("\t");
+			this._emit("\t");
 		}
 	}
 	preItem() {
 		if( this.state != "pre-item" ) {
-			this.emit("\n");
+			this._emit("\n");
 			this.emitIndent();
 			this.state = "pre-item";
 		}
@@ -63,20 +70,20 @@ export default class PrettyXMLEmitter {
 		if( this.prettificationEnabled && this.state != "pre-item" ) {
 			this.preItem();
 		}
-		this.emit("<"+name);
+		this._emit("<"+name);
 		const sortedKeys = [];
 		for( const k in attrs ) { sortedKeys.push(k); }
 		sortedKeys.sort();
 		for( const i in sortedKeys ) {
 			const k = sortedKeys[i];
 			const v = attrs[k];
-			this.emit(" "+k+"=\""+xmlEscapeAttr(""+v)+"\"");
+			this._emit(" "+k+"=\""+xmlEscapeAttr(""+v)+"\"");
 		}
 		if( close ) {
-			this.emit("/>");
+			this._emit("/>");
 			this.state = "post-item";
 		} else {
-			this.emit(">");
+			this._emit(">");
 			this.state = "post-open";
 			++this.indentLevel;
 		}
@@ -86,7 +93,7 @@ export default class PrettyXMLEmitter {
 		if( this.prettificationEnabled && this.state != "post-open" ) {
 			this.preItem();
 		}
-		this.emit("</"+name+">");
+		this._emit("</"+name+">");
 		this.state = "post-item";
 	}
 	
@@ -94,13 +101,29 @@ export default class PrettyXMLEmitter {
 		if( this.prettificationEnabled && !compact ) {
 			this.preItem();
 		}
-		this.emit(xmlEscapeText(t));
+		this._emit(xmlEscapeText(t));
 	}
 	
 	endFile() {
 		if( !this.prettificationEnabled ) return;
 		if( this.lastCharCodeEmitted == 10 ) return;
 		if( this.lastCharCodeEmitted == -1 ) return;
-		this.emit("\n");
+		this._emit("\n");
+	}
+
+	emit(item:XMLNode) {
+		if( typeof(item) == 'string' ) {
+			this.text(item);
+		} else {
+			if( item.children.length > 0 ) {
+				this.openElement(item.name, item.attributes);
+				for( const child of item.children ) {
+					this.emit(child);
+				}
+				this.closeElement(item.name);
+			} else {
+				this.openElement(item.name, item.attributes, true);
+			}
+		}
 	}
 }

@@ -4,6 +4,6 @@
 
 # -draw "...something.svg" doesn't seem to handle transparency correctly,
 # so rasterize the PNG separately:
-convert -filter Box -background none src/gen/svg/back.svg -resize 3770x690 src/gen/back.png
+convert -filter Box -background none src/gen/svg/back.svg -resize 3770x345 src/gen/back.png
 # `gm batch` can't handle wrapped lines, so...
-convert -filter Box -size 3770x690 xc:black -draw "image over 0,0 3770,345 src/images/back-edging.png" -draw "image over 0,345 3770,345 src/images/back-edging.png" -draw "image over 0,0 3770,345 src/images/back-rails+blackness.png" -draw "image over 0,345 3770,345 src/images/back-rails+blackness.png" -draw "image over 0,0 3770,345 src/images/back-shadows.png" -draw "image over 0,345 3770,345 src/images/back-shadows.png" -draw "image over 0,0 3770x690 src/gen/back.png" GUI2D/back.png
+convert -filter Box -size 3770x345 xc:black -draw "image over 0,0 3770,345 src/images/back-edging.png" -draw "image over 0,0 3770,345 src/images/back-rails+blackness.png" -draw "image over 0,0 3770,345 src/images/back-shadows.png" -draw "image over 0,0 3770x345 src/gen/back.png" GUI2D/back.png

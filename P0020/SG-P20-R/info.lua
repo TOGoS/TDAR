@@ -22,5 +22,5 @@ accepts_notes = true
 auto_create_track = true
 auto_create_note_lane = true
 supports_performance_automation = true
-device_height_ru = 2
+device_height_ru = 1
 automation_highlight_color = {r = 60, g = 255, b = 2}

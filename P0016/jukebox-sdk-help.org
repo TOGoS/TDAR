@@ -125,6 +125,11 @@ Propellerhead might reject your thing, though.
 
 Well, you can at least have the label there.
 
+*** RE2DRender says: "AssertionError: Panel '%s' has no background image"
+
+I have gotten this when images were the wrong size.
+E.g. I was accidentally making one of my panel images 3440 pixels wide instead of 3770.
+
 *** Backside
 
 The backside will *not* be cropped to fit between rails.

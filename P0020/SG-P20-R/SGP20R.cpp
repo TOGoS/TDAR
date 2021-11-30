@@ -17,10 +17,12 @@ void SGP20R::renderBatch(const TJBox_PropertyDiff iPropertyDiffs[], TJBox_UInt32
 	TJBox_AudioSample leftBuffer[kBatchSize];
 	TJBox_AudioSample rightBuffer[kBatchSize];
 	
+	const int maxPeriods = 2 * 2 * 3 * 3; // 44100 is nice but maybe too high for float32 phase tracking
 	for( int i=0; i<kBatchSize; ++i ) {
 		leftBuffer[i] = rightBuffer[i] = sin(this->phase * kPi * 2);
 		this->phase += frequency / sampleRate;
-		if( phase >= 44100 ) phase -= 44100; // coincidentally...
+		//if( phase >= 44100 ) phase -= 44100; // coincidentally...
+		if( phase >= maxPeriods ) phase -= maxPeriods;
 	}
 	
 	TJBox_ObjectRef audioOutLeftObjectRef = JBox_GetMotherboardObjectRef("/audio_outputs/left");

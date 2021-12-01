@@ -1,17 +1,22 @@
 //import Builder, {BuildContext, BuildFunction, BuildFunctionTransformer, BuildRule} from '../../../TDBuilder/Builder.ts';
 //import * as fsutil from '../../../TDBuilder/FSUtil.ts';
-import Builder, {BuildContext, BuildFunction, BuildFunctionTransformer, BuildRule} from 'https://deno.land/x/tdbuilder@0.5.2/Builder.ts';
-import * as fsutil from 'https://deno.land/x/tdbuilder@0.5.2/FSUtil.ts';
-import Logger, {NULL_LOGGER} from 'https://deno.land/x/tdbuilder@0.5.2/Logger.ts';
+import Builder, {BuildContext, BuildFunction, BuildFunctionTransformer, BuildRule} from 'https://deno.land/x/tdbuilder@0.5.5/Builder.ts';
+import * as fsutil from 'https://deno.land/x/tdbuilder@0.5.5/FSUtil.ts';
+import Logger, {NULL_LOGGER} from 'https://deno.land/x/tdbuilder@0.5.5/Logger.ts';
 import Unit, {UnitTable} from '../../P0019/src/sgutils/deno/tddims/Unit.ts';
 import {INCH, distanceUnits} from '../../P0019/src/sgutils/deno/tddims/units.ts';
 import ComplexAmount, {decodeComplexAmount, scaleComplexAmount} from '../../P0019/src/sgutils/deno/tddims/ComplexAmount.ts';
 import PrettyXMLEmitter, {XMLElement} from '../../P0019/src/sgutils/deno/prettyxmlemitter.ts';
 
 //const DENO_EXE = Deno.execPath();
-const GM_EXE = Deno.env.get("GM_EXE") || "gm";
-const RE2DRENDER_EXE = Deno.env.get("RE2DRENDER_EXE") || "PLEASE_SET_RE2DRENDER_EXE";
-const PYTHON_EXE = Deno.env.get("PYTHON_EXE") || "python";
+//const GM_EXE = Deno.env.get("GM_EXE") || "gm";
+const BATIK_RASTERIZER_EXE = Deno.env.get("BATIK_EXE");
+const BATIK_RASTERIZER_JAR = Deno.env.get("BATIK_JAR") ?? "C:/Apps/batik-1.14/batik-rasterizer-1.14.jar";
+const JAVA_EXE = Deno.env.get("JAVA_EXE") ?? "java";
+const BATIK_RASTERIZER_CMD : string[] = BATIK_RASTERIZER_EXE ? [BATIK_RASTERIZER_EXE] : [JAVA_EXE, "-jar", BATIK_RASTERIZER_JAR];
+const GM_EXE = Deno.env.get("GM_EXE") ?? "gm";
+const RE2DRENDER_EXE = Deno.env.get("RE2DRENDER_EXE") ?? "PLEASE_SET_RE2DRENDER_EXE";
+const PYTHON_EXE = Deno.env.get("PYTHON_EXE") ?? "python";
 const BUILD45_PY = "../../P0015/scripts/build45.py";
 
 const UNIVERSAL45_PATH = "Output/Universal45/p0020r.u45";
@@ -312,11 +317,19 @@ function textFileBuildRule(emittable:(emitter:TextEmitter)=>Promise<void>) : Bui
 
 //// Duplicate some command-running stuff
 
+function deleteBeforeBuild(bf:BuildFunction) : BuildFunction {
+	return async (ctx:BuildContext) => {
+		await fsutil.makeRemoved(ctx.targetName);
+		return bf(ctx);
+	}
+}
+
 function panelPngBuldRule(name:string, targetSize:PanelPixelSize) : BuildRule {
 	const inputSvgFile = `src/gen/svg/${name}.svg`;
 	return {
 		prereqs: [inputSvgFile, "src/images"],
-		cmd: [GM_EXE,"convert","-background","none","tdb:prereq","-resize",`${targetSize.width}x${targetSize.height}!`,"tdb:target"],
+		cmd: [...BATIK_RASTERIZER_CMD,"tdb:prereq","-w",""+targetSize.width,"-h",""+targetSize.height,"-d","tdb:target"],
+		buildFunctionTransformer: deleteBeforeBuild,
 		targetType: "file",
 	}
 }

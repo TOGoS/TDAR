@@ -7,6 +7,16 @@ Q=5
 front = jbox.panel{
 	graphics = { node = "S_backdrop" },
 	widgets = {
+		jbox.patch_browse_group{
+			graphics = { node = "S_patch_browse_group" },
+		},
+		jbox.patch_name{
+			graphics = { node = "S_patch_name" },
+			fg_color = { 0, 0, 0 },
+			loader_alt_color = { 0, 0, 0 },
+			center = true,
+			text_style = "Bold LCD font",
+		},
 		jbox.device_name{
 			graphics = { node = "S_device_name" },
 		},
@@ -32,6 +42,9 @@ back = jbox.panel{
 		jbox.audio_output_socket{
 			graphics = { node = "S_audio_output_socket_right" },
 			socket = "/audio_outputs/right",
+		},
+		jbox.placeholder{
+			graphics = { node = "S_placeholder" },
 		},
 		jbox.device_name{
 			graphics = { node = "S_device_name" },

@@ -6,6 +6,14 @@ Q=5
 front = {
 	S_backdrop = {{path="front"}},
 	{
+		S_patch_browse_group = {
+			offset = {446*Q,20*Q},
+			{path="PatchBrowseGroup"},
+		},
+		S_patch_name = {
+			offset = {228*Q,25*Q},
+			{path="204x10_5x5"},
+		},
 		S_device_name = {
 			offset = {45*Q,8*Q},
 			{path="TapeHorz"},
@@ -34,8 +42,12 @@ back = {
 			offset = {481*Q,29*Q},
 			{path="SharedAudioJack", frames = 3},
 		},
+		S_placeholder = {
+			offset = {73*Q,8*Q},
+			{path="Placeholder"},
+		},
 		S_device_name = {
-			offset = {45*Q,8*Q},
+			offset = {300*Q,8*Q},
 			{path="TapeHorz"},
 		},
 		S_cv_input_socket_note_cv = {

@@ -7,17 +7,22 @@ front = {
 	S_backdrop = {{path="front"}},
 	{
 		S_patch_browse_group = {
-			offset = {446*Q,20*Q},
+			offset = {250*Q,30*Q},
 			{path="PatchBrowseGroup"},
 		},
 		S_patch_name = {
-			offset = {228*Q,25*Q},
+			offset = {45*Q,30*Q},
 			{path="204x10_5x5"},
 		},
 		S_device_name = {
 			offset = {45*Q,8*Q},
 			{path="TapeHorz"},
 		},
+		S_frequency_knob = {
+			-- size is 5/4in, or about 42reasonldpx (rounded down)
+			offset = {350*Q, 13*Q},
+			{path="knob", frames = 64}
+		}
 	},
 }
 

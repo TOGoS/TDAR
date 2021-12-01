@@ -5,11 +5,11 @@ import * as fsutil from 'https://deno.land/x/tdbuilder@0.5.2/FSUtil.ts';
 import Logger, {NULL_LOGGER} from 'https://deno.land/x/tdbuilder@0.5.2/Logger.ts';
 import Unit, {UnitTable} from '../../P0019/src/sgutils/deno/tddims/Unit.ts';
 import {INCH, distanceUnits} from '../../P0019/src/sgutils/deno/tddims/units.ts';
-import ComplexAmount, {decodeComplexAmount} from '../../P0019/src/sgutils/deno/tddims/ComplexAmount.ts';
+import ComplexAmount, {decodeComplexAmount, scaleComplexAmount} from '../../P0019/src/sgutils/deno/tddims/ComplexAmount.ts';
 import PrettyXMLEmitter, {XMLElement} from '../../P0019/src/sgutils/deno/prettyxmlemitter.ts';
 
 //const DENO_EXE = Deno.execPath();
-const GM_EXE = Deno.env.get("GM_EXE") || "gm.cmd";
+const GM_EXE = Deno.env.get("GM_EXE") || "gm";
 const RE2DRENDER_EXE = Deno.env.get("RE2DRENDER_EXE") || "PLEASE_SET_RE2DRENDER_EXE";
 const PYTHON_EXE = Deno.env.get("PYTHON_EXE") || "python";
 const BUILD45_PY = "../../P0015/scripts/build45.py";
@@ -111,7 +111,11 @@ function getInches(amount:ComplexAmount) : number {
 type TextEmitter = (text:string)=>unknown;
 type PrettyXMLEmittable = (xmlEmitter:PrettyXMLEmitter) => Promise<void>;
 
-async function generateCenteredSvg(size:PanelSize, content:PrettyXMLEmittable, emitter:TextEmitter) : Promise<void> {
+interface SVGOptions {
+	centered?: boolean
+}
+
+async function generateSvg(size:PanelSize, content:PrettyXMLEmittable, emitter:TextEmitter, svgOpts:SVGOptions={}) : Promise<void> {
 	const widthIn = getInches(size.width);
 	const heightIn = getInches(size.height);
 	const halfWidthIn = widthIn/2;
@@ -123,7 +127,7 @@ async function generateCenteredSvg(size:PanelSize, content:PrettyXMLEmittable, e
 		"xmlns:xlink": "http://www.w3.org/1999/xlink",
 		"width": `${widthIn}in`,
 		"height": `${heightIn}in`,
-		"viewBox": `-${halfWidthIn} -${halfHeightIn} ${widthIn} ${heightIn}`
+		"viewBox": `${svgOpts.centered ? -halfWidthIn : 0} ${svgOpts.centered ? -halfHeightIn : 0} ${widthIn} ${heightIn}`
 	});
 	await content(xmlEmitter);
 	xmlEmitter.closeElement("svg");
@@ -158,7 +162,7 @@ function generateFrontPanelSvg(panelSize:PanelSize, emitter:TextEmitter) : Promi
 		children: [],
 	}
 
-	return generateCenteredSvg( panelSize, xmlEmitter => {
+	return generateSvg( panelSize, xmlEmitter => {
 		xmlEmitter.openElement("defs");
 		xmlEmitter.emit({
 			name: "g",
@@ -198,7 +202,7 @@ function generateFrontPanelSvg(panelSize:PanelSize, emitter:TextEmitter) : Promi
 		}
 		xmlEmitter.closeElement("g");
 		return Promise.resolve();
-	}, emitter);
+	}, emitter, {centered: true});
 }
 
 function generateBackPanelSvg(imageSize:PanelSize, panelSize:PanelSize, emitter:TextEmitter) : Promise<void> {
@@ -207,7 +211,7 @@ function generateBackPanelSvg(imageSize:PanelSize, panelSize:PanelSize, emitter:
 	const panelHalfWidthIn = panelWidthIn/2;
 	const panelHalfHeightIn = panelHeightIn/2;
 
-	return generateCenteredSvg( imageSize, xmlEmitter => {
+	return generateSvg( imageSize, xmlEmitter => {
 		xmlEmitter.openElement("defs");
 		xmlEmitter.closeElement("defs");
 		xmlEmitter.openElement("g");
@@ -219,6 +223,52 @@ function generateBackPanelSvg(imageSize:PanelSize, panelSize:PanelSize, emitter:
 			"stroke": "black", "stroke-width": "0.01",
 		}, true);
 		xmlEmitter.closeElement("g");
+		return Promise.resolve();
+	}, emitter, {centered: true});
+}
+
+function generateKnobSvg(controlArea:PanelSize, knobDiameter:ComplexAmount, frameCount:number, emitter:TextEmitter) : Promise<void> {
+	const imageSize:PanelSize = {
+		width: controlArea.width,
+		height: scaleComplexAmount(controlArea.height, frameCount)
+	};
+	const knobCX = decodeComplexAmount(controlArea.width, INCH, A_UNIT_TABLE)/2;
+	const knobCY = decodeComplexAmount(controlArea.height, INCH, A_UNIT_TABLE)/2;
+	const frameHeight = decodeComplexAmount(controlArea.height, INCH, A_UNIT_TABLE);
+	const knobDiamIn = decodeComplexAmount(knobDiameter, INCH, A_UNIT_TABLE);
+	const knobRadIn = knobDiamIn / 2;
+
+	const minAngle = Math.PI * 2 * 3 / 8;
+	const maxAngle = Math.PI * 2 * 9 / 8;
+
+	return generateSvg( imageSize, xmlEmitter => {
+		for( let f=0; f<frameCount; ++f ) {
+			const angle = minAngle + f / (frameCount-1) * (maxAngle - minAngle);
+			xmlEmitter.openElement("g", {
+				transform: `translate(${knobCX}, ${f * frameHeight + knobCY})`
+			});
+			xmlEmitter.openElement("circle", {
+				"fill": "black",
+				"fill-opacity": 1/6,
+				"cx": knobRadIn/8,
+				"cy": knobRadIn/5,
+				"r": knobRadIn,
+			}, true);
+			xmlEmitter.openElement("circle", {
+				"stroke": "black",
+				"fill": "silver",
+				"stroke-width": "0.01",
+				"r": knobRadIn,
+			}, true);
+			xmlEmitter.openElement("line", {
+				"stroke": "black",
+				"stroke-width": "0.1",
+				"x1": 0, "y1": 0,
+				"x2": knobRadIn*Math.cos(angle),
+				"y2": knobRadIn*Math.sin(angle),
+			}, true);
+			xmlEmitter.closeElement("g");
+		}
 		return Promise.resolve();
 	}, emitter);
 }
@@ -359,12 +409,22 @@ async function *join(...iterables:(Iterable<string>|AsyncIterable<string>)[]) : 
 	}
 }
 
+const knobFrameCount = 64;
+const knobImageSize = {"inch": {numerator: 5, denominator: 4}};
+const knobImageSizeHdpx = 42*5;
+
 const builder = new Builder({
 	logger: new PrefixLogger("P0020 builder:", console),
 	rules: {
+		"src/gen/svg/knob.svg": textFileBuildRule((emitter:TextEmitter) => generateKnobSvg({width: knobImageSize, height: knobImageSize}, {"inch": {numerator: 1, denominator: 1}}, knobFrameCount, emitter)),
 		"src/gen/svg/front.svg": textFileBuildRule((emitter:TextEmitter) => generateFrontPanelSvg(REASON_RACK_DIMS.PANEL_1U, emitter)),
 		"src/gen/svg/back.svg": textFileBuildRule((emitter:TextEmitter) => generateBackPanelSvg(REASON_RACK_DIMS.PANEL_1U, REASON_RACK_DIMS.BACK_1U, emitter)),
 		"GUI2D/front.png": panelPngBuldRule("front", panelToPixelSize(REASON_RACK_DIMS.PANEL_1U, REASON_HD_PIXEL)),
+		"GUI2D/knob.png": {
+			prereqs: ["src/gen/svg/knob.svg"],
+			cmd: [GM_EXE,"convert","-filter","box","-background","none","tdb:prereq","-resize",`${knobImageSizeHdpx}x${knobImageSizeHdpx * knobFrameCount}!`,"tdb:target"],
+			targetType: "file",
+		},
 		"GUI2D/back.png": {
 			prereqs: ["src/images/back.gm-script", "src/gen/svg/back.svg", "src/images/back-rails+blackness.png", "src/images/back-shadows.png"],
 			cmd: [GM_EXE,"batch","-escape","unix","-stop-on-error","on","tdb:prereq"],
@@ -382,7 +442,7 @@ const builder = new Builder({
 		},
 		"GUI2D": {
 			targetType: "directory",
-			prereqs: ["GUI2D/front.png", "GUI2D/back.png"],
+			prereqs: ["GUI2D/front.png", "GUI2D/back.png", "GUI2D/knob.png"],
 		},
 		"run-re2drender": {
 			cmd: [RE2DRENDER_EXE, "GUI2D", "GUI"],

@@ -1,10 +1,38 @@
-** Error when creating device: Lua file could not be opened for reading (ItemReference)
+** RE2DRender errors
+
+*** RE2DRender says: "AssertionError: Panel '%s' has no background image"
+
+I have gotten this when images were the wrong size.
+E.g. I was accidentally making one of my panel images 3440 pixels wide instead of 3770.
+
+*** Uninformative AssertionError relating to a film strip
+
+#+BEGIN_QUOTE
+Traceback (most recent call last):
+  File "C:\stuff\scm_p4\Projects\RE2D\RE2DRender\Dev\Source\RE2DRenderStart.py", line 48, in RE2DRender
+  File "C:\stuff\scm_p4\Projects\RE2D\RE2DRender\Dev\Source\Process2DGUI.py", line 299, in Process2DGUI
+  File "C:\stuff\scm_p4\Projects\RE2D\RE2DRender\Dev\Source\CookPanelGUI.py", line 146, in CookPanelGUI
+  File "C:\stuff\scm_p4\Projects\RE2D\RE2DRender\Dev\Source\CookPanelGUI.py", line 45, in RectangularItemFromWidget
+  File "C:\stuff\scm_p4\Projects\RE2D\RE2DRender\Dev\Source\CookPanelGUI.py", line 32, in FilmstripFrameBounds
+AssertionError
+#+END_QUOTE
+
+This seems to happen if the height * frame count != total height of the filmstrip image.
+
+** Graphical problems
+
+If you've been iterating and Recon is showing you something nonsensical,
+try restarting Recon.  It caches some stuff.
+
+** Recon errors
+
+*** Error when creating device: Lua file could not be opened for reading (ItemReference)
 
 - Make sure you have:
   - ~realtime_controller.lua~
   - ~motherboard_def.lua~
 
-** Recon complains that my device is too old!
+*** Recon complains that my device is too old!
 
 - Make sure no patches specify a newer version of the device
 - Try closing Recon, rebuilding your device, and restarting Recon
@@ -125,11 +153,6 @@ Propellerhead might reject your thing, though.
 
 Well, you can at least have the label there.
 
-*** RE2DRender says: "AssertionError: Panel '%s' has no background image"
-
-I have gotten this when images were the wrong size.
-E.g. I was accidentally making one of my panel images 3440 pixels wide instead of 3770.
-
 *** Backside
 
 The backside will *not* be cropped to fit between rails.
@@ -142,7 +165,23 @@ so you need to add your own shadows!
 
 Reason will draw rails behind your panel, which will show through any transparent parts of your panel image.
 
-*** Shadows
+*** Shadows and lighting
+
+Some advice on https://developer.reasonstudios.com/documentation/rack-extension-sdk/4.2.0/gui-design-guidelines#_design_guidelines_for_2d:
+
+#+BEGIN_QUOTE
+Lighting the device consistently with the Reason Studios devices
+makes the user experience of the rack consistent. Try to make the
+direction and contrast of shadows similar to those in the legacy
+Reason devices.
+
+| Light source | Direction        | Color (RGB)            |
+|--------------+------------------+------------------------|
+| Main         | -0.08, 0.38, 1.0 | 3, 3, 3                |
+| Env 1        | -1, 0.02, 0.1    | 0.9563, 0.8467, 0.6864 |
+| Env 2        | 1.0, 0.02, 0.1   | 0.7253, 0.8484, 0.9925 |
+| Env 3        | 0.15, 0.0, 1.0   | 0.4369, 0.4369, 0.4369 |
+#+END_QUOTE
 
 In low-res graphics, the shadow of the wires appears
 4 pixels to the left and 8 pixels below that of the cable.

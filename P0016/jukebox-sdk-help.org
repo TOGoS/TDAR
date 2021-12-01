@@ -24,6 +24,10 @@ This seems to happen if the height * frame count != total height of the filmstri
 If you've been iterating and Recon is showing you something nonsensical,
 try restarting Recon.  It caches some stuff.
 
+*** Can I move the fold/unfold arrow?  It's right on top of a mounting hole!
+
+...maybe not?  [[https://developer.reasonstudios.com/documentation/rack-extension-sdk/4.2.0/jukebox-scripting-specification#hd_gui][the page describing all the different widgets]] doesn't seem to say anything about it.
+
 ** Recon errors
 
 *** Error when creating device: Lua file could not be opened for reading (ItemReference)

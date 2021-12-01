@@ -258,30 +258,37 @@ function generateKnobSvg(controlArea:PanelSize, knobDiameter:ComplexAmount, fram
 	return generateSvg( imageSize, xmlEmitter => {
 		for( let f=0; f<frameCount; ++f ) {
 			const angle = minAngle + f / (frameCount-1) * (maxAngle - minAngle);
-			xmlEmitter.openElement("g", {
-				transform: `translate(${knobCX}, ${f * frameHeight + knobCY})`
-			});
-			xmlEmitter.openElement("circle", {
-				"fill": "black",
-				"fill-opacity": 1/6,
-				"cx": knobRadIn/8,
-				"cy": knobRadIn/5,
-				"r": knobRadIn,
-			}, true);
-			xmlEmitter.openElement("circle", {
-				"stroke": "black",
-				"fill": "silver",
-				"stroke-width": "0.01",
-				"r": knobRadIn,
-			}, true);
-			xmlEmitter.openElement("line", {
-				"stroke": "black",
-				"stroke-width": "0.1",
-				"x1": 0, "y1": 0,
-				"x2": knobRadIn*Math.cos(angle),
-				"y2": knobRadIn*Math.sin(angle),
-			}, true);
-			xmlEmitter.closeElement("g");
+			xmlEmitter.emit(svgTransformed(`translate(${knobCX}, ${f * frameHeight + knobCY})`, [
+				{
+					name: "circle",
+					attributes: {
+						"fill": "black",
+						"fill-opacity": 1/6,
+						"cx": knobRadIn/8,
+						"cy": knobRadIn/5,
+						"r": knobRadIn,
+					}
+				},
+				{
+					name: "circle",
+					attributes: {
+						"stroke": "black",
+						"fill": "silver",
+						"stroke-width": "0.01",
+						"r": knobRadIn,
+					}
+				},
+				{
+					name: "line",
+					attributes: {
+						"stroke": "black",
+						"stroke-width": "0.1",
+						"x1": 0, "y1": 0,
+						"x2": knobRadIn*Math.cos(angle),
+						"y2": knobRadIn*Math.sin(angle),
+					}
+				}
+			]));
 		}
 		return Promise.resolve();
 	}, emitter);

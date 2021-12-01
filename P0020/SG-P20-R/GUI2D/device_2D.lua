@@ -15,7 +15,7 @@ front = {
 			{path="204x10_5x5"},
 		},
 		S_device_name = {
-			offset = {45*Q,8*Q},
+			offset = {571*Q,8*Q},
 			{path="TapeHorz"},
 		},
 		S_frequency_knob = {
@@ -52,7 +52,7 @@ back = {
 			{path="Placeholder"},
 		},
 		S_device_name = {
-			offset = {300*Q,8*Q},
+			offset = {571*Q,8*Q},
 			{path="TapeHorz"},
 		},
 		S_cv_input_socket_note_cv = {

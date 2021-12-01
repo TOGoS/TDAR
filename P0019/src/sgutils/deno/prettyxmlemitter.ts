@@ -31,8 +31,8 @@ export interface PrettyXMLEmitterOptions {
 
 export interface XMLElement {
 	name: string,
-	attributes: {[name:string]: string|number},
-	children: XMLNode[]
+	attributes?: {[name:string]: string|number},
+	children?: XMLNode[]
 }
 export type XMLNode = XMLElement|string;
 
@@ -115,7 +115,7 @@ export default class PrettyXMLEmitter {
 		if( typeof(item) == 'string' ) {
 			this.text(item);
 		} else {
-			if( item.children.length > 0 ) {
+			if( item.children !== undefined && item.children.length > 0 ) {
 				this.openElement(item.name, item.attributes);
 				for( const child of item.children ) {
 					this.emit(child);

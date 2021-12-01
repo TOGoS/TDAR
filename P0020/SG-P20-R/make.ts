@@ -4,18 +4,15 @@ import Builder, {BuildContext, BuildFunction, BuildFunctionTransformer, BuildRul
 import * as fsutil from 'https://deno.land/x/tdbuilder@0.5.5/FSUtil.ts';
 import Logger, {NULL_LOGGER} from 'https://deno.land/x/tdbuilder@0.5.5/Logger.ts';
 import Unit, {UnitTable} from '../../P0019/src/sgutils/deno/tddims/Unit.ts';
-import {INCH, distanceUnits} from '../../P0019/src/sgutils/deno/tddims/units.ts';
+import {INCH, distanceUnits, inches} from '../../P0019/src/sgutils/deno/tddims/units.ts';
 import ComplexAmount, {decodeComplexAmount, scaleComplexAmount} from '../../P0019/src/sgutils/deno/tddims/ComplexAmount.ts';
 import PrettyXMLEmitter, {XMLElement} from '../../P0019/src/sgutils/deno/prettyxmlemitter.ts';
 
-//const DENO_EXE = Deno.execPath();
-//const GM_EXE = Deno.env.get("GM_EXE") || "gm";
 const BATIK_RASTERIZER_EXE = Deno.env.get("BATIK_EXE");
-const BATIK_RASTERIZER_JAR = Deno.env.get("BATIK_JAR") ?? "C:/Apps/batik-1.14/batik-rasterizer-1.14.jar";
+const BATIK_RASTERIZER_JAR = Deno.env.get("BATIK_RASTERIZER_JAR") ?? "(please set BATIK_RASTERIZER_JAR)";
 const JAVA_EXE = Deno.env.get("JAVA_EXE") ?? "java";
 const BATIK_RASTERIZER_CMD : string[] = BATIK_RASTERIZER_EXE ? [BATIK_RASTERIZER_EXE] : [JAVA_EXE, "-jar", BATIK_RASTERIZER_JAR];
-const GM_EXE = Deno.env.get("GM_EXE") ?? "gm";
-const RE2DRENDER_EXE = Deno.env.get("RE2DRENDER_EXE") ?? "PLEASE_SET_RE2DRENDER_EXE";
+const RE2DRENDER_EXE = Deno.env.get("RE2DRENDER_EXE") ?? "(please set RE2DRENDER_EXE)";
 const PYTHON_EXE = Deno.env.get("PYTHON_EXE") ?? "python";
 const BUILD45_PY = "../../P0015/scripts/build45.py";
 
@@ -102,7 +99,7 @@ const REASON_RACK_DIMS : {[k:string]: PanelSize} = {
 	}
 };
 
-function panelToPixelSize(size:PanelSize, unit:Unit) : PanelPixelSize {
+function decodeComplexSize(size:PanelSize, unit:Unit) : PanelPixelSize {
 	return {
 		width: decodeComplexAmount(size.width, unit, A_UNIT_TABLE),
 		height: decodeComplexAmount(size.height, unit, A_UNIT_TABLE),
@@ -184,8 +181,6 @@ function generateFrontPanelSvg(panelSize:PanelSize, emitter:TextEmitter) : Promi
 			"rx": "0.125", "fill": "gray",
 			"stroke": "black", "stroke-width": "0.01",
 		}, true);
-		// gm, even the newer (2019) version that I installed with choco,
-		// can't seem to emit the text right.
 		xmlEmitter.emit({
 			name: "text",
 			attributes: {
@@ -196,14 +191,10 @@ function generateFrontPanelSvg(panelSize:PanelSize, emitter:TextEmitter) : Promi
 		})
 		for( const corner of [[-1,-1],[+1,-1],[-1,+1],[+1,+1]]) {
 			const pos = [corner[0]*(19-5/8)/2, corner[1]*(halfHeightIn-0.25)];
-			// gm 1.3.32 at least renders the mounting holes though,
-			// so we don't have to include them all inline:
 			xmlEmitter.openElement("use",{
 				"xlink:href": "#mounting-hole",
 				x: pos[0], y: pos[1]
 			}, true);
-			// Otherwise would have to:
-			//xmlEmitter.emit(svgTransformed(`translate(${pos[0]}, ${pos[1]})`, [mountingHoleSvg]));
 		}
 		xmlEmitter.closeElement("g");
 		return Promise.resolve();
@@ -211,6 +202,8 @@ function generateFrontPanelSvg(panelSize:PanelSize, emitter:TextEmitter) : Promi
 }
 
 function generateBackPanelSvg(imageSize:PanelSize, panelSize:PanelSize, emitter:TextEmitter) : Promise<void> {
+	const imageSizeIn = decodeComplexSize(imageSize, INCH);
+
 	const panelWidthIn = getInches(panelSize.width);
 	const panelHeightIn = getInches(panelSize.height);
 	const panelHalfWidthIn = panelWidthIn/2;
@@ -220,6 +213,22 @@ function generateBackPanelSvg(imageSize:PanelSize, panelSize:PanelSize, emitter:
 		xmlEmitter.openElement("defs");
 		xmlEmitter.closeElement("defs");
 		xmlEmitter.openElement("g");
+
+		xmlEmitter.openElement("image", {
+			"x": -imageSizeIn.width/2, "y": -imageSizeIn.height/2,
+			"width": imageSizeIn.width, "height": imageSizeIn.height,
+			"xlink:href": "../../../src/images/back-edging.png",
+		}, true);
+		xmlEmitter.openElement("image", {
+			"x": -imageSizeIn.width/2, "y": -imageSizeIn.height/2,
+			"width": imageSizeIn.width, "height": imageSizeIn.height,
+			"xlink:href": "../../../src/images/back-rails+blackness.png",
+		}, true);
+		xmlEmitter.openElement("image", {
+			"x": -imageSizeIn.width/2, "y": -imageSizeIn.height/2,
+			"width": imageSizeIn.width, "height": imageSizeIn.height,
+			"xlink:href": "../../../src/images/back-shadows.png",
+		}, true);
 		
 		xmlEmitter.openElement("rect", {
 			"x": -panelHalfWidthIn, "y": -panelHalfHeightIn,
@@ -324,11 +333,15 @@ function deleteBeforeBuild(bf:BuildFunction) : BuildFunction {
 	}
 }
 
-function panelPngBuldRule(name:string, targetSize:PanelPixelSize) : BuildRule {
+function svgToPngCmd(svgFile:string, pngFile:string, targetSize:PanelPixelSize) {
+	return [...BATIK_RASTERIZER_CMD,svgFile,"-w",""+targetSize.width,"-h",""+targetSize.height,"-d",pngFile];
+}
+
+function svgRasterizationBuildRule(name:string, targetSize:PanelPixelSize) : BuildRule {
 	const inputSvgFile = `src/gen/svg/${name}.svg`;
 	return {
 		prereqs: [inputSvgFile, "src/images"],
-		cmd: [...BATIK_RASTERIZER_CMD,"tdb:prereq","-w",""+targetSize.width,"-h",""+targetSize.height,"-d","tdb:target"],
+		cmd: svgToPngCmd("tdb:prereq","tdb:target", targetSize),
 		buildFunctionTransformer: deleteBeforeBuild,
 		targetType: "file",
 	}
@@ -422,28 +435,33 @@ async function *join(...iterables:(Iterable<string>|AsyncIterable<string>)[]) : 
 	}
 }
 
-const knobFrameCount = 64;
-const knobImageSize = {"inch": {numerator: 5, denominator: 4}};
-const knobImageSizeHdpx = 42*5;
+interface WidgetGraphicInfo {
+	frameCount: number,
+	panelSize: PanelSize,
+}
+const knobGraphic : WidgetGraphicInfo = {
+	frameCount: 64,
+	panelSize: {
+		width: {"reasonldpx": {numerator: 42, denominator: 1}},
+		height: {"reasonldpx": {numerator: 42, denominator: 1}},
+	}
+}
+function filmstripSize(graphicInfo:WidgetGraphicInfo) : PanelSize {
+	return {
+		width: graphicInfo.panelSize.width,
+		height: scaleComplexAmount(graphicInfo.panelSize.height, graphicInfo.frameCount)
+	}
+}
 
 const builder = new Builder({
 	logger: new PrefixLogger("P0020 builder:", console),
 	rules: {
-		"src/gen/svg/knob.svg": textFileBuildRule((emitter:TextEmitter) => generateKnobSvg({width: knobImageSize, height: knobImageSize}, {"inch": {numerator: 1, denominator: 1}}, knobFrameCount, emitter)),
 		"src/gen/svg/front.svg": textFileBuildRule((emitter:TextEmitter) => generateFrontPanelSvg(REASON_RACK_DIMS.PANEL_1U, emitter)),
 		"src/gen/svg/back.svg": textFileBuildRule((emitter:TextEmitter) => generateBackPanelSvg(REASON_RACK_DIMS.PANEL_1U, REASON_RACK_DIMS.BACK_1U, emitter)),
-		"GUI2D/front.png": panelPngBuldRule("front", panelToPixelSize(REASON_RACK_DIMS.PANEL_1U, REASON_HD_PIXEL)),
-		"GUI2D/knob.png": {
-			prereqs: ["src/gen/svg/knob.svg"],
-			cmd: [GM_EXE,"convert","-filter","box","-background","none","tdb:prereq","-resize",`${knobImageSizeHdpx}x${knobImageSizeHdpx * knobFrameCount}!`,"tdb:target"],
-			targetType: "file",
-		},
-		"GUI2D/back.png": {
-			prereqs: ["src/images/back.gm-script", "src/gen/svg/back.svg", "src/images/back-rails+blackness.png", "src/images/back-shadows.png"],
-			cmd: [GM_EXE,"batch","-escape","unix","-stop-on-error","on","tdb:prereq"],
-			targetType: "file",
-		},
-		//"GUI/Output/front.png": panelPngBuldRule("front", panelToPixelSize(REASON_RACK_DIMS.FRONT, REASON_LD_PIXEL)),
+		"src/gen/svg/knob.svg": textFileBuildRule((emitter:TextEmitter) => generateKnobSvg(knobGraphic.panelSize, inches(1), knobGraphic.frameCount, emitter)),
+		"GUI2D/front.png": svgRasterizationBuildRule("front", decodeComplexSize(REASON_RACK_DIMS.PANEL_1U, REASON_HD_PIXEL)),
+		"GUI2D/back.png": svgRasterizationBuildRule("back", decodeComplexSize(REASON_RACK_DIMS.PANEL_1U, REASON_HD_PIXEL)),
+		"GUI2D/knob.png": svgRasterizationBuildRule("knob", decodeComplexSize(filmstripSize(knobGraphic), REASON_HD_PIXEL)),
 		"info.lua": {
 			targetType: "file",
 		},

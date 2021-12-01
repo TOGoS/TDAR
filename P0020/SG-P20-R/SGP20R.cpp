@@ -5,13 +5,26 @@
 
 SGP20R::SGP20R()
 {
+	TJBox_ObjectRef props = JBox_GetMotherboardObjectRef("/custom_properties");
+	this->frequencyPropertyRef = JBox_MakePropertyRef(props, "frequency");
+}
+
+float decodeFrequency(float dataValue) {
+	// Logic copied from motherboard_def.lua to match what GUI shows:
+	float k1 =  1.8;
+	float k2 = -0.45;
+	float k3 =  2.7726;
+	float k4 =  5.5669;
+	float f = (dataValue * k1) + k2;
+	return expf((f * k3) + k4);
 }
 
 void SGP20R::renderBatch(const TJBox_PropertyDiff iPropertyDiffs[], TJBox_UInt32 iDiffCount) {
 	TJBox_ObjectRef environmentRef = JBox_GetMotherboardObjectRef("/environment");
 	TJBox_Float64 sampleRate = JBox_LoadMOMPropertyAsNumber(environmentRef, kJBox_EnvironmentSystemSampleRate); // e.g. 44100
-	TJBox_Float64 frequency = 440; // TODO: Load from a knob
-	
+	TJBox_Float64 frequencyKnobValue = JBox_GetNumber(JBox_LoadMOMProperty(this->frequencyPropertyRef));
+	float frequency = decodeFrequency(frequencyKnobValue);
+
 	// Create our own temporary sample buffers. NOTE - if we want to use JBox_FFT functions, we must not allocate
 	// buffers on stack. See the SilenceDetectionDemo for more information.
 	TJBox_AudioSample leftBuffer[kBatchSize];

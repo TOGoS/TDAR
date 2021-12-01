@@ -12,6 +12,8 @@
 class SGP20R
 {
 protected:
+	TJBox_PropertyRef frequencyPropertyRef;
+
 	float phase = 0;
 public:
 	SGP20R();

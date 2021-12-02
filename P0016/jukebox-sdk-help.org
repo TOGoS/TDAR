@@ -28,6 +28,9 @@ try restarting Recon.  It caches some stuff.
 
 ...maybe not?  [[https://developer.reasonstudios.com/documentation/rack-extension-sdk/4.2.0/jukebox-scripting-specification#hd_gui][the page describing all the different widgets]] doesn't seem to say anything about it.
 
+It is centered at 20.5x15.5 reasonldpx from the top-left corner of the panel,
+and is 9 x 5 reasonldpix wide and tall (not including some shading that extends to its right).
+
 ** Recon errors
 
 *** Error when creating device: Lua file could not be opened for reading (ItemReference)

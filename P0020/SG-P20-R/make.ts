@@ -194,6 +194,13 @@ function svg(opts:SVGOptions, children:XMLElement[]=[]) : XMLElement {
 	}
 }
 
+function svgDefs(children:XMLElement[]) : XMLElement {
+	return {
+		name: "defs",
+		children
+	};
+}
+
 function emitXml(xml:XMLElement, emitter:TextEmitter) : Promise<void> {
 	const xmlEmitter = new PrettyXMLEmitter(emitter, {pretty: true});
 	xmlEmitter.emit(xml);
@@ -230,66 +237,90 @@ function centeredBounds(size:RectangleSize<number>) : Rectangle<number> {
 	};
 }
 
+const MOUNTING_HOLE_SVG_DEF : XMLElement = {
+	name: "rect",
+	attributes: {
+		"id": "mounting-hole",
+		"fill": "black",
+		"x": "-0.25", "y": "-0.125",
+		"width": "0.5",
+		"height": "0.25",
+		"rx": "0.125"
+	},
+	children: [],
+};
+
+const CABLE_HOLE_SVG_DEF : XMLElement = {
+	name: "rect",
+	attributes: {
+		"id": "cable-hole",
+		"fill": "black",
+		"x": "-2", "y": "-0.125",
+		"width": "4",
+		"height": "0.25",
+		"rx": "0.125"
+	},
+	children: [],
+};
+
+
+const SCREW_GRADIENT_SVG_DEF : XMLElement = {
+	name: "radialGradient",
+	attributes: {
+		"id": "screw-gradient",
+		"cx": 0.5, "cy": 0.5,
+		"fx": 0.35,
+		"fy": 0.15,
+		"r" : 0.5,
+	}, children: [
+		{
+			name: "stop",
+			attributes: {
+				"offset": "0%",
+				"stop-color": "silver",
+			}
+		},
+		{
+			name: "stop",
+			attributes: {
+				"offset": "100%",
+				"stop-color": "gray",
+			}
+		},
+	]
+};
+
+const STANDARD_SVG_DEFS = [
+	MOUNTING_HOLE_SVG_DEF,
+	SCREW_GRADIENT_SVG_DEF,
+	CABLE_HOLE_SVG_DEF,
+];
+
+function svgUse(id:string, extraAttrs:{[k:string]: string|number}={}) : XMLElement {
+	return {
+		name: "use",
+		attributes: {
+			"xlink:href": id,
+			...extraAttrs
+		}
+	};
+}
+
 function emitFrontPanelSvg(imageSize:RectangleSize<ComplexAmount>, emitter:TextEmitter) : Promise<void> {
 	const imageBounds = centeredBounds(decodeComplexSize(imageSize, INCH, REASON_UNIT_TABLE));
 	const panelBounds = imageBounds;
 	const heightIn = getInches(imageSize.height);
 	const halfHeightIn = heightIn/2;
 
-	const mountingHoleSvg : XMLElement = {
-		name: "rect",
-		attributes: {
-			"fill": "black",
-			"x": "-0.25", "y": "-0.125",
-			"width": "0.5",
-			"height": "0.25",
-			"rx": "0.125"
-		},
-		children: [],
-	}
-
 	return emitSvg( xmlEmitter => {
-		xmlEmitter.openElement("defs");
-		xmlEmitter.emit({
-			name: "radialGradient",
-			attributes: {
-				"id": "screw-gradient",
-				"cx": 0.5, "cy": 0.5,
-				"fx": 0.35,
-				"fy": 0.15,
-				"r" : 0.5,
-			}, children: [
-				{
-					name: "stop",
-					attributes: {
-						"offset": "0%",
-						"stop-color": "silver",
-					}
-				},
-				{
-					name: "stop",
-					attributes: {
-						"offset": "100%",
-						"stop-color": "gray",
-					}
-				},
-			]
-		});
-		xmlEmitter.emit({
-			name: "g",
-			attributes: {
-				id: "mounting-hole",
-			},
-			children: [mountingHoleSvg]
-		});
-		xmlEmitter.closeElement("defs");
+		xmlEmitter.emit(svgDefs(STANDARD_SVG_DEFS));
 		xmlEmitter.openElement("g");
 		xmlEmitter.emit(frontPanelRect(panelBounds));
 		xmlEmitter.emit({
 			name: "text",
 			attributes: {
-				x: -8.5, y: -0.325,
-				style: "font-family: Arial Black; font-size:0.5; fill:white; opacity:0.75; stroke:none",
+				x: -8.5, y: panelBounds.minY + 0.55,
+				style: "font-family: Arial Black; font-size:0.5; fill:white; opacity:0.75; stroke:none; alignment-baseline: middle",
 			},
 			children: ["SG-P20-R"],
 		})
@@ -297,10 +328,7 @@ function emitFrontPanelSvg(imageSize:RectangleSize<ComplexAmount>, emitter:TextE
 		for( const ci in corners) {
 			const corner = corners[ci];
 			const pos = [corner[0]*(19-5/8)/2, corner[1]*(halfHeightIn-0.25)];
-			xmlEmitter.openElement("use",{
-				"xlink:href": "#mounting-hole",
-				x: pos[0], y: pos[1]
-			}, true);
+			xmlEmitter.emit(svgUse("#mounting-hole", {"x": pos[0], "y": pos[1]}));
 			xmlEmitter.emit({
 				name: "circle",
 				attributes: {
@@ -384,19 +412,34 @@ function frontFoldedPanelSvg() : XMLElement {
 		size: REASON_RACK_DIMS.PANEL_FOLDED,
 		bounds: imageBounds
 	}, [
-		frontPanelRect(imageBounds)
+		svgDefs(STANDARD_SVG_DEFS),
+		frontPanelRect(imageBounds),
+		{
+			name: "text",
+			attributes: {
+				x: -8.5, y: imageBounds.minY + 0.55,
+				style: "font-family: Arial Black; font-size:0.5; fill:white; opacity:0.75; stroke:none",
+			},
+			children: ["SG-P20-R"],
+		},
 	]);
 }
 
 function backFoldedPanelSvg() : XMLElement {
 	const imageBounds = centeredBounds(decodeComplexSize(REASON_RACK_DIMS.PANEL_FOLDED, INCH, REASON_UNIT_TABLE))
 	const panelBounds = centeredBounds(decodeComplexSize(REASON_RACK_DIMS.BACK_FOLDED, INCH, REASON_UNIT_TABLE))
+	const fakeBounds = centeredBounds(decodeComplexSize(REASON_RACK_DIMS.PANEL_1U, INCH, REASON_UNIT_TABLE))
 	return svg({
 		size: REASON_RACK_DIMS.PANEL_FOLDED,
 		bounds: imageBounds
 	}, [
-
-		backPanelRect(panelBounds)
+		svgDefs(STANDARD_SVG_DEFS),
+		rackBgImageSvg("back-edging", fakeBounds),
+		rackBgImageSvg("back-rails+blackness", fakeBounds),
+		// Any nuts would go here
+		rackBgImageSvg("back-shadows", fakeBounds),
+		backPanelRect(panelBounds),
+		svgUse("#cable-hole"),
 	]);
 }
 

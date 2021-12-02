@@ -64,38 +64,58 @@ const REASON_LD_PIXEL : Unit = {
 };
 
 
-const A_UNIT_TABLE : UnitTable = {
+const REASON_UNIT_TABLE : UnitTable = {
 	"reason-rack-hd-pixel": REASON_HD_PIXEL,
 	"reason-rack-ld-pixel": REASON_LD_PIXEL,
 	...distanceUnits
 };
 
-interface PanelSize {
-	width: ComplexAmount,
-	height: ComplexAmount
+interface RectangleSize<N> {
+	width: N;
+	height: N;
 }
 
-interface PanelPixelSize {
-	width: number,
-	height: number
+interface Rectangle<N> {
+	minX: N; minY: N;
+	maxX: N; maxY: N;
 }
 
-const REASON_RACK_DIMS : {[k:string]: PanelSize} = {
+function reasonLdpx(numerator:number, denominator=1) {
+	return {"reason-rack-ld-pixel": {numerator, denominator}};
+}
+function reasonHdpx(numerator:number, denominator=1) {
+	return {"reason-rack-hd-pixel": {numerator, denominator}};
+}
+
+const REASON_RACK_INTERRAIL_WIDTH = reasonLdpx(688);
+const REASON_RACK_PANEL_WIDTH = reasonHdpx(3770);
+const REASON_RACK_1U_HEIGHT = reasonHdpx(345);
+const REASON_RACK_FOLDED_HEIGHT = reasonHdpx(150);
+
+const REASON_RACK_DIMS : {[k:string]: RectangleSize<ComplexAmount>} = {
 	PANEL_1U: {
-		width: {"reason-rack-hd-pixel": {numerator:3770, denominator:1}},
-		height: {"reason-rack-hd-pixel": {numerator:345, denominator:1}},
+		width: REASON_RACK_PANEL_WIDTH,
+		height: REASON_RACK_1U_HEIGHT,
+	},
+	PANEL_FOLDED: {
+		width: REASON_RACK_PANEL_WIDTH,
+		height: REASON_RACK_FOLDED_HEIGHT,
 	},
 	BACK_1U: {
-		width: {"reason-rack-hd-pixel": {numerator:688 * 5, denominator:1}},
-		height: {"reason-rack-hd-pixel": {numerator:345 * 1, denominator:1}},
+		width: REASON_RACK_INTERRAIL_WIDTH,
+		height: REASON_RACK_1U_HEIGHT,
+	},
+	BACK_FOLDED: {
+		width: REASON_RACK_INTERRAIL_WIDTH,
+		height: REASON_RACK_FOLDED_HEIGHT,
 	},
 	PANEL_2U: {
-		width: {"reason-rack-hd-pixel": {numerator:3770, denominator:1}},
-		height: {"reason-rack-hd-pixel": {numerator:345 * 2, denominator:1}},
+		width: REASON_RACK_PANEL_WIDTH,
+		height: scaleComplexAmount(REASON_RACK_1U_HEIGHT, 2),
 	},
 	BACK_2U: {
-		width: {"reason-rack-hd-pixel": {numerator:688 * 5, denominator:1}},
-		height: {"reason-rack-hd-pixel": {numerator:345 * 2, denominator:1}},
+		width: REASON_RACK_INTERRAIL_WIDTH,
+		height: scaleComplexAmount(REASON_RACK_1U_HEIGHT, 2),
 	}
 };
 
@@ -137,39 +157,55 @@ const P0020_BACK_COLOR : SurfaceColor = {r:0.4, g:0.4, b:0.4, a:1.0};
 /** Color of widget shadows on panels */
 const P0020_SHADOW_COLOR : SurfaceColor = {r:0, g:0, b:0, a:1/6};
 
-function decodeComplexSize(size:PanelSize, unit:Unit) : PanelPixelSize {
+function decodeComplexSize(size:RectangleSize<ComplexAmount>, unit:Unit, unitTable:UnitTable) : RectangleSize<number> {
 	return {
-		width: decodeComplexAmount(size.width, unit, A_UNIT_TABLE),
-		height: decodeComplexAmount(size.height, unit, A_UNIT_TABLE),
+		width: decodeComplexAmount(size.width, unit, unitTable),
+		height: decodeComplexAmount(size.height, unit, unitTable),
 	};
 }
 
 function getInches(amount:ComplexAmount) : number {
-	return decodeComplexAmount(amount, INCH, A_UNIT_TABLE);
+	return decodeComplexAmount(amount, INCH, REASON_UNIT_TABLE);
 }
 
 type TextEmitter = (text:string)=>unknown;
 type PrettyXMLEmittable = (xmlEmitter:PrettyXMLEmitter) => Promise<void>;
 
 interface SVGOptions {
-	size: PanelSize
-	centered?: boolean
+	size: RectangleSize<ComplexAmount>,
+	bounds: Rectangle<number>,
+}
+
+function svg(opts:SVGOptions, children:XMLElement[]=[]) : XMLElement {
+	const bounds = opts.bounds;
+	const widthIn = getInches(opts.size.width);
+	const heightIn = getInches(opts.size.height);
+
+	return {
+		name: "svg",
+		attributes:	{
+			"xmlns": "http://www.w3.org/2000/svg",
+			"xmlns:xlink": "http://www.w3.org/1999/xlink",
+			"width": `${widthIn}in`,
+			"height": `${heightIn}in`,
+			"viewBox": `${bounds.minX} ${bounds.minY} ${bounds.maxX - bounds.minX} ${bounds.maxY - bounds.minY}`
+		},
+		children
+	}
+}
+
+function emitXml(xml:XMLElement, emitter:TextEmitter) : Promise<void> {
+	const xmlEmitter = new PrettyXMLEmitter(emitter, {pretty: true});
+	xmlEmitter.emit(xml);
+	return Promise.resolve();
 }
 
 async function emitSvg(content:PrettyXMLEmittable, opts:SVGOptions, emitter:TextEmitter) : Promise<void> {
-	const widthIn = getInches(opts.size.width);
-	const heightIn = getInches(opts.size.height);
-	const halfWidthIn = widthIn/2;
-	const halfHeightIn = heightIn/2;
-	const xmlEmitter = new PrettyXMLEmitter(emitter, {pretty: true});	
+	const xmlEmitter = new PrettyXMLEmitter(emitter, {pretty: true});
+	
 	emitter('<?xml version="1.0" standalone="no"?>\n');
-	xmlEmitter.openElement("svg", {
-		"xmlns": "http://www.w3.org/2000/svg",
-		"xmlns:xlink": "http://www.w3.org/1999/xlink",
-		"width": `${widthIn}in`,
-		"height": `${heightIn}in`,
-		"viewBox": `${opts.centered ? -halfWidthIn : 0} ${opts.centered ? -halfHeightIn : 0} ${widthIn} ${heightIn}`
-	});
+	const svgTag = svg(opts);
+	xmlEmitter.openElement(svgTag.name, svgTag.attributes);
 	await content(xmlEmitter);
 	xmlEmitter.closeElement("svg");
 	xmlEmitter.endFile();
@@ -185,10 +221,19 @@ function svgTransformed(transform:string, transformed:XMLElement[]) : XMLElement
 	}
 }
 
-function generateFrontPanelSvg(panelSize:PanelSize, emitter:TextEmitter) : Promise<void> {
-	const widthIn = getInches(panelSize.width);
-	const heightIn = getInches(panelSize.height);
-	const halfWidthIn = widthIn/2;
+function centeredBounds(size:RectangleSize<number>) : Rectangle<number> {
+	return {
+		minX: -size.width/2,
+		minY: -size.height/2,
+		maxX: +size.width/2,
+		maxY: +size.height/2,
+	};
+}
+
+function emitFrontPanelSvg(imageSize:RectangleSize<ComplexAmount>, emitter:TextEmitter) : Promise<void> {
+	const imageBounds = centeredBounds(decodeComplexSize(imageSize, INCH, REASON_UNIT_TABLE));
+	const panelBounds = imageBounds;
+	const heightIn = getInches(imageSize.height);
 	const halfHeightIn = heightIn/2;
 
 	const mountingHoleSvg : XMLElement = {
@@ -239,13 +284,7 @@ function generateFrontPanelSvg(panelSize:PanelSize, emitter:TextEmitter) : Promi
 		});
 		xmlEmitter.closeElement("defs");
 		xmlEmitter.openElement("g");
-		xmlEmitter.openElement("rect", {
-			"x": -halfWidthIn, "y": -halfHeightIn,
-			"width": widthIn, "height": heightIn,
-			"rx": "0.125",
-			...surfaceColorToSvgFillAttrs(P0020_FRONT_COLOR),
-			"stroke": "black", "stroke-width": "0.01",
-		}, true);
+		xmlEmitter.emit(frontPanelRect(panelBounds));
 		xmlEmitter.emit({
 			name: "text",
 			attributes: {
@@ -311,60 +350,142 @@ function generateFrontPanelSvg(panelSize:PanelSize, emitter:TextEmitter) : Promi
 		}
 		xmlEmitter.closeElement("g");
 		return Promise.resolve();
-	}, {size: panelSize, centered: true}, emitter);
+	}, {size: imageSize, bounds: imageBounds}, emitter);
 }
 
-function generateBackPanelSvg(imageSize:PanelSize, panelSize:PanelSize, emitter:TextEmitter) : Promise<void> {
-	const imageSizeIn = decodeComplexSize(imageSize, INCH);
+function frontPanelRect(bounds:Rectangle<number>) : XMLElement {
+	return {
+		name: "rect",
+		attributes: {
+			"x": bounds.minX, "y": bounds.minY,
+			"width": (bounds.maxX - bounds.minX), "height": (bounds.maxY - bounds.minY),
+			"rx": "0.125",
+			...surfaceColorToSvgFillAttrs(P0020_FRONT_COLOR),
+			"stroke": "black", "stroke-width": "0.01",
+		}
+	}
+}
+function backPanelRect(bounds:Rectangle<number>) : XMLElement {
+	return {
+		name: "rect",
+		attributes: {
+			"x": bounds.minX, "y": bounds.minY,
+			"width": (bounds.maxX - bounds.minX), "height": (bounds.maxY - bounds.minY),
+			"rx": "0.125",
+			...surfaceColorToSvgFillAttrs(P0020_BACK_COLOR),
+			"stroke": "black", "stroke-width": "0.01",
+		}
+	};
+}
 
-	const panelWidthIn = getInches(panelSize.width);
-	const panelHeightIn = getInches(panelSize.height);
-	const panelHalfWidthIn = panelWidthIn/2;
-	const panelHalfHeightIn = panelHeightIn/2;
+function frontFoldedPanelSvg() : XMLElement {
+	const imageBounds = centeredBounds(decodeComplexSize(REASON_RACK_DIMS.PANEL_FOLDED, INCH, REASON_UNIT_TABLE))
+	return svg({
+		size: REASON_RACK_DIMS.PANEL_FOLDED,
+		bounds: imageBounds
+	}, [
+		frontPanelRect(imageBounds)
+	]);
+}
 
+function backFoldedPanelSvg() : XMLElement {
+	const imageBounds = centeredBounds(decodeComplexSize(REASON_RACK_DIMS.PANEL_FOLDED, INCH, REASON_UNIT_TABLE))
+	const panelBounds = centeredBounds(decodeComplexSize(REASON_RACK_DIMS.BACK_FOLDED, INCH, REASON_UNIT_TABLE))
+	return svg({
+		size: REASON_RACK_DIMS.PANEL_FOLDED,
+		bounds: imageBounds
+	}, [
+
+		backPanelRect(panelBounds)
+	]);
+}
+
+function imageSvg(path:string, bounds:Rectangle<number>) : XMLElement {
+	return {
+		name: "image",
+		attributes: {
+			"x": bounds.minX, "y": bounds.minY,
+			"width": (bounds.maxX - bounds.minX), "height": (bounds.maxY - bounds.minY),
+			"xlink:href": path,
+		}
+	}
+}
+
+function rackBgImageSvg(name:string, bounds:Rectangle<number>) {
+	return imageSvg("../../../src/images/"+name+".png", bounds);
+}
+
+function emitBackPanelSvg(imageSize:RectangleSize<ComplexAmount>, panelSize:RectangleSize<ComplexAmount>, emitter:TextEmitter) : Promise<void> {
+	const imageBounds = centeredBounds(decodeComplexSize(imageSize, INCH, REASON_UNIT_TABLE));
+	const panelBounds = centeredBounds(decodeComplexSize(panelSize, INCH, REASON_UNIT_TABLE));
 	return emitSvg( xmlEmitter => {
 		xmlEmitter.openElement("defs");
 		xmlEmitter.closeElement("defs");
 		xmlEmitter.openElement("g");
 
-		xmlEmitter.openElement("image", {
-			"x": -imageSizeIn.width/2, "y": -imageSizeIn.height/2,
-			"width": imageSizeIn.width, "height": imageSizeIn.height,
-			"xlink:href": "../../../src/images/back-edging.png",
-		}, true);
-		xmlEmitter.openElement("image", {
-			"x": -imageSizeIn.width/2, "y": -imageSizeIn.height/2,
-			"width": imageSizeIn.width, "height": imageSizeIn.height,
-			"xlink:href": "../../../src/images/back-rails+blackness.png",
-		}, true);
-		xmlEmitter.openElement("image", {
-			"x": -imageSizeIn.width/2, "y": -imageSizeIn.height/2,
-			"width": imageSizeIn.width, "height": imageSizeIn.height,
-			"xlink:href": "../../../src/images/back-shadows.png",
-		}, true);
+		xmlEmitter.emit(rackBgImageSvg("back-edging", imageBounds));
+		xmlEmitter.emit(rackBgImageSvg("back-rails+blackness", imageBounds));
+		// Any nuts should go here
+		xmlEmitter.emit(rackBgImageSvg("back-shadows", imageBounds));
 
-		xmlEmitter.openElement("rect", {
-			"x": -panelHalfWidthIn, "y": -panelHalfHeightIn,
-			"width": panelWidthIn, "height": panelHeightIn,
-			"rx": "0.125",
-			...surfaceColorToSvgFillAttrs(P0020_BACK_COLOR),
-			"stroke": "black", "stroke-width": "0.01",
-		}, true);
+		xmlEmitter.emit(backPanelRect(panelBounds));
 		xmlEmitter.closeElement("g");
 		return Promise.resolve();
-	}, {size: imageSize, centered: true}, emitter);
+	}, {size: imageSize, bounds: imageBounds}, emitter);
 }
 
-function generateKnobSvg(controlArea:PanelSize, knobDiameter:ComplexAmount, frameCount:number, emitter:TextEmitter) : Promise<void> {
-	const imageSize:PanelSize = {
+type Degrees = number;
+
+function knobSvg(knobDiameter:ComplexAmount, angle:Degrees) : XMLElement[] {
+	const knobDiamIn = decodeComplexAmount(knobDiameter, INCH, REASON_UNIT_TABLE);
+	const knobRadIn = knobDiamIn / 2;
+
+	return [
+		{
+			name: "circle",
+			attributes: {
+				"cx": knobRadIn/8,
+				"cy": knobRadIn/5,
+				"r": knobRadIn,
+				...surfaceColorToSvgFillAttrs(P0020_SHADOW_COLOR),
+			}
+		},
+		{
+			name: "circle",
+			attributes: {
+				"stroke": "black",
+				"fill": "silver",
+				"stroke-width": "0.01",
+				"r": knobRadIn,
+			}
+		},
+		{
+			name: "line",
+			attributes: {
+				"stroke": "black",
+				"stroke-width": "0.1",
+				"x1": 0, "y1": 0,
+				"x2": knobRadIn*Math.cos(angle),
+				"y2": knobRadIn*Math.sin(angle),
+			}
+		}
+	]
+}
+
+function emitKnobSvg(controlArea:RectangleSize<ComplexAmount>, knobDiameter:ComplexAmount, frameCount:number, emitter:TextEmitter) : Promise<void> {
+	const imageSize:RectangleSize<ComplexAmount> = {
 		width: controlArea.width,
 		height: scaleComplexAmount(controlArea.height, frameCount)
 	};
-	const knobCX = decodeComplexAmount(controlArea.width, INCH, A_UNIT_TABLE)/2;
-	const knobCY = decodeComplexAmount(controlArea.height, INCH, A_UNIT_TABLE)/2;
-	const frameHeight = decodeComplexAmount(controlArea.height, INCH, A_UNIT_TABLE);
-	const knobDiamIn = decodeComplexAmount(knobDiameter, INCH, A_UNIT_TABLE);
-	const knobRadIn = knobDiamIn / 2;
+	const frameWidth = decodeComplexAmount(controlArea.width, INCH, REASON_UNIT_TABLE);
+	const frameHeight = decodeComplexAmount(controlArea.height, INCH, REASON_UNIT_TABLE);
+	const stripHeight = decodeComplexAmount(imageSize.height, INCH, REASON_UNIT_TABLE)
+	const imageBounds : Rectangle<number> = {
+		minX: 0, minY: 0,
+		maxX: frameWidth, maxY: stripHeight,
+	}
+	const knobCX = frameWidth/2;
+	const knobCY = frameHeight/2;
 
 	const minAngle = Math.PI * 2 * 3 / 8;
 	const maxAngle = Math.PI * 2 * 9 / 8;
@@ -372,39 +493,10 @@ function generateKnobSvg(controlArea:PanelSize, knobDiameter:ComplexAmount, fram
 	return emitSvg( xmlEmitter => {
 		for( let f=0; f<frameCount; ++f ) {
 			const angle = minAngle + f / (frameCount-1) * (maxAngle - minAngle);
-			xmlEmitter.emit(svgTransformed(`translate(${knobCX}, ${f * frameHeight + knobCY})`, [
-				{
-					name: "circle",
-					attributes: {
-						"cx": knobRadIn/8,
-						"cy": knobRadIn/5,
-						"r": knobRadIn,
-						...surfaceColorToSvgFillAttrs(P0020_SHADOW_COLOR),
-					}
-				},
-				{
-					name: "circle",
-					attributes: {
-						"stroke": "black",
-						"fill": "silver",
-						"stroke-width": "0.01",
-						"r": knobRadIn,
-					}
-				},
-				{
-					name: "line",
-					attributes: {
-						"stroke": "black",
-						"stroke-width": "0.1",
-						"x1": 0, "y1": 0,
-						"x2": knobRadIn*Math.cos(angle),
-						"y2": knobRadIn*Math.sin(angle),
-					}
-				}
-			]));
+			xmlEmitter.emit(svgTransformed(`translate(${knobCX}, ${f * frameHeight + knobCY})`, knobSvg(knobDiameter, angle)));
 		}
 		return Promise.resolve();
-	}, {size: imageSize}, emitter);
+	}, {size: imageSize, bounds: imageBounds}, emitter);
 }
 
 interface TextWriter {
@@ -453,11 +545,11 @@ function deleteBeforeBuild(bf:BuildFunction) : BuildFunction {
 	}
 }
 
-function svgToPngCmd(svgFile:string, pngFile:string, targetSize:PanelPixelSize) {
+function svgToPngCmd(svgFile:string, pngFile:string, targetSize:RectangleSize<number>) {
 	return [...BATIK_RASTERIZER_CMD,svgFile,"-w",""+targetSize.width,"-h",""+targetSize.height,"-d",pngFile];
 }
 
-function svgRasterizationBuildRule(name:string, targetSize:PanelPixelSize) : BuildRule {
+function svgRasterizationBuildRule(name:string, targetSize:RectangleSize<number>) : BuildRule {
 	const inputSvgFile = `src/gen/svg/${name}.svg`;
 	return {
 		prereqs: [inputSvgFile, "src/images"],
@@ -557,16 +649,16 @@ async function *join(...iterables:(Iterable<string>|AsyncIterable<string>)[]) : 
 
 interface WidgetGraphicInfo {
 	frameCount: number,
-	panelSize: PanelSize,
+	panelSize: RectangleSize<ComplexAmount>,
 }
 const knobGraphic : WidgetGraphicInfo = {
 	frameCount: 64,
 	panelSize: {
-		width: {"reasonldpx": {numerator: 42, denominator: 1}},
-		height: {"reasonldpx": {numerator: 42, denominator: 1}},
+		width: {"reasonldpx": {numerator: 45, denominator: 1}},
+		height: {"reasonldpx": {numerator: 45, denominator: 1}},
 	}
 }
-function filmstripSize(graphicInfo:WidgetGraphicInfo) : PanelSize {
+function filmstripSize(graphicInfo:WidgetGraphicInfo) : RectangleSize<ComplexAmount> {
 	return {
 		width: graphicInfo.panelSize.width,
 		height: scaleComplexAmount(graphicInfo.panelSize.height, graphicInfo.frameCount)
@@ -576,12 +668,16 @@ function filmstripSize(graphicInfo:WidgetGraphicInfo) : PanelSize {
 const builder = new Builder({
 	logger: new PrefixLogger("P0020 builder:", console),
 	rules: {
-		"src/gen/svg/front.svg": textFileBuildRule((emitter:TextEmitter) => generateFrontPanelSvg(REASON_RACK_DIMS.PANEL_1U, emitter)),
-		"src/gen/svg/back.svg": textFileBuildRule((emitter:TextEmitter) => generateBackPanelSvg(REASON_RACK_DIMS.PANEL_1U, REASON_RACK_DIMS.BACK_1U, emitter)),
-		"src/gen/svg/knob.svg": textFileBuildRule((emitter:TextEmitter) => generateKnobSvg(knobGraphic.panelSize, inches(1), knobGraphic.frameCount, emitter)),
-		"GUI2D/front.png": svgRasterizationBuildRule("front", decodeComplexSize(REASON_RACK_DIMS.PANEL_1U, REASON_HD_PIXEL)),
-		"GUI2D/back.png": svgRasterizationBuildRule("back", decodeComplexSize(REASON_RACK_DIMS.PANEL_1U, REASON_HD_PIXEL)),
-		"GUI2D/knob.png": svgRasterizationBuildRule("knob", decodeComplexSize(filmstripSize(knobGraphic), REASON_HD_PIXEL)),
+		"src/gen/svg/front.svg": textFileBuildRule((emitter:TextEmitter) => emitFrontPanelSvg(REASON_RACK_DIMS.PANEL_1U, emitter)),
+		"src/gen/svg/front-folded.svg": textFileBuildRule((emitter:TextEmitter) => emitXml(frontFoldedPanelSvg(), emitter)),
+		"src/gen/svg/back.svg": textFileBuildRule((emitter:TextEmitter) => emitBackPanelSvg(REASON_RACK_DIMS.PANEL_1U, REASON_RACK_DIMS.BACK_1U, emitter)),
+		"src/gen/svg/back-folded.svg": textFileBuildRule((emitter:TextEmitter) => emitXml(backFoldedPanelSvg(), emitter)),
+		"src/gen/svg/knob.svg": textFileBuildRule((emitter:TextEmitter) => emitKnobSvg(knobGraphic.panelSize, inches(1), knobGraphic.frameCount, emitter)),
+		"GUI2D/front.png": svgRasterizationBuildRule("front", decodeComplexSize(REASON_RACK_DIMS.PANEL_1U, REASON_HD_PIXEL, REASON_UNIT_TABLE)),
+		"GUI2D/front-folded.png": svgRasterizationBuildRule("front-folded", decodeComplexSize(REASON_RACK_DIMS.PANEL_FOLDED, REASON_HD_PIXEL, REASON_UNIT_TABLE)),
+		"GUI2D/back.png": svgRasterizationBuildRule("back", decodeComplexSize(REASON_RACK_DIMS.PANEL_1U, REASON_HD_PIXEL, REASON_UNIT_TABLE)),
+		"GUI2D/back-folded.png": svgRasterizationBuildRule("back-folded", decodeComplexSize(REASON_RACK_DIMS.PANEL_FOLDED, REASON_HD_PIXEL, REASON_UNIT_TABLE)),
+		"GUI2D/knob.png": svgRasterizationBuildRule("knob", decodeComplexSize(filmstripSize(knobGraphic), REASON_HD_PIXEL, REASON_UNIT_TABLE)),
 		"info.lua": {
 			targetType: "file",
 		},
@@ -593,7 +689,13 @@ const builder = new Builder({
 		},
 		"GUI2D": {
 			targetType: "directory",
-			prereqs: ["GUI2D/front.png", "GUI2D/back.png", "GUI2D/knob.png"],
+			prereqs: [
+				"GUI2D/front.png",
+				"GUI2D/front-folded.png",
+				"GUI2D/back.png",
+				"GUI2D/back-folded.png",
+				"GUI2D/knob.png",
+			],
 		},
 		"run-re2drender": {
 			cmd: [RE2DRENDER_EXE, "GUI2D", "GUI"],

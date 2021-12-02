@@ -21,14 +21,14 @@ front = {
 		},
 		S_frequency_knob = {
 			-- size is 5/4in, or about 42reasonldpx (rounded down)
-			offset = {350*Q, 13*Q},
+			offset = {350*Q, 10*Q},
 			{path="knob", frames = 64}
 		}
 	},
 }
 
 folded_front = {
-	S_backdrop = {{path="Reason_GUI_front_folded_root_Panel"}},
+	S_backdrop = {{path="front-folded"}},
 	{
 		S_device_name = {
 			offset = {571*Q,8*Q},
@@ -68,7 +68,7 @@ back = {
 }
 
 folded_back = {
-	S_backdrop = {{path="Reason_GUI_back_folded_root_Panel"}},
+	S_backdrop = {{path="back-folded"}},
 	S_cable_origin = {offset={1885,75}},
 	{
 		S_device_name = {

@@ -1,8 +1,8 @@
 //import Builder, {BuildContext, BuildFunction, BuildFunctionTransformer, BuildRule} from '../../../TDBuilder/Builder.ts';
 //import * as fsutil from '../../../TDBuilder/FSUtil.ts';
-import Builder, {BuildContext, BuildFunction, BuildFunctionTransformer, BuildRule} from 'https://deno.land/x/tdbuilder@0.5.5/Builder.ts';
-import * as fsutil from 'https://deno.land/x/tdbuilder@0.5.5/FSUtil.ts';
-import Logger, {NULL_LOGGER} from 'https://deno.land/x/tdbuilder@0.5.5/Logger.ts';
+import Builder, {BuildContext, BuildFunction, BuildFunctionTransformer, BuildRule} from 'https://deno.land/x/tdbuilder@0.5.6/Builder.ts';
+import * as fsutil from 'https://deno.land/x/tdbuilder@0.5.6/FSUtil.ts';
+import Logger, {NULL_LOGGER} from 'https://deno.land/x/tdbuilder@0.5.6/Logger.ts';
 import Unit, {UnitTable} from '../../P0019/src/sgutils/deno/tddims/Unit.ts';
 import {INCH, distanceUnits, inches} from '../../P0019/src/sgutils/deno/tddims/units.ts';
 import ComplexAmount, {decodeComplexAmount, scaleComplexAmount} from '../../P0019/src/sgutils/deno/tddims/ComplexAmount.ts';
@@ -167,6 +167,31 @@ function generateFrontPanelSvg(panelSize:PanelSize, emitter:TextEmitter) : Promi
 	return generateSvg( panelSize, xmlEmitter => {
 		xmlEmitter.openElement("defs");
 		xmlEmitter.emit({
+			name: "radialGradient",
+			attributes: {
+				"id": "screw-gradient",
+				"cx": 0.5, "cy": 0.5,
+				"fx": 0.35,
+				"fy": 0.15,
+				"r" : 0.5,
+			}, children: [
+				{
+					name: "stop",
+					attributes: {
+						"offset": "0%",
+						"stop-color": "silver",
+					}
+				},
+				{
+					name: "stop",
+					attributes: {
+						"offset": "100%",
+						"stop-color": "gray",
+					}
+				},
+			]
+		});
+		xmlEmitter.emit({
 			name: "g",
 			attributes: {
 				id: "mounting-hole",
@@ -189,12 +214,61 @@ function generateFrontPanelSvg(panelSize:PanelSize, emitter:TextEmitter) : Promi
 			},
 			children: ["SG-P20-R"],
 		})
-		for( const corner of [[-1,-1],[+1,-1],[-1,+1],[+1,+1]]) {
+		const corners = [[-1,-1],[+1,-1],[-1,+1],[+1,+1]];
+		for( const ci in corners) {
+			const corner = corners[ci];
 			const pos = [corner[0]*(19-5/8)/2, corner[1]*(halfHeightIn-0.25)];
 			xmlEmitter.openElement("use",{
 				"xlink:href": "#mounting-hole",
 				x: pos[0], y: pos[1]
 			}, true);
+			xmlEmitter.emit({
+				name: "circle",
+				attributes: {
+					"fill": "black",
+					"fill-opacity": 1/6,
+					"r": 0.35/2,
+					"cx": pos[0]+0.01, "cy": pos[1]+0.02,
+				}
+			});
+			xmlEmitter.emit({
+				name: "circle",
+				attributes: {
+					"fill": "url(#screw-gradient)",
+					"stroke": "black",
+					"stroke-width": "0.01",
+					"r": 0.35/2,
+					"cx": pos[0], "cy": pos[1],
+				}
+			});
+			xmlEmitter.emit({
+				name: "g",
+				attributes: {
+					"transform": `translate(${pos[0]}, ${pos[1]}) rotate(${+ci * 78 + 12})`
+				},
+				children: [
+					{
+						name: "line",
+						attributes: {
+							"stroke": "black",
+							"stroke-opacity": 0.5,
+							"stroke-width": 0.05,
+							"x1": -0.1, "x2": 0.1,
+							"y1": 0, "y2": 0,
+						}
+					},
+					{
+						name: "line",
+						attributes: {
+							"stroke": "black",
+							"stroke-opacity": 0.5,
+							"stroke-width": 0.05,
+							"y1": -0.1, "y2": 0.1,
+							"x1": 0, "x2": 0,
+						}
+					}
+				]
+			});
 		}
 		xmlEmitter.closeElement("g");
 		return Promise.resolve();
@@ -229,11 +303,11 @@ function generateBackPanelSvg(imageSize:PanelSize, panelSize:PanelSize, emitter:
 			"width": imageSizeIn.width, "height": imageSizeIn.height,
 			"xlink:href": "../../../src/images/back-shadows.png",
 		}, true);
-		
+
 		xmlEmitter.openElement("rect", {
 			"x": -panelHalfWidthIn, "y": -panelHalfHeightIn,
 			"width": panelWidthIn, "height": panelHeightIn,
-			"rx": "0.125", "fill": "gray",
+			"rx": "0.125", "fill": "#555",
 			"stroke": "black", "stroke-width": "0.01",
 		}, true);
 		xmlEmitter.closeElement("g");

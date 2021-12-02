@@ -12,7 +12,8 @@ front = {
 		},
 		S_patch_name = {
 			offset = {45*Q,30*Q},
-			{path="204x10_5x5"},
+			-- {path="204x10_5x5"},
+			{path="bwaffle"},
 		},
 		S_device_name = {
 			offset = {571*Q,8*Q},

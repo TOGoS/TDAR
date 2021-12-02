@@ -12,7 +12,7 @@ front = jbox.panel{
 		},
 		jbox.patch_name{
 			graphics = { node = "S_patch_name" },
-			fg_color = { 0, 0, 0 },
+			fg_color = { 192, 192, 0 },
 			loader_alt_color = { 0, 0, 0 },
 			center = true,
 			text_style = "Bold LCD font",

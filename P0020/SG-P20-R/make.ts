@@ -694,11 +694,18 @@ interface WidgetGraphicInfo {
 	frameCount: number,
 	panelSize: RectangleSize<ComplexAmount>,
 }
+const smallKnobGraphic : WidgetGraphicInfo = {
+	frameCount: 64,
+	panelSize: {
+		width: {"reasonldpx": {numerator: 20, denominator: 1}},
+		height: {"reasonldpx": {numerator: 20, denominator: 1}},
+	}
+}
 const knobGraphic : WidgetGraphicInfo = {
 	frameCount: 64,
 	panelSize: {
-		width: {"reasonldpx": {numerator: 45, denominator: 1}},
-		height: {"reasonldpx": {numerator: 45, denominator: 1}},
+		width: {"reasonldpx": {numerator: 50, denominator: 1}},
+		height: {"reasonldpx": {numerator: 50, denominator: 1}},
 	}
 }
 function filmstripSize(graphicInfo:WidgetGraphicInfo) : RectangleSize<ComplexAmount> {
@@ -716,11 +723,13 @@ const builder = new Builder({
 		"src/gen/svg/back.svg": textFileBuildRule((emitter:TextEmitter) => emitBackPanelSvg(REASON_RACK_DIMS.PANEL_1U, REASON_RACK_DIMS.BACK_1U, emitter)),
 		"src/gen/svg/back-folded.svg": textFileBuildRule((emitter:TextEmitter) => emitXml(backFoldedPanelSvg(), emitter)),
 		"src/gen/svg/knob.svg": textFileBuildRule((emitter:TextEmitter) => emitKnobSvg(knobGraphic.panelSize, inches(1), knobGraphic.frameCount, emitter)),
+		"src/gen/svg/small-knob.svg": textFileBuildRule((emitter:TextEmitter) => emitKnobSvg(smallKnobGraphic.panelSize, inches(0.5), knobGraphic.frameCount, emitter)),
 		"GUI2D/front.png": svgRasterizationBuildRule("front", decodeComplexSize(REASON_RACK_DIMS.PANEL_1U, REASON_HD_PIXEL, REASON_UNIT_TABLE)),
 		"GUI2D/front-folded.png": svgRasterizationBuildRule("front-folded", decodeComplexSize(REASON_RACK_DIMS.PANEL_FOLDED, REASON_HD_PIXEL, REASON_UNIT_TABLE)),
 		"GUI2D/back.png": svgRasterizationBuildRule("back", decodeComplexSize(REASON_RACK_DIMS.PANEL_1U, REASON_HD_PIXEL, REASON_UNIT_TABLE)),
 		"GUI2D/back-folded.png": svgRasterizationBuildRule("back-folded", decodeComplexSize(REASON_RACK_DIMS.PANEL_FOLDED, REASON_HD_PIXEL, REASON_UNIT_TABLE)),
 		"GUI2D/knob.png": svgRasterizationBuildRule("knob", decodeComplexSize(filmstripSize(knobGraphic), REASON_HD_PIXEL, REASON_UNIT_TABLE)),
+		"GUI2D/small-knob.png": svgRasterizationBuildRule("small-knob", decodeComplexSize(filmstripSize(smallKnobGraphic), REASON_HD_PIXEL, REASON_UNIT_TABLE)),
 		"info.lua": {
 			targetType: "file",
 		},
@@ -738,6 +747,7 @@ const builder = new Builder({
 				"GUI2D/back.png",
 				"GUI2D/back-folded.png",
 				"GUI2D/knob.png",
+				"GUI2D/small-knob.png",
 			],
 		},
 		"run-re2drender": {

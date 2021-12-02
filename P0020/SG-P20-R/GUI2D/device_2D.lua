@@ -3,6 +3,12 @@
 format_version = "1.0"
 Q=5
 
+small_knob_size = 20
+big_knob_size = 50
+
+-- knob_xy = {(754 - big_knob_size)/2*Q, (69 - big_knob_size)/2*Q};
+-- print("{(754 - big_knob_size)/2*Q, (69 - big_knob_size)/2*Q} = {"..knob_xy[1]..", "..knob_xy[2].."}" )
+
 front = {
 	S_backdrop = {{path="front"}},
 	{
@@ -21,7 +27,8 @@ front = {
 		},
 		S_frequency_knob = {
 			-- size is 5/4in, or about 42reasonldpx (rounded down)
-			offset = {350*Q, 10*Q},
+			offset = {math.floor((754 - big_knob_size)/2)*Q, math.floor((69 - big_knob_size)/2)*Q},
+			-- offset = {352*Q, 15*Q},
 			{path="knob", frames = 64}
 		}
 	},
@@ -34,6 +41,10 @@ folded_front = {
 			offset = {571*Q,8*Q},
 			{path="TapeHorz"},
 		},
+		S_frequency_knob = {
+			offset = {math.floor((754 - small_knob_size)/2)*Q, math.floor((30 - small_knob_size)/2)*Q},
+			{path="small-knob", frames = 64}
+		}
 	},
 }
 

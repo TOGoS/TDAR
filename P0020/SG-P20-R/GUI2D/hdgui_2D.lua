@@ -33,6 +33,10 @@ folded_front = jbox.panel{
 		jbox.device_name{
 			graphics = { node = "S_device_name" },
 		},
+		jbox.analog_knob{
+			graphics = { node = "S_frequency_knob", hit_boundaries = { left=Q*2, top=Q*2, right=Q*2, bottom=Q*2 } },
+			value = "/custom_properties/frequency"
+		}
 	},
 }
 

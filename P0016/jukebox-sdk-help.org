@@ -19,6 +19,38 @@ AssertionError
 
 This seems to happen if the height * frame count != total height of the filmstrip image.
 
+*** NameError: name 'Device2DFormatError' is not defined
+
+e.g.
+
+#+BEGIN_EXAMPLE
+  File "C:\stuff\scm_p4\Projects\RE2D\RE2DRender\Dev\Source\Device2D.py", line 93, in ReadNodeOffset
+  File "C:\stuff\scm_p4\Projects\RE2D\RE2DRender\Dev\Source\JBoxLua.py", line 120, in JBoxCoordPairFromLuaTableEntry
+NameError: name 'Device2DFormatError' is not defined
+#+END_EXAMPLE
+
+This happened to me when I did some math in the Lua code.
+
+#+BEGIN_SRC
+offset = {(754 - big_knob_size)/2*Q, (69 - big_knob_size)/2*Q},
+#+END_SRC
+
+instead of
+
+#+BEGIN_SRC
+offset = {352*Q, 15*Q},
+#+END_SRC
+
+It seems that it was upset that one of the numbers was not an integer.
+Use ~math.floor~ to fix; e.g.:
+
+#+BEGIN_SRC
+		S_frequency_knob = {
+			offset = {math.floor((754 - small_knob_size)/2)*Q, math.floor((30 - small_knob_size)/2)*Q},
+			{path="small-knob", frames = 64}
+		}
+#+END_SRC
+
 ** Graphical problems
 
 If you've been iterating and Recon is showing you something nonsensical,

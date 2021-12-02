@@ -17,14 +17,14 @@
 
 Can just use sin() for now.
 
-*** TODO Use own graphics
+*** DONE Use own graphics
 
 The SVG ones would be fine
 
 - [X] Front panel
 - [X] Back
-- [ ] Folded front
-- [ ] Folded back
+- [X] Folded front
+- [X] Folded back
 
 Make sure it compiles without all the gunk in GUI2D.
 
@@ -35,6 +35,12 @@ According to https://developer.reasonstudios.com/documentation/rack-extension-sd
 *** TODO Fix info.lua
 
 It doesn't take MIDI data, so don't say it does!  Etc.
+
+*** TODO Little sub-panel for flipper
+
+*** DONE Frequency knob on folded front panel
+
+*** TODO Frequency CV input
 
 ** TODO SG-P20-S
 

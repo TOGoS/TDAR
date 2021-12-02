@@ -99,6 +99,42 @@ const REASON_RACK_DIMS : {[k:string]: PanelSize} = {
 	}
 };
 
+interface SurfaceColor {
+	r:number, g:number, b:number, a:number
+}
+
+function clamp(n:number, min:number, max:number) {
+	return Math.max(Math.min(max,n),min);
+}
+
+const CC_0 = '0'.charCodeAt(0);
+const CC_A_MINUS_10 = 'A'.charCodeAt(0) - 10;
+function hexDigit(n:number) : string {
+	n = n & 0xF;
+	return String.fromCharCode(n + (n < 10 ? CC_0 : CC_A_MINUS_10));
+}
+function mex(c:number) {
+	c = clamp(c * 255, 0, 255);
+	return hexDigit(c/16) + hexDigit(c);
+}
+
+/*
+function surfaceColorToSvgFill(c:SurfaceColor) : string {
+	// Batik no likey rgba(...): "The "fill" property does not support function values."
+	//return 'rgba('+Math.round(c.r*256)+','+Math.round(c.g*256)+','+Math.round(c.b*256)+','+c.a+')';
+	return `#${mex(c.r)}${mex(c.g)}${mex(c.b)}${mex(c.a)}`
+}
+*/
+function surfaceColorToSvgFillAttrs(c:SurfaceColor) : {"fill": string, "fill-opacity": string} {
+	return {
+		"fill": `#${mex(c.r)}${mex(c.g)}${mex(c.b)}`,
+		"fill-opacity": ""+c.a
+	};
+}
+
+const P0020_FRONT_COLOR : SurfaceColor = {r:0.5, g:0.5, b:0.5, a:1.0};
+const P0020_BACK_COLOR : SurfaceColor = {r:0.4, g:0.4, b:0.4, a:1.0};
+
 function decodeComplexSize(size:PanelSize, unit:Unit) : PanelPixelSize {
 	return {
 		width: decodeComplexAmount(size.width, unit, A_UNIT_TABLE),
@@ -203,7 +239,8 @@ function generateFrontPanelSvg(panelSize:PanelSize, emitter:TextEmitter) : Promi
 		xmlEmitter.openElement("rect", {
 			"x": -halfWidthIn, "y": -halfHeightIn,
 			"width": widthIn, "height": heightIn,
-			"rx": "0.125", "fill": "gray",
+			"rx": "0.125",
+			...surfaceColorToSvgFillAttrs(P0020_FRONT_COLOR),
 			"stroke": "black", "stroke-width": "0.01",
 		}, true);
 		xmlEmitter.emit({
@@ -307,7 +344,8 @@ function generateBackPanelSvg(imageSize:PanelSize, panelSize:PanelSize, emitter:
 		xmlEmitter.openElement("rect", {
 			"x": -panelHalfWidthIn, "y": -panelHalfHeightIn,
 			"width": panelWidthIn, "height": panelHeightIn,
-			"rx": "0.125", "fill": "#555",
+			"rx": "0.125",
+			...surfaceColorToSvgFillAttrs(P0020_BACK_COLOR),
 			"stroke": "black", "stroke-width": "0.01",
 		}, true);
 		xmlEmitter.closeElement("g");

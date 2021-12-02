@@ -134,6 +134,8 @@ function surfaceColorToSvgFillAttrs(c:SurfaceColor) : {"fill": string, "fill-opa
 
 const P0020_FRONT_COLOR : SurfaceColor = {r:0.5, g:0.5, b:0.5, a:1.0};
 const P0020_BACK_COLOR : SurfaceColor = {r:0.4, g:0.4, b:0.4, a:1.0};
+/** Color of widget shadows on panels */
+const P0020_SHADOW_COLOR : SurfaceColor = {r:0, g:0, b:0, a:1/6};
 
 function decodeComplexSize(size:PanelSize, unit:Unit) : PanelPixelSize {
 	return {
@@ -150,12 +152,13 @@ type TextEmitter = (text:string)=>unknown;
 type PrettyXMLEmittable = (xmlEmitter:PrettyXMLEmitter) => Promise<void>;
 
 interface SVGOptions {
+	size: PanelSize
 	centered?: boolean
 }
 
-async function generateSvg(size:PanelSize, content:PrettyXMLEmittable, emitter:TextEmitter, svgOpts:SVGOptions={}) : Promise<void> {
-	const widthIn = getInches(size.width);
-	const heightIn = getInches(size.height);
+async function emitSvg(content:PrettyXMLEmittable, opts:SVGOptions, emitter:TextEmitter) : Promise<void> {
+	const widthIn = getInches(opts.size.width);
+	const heightIn = getInches(opts.size.height);
 	const halfWidthIn = widthIn/2;
 	const halfHeightIn = heightIn/2;
 	const xmlEmitter = new PrettyXMLEmitter(emitter, {pretty: true});	
@@ -165,7 +168,7 @@ async function generateSvg(size:PanelSize, content:PrettyXMLEmittable, emitter:T
 		"xmlns:xlink": "http://www.w3.org/1999/xlink",
 		"width": `${widthIn}in`,
 		"height": `${heightIn}in`,
-		"viewBox": `${svgOpts.centered ? -halfWidthIn : 0} ${svgOpts.centered ? -halfHeightIn : 0} ${widthIn} ${heightIn}`
+		"viewBox": `${opts.centered ? -halfWidthIn : 0} ${opts.centered ? -halfHeightIn : 0} ${widthIn} ${heightIn}`
 	});
 	await content(xmlEmitter);
 	xmlEmitter.closeElement("svg");
@@ -200,7 +203,7 @@ function generateFrontPanelSvg(panelSize:PanelSize, emitter:TextEmitter) : Promi
 		children: [],
 	}
 
-	return generateSvg( panelSize, xmlEmitter => {
+	return emitSvg( xmlEmitter => {
 		xmlEmitter.openElement("defs");
 		xmlEmitter.emit({
 			name: "radialGradient",
@@ -262,10 +265,9 @@ function generateFrontPanelSvg(panelSize:PanelSize, emitter:TextEmitter) : Promi
 			xmlEmitter.emit({
 				name: "circle",
 				attributes: {
-					"fill": "black",
-					"fill-opacity": 1/6,
 					"r": 0.35/2,
 					"cx": pos[0]+0.01, "cy": pos[1]+0.02,
+					...surfaceColorToSvgFillAttrs(P0020_SHADOW_COLOR),
 				}
 			});
 			xmlEmitter.emit({
@@ -309,7 +311,7 @@ function generateFrontPanelSvg(panelSize:PanelSize, emitter:TextEmitter) : Promi
 		}
 		xmlEmitter.closeElement("g");
 		return Promise.resolve();
-	}, emitter, {centered: true});
+	}, {size: panelSize, centered: true}, emitter);
 }
 
 function generateBackPanelSvg(imageSize:PanelSize, panelSize:PanelSize, emitter:TextEmitter) : Promise<void> {
@@ -320,7 +322,7 @@ function generateBackPanelSvg(imageSize:PanelSize, panelSize:PanelSize, emitter:
 	const panelHalfWidthIn = panelWidthIn/2;
 	const panelHalfHeightIn = panelHeightIn/2;
 
-	return generateSvg( imageSize, xmlEmitter => {
+	return emitSvg( xmlEmitter => {
 		xmlEmitter.openElement("defs");
 		xmlEmitter.closeElement("defs");
 		xmlEmitter.openElement("g");
@@ -350,7 +352,7 @@ function generateBackPanelSvg(imageSize:PanelSize, panelSize:PanelSize, emitter:
 		}, true);
 		xmlEmitter.closeElement("g");
 		return Promise.resolve();
-	}, emitter, {centered: true});
+	}, {size: imageSize, centered: true}, emitter);
 }
 
 function generateKnobSvg(controlArea:PanelSize, knobDiameter:ComplexAmount, frameCount:number, emitter:TextEmitter) : Promise<void> {
@@ -367,18 +369,17 @@ function generateKnobSvg(controlArea:PanelSize, knobDiameter:ComplexAmount, fram
 	const minAngle = Math.PI * 2 * 3 / 8;
 	const maxAngle = Math.PI * 2 * 9 / 8;
 
-	return generateSvg( imageSize, xmlEmitter => {
+	return emitSvg( xmlEmitter => {
 		for( let f=0; f<frameCount; ++f ) {
 			const angle = minAngle + f / (frameCount-1) * (maxAngle - minAngle);
 			xmlEmitter.emit(svgTransformed(`translate(${knobCX}, ${f * frameHeight + knobCY})`, [
 				{
 					name: "circle",
 					attributes: {
-						"fill": "black",
-						"fill-opacity": 1/6,
 						"cx": knobRadIn/8,
 						"cy": knobRadIn/5,
 						"r": knobRadIn,
+						...surfaceColorToSvgFillAttrs(P0020_SHADOW_COLOR),
 					}
 				},
 				{
@@ -403,7 +404,7 @@ function generateKnobSvg(controlArea:PanelSize, knobDiameter:ComplexAmount, fram
 			]));
 		}
 		return Promise.resolve();
-	}, emitter);
+	}, {size: imageSize}, emitter);
 }
 
 interface TextWriter {

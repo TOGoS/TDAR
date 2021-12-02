@@ -13,13 +13,28 @@
 - Do as quick and dirty as possible
 - Can use P0015's build scripts
 
-*** TODO Remove processor code, replace with sine generator
+*** DONE Remove processor code, replace with sine generator
 
 Can just use sin() for now.
 
 *** TODO Use own graphics
 
 The SVG ones would be fine
+
+- [X] Front panel
+- [X] Back
+- [ ] Folded front
+- [ ] Folded back
+
+Make sure it compiles without all the gunk in GUI2D.
+
+*** TODO Add labels for I/O
+
+According to https://developer.reasonstudios.com/documentation/rack-extension-sdk/4.2.0/gui-design-guidelines
+
+*** TODO Fix info.lua
+
+It doesn't take MIDI data, so don't say it does!  Etc.
 
 ** TODO SG-P20-S
 

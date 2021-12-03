@@ -36,9 +36,7 @@ GUI design guidelines don't say not to put stuff on the folded front panel.
 
 *** DONE Frequency CV input
 
-*** TODO Have Gate CV input act as velocity
-
-*** TODO Fix it so the u45 works in Reason 12
+*** DONE Fix it so the u45 works in Reason 12
 
 v0.0.2d7 emits weird sounds that are vaguely pitched according to the wheel.
 
@@ -55,9 +53,13 @@ float cvNote = noteCvConnected ? clamp(noteCvValue * 127 + 0.1, 0, 127) : refere
 
 ~cvNote~ is a MIDI note number.  ~referencePitch~ should have been ~referenceNoteNumber~.
 
-*** TODO Treat SurfaceColor components as linear intensity
+2021-12-03T16] 0.0.3d7 seems to have fixed it.
 
-*** TODO Add a hint of color to panels
+*** DONE Treat SurfaceColor components as linear intensity
+
+*** DONE Add a hint of color to panels
+
+*** TODO Have Gate CV input act as velocity
 
 *** TODO Add labels for I/O
 

@@ -1,6 +1,6 @@
 format_version = "1.0"
 
-version_number = "0.0.2d7"
+version_number = "0.0.3d6"
 
 -- Note that changing this file requires a Reason/Recon restart
 
@@ -8,7 +8,7 @@ version_number = "0.0.2d7"
 long_name = "SG-P20-R - Minimal Sine Generator"
 
 -- Max 20 chars
-medium_name = "SG-P20-R"
+medium_name = "SG-P20-R Sine Gen"
 
 -- Max 10 chars
 short_name = "SG-P20-R"

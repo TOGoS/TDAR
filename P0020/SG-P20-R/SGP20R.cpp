@@ -30,6 +30,30 @@ float decodeFrequencyMultiplier(float dataValue) {
 	return powf(2, vOct);
 }
 
+inline float flooredDivisionModulo(float dividend, float divisor) {
+	return dividend - divisor * std::floor(dividend / divisor);
+}
+
+static const float THE_WAVE_TABLE[4] = {
+	0, 1, 0, -1 // TODO: Sine instead of triangle
+};
+static const float THE_WAVE_TABLE_SLOPES[4] = {
+	1, -1, -1, 1 // TODO: Sine instead of triangle
+};
+float interpolate( const float *samples, const float *slopes, const size_t sampleCount, float phase ) {
+	phase = phase - std::floor(phase);
+	JBOX_ASSERT(phase >= 0);
+	JBOX_ASSERT(phase < 1);
+	float scaledPhase = phase * sampleCount;
+	JBOX_ASSERT(scaledPhase >= 0); // by definition lmao
+	JBOX_ASSERT(scaledPhase < sampleCount); // by definition lmao
+	size_t index = std::floor(scaledPhase);
+	JBOX_ASSERT(index >= 0); // by definition lmao
+	JBOX_ASSERT(index < sampleCount);
+	float ratio = scaledPhase - index;
+	return samples[index] + ratio * slopes[index];
+}
+
 void SGP20R::renderBatch(const TJBox_PropertyDiff iPropertyDiffs[], TJBox_UInt32 iDiffCount) {
 	TJBox_ObjectRef environmentRef = JBox_GetMotherboardObjectRef("/environment");
 	TJBox_Float64 sampleRate = JBox_LoadMOMPropertyAsNumber(environmentRef, kJBox_EnvironmentSystemSampleRate); // e.g. 44100
@@ -61,9 +85,12 @@ void SGP20R::renderBatch(const TJBox_PropertyDiff iPropertyDiffs[], TJBox_UInt32
 	float referencePitch = C4_PITCH;
 
 	float masterTuneMultiplier = powf(2, masterTuneCents / 1200);
-	float cvNote = noteCvConnected ? clamp(noteCvValue * 127 + 0.1, 0, 127) : referencePitch;
+	// Something something, add 0.1 when decoding?
+	// Maybe put a switch on the back for legacy device compatibility.
+	float cvNote = noteCvConnected ? clamp(noteCvValue * 127, 0, 127) : referenceNoteNumber;
 
 	float frequency = referencePitch * decodeFrequencyMultiplier(frequencyKnobValue) * noteToFrequencyMultiplier(cvNote, referenceNoteNumber) * masterTuneMultiplier;
+	//float frequency = referencePitch * decodeFrequencyMultiplier(frequencyKnobValue) * masterTuneMultiplier;
 
 	// Create our own temporary sample buffers. NOTE - if we want to use JBox_FFT functions, we must not allocate
 	// buffers on stack. See the SilenceDetectionDemo for more information.
@@ -72,10 +99,17 @@ void SGP20R::renderBatch(const TJBox_PropertyDiff iPropertyDiffs[], TJBox_UInt32
 	
 	const int maxPeriods = 2 * 2 * 3 * 3; // 44100 is nice but maybe too high for float32 phase tracking
 	for( int i=0; i<kBatchSize; ++i ) {
-		leftBuffer[i] = rightBuffer[i] = sin(this->phase * kPi * 2);
+		leftBuffer[i] = rightBuffer[i] = sin(phase * 2 * kPi);
+		/*
+			interpolate(
+				THE_WAVE_TABLE, THE_WAVE_TABLE_SLOPES, 4,
+				this->phase
+			);
+		*/
 		this->phase += frequency / sampleRate;
-		//if( phase >= 44100 ) phase -= 44100; // coincidentally...
-		if( phase >= maxPeriods ) phase -= maxPeriods;
+		phase = flooredDivisionModulo(phase, maxPeriods);
+		JBOX_ASSERT(phase >= 0);
+		JBOX_ASSERT(phase < maxPeriods);
 	}
 	
 	TJBox_ObjectRef audioOutLeftObjectRef = JBox_GetMotherboardObjectRef("/audio_outputs/left");

@@ -45,6 +45,16 @@ v0.0.2d7 emits weird sounds that are vaguely pitched according to the wheel.
 Maybe I'm not supposed to use sin()?
 Could try replacing with a wave table and see if that helps.
 
+[2021-12-03T15:11:23] I think it may have been my frequency calculation that messed it up.
+
+Uh, yeah.
+
+#+BEGIN_SRC
+float cvNote = noteCvConnected ? clamp(noteCvValue * 127 + 0.1, 0, 127) : referencePitch;
+#+END_SRC
+
+~cvNote~ is a MIDI note number.  ~referencePitch~ should have been ~referenceNoteNumber~.
+
 *** TODO Add labels for I/O
 
 According to https://developer.reasonstudios.com/documentation/rack-extension-sdk/4.2.0/gui-design-guidelines

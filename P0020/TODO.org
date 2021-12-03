@@ -55,6 +55,10 @@ float cvNote = noteCvConnected ? clamp(noteCvValue * 127 + 0.1, 0, 127) : refere
 
 ~cvNote~ is a MIDI note number.  ~referencePitch~ should have been ~referenceNoteNumber~.
 
+*** TODO Treat SurfaceColor components as linear intensity
+
+*** TODO Add a hint of color to panels
+
 *** TODO Add labels for I/O
 
 According to https://developer.reasonstudios.com/documentation/rack-extension-sdk/4.2.0/gui-design-guidelines

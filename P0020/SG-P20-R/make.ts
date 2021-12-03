@@ -126,12 +126,26 @@ const REASON_RACK_DIMS : {[k:string]: RectangleSize<ComplexAmount>} = {
 	}
 };
 
+/**
+ * Red, green, blue, and alpha values, stored as intensity.
+ * You must apply a transfer function (approximated by linearToSrgb)
+ * to get 0-255 RGB values.
+*/
 interface SurfaceColor {
 	r:number, g:number, b:number, a:number
 }
-
-function clamp(n:number, min:number, max:number) {
-	return Math.max(Math.min(max,n),min);
+function linearToSrgb(i:number):number {
+	const c = Math.pow(i, 0.45);
+	if( c > 1 ) return 255;
+	return (c*255)|0;
+}
+function scaleSurfaceColorBrightness(c:SurfaceColor, s:number) : SurfaceColor {
+	return {
+		r: c.r * s,
+		g: c.g * s,
+		b: c.b * s,
+		a: c.a
+	};
 }
 
 const CC_0 = '0'.charCodeAt(0);
@@ -140,18 +154,16 @@ function hexDigit(n:number) : string {
 	n = n & 0xF;
 	return String.fromCharCode(n + (n < 10 ? CC_0 : CC_A_MINUS_10));
 }
+/** Turn a linear intensity value into a pair of hex digits representing the sRGB-encoded value */
 function mex(c:number) {
-	c = clamp(c * 255, 0, 255);
+	c = linearToSrgb(c);
 	return hexDigit(c/16) + hexDigit(c);
 }
 
-/*
-function surfaceColorToSvgFill(c:SurfaceColor) : string {
-	// Batik no likey rgba(...): "The "fill" property does not support function values."
-	//return 'rgba('+Math.round(c.r*256)+','+Math.round(c.g*256)+','+Math.round(c.b*256)+','+c.a+')';
-	return `#${mex(c.r)}${mex(c.g)}${mex(c.b)}${mex(c.a)}`
-}
-*/
+/**
+ * rgba(...) values not universally supported (e.g. Batik doesn't like them).
+ * Combine fill with fill-opacity, instead.
+ */
 function surfaceColorToSvgFillAttrs(c:SurfaceColor) : {"fill": string, "fill-opacity": string} {
 	return {
 		"fill": `#${mex(c.r)}${mex(c.g)}${mex(c.b)}`,
@@ -159,8 +171,8 @@ function surfaceColorToSvgFillAttrs(c:SurfaceColor) : {"fill": string, "fill-opa
 	};
 }
 
-const P0020_FRONT_COLOR : SurfaceColor = {r:0.5, g:0.5, b:0.5, a:1.0};
-const P0020_BACK_COLOR : SurfaceColor = {r:0.4, g:0.4, b:0.4, a:1.0};
+const P0020_FRONT_COLOR : SurfaceColor = {r:0.20, g:0.25, b:0.20, a:1.0};
+const P0020_BACK_COLOR : SurfaceColor = scaleSurfaceColorBrightness(P0020_FRONT_COLOR, 0.625);
 /** Color of widget shadows on panels */
 const P0020_SHADOW_COLOR : SurfaceColor = {r:0, g:0, b:0, a:1/6};
 

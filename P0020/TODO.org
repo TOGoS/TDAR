@@ -28,6 +28,16 @@ The SVG ones would be fine
 
 Make sure it compiles without all the gunk in GUI2D.
 
+*** DONE Frequency knob on folded front panel
+
+GUI design guidelines don't say not to put stuff on the folded front panel.
+
+*** DONE Makefrequency control be in terms of V/Oct
+
+*** DONE Frequency CV input
+
+*** TODO Have Gate CV input act as velocity
+
 *** TODO Add labels for I/O
 
 According to https://developer.reasonstudios.com/documentation/rack-extension-sdk/4.2.0/gui-design-guidelines
@@ -37,10 +47,6 @@ According to https://developer.reasonstudios.com/documentation/rack-extension-sd
 It doesn't take MIDI data, so don't say it does!  Etc.
 
 *** TODO Little sub-panel for flipper
-
-*** DONE Frequency knob on folded front panel
-
-*** TODO Frequency CV input
 
 ** TODO SG-P20-S
 

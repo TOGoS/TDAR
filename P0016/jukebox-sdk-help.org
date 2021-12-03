@@ -76,6 +76,95 @@ and is 9 x 5 reasonldpix wide and tall (not including some shading that extends 
 - Make sure no patches specify a newer version of the device
 - Try closing Recon, rebuilding your device, and restarting Recon
 
+** CV standards
+
+https://developer.reasonstudios.com/documentation/rack-extension-sdk/4.2.0/jukebox-concepts#_cv_standard_in_reason
+
+#+BEGIN_QUOTE
+CV sockets contain a floating point value that represents the CV
+signal for the current batch. For compatibility with other Reason
+devices, it is important to follow the CV level standards used by
+Reason.
+#+END_QUOTE
+
+| Signal type            |  min | max | description                                                                                                           |
+|------------------------+------+-----+-----------------------------------------------------------------------------------------------------------------------|
+| Unipolar               |    0 |   1 | Reason standard unipolar signals, as produced by the Matrix in the corresponding mode.                                |
+| Bipolar                |   -1 |   1 | Reason standard bipolar signal, as produced by the Matrix in the corresponding mode.                                  |
+| Thor Bipolar           | -0.5 | 0.5 | Thor internally uses this CV range for bipolar values, which is exposed on CV outputs when connected to such sources. |
+| Note/Gate CV           |    0 |   1 | This is much like Unipolar, but quantized to 127 steps to fit the legacy note and velocity resolution of MIDI.        |
+| Thor frequency control |   -1 |   1 | 7 octaves / volt pitch control signal.                                                                                |
+
+All ranges are inclusive.
+
+:long_quote:
+#+BEGIN_QUOTE
+The range specified for a CV type represents the signal level needed
+for nominal full range modulation of the corresponding parameter. That
+is, a full range LFO producing standard Matrix bipolar output should
+result in a signal in range [-1.0, 1.0] on the corresponding CV
+output.
+
+Typically, the nominal full range corresponds to 100% modulation, but
+it is up to the receiving device to decide what levels are usable. A
+CV mixer might allow signals greater than 1.0 for instance, and some
+devices might allow modulating filter frequencies to 130%.
+
+Devices with CV inputs are responsible for clamping incoming CV
+signals to a useful range before mapping to internal parameters.
+
+It is common for CV inputs to have a trim knob that can be used to
+scale the signal before clamping and mapping. The scaling applied by
+trim knobs ranges from 0.0 to 1.0. By default, trim knobs are set to
+1.0.
+
+As described above, note and velocity values in Jukebox have the same
+range as in the MIDI standard, [0, 127]. To convert from a note or
+velocity value to CV, divide the value by 127:
+
+#+BEGIN_SRC C++
+TJBox_Float32 noteCV = noteValue / 127.0f;
+TJBox_Float32 velocityCV = velocity / 127.0f;
+#+END_SRC
+
+For historical reasons, the conversion from CV to note or velocity
+must be done slightly differently. Please use the following conversion
+to ensure consistency with Reason’s legacy devices:
+
+#+BEGIN_SRC C++
+// Truncates a float value to an integer and
+// limits the result to [lower, upper]
+TJBox_Int32 clamp(TJBox_Float32 in, TJBox_Int32 lower, TJBox_Int32 upper) {
+	...
+}
+
+...
+
+TJBox_Int32 noteValue = clamp(noteCV * 127.0f + 0.1f, 0, 127);
+TJBox_Int32 velocity = clamp(velocityCV * 127.0f, 0, 127);
+#+END_SRC
+
+Velocity CV is commonly called "Gate" since it is used for monophonic
+triggering as well as transferring velocity information. Jukebox
+devices that react to gate should trigger on the positive flank of the
+velocity signal’s corresponding integer value. That is, when the value
+of the gate CV changes from below 1/127 to 1/127 and above.
+
+Instrument devices must retrigger notes if the note CV changes while the gate is open (1/127 and above).
+
+#+END_QUOTE
+:END:
+
+*** How do I tell if a thing is connected?  How do I get the value?
+
+Use the 'connected' and 'value' properties of the CV object.  e.g.:
+
+#+BEGIN_SRC C++
+	TJBox_ObjectRef noteCvRef = JBox_GetMotherboardObjectRef("/cv_inputs/note_cv");
+	TJBox_PropertyRef noteCvValueRef = JBox_MakePropertyRef(noteCvRef, "value");
+	TJBox_PropertyRef noteCvConnectedRef = JBox_MakePropertyRef(noteCvRef, "connected");
+#+END_SRC
+
 ** Graphics
 
 *** Converstion to real-world units

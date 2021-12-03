@@ -13,6 +13,17 @@ class SGP20R
 {
 protected:
 	TJBox_PropertyRef frequencyPropertyRef;
+	TJBox_ObjectRef noteCvRef;
+	TJBox_PropertyRef noteCvValueRef;
+	TJBox_PropertyRef noteCvConnectedRef;
+	TJBox_ObjectRef gateCvRef;
+	TJBox_PropertyRef gateCvValueRef;
+
+#ifdef DEBUG
+	float previousNoteCvValue = -1;
+	float previousGateCvValue = -1;
+	bool previousNoteCvConnected = false;
+#endif
 
 	float phase = 0;
 public:

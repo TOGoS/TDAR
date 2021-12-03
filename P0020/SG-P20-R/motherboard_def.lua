@@ -1,9 +1,6 @@
 format_version = "1.0"
 
-local k1 = 1.8
-local k2 =-0.45
-local k3 = 2.7726
-local k4 = 5.5669
+local c4 = 261.6256
 
 custom_properties = jbox.property_set{
 	document_owner = {
@@ -32,20 +29,20 @@ custom_properties = jbox.property_set{
 
 			-- stepped number, 20 fixed steps with nonlinear unit.
 			frequency = jbox.number{
-				default = 0,
+				default = 0.5,
 				ui_name = jbox.ui_text("propertyname Frequency"),
 				ui_type = jbox.ui_nonlinear{
 					data_to_gui = function(data_value)
-						local f = (data_value * k1) + k2
-						local freq = math.exp((f * k3) + k4)
-						return freq;
-					end, 
+						-- 4 octaves up and down
+						local voct = 8 * (data_value - 0.5)
+						return c4 * 2 ^ voct
+					end,
 					gui_to_data = function(gui_value)
 						if gui_value < 0 then
 							return nil
 						end
-						local data_value = ((math.log(gui_value) - k4) / k3 - k2) / k1
-						return data_value
+						local voct = math.log(gui_value / c4) / math.log(2)
+						return (voct / 8) + 0.5
 					end, 
 					units = {
 						{min_value=0, unit = {template=jbox.ui_text("ui_type template Frequency herz"), base=1}, decimals=2}, 

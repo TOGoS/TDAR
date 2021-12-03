@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<JukeboxPatch version="2.0"  deviceProductID="net.nuke24.sg2100.p0020r"  deviceVersion="0.0.3d7" >
+    <DeviceNameInEnglish>
+        SG-P20-R - Minimal Sine Generator
+    </DeviceNameInEnglish>
+    <Properties>
+        <Object name="custom_properties" >
+            <Value property="frequency"  type="number" >
+                0.5
+            </Value>
+        </Object>
+        <Object name="transport" />
+    </Properties>
+</JukeboxPatch>

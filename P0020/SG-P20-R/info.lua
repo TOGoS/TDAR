@@ -1,6 +1,6 @@
 format_version = "1.0"
 
-version_number = "0.0.3d7"
+version_number = "0.0.4"
 
 -- Note that changing this file requires a Reason/Recon restart
 
@@ -17,7 +17,7 @@ product_id = "net.nuke24.sg2100.p0020r"
 manufacturer = "SynthGen, LLC"
 device_type = "instrument"
 supports_patches = true
-default_patch = "/Public/Plain Sinus.repatch"
+default_patch = "/Public/C4.repatch"
 accepts_notes = true
 auto_create_track = true
 auto_create_note_lane = true

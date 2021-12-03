@@ -38,6 +38,13 @@ GUI design guidelines don't say not to put stuff on the folded front panel.
 
 *** TODO Have Gate CV input act as velocity
 
+*** TODO Fix it so the u45 works in Reason 12
+
+v0.0.2d7 emits weird sounds that are vaguely pitched according to the wheel.
+
+Maybe I'm not supposed to use sin()?
+Could try replacing with a wave table and see if that helps.
+
 *** TODO Add labels for I/O
 
 According to https://developer.reasonstudios.com/documentation/rack-extension-sdk/4.2.0/gui-design-guidelines

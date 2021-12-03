@@ -59,17 +59,19 @@ float cvNote = noteCvConnected ? clamp(noteCvValue * 127 + 0.1, 0, 127) : refere
 
 *** DONE Add a hint of color to panels
 
+*** DONE Fix info.lua
+
+It doesn't take MIDI data, so don't say it does!  Etc.
+
 *** TODO Have Gate CV input act as velocity
 
 *** TODO Add labels for I/O
 
 According to https://developer.reasonstudios.com/documentation/rack-extension-sdk/4.2.0/gui-design-guidelines
 
-*** TODO Fix info.lua
-
-It doesn't take MIDI data, so don't say it does!  Etc.
-
 *** TODO Little sub-panel for flipper
+
+*** TODO Slew limit gain and frequency to avoid clicksterrible sounds when it comes on
 
 ** TODO SG-P20-S
 

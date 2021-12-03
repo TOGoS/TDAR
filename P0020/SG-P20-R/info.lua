@@ -1,6 +1,6 @@
 format_version = "1.0"
 
-version_number = "0.0.4"
+version_number = "0.0.5"
 
 -- Note that changing this file requires a Reason/Recon restart
 
@@ -18,9 +18,9 @@ manufacturer = "SynthGen, LLC"
 device_type = "instrument"
 supports_patches = true
 default_patch = "/Public/C4.repatch"
-accepts_notes = true
-auto_create_track = true
-auto_create_note_lane = true
+accepts_notes = false
+auto_create_track = false
+auto_create_note_lane = false
 supports_performance_automation = true
 device_height_ru = 1
 automation_highlight_color = {r = 60, g = 255, b = 2}

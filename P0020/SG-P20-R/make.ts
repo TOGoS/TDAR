@@ -8,6 +8,12 @@ import {INCH, distanceUnits, inches} from '../../P0019/src/sgutils/deno/tddims/u
 import ComplexAmount, {decodeComplexAmount, scaleComplexAmount} from '../../P0019/src/sgutils/deno/tddims/ComplexAmount.ts';
 import PrettyXMLEmitter, {XMLElement} from '../../P0019/src/sgutils/deno/prettyxmlemitter.ts';
 
+function requireEnv(name:string) : string {
+	const v = Deno.env.get(name);
+	if( v ) return v;
+	throw new Error(`${name} (environment variable) not set`);
+}
+
 const BATIK_RASTERIZER_EXE = Deno.env.get("BATIK_EXE");
 const BATIK_RASTERIZER_JAR = Deno.env.get("BATIK_RASTERIZER_JAR") ?? "(please set BATIK_RASTERIZER_JAR)";
 const JAVA_EXE = Deno.env.get("JAVA_EXE") ?? "java";
@@ -15,6 +21,7 @@ const BATIK_RASTERIZER_CMD : string[] = BATIK_RASTERIZER_EXE ? [BATIK_RASTERIZER
 const RE2DRENDER_EXE = Deno.env.get("RE2DRENDER_EXE") ?? "(please set RE2DRENDER_EXE)";
 const PYTHON_EXE = Deno.env.get("PYTHON_EXE") ?? "python";
 const BUILD45_PY = "../../P0015/scripts/build45.py";
+const JUKEBOX_SDK_DIR = requireEnv("JUKEBOX_SDK_DIR");
 
 const UNIVERSAL45_PATH = "Output/Universal45/p0020r.u45";
 const LOCAL45_PATH = "Intermediate-llvm/Testing"; // a somewhat arbitrary choice!
@@ -715,6 +722,32 @@ function filmstripSize(graphicInfo:WidgetGraphicInfo) : RectangleSize<ComplexAmo
 	}
 }
 
+function linkFrom(source:string) : BuildRule {
+	return {
+		prereqs: [source],
+		invoke: async (ctx:BuildContext) => {
+			await fsutil.makeRemoved(ctx.targetName);
+			return Deno.link(source, ctx.targetName)
+		}
+	}
+}
+
+const gui2dFilesToCopyFromExample = [
+	"GUI2D/PatchBrowseGroup.png",
+	"GUI2D/TapeHorz.png",
+	"GUI2D/SharedAudioJack.png",
+	"GUI2D/SharedCVJack.png",
+	"GUI2D/Placeholder.png",
+];
+
+function linkRules(toBecopied:string[]) : {[name:string]: BuildRule} {
+	const rules : {[name:string]: BuildRule} = {};
+	for(const name of toBecopied) {
+		rules[name] = linkFrom(`${JUKEBOX_SDK_DIR}/Examples/SimpleInstrument/${name}`);
+	}
+	return rules;
+}
+
 const builder = new Builder({
 	logger: new PrefixLogger("P0020 builder:", console),
 	rules: {
@@ -730,6 +763,7 @@ const builder = new Builder({
 		"GUI2D/back-folded.png": svgRasterizationBuildRule("back-folded", decodeComplexSize(REASON_RACK_DIMS.PANEL_FOLDED, REASON_HD_PIXEL, REASON_UNIT_TABLE)),
 		"GUI2D/knob.png": svgRasterizationBuildRule("knob", decodeComplexSize(filmstripSize(knobGraphic), REASON_HD_PIXEL, REASON_UNIT_TABLE)),
 		"GUI2D/small-knob.png": svgRasterizationBuildRule("small-knob", decodeComplexSize(filmstripSize(smallKnobGraphic), REASON_HD_PIXEL, REASON_UNIT_TABLE)),
+		...linkRules(gui2dFilesToCopyFromExample),
 		"info.lua": {
 			targetType: "file",
 		},
@@ -748,6 +782,7 @@ const builder = new Builder({
 				"GUI2D/back-folded.png",
 				"GUI2D/knob.png",
 				"GUI2D/small-knob.png",
+				...gui2dFilesToCopyFromExample
 			],
 		},
 		"run-re2drender": {

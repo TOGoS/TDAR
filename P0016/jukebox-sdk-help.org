@@ -76,6 +76,11 @@ and is 9 x 5 reasonldpix wide and tall (not including some shading that extends 
 - Make sure no patches specify a newer version of the device
 - Try closing Recon, rebuilding your device, and restarting Recon
 
+*** None of my traces are showing up in device log!
+
+It seems that logging is only enabled when the version string has a 'd' in it.
+e.g. "0.1.2d5" will trace, but "0.1.2" will not.
+
 ** CV standards
 
 https://developer.reasonstudios.com/documentation/rack-extension-sdk/4.2.0/jukebox-concepts#_cv_standard_in_reason

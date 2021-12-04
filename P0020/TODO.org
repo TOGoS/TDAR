@@ -63,6 +63,23 @@ float cvNote = noteCvConnected ? clamp(noteCvValue * 127 + 0.1, 0, 127) : refere
 
 It doesn't take MIDI data, so don't say it does!  Etc.
 
+*** TODO Unbreak 03667d777c5f5143ae05b492514ecce9eb5868dd
+
+**** DONE Determine why no log messages
+
+Why am I not seeing any traces in the device log?
+
+Looks like last time there were traces was from 0.0.3d7.
+What changed since then?
+
+Disk isn't full.
+
+Is it because version doesn't have a 'd' in it?
+
+That seemed to fix it.
+
+**** TODO Determine why no sound.
+
 *** TODO Have Gate CV input act as velocity
 
 *** TODO Add labels for I/O

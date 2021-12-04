@@ -55,6 +55,9 @@ float interpolate( const float *samples, const float *slopes, const size_t sampl
 }
 
 void SGP20R::renderBatch(const TJBox_PropertyDiff iPropertyDiffs[], TJBox_UInt32 iDiffCount) {
+#ifdef DEBUG
+	JBOX_TRACEVALUES("SGP20R::renderBatch", nullptr, 0);
+#endif
 	TJBox_ObjectRef environmentRef = JBox_GetMotherboardObjectRef("/environment");
 	TJBox_Float64 sampleRate = JBox_LoadMOMPropertyAsNumber(environmentRef, kJBox_EnvironmentSystemSampleRate); // e.g. 44100
 	TJBox_Float64 masterTuneCents = JBox_LoadMOMPropertyAsNumber(environmentRef, kJBox_EnvironmentMasterTune);

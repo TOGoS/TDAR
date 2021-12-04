@@ -87,6 +87,8 @@ It's still not great.
 
 *** DONE Slew limit gain and frequency to avoid clicksterrible sounds when it comes on
 
+*** TODO 'ERROR: the values of accepts_notes and supports_performance_automation must match'
+
 *** TODO Add labels for I/O
 
 According to https://developer.reasonstudios.com/documentation/rack-extension-sdk/4.2.0/gui-design-guidelines

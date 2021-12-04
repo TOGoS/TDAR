@@ -8,6 +8,24 @@ import {INCH, distanceUnits, inches} from '../../P0019/src/sgutils/deno/tddims/u
 import ComplexAmount, {decodeComplexAmount, scaleComplexAmount} from '../../P0019/src/sgutils/deno/tddims/ComplexAmount.ts';
 import PrettyXMLEmitter, {XMLElement} from '../../P0019/src/sgutils/deno/prettyxmlemitter.ts';
 
+//// Types!
+
+interface Vector2D<N> {
+	x: N, y: N
+}
+
+interface RectangleSize<N> {
+	width: N;
+	height: N;
+}
+
+interface Rectangle<N> {
+	minX: N; minY: N;
+	maxX: N; maxY: N;
+}
+
+//// Constants from the environment
+
 function requireEnv(name:string) : string {
 	const v = Deno.env.get(name);
 	if( v ) return v;
@@ -77,15 +95,7 @@ const REASON_UNIT_TABLE : UnitTable = {
 	...distanceUnits
 };
 
-interface RectangleSize<N> {
-	width: N;
-	height: N;
-}
 
-interface Rectangle<N> {
-	minX: N; minY: N;
-	maxX: N; maxY: N;
-}
 
 function reasonLdpx(numerator:number, denominator=1) {
 	return {"reason-rack-ld-pixel": {numerator, denominator}};
@@ -183,6 +193,13 @@ function decodeComplexSize(size:RectangleSize<ComplexAmount>, unit:Unit, unitTab
 	};
 }
 
+function decodeComplexVector2D(vect:Vector2D<ComplexAmount>, unit:Unit, unitTable:UnitTable) : Vector2D<number> {
+	return {
+		x: decodeComplexAmount(vect.x, unit, unitTable),
+		y: decodeComplexAmount(vect.y, unit, unitTable),
+	}
+}
+
 function getInches(amount:ComplexAmount) : number {
 	return decodeComplexAmount(amount, INCH, REASON_UNIT_TABLE);
 }
@@ -246,7 +263,9 @@ function svgTransformed(transform:string, transformed:XMLElement[]) : XMLElement
 		children: transformed
 	}
 }
-
+function svgTranslated(t:Vector2D<number>, transformed:XMLElement[]) : XMLElement {
+	return svgTransformed(`translate(${t.x}, ${t.y})`, transformed);
+}
 function centeredBounds(size:RectangleSize<number>) : Rectangle<number> {
 	return {
 		minX: -size.width/2,
@@ -315,7 +334,41 @@ const STANDARD_SVG_DEFS = [
 	CABLE_HOLE_SVG_DEF,
 ];
 
-function svgUse(id:string, extraAttrs:{[k:string]: string|number}={}) : XMLElement {
+function caVector(x:number, y:number, unitName:string, denominator=1) : Vector2D<ComplexAmount> {
+	return {
+		x: {[unitName]: {numerator: x, denominator}},
+		y: {[unitName]: {numerator: y, denominator}},
+	};
+}
+
+const REASON_1U_SCREW_POSITIONS : Vector2D<ComplexAmount>[] = [
+	caVector(-720, -50, "reason-rack-ld-pixel", 2),
+	caVector(-720, +50, "reason-rack-ld-pixel", 2),
+	caVector(+720, -50, "reason-rack-ld-pixel", 2),
+	caVector(+720, +50, "reason-rack-ld-pixel", 2),
+];
+const REASON_1U_SCREW_POSITIONS_EXCEPT_TOP_LEFT : Vector2D<ComplexAmount>[] = [
+	caVector(-720, +50, "reason-rack-ld-pixel", 2),
+	caVector(+720, -50, "reason-rack-ld-pixel", 2),
+	caVector(+720, +50, "reason-rack-ld-pixel", 2),
+];
+const STANDARD_1U_SCREW_POSITIONS : Vector2D<ComplexAmount>[] = [
+	caVector(-147, -10, "inch", 16),
+	caVector(-147,   0, "inch", 16),
+	caVector(-147, +10, "inch", 16),
+	caVector(+147, -10, "inch", 16),
+	caVector(+147,   0, "inch", 16),
+	caVector(+147, +10, "inch", 16),
+];
+const CORNER_1U_SCREW_POSITIONS : Vector2D<ComplexAmount>[] = [
+	caVector(-147, -10, "inch", 16),
+	caVector(-147, +10, "inch", 16),
+	caVector(+147, -10, "inch", 16),
+	caVector(+147, +10, "inch", 16),
+];
+
+
+function svgUse(id:string, extraAttrs:{[k:string]: string|number}|Vector2D<number>={}) : XMLElement {
 	return {
 		name: "use",
 		attributes: {
@@ -333,7 +386,6 @@ function emitFrontPanelSvg(imageSize:RectangleSize<ComplexAmount>, emitter:TextE
 
 	return emitSvg( xmlEmitter => {
 		xmlEmitter.emit(svgDefs(STANDARD_SVG_DEFS));
-		xmlEmitter.openElement("g");
 		xmlEmitter.emit(frontPanelRect(panelBounds));
 		xmlEmitter.emit({
 			name: "text",
@@ -343,59 +395,64 @@ function emitFrontPanelSvg(imageSize:RectangleSize<ComplexAmount>, emitter:TextE
 			},
 			children: ["SG-P20-R"],
 		})
-		const corners = [[-1,-1],[+1,-1],[-1,+1],[+1,+1]];
-		for( const ci in corners) {
-			const corner = corners[ci];
-			const pos = [corner[0]*(19-5/8)/2, corner[1]*(halfHeightIn-0.25)];
-			xmlEmitter.emit(svgUse("#mounting-hole", {"x": pos[0], "y": pos[1]}));
-			xmlEmitter.emit({
-				name: "circle",
-				attributes: {
-					"r": 0.35/2,
-					"cx": pos[0]+0.01, "cy": pos[1]+0.02,
-					...surfaceColorToSvgFillAttrs(P0020_SHADOW_COLOR),
-				}
-			});
-			xmlEmitter.emit({
-				name: "circle",
-				attributes: {
-					"fill": "url(#screw-gradient)",
-					"stroke": "black",
-					"stroke-width": "0.01",
-					"r": 0.35/2,
-					"cx": pos[0], "cy": pos[1],
-				}
-			});
-			xmlEmitter.emit({
-				name: "g",
-				attributes: {
-					"transform": `translate(${pos[0]}, ${pos[1]}) rotate(${+ci * 78 + 12})`
-				},
-				children: [
-					{
-						name: "line",
-						attributes: {
-							"stroke": "black",
-							"stroke-opacity": 0.5,
-							"stroke-width": 0.05,
-							"x1": -0.1, "x2": 0.1,
-							"y1": 0, "y2": 0,
-						}
-					},
-					{
-						name: "line",
-						attributes: {
-							"stroke": "black",
-							"stroke-opacity": 0.5,
-							"stroke-width": 0.05,
-							"y1": -0.1, "y2": 0.1,
-							"x1": 0, "x2": 0,
-						}
-					}
-				]
-			});
+		const mountingHolePositions = STANDARD_1U_SCREW_POSITIONS;
+		for( const pos of mountingHolePositions) {
+			xmlEmitter.emit(svgUse("#mounting-hole", decodeComplexVector2D(pos, INCH, REASON_UNIT_TABLE)));
 		}
-		xmlEmitter.closeElement("g");
+		const screwPositions = REASON_1U_SCREW_POSITIONS_EXCEPT_TOP_LEFT;
+		let rotRand = 123;
+		for( const pos of screwPositions) {
+			xmlEmitter.emit(
+				svgTranslated(
+					decodeComplexVector2D(pos, INCH, REASON_UNIT_TABLE),
+					[
+						{
+							name: "circle",
+							attributes: {
+								"r": 0.35/2,
+								"cx": 0.01, "cy": 0.02,
+								...surfaceColorToSvgFillAttrs(P0020_SHADOW_COLOR),
+							}
+						},
+						{
+							name: "circle",
+							attributes: {
+								"fill": "url(#screw-gradient)",
+								"stroke": "black",
+								"stroke-width": "0.01",
+								"r": 0.35/2,
+							}
+						},
+						svgTransformed(
+							`rotate(${rotRand % 360})`,
+							[
+								{
+									name: "line",
+									attributes: {
+										"stroke": "black",
+										"stroke-opacity": 0.5,
+										"stroke-width": 0.05,
+										"x1": -0.1, "x2": 0.1,
+										"y1": 0, "y2": 0,
+									}
+								},
+								{
+									name: "line",
+									attributes: {
+										"stroke": "black",
+										"stroke-opacity": 0.5,
+										"stroke-width": 0.05,
+										"y1": -0.1, "y2": 0.1,
+										"x1": 0, "x2": 0,
+									}
+								}
+							]
+						)
+					]
+				)
+			);
+			rotRand = ((rotRand * 17 + 19) & 0xFF);
+		}
 		return Promise.resolve();
 	}, {size: imageSize, bounds: imageBounds}, emitter);
 }
@@ -760,72 +817,98 @@ function linkRules(toBecopied:string[]) : {[name:string]: BuildRule} {
 	return rules;
 }
 
-const builder = new Builder({
-	logger: new PrefixLogger("P0020 builder:", console),
-	rules: {
-		"src/gen/svg/front.svg": textFileBuildRule((emitter:TextEmitter) => emitFrontPanelSvg(REASON_RACK_DIMS.PANEL_1U, emitter)),
-		"src/gen/svg/front-folded.svg": textFileBuildRule((emitter:TextEmitter) => emitXml(frontFoldedPanelSvg(), emitter)),
-		"src/gen/svg/back.svg": textFileBuildRule((emitter:TextEmitter) => emitBackPanelSvg(REASON_RACK_DIMS.PANEL_1U, REASON_RACK_DIMS.BACK_1U, emitter)),
-		"src/gen/svg/back-folded.svg": textFileBuildRule((emitter:TextEmitter) => emitXml(backFoldedPanelSvg(), emitter)),
-		"src/gen/svg/knob.svg": textFileBuildRule((emitter:TextEmitter) => emitKnobSvg(knobGraphic.panelSize, inches(1), knobGraphic.frameCount, emitter)),
-		"src/gen/svg/small-knob.svg": textFileBuildRule((emitter:TextEmitter) => emitKnobSvg(smallKnobGraphic.panelSize, inches(0.5), knobGraphic.frameCount, emitter)),
-		"GUI2D/front.png": svgRasterizationBuildRule("front", decodeComplexSize(REASON_RACK_DIMS.PANEL_1U, REASON_HD_PIXEL, REASON_UNIT_TABLE)),
-		"GUI2D/front-folded.png": svgRasterizationBuildRule("front-folded", decodeComplexSize(REASON_RACK_DIMS.PANEL_FOLDED, REASON_HD_PIXEL, REASON_UNIT_TABLE)),
-		"GUI2D/back.png": svgRasterizationBuildRule("back", decodeComplexSize(REASON_RACK_DIMS.PANEL_1U, REASON_HD_PIXEL, REASON_UNIT_TABLE)),
-		"GUI2D/back-folded.png": svgRasterizationBuildRule("back-folded", decodeComplexSize(REASON_RACK_DIMS.PANEL_FOLDED, REASON_HD_PIXEL, REASON_UNIT_TABLE)),
-		"GUI2D/knob.png": svgRasterizationBuildRule("knob", decodeComplexSize(filmstripSize(knobGraphic), REASON_HD_PIXEL, REASON_UNIT_TABLE)),
-		"GUI2D/small-knob.png": svgRasterizationBuildRule("small-knob", decodeComplexSize(filmstripSize(smallKnobGraphic), REASON_HD_PIXEL, REASON_UNIT_TABLE)),
-		...linkRules(gui2dFilesToCopyFromExample),
-		"info.lua": {
-			targetType: "file",
-		},
-		"motherboard_def.lua": {
-			targetType: "file",
-		},
-		"realtime_controller.lua": {
-			targetType: "file",
-		},
-		"GUI2D": {
-			targetType: "directory",
-			prereqs: [
-				"GUI2D/front.png",
-				"GUI2D/front-folded.png",
-				"GUI2D/back.png",
-				"GUI2D/back-folded.png",
-				"GUI2D/knob.png",
-				"GUI2D/small-knob.png",
-				...gui2dFilesToCopyFromExample
-			],
-		},
-		"run-re2drender": {
-			cmd: [RE2DRENDER_EXE, "GUI2D", "GUI"],
-			buildFunctionTransformer: buildMutexer,
-		},
-		"GUI/Output": {
-			targetType: "directory",
-			prereqs: ["GUI2D"],
-			async invoke(ctx:BuildContext) {
-				await ctx.builder.build("run-re2drender", ctx);
-			}
-		},
-		[LOCAL45_PATH]: {
-			prereqs: join(["GUI/Output", "info.lua", "motherboard_def.lua", "realtime_controller.lua", "Resources"], rackPluginPrereqs),
-			isDirectory: true,
-			cmd: [PYTHON_EXE, BUILD45_PY, "local45", "Testing"],
-			buildFunctionTransformer: buildMutexer,
-		},
-		[UNIVERSAL45_PATH]: {
-			prereqs: join(["GUI2D", "info.lua", "motherboard_def.lua", "realtime_controller.lua", "Resources"], rackPluginPrereqs),
-			cmd: [PYTHON_EXE, BUILD45_PY, "universal45"],
-			buildFunctionTransformer: buildMutexer,
-		},
-		"local45": {
-			prereqs: [LOCAL45_PATH]
-		},
-		"universal45": {
-			prereqs: [UNIVERSAL45_PATH]
+class BuildRuleBuilder {
+	rules: {[targetName:string]: BuildRule} = {};
+	svgTargetNames: string[] = [];
+
+	addSvgTarget(targetName:string, buildRule:BuildRule) {
+		this.rules[targetName] = buildRule;
+		this.svgTargetNames.push(targetName);
+	}
+	addRules(rules: {[targetName:string]: BuildRule}) {
+		for( const r in rules ) {
+			this.rules[r] = rules[r];
+		}
+	}
+}
+
+const brb = new BuildRuleBuilder();
+
+brb.addSvgTarget("src/gen/svg/front.svg", textFileBuildRule((emitter:TextEmitter) => emitFrontPanelSvg(REASON_RACK_DIMS.PANEL_1U, emitter))),
+brb.addSvgTarget("src/gen/svg/front-folded.svg", textFileBuildRule((emitter:TextEmitter) => emitXml(frontFoldedPanelSvg(), emitter))),
+brb.addSvgTarget("src/gen/svg/back.svg", textFileBuildRule((emitter:TextEmitter) => emitBackPanelSvg(REASON_RACK_DIMS.PANEL_1U, REASON_RACK_DIMS.BACK_1U, emitter))),
+brb.addSvgTarget("src/gen/svg/back-folded.svg", textFileBuildRule((emitter:TextEmitter) => emitXml(backFoldedPanelSvg(), emitter))),
+brb.addSvgTarget("src/gen/svg/knob.svg", textFileBuildRule((emitter:TextEmitter) => emitKnobSvg(knobGraphic.panelSize, inches(1), knobGraphic.frameCount, emitter))),
+brb.addSvgTarget("src/gen/svg/small-knob.svg", textFileBuildRule((emitter:TextEmitter) => emitKnobSvg(smallKnobGraphic.panelSize, inches(0.5), knobGraphic.frameCount, emitter))),
+
+brb.addRules({
+	"GUI2D/front.png": svgRasterizationBuildRule("front", decodeComplexSize(REASON_RACK_DIMS.PANEL_1U, REASON_HD_PIXEL, REASON_UNIT_TABLE)),
+	"GUI2D/front-folded.png": svgRasterizationBuildRule("front-folded", decodeComplexSize(REASON_RACK_DIMS.PANEL_FOLDED, REASON_HD_PIXEL, REASON_UNIT_TABLE)),
+	"GUI2D/back.png": svgRasterizationBuildRule("back", decodeComplexSize(REASON_RACK_DIMS.PANEL_1U, REASON_HD_PIXEL, REASON_UNIT_TABLE)),
+	"GUI2D/back-folded.png": svgRasterizationBuildRule("back-folded", decodeComplexSize(REASON_RACK_DIMS.PANEL_FOLDED, REASON_HD_PIXEL, REASON_UNIT_TABLE)),
+	"GUI2D/knob.png": svgRasterizationBuildRule("knob", decodeComplexSize(filmstripSize(knobGraphic), REASON_HD_PIXEL, REASON_UNIT_TABLE)),
+	"GUI2D/small-knob.png": svgRasterizationBuildRule("small-knob", decodeComplexSize(filmstripSize(smallKnobGraphic), REASON_HD_PIXEL, REASON_UNIT_TABLE)),
+	...linkRules(gui2dFilesToCopyFromExample),
+	"info.lua": {
+		targetType: "file",
+	},
+	"motherboard_def.lua": {
+		targetType: "file",
+	},
+	"realtime_controller.lua": {
+		targetType: "file",
+	},
+	"GUI2D": {
+		targetType: "directory",
+		prereqs: [
+			"GUI2D/front.png",
+			"GUI2D/front-folded.png",
+			"GUI2D/back.png",
+			"GUI2D/back-folded.png",
+			"GUI2D/knob.png",
+			"GUI2D/small-knob.png",
+			...gui2dFilesToCopyFromExample
+		],
+	},
+	"GUI/Output": {
+		targetType: "directory",
+		prereqs: ["GUI2D"],
+		async invoke(ctx:BuildContext) {
+			await ctx.builder.build("run-re2drender", ctx);
 		}
 	},
+	[LOCAL45_PATH]: {
+		prereqs: join(["GUI/Output", "info.lua", "motherboard_def.lua", "realtime_controller.lua", "Resources"], rackPluginPrereqs),
+		isDirectory: true,
+		cmd: [PYTHON_EXE, BUILD45_PY, "local45", "Testing"],
+		buildFunctionTransformer: buildMutexer,
+	},
+	[UNIVERSAL45_PATH]: {
+		prereqs: join(["GUI2D", "info.lua", "motherboard_def.lua", "realtime_controller.lua", "Resources"], rackPluginPrereqs),
+		cmd: [PYTHON_EXE, BUILD45_PY, "universal45"],
+		buildFunctionTransformer: buildMutexer,
+	},
+
+	// Phony targets for convenience
+	"run-re2drender": {
+		// Note lack of prereqs!
+		cmd: [RE2DRENDER_EXE, "GUI2D", "GUI"],
+		buildFunctionTransformer: buildMutexer,
+	},
+	"generate-svgs": {
+		prereqs: brb.svgTargetNames
+	},
+	"local45": {
+		prereqs: [LOCAL45_PATH]
+	},
+	"universal45": {
+		prereqs: [UNIVERSAL45_PATH]
+	}
+});
+
+const builder = new Builder({
+	logger: new PrefixLogger("P0020 builder:", console),
+	rules: brb.rules,
 	globalPrerequisiteNames: ["make.ts"],
 	defaultTargetNames: ["local45", "universal45"],
 });

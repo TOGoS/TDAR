@@ -3,6 +3,32 @@
 #define SIMPLEINSTRUMENTSTATE_H
 
 #include "Jukebox.h"
+#include <limits>
+
+class ResetRequestTracker {
+	TJBox_ObjectRef transportRef = JBox_GetMotherboardObjectRef("/transport");
+	TJBox_Int16 resetRequestCount = 0;
+
+public:
+	ResetRequestTracker() {
+		JBOX_TRACE("ResetRequestTracker::ResetRequestTracker()");
+	}
+
+	bool checkForResetRequest() {
+		TJBox_Int16 newRrc = JBox_LoadMOMPropertyAsNumber(this->transportRef, kJBox_TransportRequestResetAudio);
+		if (newRrc != 0.f && this->resetRequestCount != newRrc) {
+			TJBox_Value debugValues[] = {
+				JBox_MakeNumber(this->resetRequestCount),
+				JBox_MakeNumber(newRrc)
+			};
+			JBOX_TRACEVALUES("Reset requested; old/new reset counts: ^0, ^1", debugValues, 2);
+			this->resetRequestCount = newRrc;
+			return true;
+		} else {
+			return false;
+		}
+	}
+};
 
 /**
  * @brief	This is the main class for the rack extension. 
@@ -12,12 +38,12 @@
 class SGP20R
 {
 protected:
+	ResetRequestTracker resetRequestTracker;
 	TJBox_PropertyRef frequencyPropertyRef;
-	TJBox_ObjectRef noteCvRef;
 	TJBox_PropertyRef noteCvValueRef;
 	TJBox_PropertyRef noteCvConnectedRef;
-	TJBox_ObjectRef gateCvRef;
 	TJBox_PropertyRef gateCvValueRef;
+	TJBox_PropertyRef gateCvConnectedRef;
 
 #ifdef DEBUG
 	float previousNoteCvValue = -1;
@@ -25,12 +51,19 @@ protected:
 	bool previousNoteCvConnected = false;
 #endif
 
-	float phase = 0;
+	const float minGain = 1.0/65536.0;
+	const float maxFrequencyChangePerSecond = 64; // i.e. 6 octaves
+
+	float frequency;
+	float gain;
+	float phase;
 public:
 	SGP20R();
 	// No destructor since this class is allocated by JBox_Export_CreateNativeObject,
 	//	which means that the destructor would never be called anyway (though any memory we allocated will be automatically deallocated)
 	//	public: ~CP0015C();
+
+	void reset();
 
 	/**
 	 * @brief	Main starting point for rendering audio

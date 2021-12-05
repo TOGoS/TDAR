@@ -534,13 +534,16 @@ function flipperPanelSvg(color:SurfaceColor) : XMLElement[] {
 		{
 			name: "rect",
 			attributes: {
-				"x": -w/2, "y": -h/2,
+				"transform": `translate(${-w/2} ${-h/2})`,
 				"width": w, "height": h,
 				"rx": 1/8,
-				...surfaceColorToSvgFillAttrs(color),
-				"stroke": "url(#general-edge-gradient)",
-				"stroke-opacity": 0.3,
-				"stroke-width": 0.025,
+				"style": encodeStyleAttr({
+					...surfaceColorToSvgFillAttrs(color),
+					//"stroke": "url(#general-edge-gradient)",
+					//"stroke-opacity": 0.3,
+					//"stroke-width": 0.025,
+					"filter": "url(../../../../panel-designs/front-panel-with-svg-filters.svg#beveled-panel)"
+				})
 			}
 		},
 		svgTranslated({x: -msx, y:-msy}, subPanelMountingScrewSvg(100)),
@@ -556,9 +559,23 @@ function emitFrontPanelSvg(imageSize:RectangleSize<ComplexAmount>, emitter:TextE
 	const heightIn = getInches(imageSize.height);
 	const halfHeightIn = heightIn/2;
 
+
+	const mountingHolePositions = STANDARD_1U_SCREW_POSITIONS;
+	const mountingHoleSet : HoleSet = {
+		rx: 0.125,
+		bounds: {
+			minX: -0.25, minY: -0.125,
+			maxX: +0.25, maxY: +0.125,
+		},
+		positions: mountingHolePositions.map(pos => decodeComplexVector2D(pos, INCH, REASON_UNIT_TABLE))
+	};
+	//for( const pos of mountingHolePositions) {
+	//	xmlEmitter.emit(svgUse("#mounting-hole", decodeComplexVector2D(pos, INCH, REASON_UNIT_TABLE)));
+	//}
+
 	return emitSvg( xmlEmitter => {
 		xmlEmitter.emit(svgDefs(STANDARD_SVG_DEFS));
-		xmlEmitter.emit(frontPanelRect(panelBounds));
+		xmlEmitter.emit(frontPanelRect(panelBounds, [mountingHoleSet]));
 		xmlEmitter.emit({
 			name: "text",
 			attributes: {
@@ -567,10 +584,6 @@ function emitFrontPanelSvg(imageSize:RectangleSize<ComplexAmount>, emitter:TextE
 			},
 			children: ["SG-P20-R"],
 		})
-		const mountingHolePositions = STANDARD_1U_SCREW_POSITIONS;
-		for( const pos of mountingHolePositions) {
-			xmlEmitter.emit(svgUse("#mounting-hole", decodeComplexVector2D(pos, INCH, REASON_UNIT_TABLE)));
-		}
 
 		xmlEmitter.emit(
 			svgTranslated(
@@ -597,15 +610,90 @@ function emitFrontPanelSvg(imageSize:RectangleSize<ComplexAmount>, emitter:TextE
 	}, {size: imageSize, bounds: imageBounds}, emitter);
 }
 
-function frontPanelRect(bounds:Rectangle<number>) : XMLElement {
+// TTSGCG's path representations are better lol
+class PathBuilder {
+	protected tokens : (string|number)[] = [];
+	public offset : Vector2D<number> = {x:0, y:0};
+
+	protected addPoint(type:string, ...params:(number)[]) {
+		this.tokens.push(type)
+		for( let i=0; i<params.length; ++i ) {
+			this.tokens.push( params[i] + ((i%2 == 0) ? this.offset.x : this.offset.y));
+		}
+	}
+
+	M(x:number, y:number) {
+		this.addPoint("M", x, y);
+	}
+	L(x:number, y:number) {
+		this.addPoint("L", x, y);
+	}
+	Q(x1:number, y1:number, x:number, y:number) {
+		this.addPoint("Q", x1, y1, x, y);
+	}
+
+	rectangle(bounds: Rectangle<number>, rx:number) {
+		this.M(bounds.minX + rx, bounds.minY);
+		this.L(bounds.maxX - rx, bounds.minY);
+		this.Q(bounds.maxX, bounds.minY, bounds.maxX, bounds.minY + rx);
+		this.L(bounds.maxX, bounds.maxY - rx);
+		this.Q(bounds.maxX, bounds.maxY, bounds.maxX - rx, bounds.maxY);
+		this.L(bounds.minX + rx, bounds.maxY);
+		this.Q(bounds.minX, bounds.maxY, bounds.minX, bounds.maxY - rx);
+		this.L(bounds.minX, bounds.minY + rx);
+		this.Q(bounds.minX, bounds.minY, bounds.minX + rx, bounds.minY);
+	}
+
+	public clear() {
+		this.tokens.length = 0;
+	}
+
+	public toD() {
+		return this.tokens.map(t => (typeof(t) === 'number') ? t.toFixed(4) : t).join(" ");
+	}
+}
+
+function encodeStyleAttr(cssAttrs:{[k:string]: string|number}):string {
+	const p = [];
+	for( const k in cssAttrs ) {
+		p.push(`${k}:${cssAttrs[k]}`);
+	}
+	return p.join('; ');
+}
+
+const FRONT_PANEL_ATTRS = {
+	...surfaceColorToSvgFillAttrs(P0020_FRONT_COLOR),
+	"style": encodeStyleAttr({
+		"stroke": "black", "stroke-width": "0.01",
+		"fill-rule": "evenodd",
+		"filter": "url(../../../../panel-designs/front-panel-with-svg-filters.svg#beveled-panel)"
+	})
+}
+
+interface HoleSet {
+	rx: number,
+	bounds: Rectangle<number>,
+	positions: Vector2D<number>[],
+}
+
+function frontPanelRect(bounds:Rectangle<number>, holes:HoleSet[]=[]) : XMLElement {
+	const pb = new PathBuilder();
+	pb.offset = {x: -bounds.minX, y: -bounds.minY};
+	pb.rectangle(bounds, 0.125);
+
+	for( const hole of holes ) {
+		for( const pos of hole.positions ) {
+			pb.offset = {x: pos.x - bounds.minX, y: pos.y - bounds.minY};
+			pb.rectangle(hole.bounds, hole.rx);
+		}
+	}
+
 	return {
-		name: "rect",
+		name: "path",
 		attributes: {
-			"x": bounds.minX, "y": bounds.minY,
-			"width": (bounds.maxX - bounds.minX), "height": (bounds.maxY - bounds.minY),
-			"rx": "0.125",
-			...surfaceColorToSvgFillAttrs(P0020_FRONT_COLOR),
-			"stroke": "black", "stroke-width": "0.01",
+			"transform": `translate(${bounds.minX} ${bounds.minY})`,
+			"d": pb.toD(),
+			...FRONT_PANEL_ATTRS,
 		}
 	}
 }
@@ -816,7 +904,7 @@ function svgToPngCmd(svgFile:string, pngFile:string, targetSize:RectangleSize<nu
 function svgRasterizationBuildRule(name:string, targetSize:RectangleSize<number>) : BuildRule {
 	const inputSvgFile = `src/gen/svg/${name}.svg`;
 	return {
-		prereqs: [inputSvgFile, "src/images"],
+		prereqs: [inputSvgFile, "src/images", "../panel-designs/front-panel-with-svg-filters.svg"],
 		cmd: svgToPngCmd("tdb:prereq","tdb:target", targetSize),
 		buildFunctionTransformer: deleteBeforeBuild,
 		targetType: "file",

@@ -108,6 +108,9 @@ Should it be mirrored???
 
 *** TODO See-through mounting holes with shadows
 
+0.0.7d2 makes them be holes.
+Need to put an image behind it to do the shadows and stuff.
+
 *** TODO Configured and absolute pitch displays
 
 *** TODO Buttons for small pitch adjustment

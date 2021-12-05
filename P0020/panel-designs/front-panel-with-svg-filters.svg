@@ -21,18 +21,18 @@
 		</radialGradient>
 		<rect fill="black" height="0.25" id="cable-hole" rx="0.125" width="4" x="-2" y="-0.125"/>
 		<filter xmlns="http://www.w3.org/2000/svg" id="beveled-panel" filterUnits="userSpaceOnUse" x="-10%" width="120%">
-			<feGaussianBlur in="SourceAlpha" stdDeviation="0.02" result="blur"/>
+			<feGaussianBlur in="SourceAlpha" stdDeviation="0.01" result="blur"/>
 			
-			<feSpecularLighting in="blur" kernelUnitLength="0.02" surfaceScale="0.05" style="lighting-color:white" specularConstant="1" specularExponent="16" result="spec">
+			<feSpecularLighting in="blur" kernelUnitLength="0.01" surfaceScale="0.05" style="lighting-color:white" specularConstant="1" specularExponent="16" result="spec">
 				<feDistantLight azimuth="-100" elevation="45"/>
 			</feSpecularLighting>
 			<!-- feComposite in="spec" in2="SourceGraphic" operator="in" result="specOut"/ -->
 			
-			<feDiffuseLighting in="blur" result="diffuseOut" kernelUnitLength="0.02" surfaceScale="0.05">
+			<feDiffuseLighting in="blur" result="diffuseOut" kernelUnitLength="0.01" surfaceScale="0.05">
 				<feDistantLight azimuth="-100" elevation="40"/>
-			</feDiffuseLighting>			
+			</feDiffuseLighting>
 			<feComposite in="SourceGraphic" in2="diffuseOut" result="diffuseComposite"
-							 operator="arithmetic" k1="1" k2="0" k3="0" k4="0"/>
+							 operator="arithmetic" k1="1" k2="0.375" k3="0" k4="0"/>
 
 			<!-- j/k just use... -->
 			<feComposite in="diffuseComposite" in2="spec"

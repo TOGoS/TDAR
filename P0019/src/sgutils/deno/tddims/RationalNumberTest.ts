@@ -1,4 +1,9 @@
-import RationalNumber, { simplify as simplifyRationalNumber, format, add, parse } from "./RationalNumber.ts";
+import RationalNumber, {
+    add,
+    areEqual as ratsAreEqual,
+    format, parse,
+    simplify as simplifyRationalNumber,
+} from "./RationalNumber.ts";
 
 // deno-lint-ignore no-explicit-any
 function assertEquals(expected:any, actual:any, onErrorMessage:string) {
@@ -7,13 +12,19 @@ function assertEquals(expected:any, actual:any, onErrorMessage:string) {
     }
 }
 
-function assertEqualsRat(expected:RationalNumber, actual:RationalNumber, description:string) {
+function assert(success:boolean, onErrorMessage:string) {
+    if( !success ) {
+        throw new Error(onErrorMessage);
+    }
+}
+
+function assertSameRat(expected:RationalNumber, actual:RationalNumber, description:string) {
     assertEquals(expected.numerator, actual.numerator, description+" numerator");
     assertEquals(expected.denominator, actual.denominator, description+" denominator");
 }
 
 function _testParse(expected:RationalNumber, input:string) {
-    assertEqualsRat(expected, parse(input), "parse('"+input+"')");
+    assertSameRat(expected, parse(input), "parse('"+input+"')");
 }
 
 function testParse() {
@@ -26,7 +37,7 @@ function testParse() {
 
 function _testSimplify(expected:RationalNumber, input:RationalNumber) {
     const formatted = format(input);
-    assertEqualsRat(expected, simplifyRationalNumber(input), "simplify("+formatted+")");
+    assertSameRat(expected, simplifyRationalNumber(input), "simplify("+formatted+")");
 }
 
 function rat(numerator:number, denominator:number):RationalNumber {
@@ -42,7 +53,7 @@ function testSimplify() {
 }
 
 function _testAdd(expected:RationalNumber, a:RationalNumber, b:RationalNumber) {
-    assertEqualsRat(expected, add(a, b), format(a)+" + "+format(b));
+    assertSameRat(expected, add(a, b), format(a)+" + "+format(b));
 }
 
 function testAdd() {
@@ -63,7 +74,36 @@ function testFormat() {
     _testFormat("-13/8", rat(-13,8));
 }
 
+function _testEqual(an:number, ad:number, bn:number, bd:number) {
+    const a = {numerator:an, denominator:ad};
+    const b = {numerator:bn, denominator:bd};
+    assert(ratsAreEqual(a, b), `Expected that ${format(a)} == ${format(b)}, but areEqual returned false`);
+}
+
+function _testNotEqual(an:number, ad:number, bn:number, bd:number) {
+    const a = {numerator:an, denominator:ad};
+    const b = {numerator:bn, denominator:bd};
+    assert(!ratsAreEqual(a, b), `Expected that ${format(a)} != ${format(b)}, but areEqual returned true`);
+}
+
+function testEqual() {
+    _testEqual(100, 1, 100, 1);
+    _testEqual(100, 1, 200, 2);
+    _testEqual(200, 2, 100, 1);
+    _testEqual(0.5, 1, 1, 2);
+    _testEqual(66, 2, 99, 3);
+}
+
+function testNotEqual() {
+    _testNotEqual(100, 1, 200, 1);
+    _testNotEqual(100, 1, 100, 2);
+    _testNotEqual(200, 1, 100, 2);
+}
+
+
 Deno.test("Parsing rational numbers", testParse);
 Deno.test("Simplifying rational numbers", testSimplify);
 Deno.test("Adding rational numbers", testAdd);
 Deno.test("Formatting rational numbers", testFormat);
+Deno.test("Checking equality of rational numbers", testEqual);
+Deno.test("Checking inequality of rational numbers", testNotEqual);

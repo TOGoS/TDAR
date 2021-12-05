@@ -89,11 +89,18 @@ It's still not great.
 
 *** DONE 'ERROR: the values of accepts_notes and supports_performance_automation must match'
 
+*** DONE Little sub-panel for fold arrow
+
+Called the 'flipper panel' in the SVG generation code.
+Maybe this is not the best design, but it works.
+Maybe something that looks like a lever sticking down that flips up when the panel is folded would be cool.
+
 *** TODO Add labels for I/O
 
 According to https://developer.reasonstudios.com/documentation/rack-extension-sdk/4.2.0/gui-design-guidelines
 
-*** TODO Little sub-panel for flippe
+Actually that doesn't say anything about labels generally,
+just using their icons to indicate stereo routing.
 
 *** TODO Nuts on backside
 

@@ -5,7 +5,7 @@ import * as fsutil from 'https://deno.land/x/tdbuilder@0.5.6/FSUtil.ts';
 import Logger, {NULL_LOGGER} from 'https://deno.land/x/tdbuilder@0.5.6/Logger.ts';
 import Unit, {UnitTable} from '../../P0019/src/sgutils/deno/tddims/Unit.ts';
 import {INCH, distanceUnits, inches} from '../../P0019/src/sgutils/deno/tddims/units.ts';
-import ComplexAmount, {decodeComplexAmount, scaleComplexAmount} from '../../P0019/src/sgutils/deno/tddims/ComplexAmount.ts';
+import ComplexAmount, * as camt from '../../P0019/src/sgutils/deno/tddims/ComplexAmount.ts';
 import PrettyXMLEmitter, {XMLElement} from '../../P0019/src/sgutils/deno/prettyxmlemitter.ts';
 
 //// Types!
@@ -22,6 +22,15 @@ interface RectangleSize<N> {
 interface Rectangle<N> {
 	minX: N; minY: N;
 	maxX: N; maxY: N;
+}
+
+//// Functions!
+
+function vector2dAdd(a:Vector2D<number>, b:Vector2D<number>) : Vector2D<number> {
+	return {
+		x: a.x + b.x,
+		y: a.y + b.y,
+	};
 }
 
 //// Constants from the environment
@@ -74,6 +83,8 @@ class PrefixLogger implements Logger {
 1 hdrpx = 1778 / 17400000 m = 889 / 8700000 m
 */
 
+//// Units
+
 const REASON_HD_PIXEL : Unit = {
 	unitValue: {numerator: 889, denominator: 6900000},
 	name: "reason-rack-hd-pixel",
@@ -95,8 +106,6 @@ const REASON_UNIT_TABLE : UnitTable = {
 	...distanceUnits
 };
 
-
-
 function reasonLdpx(numerator:number, denominator=1) {
 	return {"reason-rack-ld-pixel": {numerator, denominator}};
 }
@@ -104,10 +113,49 @@ function reasonHdpx(numerator:number, denominator=1) {
 	return {"reason-rack-hd-pixel": {numerator, denominator}};
 }
 
+//// Dimensions
+
+function caVector(x:number, y:number, unitName:string, denominator=1) : Vector2D<ComplexAmount> {
+	return {
+		x: {[unitName]: {numerator: x, denominator}},
+		y: {[unitName]: {numerator: y, denominator}},
+	};
+}
+
+const REASON_1U_SCREW_POSITIONS : Vector2D<ComplexAmount>[] = [
+	caVector(-720, -50, "reason-rack-ld-pixel", 2),
+	caVector(-720, +50, "reason-rack-ld-pixel", 2),
+	caVector(+720, -50, "reason-rack-ld-pixel", 2),
+	caVector(+720, +50, "reason-rack-ld-pixel", 2),
+];
+const REASON_1U_SCREW_POSITIONS_EXCEPT_TOP_LEFT : Vector2D<ComplexAmount>[] = [
+	caVector(-720, +50, "reason-rack-ld-pixel", 2),
+	caVector(+720, -50, "reason-rack-ld-pixel", 2),
+	caVector(+720, +50, "reason-rack-ld-pixel", 2),
+];
+const STANDARD_1U_SCREW_POSITIONS : Vector2D<ComplexAmount>[] = [
+	caVector(-147, -10, "inch", 16),
+	caVector(-147,   0, "inch", 16),
+	caVector(-147, +10, "inch", 16),
+	caVector(+147, -10, "inch", 16),
+	caVector(+147,   0, "inch", 16),
+	caVector(+147, +10, "inch", 16),
+];
+const CORNER_1U_SCREW_POSITIONS : Vector2D<ComplexAmount>[] = [
+	caVector(-147, -10, "inch", 16),
+	caVector(-147, +10, "inch", 16),
+	caVector(+147, -10, "inch", 16),
+	caVector(+147, +10, "inch", 16),
+];
+
 const REASON_RACK_INTERRAIL_WIDTH = reasonLdpx(688);
 const REASON_RACK_PANEL_WIDTH = reasonHdpx(3770);
 const REASON_RACK_1U_HEIGHT = reasonHdpx(345);
 const REASON_RACK_FOLDED_HEIGHT = reasonHdpx(150);
+const REASON_RACK_FLIPPER_POSITION_FROM_TOP_LEFT:Vector2D<ComplexAmount> = {
+	x: {"reason-rack-ld-pixel": {numerator: 41, denominator:2}},
+	y: camt.scale(REASON_RACK_FOLDED_HEIGHT, {numerator: 1, denominator: 2}),
+}
 
 const REASON_RACK_DIMS : {[k:string]: RectangleSize<ComplexAmount>} = {
 	PANEL_1U: {
@@ -128,11 +176,11 @@ const REASON_RACK_DIMS : {[k:string]: RectangleSize<ComplexAmount>} = {
 	},
 	PANEL_2U: {
 		width: REASON_RACK_PANEL_WIDTH,
-		height: scaleComplexAmount(REASON_RACK_1U_HEIGHT, 2),
+		height: camt.scale(REASON_RACK_1U_HEIGHT, 2),
 	},
 	BACK_2U: {
 		width: REASON_RACK_INTERRAIL_WIDTH,
-		height: scaleComplexAmount(REASON_RACK_1U_HEIGHT, 2),
+		height: camt.scale(REASON_RACK_1U_HEIGHT, 2),
 	}
 };
 
@@ -182,35 +230,57 @@ function surfaceColorToSvgFillAttrs(c:SurfaceColor) : {"fill": string, "fill-opa
 }
 
 const P0020_FRONT_COLOR : SurfaceColor = {r:0.20, g:0.25, b:0.20, a:1.0};
+const P0020_FRONT_SUBPANEL_COLOR : SurfaceColor = scaleSurfaceColorBrightness(P0020_FRONT_COLOR, 1.25);
 const P0020_BACK_COLOR : SurfaceColor = scaleSurfaceColorBrightness(P0020_FRONT_COLOR, 0.625);
 /** Color of widget shadows on panels */
 const P0020_SHADOW_COLOR : SurfaceColor = {r:0, g:0, b:0, a:1/6};
 
 function decodeComplexSize(size:RectangleSize<ComplexAmount>, unit:Unit, unitTable:UnitTable) : RectangleSize<number> {
 	return {
-		width: decodeComplexAmount(size.width, unit, unitTable),
-		height: decodeComplexAmount(size.height, unit, unitTable),
+		width: camt.decode(size.width, unit, unitTable),
+		height: camt.decode(size.height, unit, unitTable),
 	};
 }
 
 function decodeComplexVector2D(vect:Vector2D<ComplexAmount>, unit:Unit, unitTable:UnitTable) : Vector2D<number> {
 	return {
-		x: decodeComplexAmount(vect.x, unit, unitTable),
-		y: decodeComplexAmount(vect.y, unit, unitTable),
+		x: camt.decode(vect.x, unit, unitTable),
+		y: camt.decode(vect.y, unit, unitTable),
 	}
 }
 
 function getInches(amount:ComplexAmount) : number {
-	return decodeComplexAmount(amount, INCH, REASON_UNIT_TABLE);
+	return camt.decode(amount, INCH, REASON_UNIT_TABLE);
 }
 
 type TextEmitter = (text:string)=>unknown;
 type PrettyXMLEmittable = (xmlEmitter:PrettyXMLEmitter) => Promise<void>;
 
+//// SVG emission stuff
+
 interface SVGOptions {
 	size: RectangleSize<ComplexAmount>,
 	bounds: Rectangle<number>,
 }
+
+function emitXml(xml:XMLElement, emitter:TextEmitter) : Promise<void> {
+	const xmlEmitter = new PrettyXMLEmitter(emitter, {pretty: true});
+	xmlEmitter.emit(xml);
+	return Promise.resolve();
+}
+
+async function emitSvg(content:PrettyXMLEmittable, opts:SVGOptions, emitter:TextEmitter) : Promise<void> {
+	const xmlEmitter = new PrettyXMLEmitter(emitter, {pretty: true});
+	
+	emitter('<?xml version="1.0" standalone="no"?>\n');
+	const svgTag = svg(opts);
+	xmlEmitter.openElement(svgTag.name, svgTag.attributes);
+	await content(xmlEmitter);
+	xmlEmitter.closeElement("svg");
+	xmlEmitter.endFile();
+}
+
+//// SVG Element Generation
 
 function svg(opts:SVGOptions, children:XMLElement[]=[]) : XMLElement {
 	const bounds = opts.bounds;
@@ -237,21 +307,14 @@ function svgDefs(children:XMLElement[]) : XMLElement {
 	};
 }
 
-function emitXml(xml:XMLElement, emitter:TextEmitter) : Promise<void> {
-	const xmlEmitter = new PrettyXMLEmitter(emitter, {pretty: true});
-	xmlEmitter.emit(xml);
-	return Promise.resolve();
-}
-
-async function emitSvg(content:PrettyXMLEmittable, opts:SVGOptions, emitter:TextEmitter) : Promise<void> {
-	const xmlEmitter = new PrettyXMLEmitter(emitter, {pretty: true});
-	
-	emitter('<?xml version="1.0" standalone="no"?>\n');
-	const svgTag = svg(opts);
-	xmlEmitter.openElement(svgTag.name, svgTag.attributes);
-	await content(xmlEmitter);
-	xmlEmitter.closeElement("svg");
-	xmlEmitter.endFile();
+function svgIdentified(id:string, elements:XMLElement[]) : XMLElement {
+	return {
+		name: "g",
+		attributes: {
+			"id": id,
+		},
+		children: elements
+	}
 }
 
 function svgTransformed(transform:string, transformed:XMLElement[]) : XMLElement {
@@ -301,6 +364,55 @@ const CABLE_HOLE_SVG_DEF : XMLElement = {
 	children: [],
 };
 
+const GENERAL_EDGE_GRADIENT_SVG_DEF : XMLElement = {
+	name: "linearGradient",
+	attributes: {
+		"id": "general-edge-gradient",
+		"x1": 0.2, "y1": 0,
+		"x2": 0.8, "y2": +1,
+	}, children: [
+		{
+			name: "stop",
+			attributes: {
+				"offset": "0%",
+				"stop-color": "#FFF",
+			}
+		},
+		{
+			name: "stop",
+			attributes: {
+				"offset": "100%",
+				"stop-color": "#000",
+			}
+		},
+	]
+};
+
+const GENERAL_BUMP_GRADIENT_SVG_DEF : XMLElement = {
+	name: "radialGradient",
+	attributes: {
+		"id": "general-bump-gradient",
+		"cx": 0.5, "cy": 0.5,
+		"fx": 0.35,
+		"fy": 0.15,
+		"r" : 0.5,
+	}, children: [
+		{
+			name: "stop",
+			attributes: {
+				"offset": "0%",
+				"stop-color": "#FFF",
+			}
+		},
+		{
+			name: "stop",
+			attributes: {
+				"offset": "100%",
+				"stop-color": "#000",
+			}
+		},
+	]
+};
 
 const SCREW_GRADIENT_SVG_DEF : XMLElement = {
 	name: "radialGradient",
@@ -330,41 +442,10 @@ const SCREW_GRADIENT_SVG_DEF : XMLElement = {
 
 const STANDARD_SVG_DEFS = [
 	MOUNTING_HOLE_SVG_DEF,
+	GENERAL_EDGE_GRADIENT_SVG_DEF,
+	GENERAL_BUMP_GRADIENT_SVG_DEF,
 	SCREW_GRADIENT_SVG_DEF,
 	CABLE_HOLE_SVG_DEF,
-];
-
-function caVector(x:number, y:number, unitName:string, denominator=1) : Vector2D<ComplexAmount> {
-	return {
-		x: {[unitName]: {numerator: x, denominator}},
-		y: {[unitName]: {numerator: y, denominator}},
-	};
-}
-
-const REASON_1U_SCREW_POSITIONS : Vector2D<ComplexAmount>[] = [
-	caVector(-720, -50, "reason-rack-ld-pixel", 2),
-	caVector(-720, +50, "reason-rack-ld-pixel", 2),
-	caVector(+720, -50, "reason-rack-ld-pixel", 2),
-	caVector(+720, +50, "reason-rack-ld-pixel", 2),
-];
-const REASON_1U_SCREW_POSITIONS_EXCEPT_TOP_LEFT : Vector2D<ComplexAmount>[] = [
-	caVector(-720, +50, "reason-rack-ld-pixel", 2),
-	caVector(+720, -50, "reason-rack-ld-pixel", 2),
-	caVector(+720, +50, "reason-rack-ld-pixel", 2),
-];
-const STANDARD_1U_SCREW_POSITIONS : Vector2D<ComplexAmount>[] = [
-	caVector(-147, -10, "inch", 16),
-	caVector(-147,   0, "inch", 16),
-	caVector(-147, +10, "inch", 16),
-	caVector(+147, -10, "inch", 16),
-	caVector(+147,   0, "inch", 16),
-	caVector(+147, +10, "inch", 16),
-];
-const CORNER_1U_SCREW_POSITIONS : Vector2D<ComplexAmount>[] = [
-	caVector(-147, -10, "inch", 16),
-	caVector(-147, +10, "inch", 16),
-	caVector(+147, -10, "inch", 16),
-	caVector(+147, +10, "inch", 16),
 ];
 
 
@@ -376,6 +457,97 @@ function svgUse(id:string, extraAttrs:{[k:string]: string|number}|Vector2D<numbe
 			...extraAttrs
 		}
 	};
+}
+
+function phillipsDriveSvg(rotation:number, diam:number) : XMLElement {
+	return svgTransformed(
+		`rotate(${rotation % 360})`,
+		[
+			{
+				name: "line",
+				attributes: {
+					"stroke": "black",
+					"stroke-opacity": 0.5,
+					"stroke-width": diam/4,
+					"x1": -diam/2, "x2": diam/2,
+					"y1": 0, "y2": 0,
+				}
+			},
+			{
+				name: "line",
+				attributes: {
+					"stroke": "black",
+					"stroke-opacity": 0.5,
+					"stroke-width": diam/4,
+					"x1": 0, "x2": 0,
+					"y1": -diam/2, "y2": diam/2,
+				}
+			}
+		]
+	)
+}
+
+// Approximately a #6?
+function subPanelMountingScrewSvg(rotation:number) : XMLElement[] {
+	return [
+		{
+			name: "circle",
+			attributes: {
+				"r": 1/8,
+				"fill": "url(#general-bump-gradient)",
+				"fill-opacity": 0.3,
+			}
+		},
+		phillipsDriveSvg(rotation, 0.1)
+	]
+}
+
+function mountingScrewSvg(rotation:number) : XMLElement[] {
+	return [
+		{
+			name: "circle",
+			attributes: {
+				"r": 0.35/2,
+				"cx": 0.01, "cy": 0.02,
+				...surfaceColorToSvgFillAttrs(P0020_SHADOW_COLOR),
+			}
+		},
+		{
+			name: "circle",
+			attributes: {
+				"fill": "url(#screw-gradient)",
+				"stroke": "black",
+				"stroke-width": "0.01",
+				"r": 0.35/2,
+			}
+		},
+		phillipsDriveSvg(rotation, 0.2)
+	];
+}
+
+function flipperPanelSvg(color:SurfaceColor) : XMLElement[] {
+	const w = 7/8;
+	const h = 5/8;
+	const msx = w/2-1/8;
+	const msy = h/2-1/8;
+	return [
+		{
+			name: "rect",
+			attributes: {
+				"x": -w/2, "y": -h/2,
+				"width": w, "height": h,
+				"rx": 1/8,
+				...surfaceColorToSvgFillAttrs(color),
+				"stroke": "url(#general-edge-gradient)",
+				"stroke-opacity": 0.3,
+				"stroke-width": 0.025,
+			}
+		},
+		svgTranslated({x: -msx, y:-msy}, subPanelMountingScrewSvg(100)),
+		svgTranslated({x: +msx, y:-msy}, subPanelMountingScrewSvg(200)),
+		svgTranslated({x: -msx, y:+msy}, subPanelMountingScrewSvg(300)),
+		svgTranslated({x: +msx, y:+msy}, subPanelMountingScrewSvg(400)),
+	]
 }
 
 function emitFrontPanelSvg(imageSize:RectangleSize<ComplexAmount>, emitter:TextEmitter) : Promise<void> {
@@ -399,56 +571,24 @@ function emitFrontPanelSvg(imageSize:RectangleSize<ComplexAmount>, emitter:TextE
 		for( const pos of mountingHolePositions) {
 			xmlEmitter.emit(svgUse("#mounting-hole", decodeComplexVector2D(pos, INCH, REASON_UNIT_TABLE)));
 		}
+
+		xmlEmitter.emit(
+			svgTranslated(
+				vector2dAdd(
+					decodeComplexVector2D(REASON_RACK_FLIPPER_POSITION_FROM_TOP_LEFT, INCH, REASON_UNIT_TABLE),
+					{ x: imageBounds.minX, y: imageBounds.minY }
+				),
+				flipperPanelSvg(P0020_FRONT_SUBPANEL_COLOR)
+			)
+		);
+
 		const screwPositions = REASON_1U_SCREW_POSITIONS_EXCEPT_TOP_LEFT;
 		let rotRand = 123;
 		for( const pos of screwPositions) {
 			xmlEmitter.emit(
 				svgTranslated(
 					decodeComplexVector2D(pos, INCH, REASON_UNIT_TABLE),
-					[
-						{
-							name: "circle",
-							attributes: {
-								"r": 0.35/2,
-								"cx": 0.01, "cy": 0.02,
-								...surfaceColorToSvgFillAttrs(P0020_SHADOW_COLOR),
-							}
-						},
-						{
-							name: "circle",
-							attributes: {
-								"fill": "url(#screw-gradient)",
-								"stroke": "black",
-								"stroke-width": "0.01",
-								"r": 0.35/2,
-							}
-						},
-						svgTransformed(
-							`rotate(${rotRand % 360})`,
-							[
-								{
-									name: "line",
-									attributes: {
-										"stroke": "black",
-										"stroke-opacity": 0.5,
-										"stroke-width": 0.05,
-										"x1": -0.1, "x2": 0.1,
-										"y1": 0, "y2": 0,
-									}
-								},
-								{
-									name: "line",
-									attributes: {
-										"stroke": "black",
-										"stroke-opacity": 0.5,
-										"stroke-width": 0.05,
-										"y1": -0.1, "y2": 0.1,
-										"x1": 0, "x2": 0,
-									}
-								}
-							]
-						)
-					]
+					mountingScrewSvg(rotRand),
 				)
 			);
 			rotRand = ((rotRand * 17 + 19) & 0xFF);
@@ -498,6 +638,13 @@ function frontFoldedPanelSvg() : XMLElement {
 			},
 			children: ["SG-P20-R"],
 		},
+		svgTranslated(
+			vector2dAdd(
+				decodeComplexVector2D(REASON_RACK_FLIPPER_POSITION_FROM_TOP_LEFT, INCH, REASON_UNIT_TABLE),
+				{ x: imageBounds.minX, y: imageBounds.minY }
+			),
+			flipperPanelSvg(P0020_FRONT_SUBPANEL_COLOR)
+		),
 	]);
 }
 
@@ -556,7 +703,7 @@ function emitBackPanelSvg(imageSize:RectangleSize<ComplexAmount>, panelSize:Rect
 type Degrees = number;
 
 function knobSvg(knobDiameter:ComplexAmount, angle:Degrees) : XMLElement[] {
-	const knobDiamIn = decodeComplexAmount(knobDiameter, INCH, REASON_UNIT_TABLE);
+	const knobDiamIn = camt.decode(knobDiameter, INCH, REASON_UNIT_TABLE);
 	const knobRadIn = knobDiamIn / 2;
 
 	return [
@@ -594,11 +741,11 @@ function knobSvg(knobDiameter:ComplexAmount, angle:Degrees) : XMLElement[] {
 function emitKnobSvg(controlArea:RectangleSize<ComplexAmount>, knobDiameter:ComplexAmount, frameCount:number, emitter:TextEmitter) : Promise<void> {
 	const imageSize:RectangleSize<ComplexAmount> = {
 		width: controlArea.width,
-		height: scaleComplexAmount(controlArea.height, frameCount)
+		height: camt.scale(controlArea.height, frameCount)
 	};
-	const frameWidth = decodeComplexAmount(controlArea.width, INCH, REASON_UNIT_TABLE);
-	const frameHeight = decodeComplexAmount(controlArea.height, INCH, REASON_UNIT_TABLE);
-	const stripHeight = decodeComplexAmount(imageSize.height, INCH, REASON_UNIT_TABLE)
+	const frameWidth = camt.decode(controlArea.width, INCH, REASON_UNIT_TABLE);
+	const frameHeight = camt.decode(controlArea.height, INCH, REASON_UNIT_TABLE);
+	const stripHeight = camt.decode(imageSize.height, INCH, REASON_UNIT_TABLE)
 	const imageBounds : Rectangle<number> = {
 		minX: 0, minY: 0,
 		maxX: frameWidth, maxY: stripHeight,
@@ -654,8 +801,6 @@ function textFileBuildRule(emittable:(emitter:TextEmitter)=>Promise<void>) : Bui
 		}
 	}
 }
-
-//// Duplicate some command-running stuff
 
 function deleteBeforeBuild(bf:BuildFunction) : BuildFunction {
 	return async (ctx:BuildContext) => {
@@ -787,7 +932,7 @@ const knobGraphic : WidgetGraphicInfo = {
 function filmstripSize(graphicInfo:WidgetGraphicInfo) : RectangleSize<ComplexAmount> {
 	return {
 		width: graphicInfo.panelSize.width,
-		height: scaleComplexAmount(graphicInfo.panelSize.height, graphicInfo.frameCount)
+		height: camt.scale(graphicInfo.panelSize.height, graphicInfo.frameCount)
 	}
 }
 

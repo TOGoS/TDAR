@@ -769,23 +769,46 @@ function rackBgImageSvg(name:string, bounds:Rectangle<number>) {
 	return imageSvg("../../../src/images/"+name+".png", bounds);
 }
 
-function emitBackPanelSvg(imageSize:RectangleSize<ComplexAmount>, panelSize:RectangleSize<ComplexAmount>, emitter:TextEmitter) : Promise<void> {
+function cvDotAndLabelSvg(pos:Vector2D<number>, text:string) : XMLElement {
+	return svgTranslated(pos, [
+		{
+			name: "circle",
+			attributes: {
+				"r": 0.1,
+				"fill": "black"
+			}
+		},
+		{
+			name: "text",
+			attributes: {
+				"x": 0.5,
+				"y": 0,
+				"style": "font-family:Arial; font-size:0.25; font-weight:600; fill:white; opacity:0.75; stroke:none; alignment-baseline: middle"
+			},
+			children: [text]
+		}
+	]);
+}
+
+
+function backPanelSvg(imageSize:RectangleSize<ComplexAmount>, panelSize:RectangleSize<ComplexAmount>) : XMLElement {
 	const imageBounds = centeredBounds(decodeComplexSize(imageSize, INCH, REASON_UNIT_TABLE));
 	const panelBounds = centeredBounds(decodeComplexSize(panelSize, INCH, REASON_UNIT_TABLE));
-	return emitSvg( xmlEmitter => {
-		xmlEmitter.openElement("defs");
-		xmlEmitter.closeElement("defs");
-		xmlEmitter.openElement("g");
-
-		xmlEmitter.emit(rackBgImageSvg("back-edging", imageBounds));
-		xmlEmitter.emit(rackBgImageSvg("back-rails+blackness", imageBounds));
-		// Any nuts should go here
-		xmlEmitter.emit(rackBgImageSvg("back-shadows", imageBounds));
-
-		xmlEmitter.emit(backPanelRect(panelBounds));
-		xmlEmitter.closeElement("g");
-		return Promise.resolve();
-	}, {size: imageSize, bounds: imageBounds}, emitter);
+	return svg({
+		size: REASON_RACK_DIMS.PANEL_1U,
+		bounds: imageBounds
+	}, [
+		rackBgImageSvg("back-edging", imageBounds),
+		rackBgImageSvg("back-rails+blackness", imageBounds),
+		rackBgImageSvg("back-shadows", imageBounds),
+		backPanelRect(panelBounds),
+		svgTranslated({x:imageBounds.minX, y:imageBounds.minY}, [
+			cvDotAndLabelSvg({x: 7, y:  1/2}, "Note"),
+			cvDotAndLabelSvg({x: 7, y:1+1/4}, "Gate"),
+			cvDotAndLabelSvg({x:10, y:  1/2}, "L"),
+			cvDotAndLabelSvg({x:10, y:1+1/4}, "R"),
+		])
+	]);
 }
 
 type Degrees = number;
@@ -1069,7 +1092,7 @@ const brb = new BuildRuleBuilder();
 
 brb.addSvgTarget("src/gen/svg/front.svg", textFileBuildRule((emitter:TextEmitter) => emitFrontPanelSvg(REASON_RACK_DIMS.PANEL_1U, emitter))),
 brb.addSvgTarget("src/gen/svg/front-folded.svg", textFileBuildRule((emitter:TextEmitter) => emitXml(frontFoldedPanelSvg(), emitter))),
-brb.addSvgTarget("src/gen/svg/back.svg", textFileBuildRule((emitter:TextEmitter) => emitBackPanelSvg(REASON_RACK_DIMS.PANEL_1U, REASON_RACK_DIMS.BACK_1U, emitter))),
+brb.addSvgTarget("src/gen/svg/back.svg", textFileBuildRule((emitter:TextEmitter) => emitXml(backPanelSvg(REASON_RACK_DIMS.PANEL_1U, REASON_RACK_DIMS.BACK_1U), emitter))),
 brb.addSvgTarget("src/gen/svg/back-folded.svg", textFileBuildRule((emitter:TextEmitter) => emitXml(backFoldedPanelSvg(), emitter))),
 brb.addSvgTarget("src/gen/svg/knob.svg", textFileBuildRule((emitter:TextEmitter) => emitKnobSvg(knobGraphic.panelSize, inches(1), knobGraphic.frameCount, emitter))),
 brb.addSvgTarget("src/gen/svg/small-knob.svg", textFileBuildRule((emitter:TextEmitter) => emitKnobSvg(smallKnobGraphic.panelSize, inches(0.5), knobGraphic.frameCount, emitter))),

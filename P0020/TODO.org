@@ -95,7 +95,7 @@ Called the 'flipper panel' in the SVG generation code.
 Maybe this is not the best design, but it works.
 Maybe something that looks like a lever sticking down that flips up when the panel is folded would be cool.
 
-*** TODO Add labels for I/O
+*** DONE Add labels for I/O
 
 According to https://developer.reasonstudios.com/documentation/rack-extension-sdk/4.2.0/gui-design-guidelines
 

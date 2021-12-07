@@ -52,11 +52,11 @@ back = {
 	S_backdrop = {{path="back"}},
 	{
 		S_audio_output_socket_left = {
-			offset = {443*Q,29*Q},
+			offset = {384*Q,10*Q},
 			{path="SharedAudioJack", frames = 3},
 		},
 		S_audio_output_socket_right = {
-			offset = {481*Q,29*Q},
+			offset = {384*Q,39*Q},
 			{path="SharedAudioJack", frames = 3},
 		},
 		S_placeholder = {
@@ -68,11 +68,11 @@ back = {
 			{path="TapeHorz"},
 		},
 		S_cv_input_socket_note_cv = {
-			offset = {252*Q,31*Q},
+			offset = {266*Q,10*Q},
 			{path="SharedCVJack", frames = 3},
 		},
 		S_cv_input_socket_gate_cv = {
-			offset = {311*Q,31*Q},
+			offset = {266*Q,39*Q},
 			{path="SharedCVJack", frames = 3},
 		},
 	},

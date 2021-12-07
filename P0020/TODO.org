@@ -106,10 +106,12 @@ just using their icons to indicate stereo routing.
 
 Should it be mirrored???
 
-*** TODO See-through mounting holes with shadows
+*** DONE See-through mounting holes with shadows
 
 0.0.7d2 makes them be holes.
 Need to put an image behind it to do the shadows and stuff.
+
+0.0.9d1 adds proper drop shadows in the holes.
 
 *** TODO Configured and absolute pitch displays
 
@@ -117,7 +119,7 @@ Need to put an image behind it to do the shadows and stuff.
 
 ** TODO SG-P20-S
 
-VST3 plugin version
+VST3 plugin version ("S" is for Steinberg, I guess)
 
 ** TODO SG-P20-C
 

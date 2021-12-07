@@ -502,6 +502,26 @@ function subPanelMountingScrewSvg(rotation:number) : XMLElement[] {
 	]
 }
 
+function mountingScrewShadowSvg() : XMLElement {
+	const rad = 0.35/2
+	return svgTranslated({x:-rad, y:-rad}, [
+		{
+			name: "circle",
+			attributes: {
+				"r": rad,
+				"cx": rad,
+				"cy": rad,
+				"style": encodeStyleAttr({
+					"fill": "black",
+					"stroke": "black",
+					"stroke-width": "0.01",
+					"filter": "url(../../../../panel-designs/front-panel-with-svg-filters.svg#panel-drop-shadow)"
+				})
+			}
+		}
+	]);
+}
+
 function mountingScrewSvg(rotation:number) : XMLElement[] {
 	return [
 		{
@@ -553,12 +573,29 @@ function flipperPanelSvg(color:SurfaceColor) : XMLElement[] {
 	]
 }
 
-function emitFrontPanelSvg(imageSize:RectangleSize<ComplexAmount>, emitter:TextEmitter) : Promise<void> {
+function frontPanelSvg(imageSize:RectangleSize<ComplexAmount>) : XMLElement {
 	const imageBounds = centeredBounds(decodeComplexSize(imageSize, INCH, REASON_UNIT_TABLE));
 	const panelBounds = imageBounds;
-	const heightIn = getInches(imageSize.height);
-	const halfHeightIn = heightIn/2;
 
+	const screwPositions = REASON_1U_SCREW_POSITIONS_EXCEPT_TOP_LEFT;
+	let rotRand = 123;
+	const mountingScrewSvgs:XMLElement[] = [];
+	const mountingScrewRackShadowSvgs:XMLElement[] = [];
+	for( const pos of screwPositions) {
+		mountingScrewRackShadowSvgs.push(
+			svgTranslated(
+				decodeComplexVector2D(pos, INCH, REASON_UNIT_TABLE),
+				[ mountingScrewShadowSvg() ],
+			)
+		);
+		mountingScrewSvgs.push(
+			svgTranslated(
+				decodeComplexVector2D(pos, INCH, REASON_UNIT_TABLE),
+				mountingScrewSvg(rotRand),
+			)
+		);
+		rotRand = ((rotRand * 17 + 19) & 0xFF);
+	}
 
 	const mountingHolePositions = STANDARD_1U_SCREW_POSITIONS;
 	const mountingHoleSet : HoleSet = {
@@ -569,45 +606,28 @@ function emitFrontPanelSvg(imageSize:RectangleSize<ComplexAmount>, emitter:TextE
 		},
 		positions: mountingHolePositions.map(pos => decodeComplexVector2D(pos, INCH, REASON_UNIT_TABLE))
 	};
-	//for( const pos of mountingHolePositions) {
-	//	xmlEmitter.emit(svgUse("#mounting-hole", decodeComplexVector2D(pos, INCH, REASON_UNIT_TABLE)));
-	//}
+	return svg( {size: imageSize, bounds: imageBounds}, [
+		svgDefs(STANDARD_SVG_DEFS),
 
-	return emitSvg( xmlEmitter => {
-		xmlEmitter.emit(svgDefs(STANDARD_SVG_DEFS));
-		xmlEmitter.emit(frontPanelRect(panelBounds, [mountingHoleSet]));
-		xmlEmitter.emit({
+		...mountingScrewRackShadowSvgs,
+		...frontPanelWithDropShadow(panelBounds, [mountingHoleSet]),
+		{
 			name: "text",
 			attributes: {
 				x: -8.5, y: panelBounds.minY + 0.55,
 				style: "font-family: Arial Black; font-size:0.5; fill:white; opacity:0.75; stroke:none; alignment-baseline: middle",
 			},
 			children: ["SG-P20-R"],
-		})
-
-		xmlEmitter.emit(
-			svgTranslated(
-				vector2dAdd(
-					decodeComplexVector2D(REASON_RACK_FLIPPER_POSITION_FROM_TOP_LEFT, INCH, REASON_UNIT_TABLE),
-					{ x: imageBounds.minX, y: imageBounds.minY }
-				),
-				flipperPanelSvg(P0020_FRONT_SUBPANEL_COLOR)
-			)
-		);
-
-		const screwPositions = REASON_1U_SCREW_POSITIONS_EXCEPT_TOP_LEFT;
-		let rotRand = 123;
-		for( const pos of screwPositions) {
-			xmlEmitter.emit(
-				svgTranslated(
-					decodeComplexVector2D(pos, INCH, REASON_UNIT_TABLE),
-					mountingScrewSvg(rotRand),
-				)
-			);
-			rotRand = ((rotRand * 17 + 19) & 0xFF);
-		}
-		return Promise.resolve();
-	}, {size: imageSize, bounds: imageBounds}, emitter);
+		},
+		svgTranslated(
+			vector2dAdd(
+				decodeComplexVector2D(REASON_RACK_FLIPPER_POSITION_FROM_TOP_LEFT, INCH, REASON_UNIT_TABLE),
+				{ x: imageBounds.minX, y: imageBounds.minY }
+			),
+			flipperPanelSvg(P0020_FRONT_SUBPANEL_COLOR)
+		),
+		...mountingScrewSvgs
+	]);
 }
 
 // TTSGCG's path representations are better lol
@@ -662,13 +682,29 @@ function encodeStyleAttr(cssAttrs:{[k:string]: string|number}):string {
 }
 
 const FRONT_PANEL_ATTRS = {
-	...surfaceColorToSvgFillAttrs(P0020_FRONT_COLOR),
 	"style": encodeStyleAttr({
+		...surfaceColorToSvgFillAttrs(P0020_FRONT_COLOR),
 		"stroke": "black", "stroke-width": "0.01",
 		"fill-rule": "evenodd",
-		"filter": "url(../../../../panel-designs/front-panel-with-svg-filters.svg#beveled-panel)"
+		"filter": [
+			"url(../../../../panel-designs/front-panel-with-svg-filters.svg#beveled-panel)",
+			//"url(../../../../panel-designs/front-panel-with-svg-filters.svg#panel-drop-shadow-panel)",
+		].join(" "),
 	})
 }
+
+const FRONT_PANEL_DROP_SHADOW_ATTRS = {
+	"style": encodeStyleAttr({
+		...surfaceColorToSvgFillAttrs(P0020_FRONT_COLOR),
+		"stroke": "black",
+		"stroke-width": "0.01",
+		"fill-rule": "evenodd",
+		"filter": [
+			"url(../../../../panel-designs/front-panel-with-svg-filters.svg#panel-drop-shadow)"
+		].join(" "),
+	})
+}
+
 
 interface HoleSet {
 	rx: number,
@@ -676,7 +712,7 @@ interface HoleSet {
 	positions: Vector2D<number>[],
 }
 
-function frontPanelRect(bounds:Rectangle<number>, holes:HoleSet[]=[]) : XMLElement {
+function frontPanelRect(bounds:Rectangle<number>, holes:HoleSet[]=[], attrs:{[name:string]: string|number}) : XMLElement {
 	const pb = new PathBuilder();
 	pb.offset = {x: -bounds.minX, y: -bounds.minY};
 	pb.rectangle(bounds, 0.125);
@@ -693,10 +729,18 @@ function frontPanelRect(bounds:Rectangle<number>, holes:HoleSet[]=[]) : XMLEleme
 		attributes: {
 			"transform": `translate(${bounds.minX} ${bounds.minY})`,
 			"d": pb.toD(),
-			...FRONT_PANEL_ATTRS,
+			...attrs,
 		}
 	}
 }
+
+function frontPanelWithDropShadow(panelBounds:Rectangle<number>, holes:HoleSet[]) : XMLElement[] {
+	return [
+		frontPanelRect(panelBounds, holes, FRONT_PANEL_DROP_SHADOW_ATTRS),
+		frontPanelRect(panelBounds, holes, FRONT_PANEL_ATTRS),
+	];
+}
+
 function backPanelRect(bounds:Rectangle<number>) : XMLElement {
 	return {
 		name: "rect",
@@ -717,7 +761,8 @@ function frontFoldedPanelSvg() : XMLElement {
 		bounds: imageBounds
 	}, [
 		svgDefs(STANDARD_SVG_DEFS),
-		frontPanelRect(imageBounds),
+		frontPanelRect(imageBounds, [], FRONT_PANEL_DROP_SHADOW_ATTRS),
+		//frontPanelRect(imageBounds, [], FRONT_PANEL_ATTRS),
 		{
 			name: "text",
 			attributes: {
@@ -1090,7 +1135,7 @@ class BuildRuleBuilder {
 
 const brb = new BuildRuleBuilder();
 
-brb.addSvgTarget("src/gen/svg/front.svg", textFileBuildRule((emitter:TextEmitter) => emitFrontPanelSvg(REASON_RACK_DIMS.PANEL_1U, emitter))),
+brb.addSvgTarget("src/gen/svg/front.svg", textFileBuildRule((emitter:TextEmitter) => emitXml(frontPanelSvg(REASON_RACK_DIMS.PANEL_1U), emitter))),
 brb.addSvgTarget("src/gen/svg/front-folded.svg", textFileBuildRule((emitter:TextEmitter) => emitXml(frontFoldedPanelSvg(), emitter))),
 brb.addSvgTarget("src/gen/svg/back.svg", textFileBuildRule((emitter:TextEmitter) => emitXml(backPanelSvg(REASON_RACK_DIMS.PANEL_1U, REASON_RACK_DIMS.BACK_1U), emitter))),
 brb.addSvgTarget("src/gen/svg/back-folded.svg", textFileBuildRule((emitter:TextEmitter) => emitXml(backFoldedPanelSvg(), emitter))),

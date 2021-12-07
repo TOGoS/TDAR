@@ -20,6 +20,14 @@
 			<stop offset="100%" stop-color="gray"/>
 		</radialGradient>
 		<rect fill="black" height="0.25" id="cable-hole" rx="0.125" width="4" x="-2" y="-0.125"/>
+		<filter xmlns="http://www.w3.org/2000/svg" id="panel-drop-shadow" filterUnits="userSpaceOnUse" x="-10%" width="120%">
+			<!-- Batik doesn't support feDropShadow?? -->
+			<!-- feDropShadow in="SourceAlpha" dx="0.02" dy="0.05" stdDeviation="0.05" result="dropShadow"/ -->
+			<feFlood flood-color="black" result="blackness"/>
+			<feComposite in="blackness" in2="SourceAlpha" operator="in" result="black-panel"/>
+			<feOffset in="black-panel" dx="0.02" dy="0.05" result="offset-black-panel"/>
+			<feGaussianBlur in="offset-black-panel" stdDeviation="0.05" result="blurred"/>
+		</filter>
 		<filter xmlns="http://www.w3.org/2000/svg" id="beveled-panel" filterUnits="userSpaceOnUse" x="-10%" width="120%">
 			<feGaussianBlur in="SourceAlpha" stdDeviation="0.01" result="blur"/>
 			
@@ -46,6 +54,16 @@
 			width="19" height="1.75" rx="0.125"
 			style="fill:#7B887B; stroke:black; stroke-width:0.01; filter:url(#beveled-panel)"/ -->
 	<!-- rect transform="translate(-9.5 -0.875)" width="19" height="1.75" style="fill: red"/ -->
+	<path transform="translate(-9.5 -0.875)"
+			d="M 0.125 0 L 19 0 L 19 1.75 L 0 1.75 L 0 0.125 Q 0 0 0.125 0
+				M  0.3125 0.25  m -0.2 -0.1 l 0.4 0 l 0 0.2 l -0.4 0 l 0 -0.2
+				M  0.3125 0.875 m -0.2 -0.1 l 0.4 0 l 0 0.2 l -0.4 0 l 0 -0.2
+				M  0.3125 1.5   m -0.2 -0.1 l 0.4 0 l 0 0.2 l -0.4 0 l 0 -0.2
+				M 18.6875 0.25  m -0.2 -0.1 l 0.4 0 l 0 0.2 l -0.4 0 l 0 -0.2
+				M 18.6875 0.875 m -0.2 -0.1 l 0.4 0 l 0 0.2 l -0.4 0 l 0 -0.2
+				M 18.6875 1.5   m -0.2 -0.1 l 0.4 0 l 0 0.2 l -0.4 0 l 0 -0.2
+				"
+			style="fill:#7B887B; stroke:black; fill-rule:evenodd; stroke-width:0.01; filter:url(#panel-drop-shadow)"/>
 	<path transform="translate(-9.5 -0.875)"
 			d="M 0.125 0 L 19 0 L 19 1.75 L 0 1.75 L 0 0.125 Q 0 0 0.125 0
 				M  0.3125 0.25  m -0.2 -0.1 l 0.4 0 l 0 0.2 l -0.4 0 l 0 -0.2
@@ -122,21 +140,4 @@
 			<line stroke="black" stroke-opacity="0.5" stroke-width="0.05" x1="0" x2="0" y1="-0.1" y2="0.1"/>
 		</g>
 	</g>
-
-
-	<script type="text/javascript">
-		console.log("Hi");
-		const strokedSubPanel = document.getElementById('stroked-subpanel');
-		const embossedSubPanel = document.getElementById('embossed-subpanel');
-		strokedSubPanel.style.display = 'none';
-		embossedSubPanel.style.display = '';
-		strokedSubPanel.addEventListener('click', (e) => {
-			embossedSubPanel.style.display = '';
-			strokedSubPanel.style.display = 'none';
-		});
-		embossedSubPanel.addEventListener('click', (e) => {
-		nembossedSubPanel.style.display = 'none';
-			strokedSubPanel.style.display = '';
-		});
-	</script>
 </svg>

@@ -10,7 +10,7 @@
 
 SG_PLUGIN_NAMESPACE_OPEN
 
-static const Steinberg::FUID  processorUid ( PROCESSOR_UUID_WORDS);
-static const Steinberg::FUID controllerUid (CONTROLLER_UUID_WORDS);
+static const Steinberg::FUID  processorUid (SG_PLUGIN_PROCESSOR_UUID_WORDS );
+static const Steinberg::FUID controllerUid (SG_PLUGIN_CONTROLLER_UUID_WORDS);
 
 SG_PLUGIN_NAMESPACE_CLOSE

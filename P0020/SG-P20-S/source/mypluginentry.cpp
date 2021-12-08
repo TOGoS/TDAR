@@ -28,7 +28,7 @@ BEGIN_FACTORY_DEF (SG_PLUGIN_COMPANY_NAME,
 	DEF_CLASS2 (INLINE_UID_FROM_FUID(SG_PLUGIN_NAMESPACE::processorUid),
 		PClassInfo::kManyInstances,       // cardinality
 		kVstAudioEffectClass,             // the component category (do not changed this)
-		SG_PLUGIN_NAME,                   // here the Plug-in name (to be changed)
+		SG_PLUGIN_TITLE,                  // here the Plug-in name (to be changed)
 		Vst::kDistributable,              // means that component and controller could be distributed on different computers
 		SG_PLUGIN_CATEGORY,               // Subcategory for this Plug-in (to be changed)
 		SG_PLUGIN_FULL_VERSION_STR,                 // Plug-in version (to be changed)
@@ -39,7 +39,7 @@ BEGIN_FACTORY_DEF (SG_PLUGIN_COMPANY_NAME,
 	DEF_CLASS2 (INLINE_UID_FROM_FUID (SG_PLUGIN_NAMESPACE::controllerUid),
 		PClassInfo::kManyInstances,       // cardinality
 		kVstComponentControllerClass,     // the Controller category (do not changed this)
-		SG_PLUGIN_NAME " Controller",     // controller name (could be the same than component name)
+		SG_PLUGIN_TITLE " Controller",    // controller name (could be the same than component name)
 		0,                                // not used here
 		"",                               // not used here
 		SG_PLUGIN_FULL_VERSION_STR,                 // Plug-in version (to be changed)

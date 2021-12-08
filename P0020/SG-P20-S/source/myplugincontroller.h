@@ -4,6 +4,7 @@
 
 #pragma once
 
+#include "version.h"
 #include "public.sdk/source/vst/vsteditcontroller.h"
 
 SG_PLUGIN_NAMESPACE_OPEN

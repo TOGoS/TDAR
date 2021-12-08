@@ -4,6 +4,7 @@
 
 #pragma once
 
+#include "version.h"
 #include "public.sdk/source/vst/vstaudioeffect.h"
 
 SG_PLUGIN_NAMESPACE_OPEN
@@ -22,7 +23,7 @@ public:
     // Create function
 	static Steinberg::FUnknown* createInstance (void* /*context*/) 
 	{ 
-		return (Steinberg::Vst::IAudioProcessor*)new SG_PLUGIN_PROCESSOR_CLASS_NAME; 
+		return (Steinberg::Vst::IAudioProcessor*)new SG_PLUGIN_PROCESSOR_CLASS_NAME;
 	}
 
 	//--- ---------------------------------------------------------------------

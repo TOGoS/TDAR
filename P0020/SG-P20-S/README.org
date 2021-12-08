@@ -1,0 +1,25 @@
+#+TITLE: SG-P20-S: VST3 version of the minimal sine generator
+
+Minimalist sine generator, part of [[https://gitlab.com/TOGoS/SynthGen2100/-/issues/28][P0020: Create a sine generator for Reason, VCV Rack, and VST]].
+Code based on [[../../P0008/P0008C/README.org][P0008C]].
+
+*** TODO Copy from P0008C and rewrite
+
+- [X] Copy the P0008C directory to somewhere, let's say JimVSTProject123
+- [X] Fix README
+- [ ] Change the project name in CMakeLists.txt, e.g.
+  ~set(PLUGIN_PROJECT_NAME "JimVSTProject123")~
+- [ ] Make up two UUIDs (one for the controller, one for the processor)
+  - You could use https://www.uuidgenerator.net/
+- [ ] Put those UUIDs into PROCESSOR_UUID_WORDS and CONTROLLER_UUID_WORDS in [[source/version.h]].
+
+*** TODO Make it be a sine generator
+
+*** TODO Make it look the same as SG-P20-R
+
+Maybe put some typescript and/or configuration files in the root
+(P0020) directory so e.g. colors and other shared settings are
+explicitly shared.
+
+*** TODO Progressively automate more code generation until plugins can be built entirely from RDF specifications
+

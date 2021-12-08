@@ -1,0 +1,9 @@
+#pragma once
+
+SG_PLUGIN_NAMESPACE_OPEN
+
+enum ParamIDs {
+	PARAM_GAIN
+};
+
+SG_PLUGIN_NAMESPACE_CLOSE

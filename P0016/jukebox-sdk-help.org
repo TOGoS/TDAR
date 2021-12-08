@@ -187,12 +187,15 @@ Unit values
 
 Dimensions
 
-| What                            | ldpx | hdpx | meters      |
-|---------------------------------+------+------+-------------|
-| 1U                              |   69 |  345 | 889 / 20000 |
-| Reason Rack panel width         |  754 |      |             |
-| Space between Reason Rack rails |  688 |      |             |
-| Apparent rail width             |   33 |      |             |
+| What                            | ldpx | hdpx |     inches | meters      |
+|---------------------------------+------+------+------------+-------------|
+| 1U                              |   69 |  345 |       1.75 | 889 / 20000 |
+| Reason Rack panel width         |  754 | 3770 |  19.123188 |             |
+| Space between Reason Rack rails |  688 | 3440 |  17.449275 |             |
+| Apparent rail width             |   33 |  165 | 0.83695652 |             |
+| CV jack hex nut                 |   13 |   65 | 0.32971014 |             |
+| audo jack hex nut               |   15 |   75 | 0.38043478 |             |
+#+TBLFM: $3=$2*5::$4=$2*1.75/69
 
 :algebra_to_verify_the_above:
 

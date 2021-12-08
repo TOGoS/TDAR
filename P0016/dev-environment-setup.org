@@ -238,7 +238,7 @@ pathprepend /mingw64/bin
 
 *** Reason SDK, a.k.a. 'Jukebox', and Recon
 
-The Rack extension SDK, also called the "Jukebox SDK",
+The Rack extension SDK, also caTlled the "Jukebox SDK",
 can be downloaded from https://developer.reasonstudios.com/downloads/rack-extension-sdk
 
 Here's a direct link from [2021-10-22]: https://a.phcdn.se/developers/RackExtensionSDK/4/420/JukeboxSDK_420_132_Win.zip

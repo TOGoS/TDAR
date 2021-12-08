@@ -7,6 +7,9 @@ endif()
 project(P0008B)
   
 set(SMTG_VSTGUI_ROOT "${VST3_SDK_DIR}")
+# 2021-12-08: I swore this was all working before, but today found I was getting cryptic
+# error messages because CMake couldn't find files.  Not sure how it worked without this:
+set(vst3sdk_SOURCE_DIR "${VST3_SDK_DIR}")
 
 add_subdirectory(${VST3_SDK_DIR} ${PROJECT_BINARY_DIR}/vst3sdk)
 smtg_enable_vst3_sdk()

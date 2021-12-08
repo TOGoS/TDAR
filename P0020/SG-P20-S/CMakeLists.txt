@@ -10,6 +10,7 @@ endif()
 project(${PLUGIN_PROJECT_NAME})
   
 set(SMTG_VSTGUI_ROOT "${VST3_SDK_DIR}")
+set(vst3sdk_SOURCE_DIR "${VST3_SDK_DIR}")
 
 add_subdirectory(${VST3_SDK_DIR} ${PROJECT_BINARY_DIR}/vst3sdk)
 smtg_enable_vst3_sdk()

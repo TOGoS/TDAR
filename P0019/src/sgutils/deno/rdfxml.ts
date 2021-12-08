@@ -59,8 +59,8 @@ interface EOF {
 
 export const EOF_INSTANCE : EOF = { classRef: XMLPieceType.EOF };
 
-export function isEof(item:any) : item is EOF {
-	return typeof(item) == "object" && item.classRef == XMLPieceType.EOF;
+export function isEof(item:unknown) : item is EOF {
+	return typeof(item) == "object" && (item as Record<string,unknown>).classRef == XMLPieceType.EOF;
 }
 
 //// Higher-level XML types (shared with prettyxmlemitter.ts)
@@ -246,7 +246,7 @@ function skipXmlWhitespace(input:string, offset:number) : number {
 
 export class XMLParser {
 	protected state : XMLParseState = XMLParseState.UNINITIALIZED;
-	protected textBuffer : string = ""; // Text, tag/attribute names, attribute values are built here
+	protected textBuffer = ""; // Text, tag/attribute names, attribute values are built here
 	protected openTags : XMLTagStackEntry[] = [];
 	// Line/column of beginning of text, attribute, or tag:
 	protected itemLineNumber = 0;
@@ -292,10 +292,10 @@ export class XMLParser {
 	}
 	
 	protected takeTakeableXmlText() {
-		let lastAmp = this.textBuffer.lastIndexOf('&');
+		const lastAmp = this.textBuffer.lastIndexOf('&');
 		let takeableTo;
 		if( lastAmp != -1 ) {
-			let lastSemicolon = this.textBuffer.lastIndexOf(';');
+			const lastSemicolon = this.textBuffer.lastIndexOf(';');
 			if( lastSemicolon < lastAmp ) {
 				takeableTo = lastAmp;
 			} else {
@@ -304,13 +304,13 @@ export class XMLParser {
 		} else {
 			takeableTo = this.textBuffer.length;
 		}
-		let taken = this.textBuffer.substring(0, takeableTo);
+		const taken = this.textBuffer.substring(0, takeableTo);
 		this.textBuffer = this.textBuffer.substring(takeableTo);
 		return taken;
 	}
 
 	protected takeTextBuffer() {
-		let text = this.textBuffer;
+		const text = this.textBuffer;
 		this.textBuffer = "";
 		return text;
 	}
@@ -347,7 +347,7 @@ export class XMLParser {
 	
 	protected bufferTextAndAdjustSourceLocation(text:string, offset:number) : number {
 		this.textBuffer += text;
-		let newOffset = this.adjustSourceLocation(text, offset);
+		const newOffset = this.adjustSourceLocation(text, offset);
 		return newOffset;
 	}
 
@@ -361,7 +361,7 @@ export class XMLParser {
 	}
 
 	protected skipWhitespace(input:string, offset:number) : number {
-		let whitespaceEnd = skipXmlWhitespace(input, offset);
+		const whitespaceEnd = skipXmlWhitespace(input, offset);
 		return this.adjustSourceLocation(input.substring(offset, whitespaceEnd), offset);
 	}
 	
@@ -383,7 +383,7 @@ export class XMLParser {
 			switch( this.state ) {
 			case XMLParseState.TEXT:
 			{
-				let nextAngle = input.indexOf('<', offset);
+				const nextAngle = input.indexOf('<', offset);
 				if( nextAngle == -1 ) {
 					offset = this.bufferTextAndAdjustSourceLocation(input.substring(offset), offset);
 					this.flushFlushableText();
@@ -414,29 +414,33 @@ export class XMLParser {
 				}
 			case XMLParseState.OPEN_TAG_NAME:
 				offset = this.readTagNameIntoBuffer(input, offset);
-				const openTagName = this.takeTextBuffer();
-				if( offset < input.length ) {
-					this.pushToTagStack(openTagName, this.itemSourceLocation);
-					this.pieceCallback({
-						classRef: XMLPieceType.OPEN_TAG,
-						tagName: openTagName,
-						sourceLocation: this.itemSourceLocation
-					});
-					this.state = XMLParseState.TAG_ATTRIBUTES;
+				{
+					const openTagName = this.takeTextBuffer();
+					if( offset < input.length ) {
+						this.pushToTagStack(openTagName, this.itemSourceLocation);
+						this.pieceCallback({
+							classRef: XMLPieceType.OPEN_TAG,
+							tagName: openTagName,
+							sourceLocation: this.itemSourceLocation
+						});
+						this.state = XMLParseState.TAG_ATTRIBUTES;
+					}
 				}
 				break;
 			case XMLParseState.CLOSE_TAG_NAME:
 				offset = this.readTagNameIntoBuffer(input, offset);
-				const closeTagName = this.takeTextBuffer();
-				if( offset < input.length ) {
-					this.pieceCallback({
-						classRef: XMLPieceType.CLOSE_TAG,
-						tagName: closeTagName,
-						isSelfClose: false,
-						sourceLocation: this.itemSourceLocation
-					});
-					this.popFromTagStack(closeTagName);
-					this.state = XMLParseState.CLOSING_ANGLE;
+				{
+					const closeTagName = this.takeTextBuffer();
+					if( offset < input.length ) {
+						this.pieceCallback({
+							classRef: XMLPieceType.CLOSE_TAG,
+							tagName: closeTagName,
+							isSelfClose: false,
+							sourceLocation: this.itemSourceLocation
+						});
+						this.popFromTagStack(closeTagName);
+						this.state = XMLParseState.CLOSING_ANGLE;
+					}
 				}
 				break;
 			case XMLParseState.TAG_ATTRIBUTES:
@@ -449,14 +453,16 @@ export class XMLParser {
 					switch( cc ) {
 					case SLASH_CHARCODE:
 						offset = this.adjustSourceLocation('/', offset);
-						const tagInfo = this.popFromTagStack();
-						this.pieceCallback({
-							classRef: XMLPieceType.CLOSE_TAG,
-							tagName: tagInfo.tagName,
-							isSelfClose: true,
-							sourceLocation: tagInfo.sourceLocation
-						})
-						this.state = XMLParseState.CLOSING_ANGLE;
+						{
+							const tagInfo = this.popFromTagStack();
+							this.pieceCallback({
+								classRef: XMLPieceType.CLOSE_TAG,
+								tagName: tagInfo.tagName,
+								isSelfClose: true,
+								sourceLocation: tagInfo.sourceLocation
+							})
+							this.state = XMLParseState.CLOSING_ANGLE;
+						}
 						break;
 					case GT_CHARCODE:
 						this.state = XMLParseState.CLOSING_ANGLE;
@@ -497,12 +503,14 @@ export class XMLParser {
 				}
 				break;
 			case XMLParseState.TAG_ATTRIBUTE_VALUE:
-				let nextQuote = input.indexOf('"', offset);
-				if( nextQuote == -1 ) {
-					offset = this.bufferTextAndAdjustSourceLocation(input.substring(offset), offset);
-				} else {
-					offset = this.bufferTextAndAdjustSourceLocation(input.substring(offset, nextQuote), offset);
-					this.state = XMLParseState.TAG_ATTRIBUTE_CLOSE_QUOTE;
+				{
+					const nextQuote = input.indexOf('"', offset);
+					if( nextQuote == -1 ) {
+						offset = this.bufferTextAndAdjustSourceLocation(input.substring(offset), offset);
+					} else {
+						offset = this.bufferTextAndAdjustSourceLocation(input.substring(offset, nextQuote), offset);
+						this.state = XMLParseState.TAG_ATTRIBUTE_CLOSE_QUOTE;
+					}
 				}
 				break;
 			case XMLParseState.TAG_ATTRIBUTE_CLOSE_QUOTE:
@@ -556,11 +564,11 @@ interface CompoundXMLPiece {
 /** Parse a self-contained XML source string and return a self-contained XMLPiece */
 export function parseXmlPieces(xml:string, sourceLocation:SourceLocation) : XMLPiece[] {
 	let eofReached = false;
-	let pieces : XMLPiece[] = [];
+	const pieces : XMLPiece[] = [];
 	const parser = new XMLParser(piece => {
 		if( eofReached ) {
 			throw new Error("Somehow more pieces found by XMLParser after EOF, which probably indicates a bug");
-		};
+		}
 		if( isEof(piece) ) {
 			eofReached = true;
 		} else {
@@ -667,7 +675,7 @@ export function parseXmlNode(xml:string, sourceLocation:SourceLocation, opts?:Pa
 export class XMLEmitter {
 	constructor(protected textEmitter:(xml:string)=>unknown) { }
 
-	protected inTag : boolean = false;
+	protected inTag = false;
 
 	closeOutTag() {
 		if( this.inTag ) {

@@ -6,7 +6,8 @@ import Logger, {NULL_LOGGER} from 'https://deno.land/x/tdbuilder@0.5.6/Logger.ts
 import Unit, {UnitTable} from '../../P0019/src/sgutils/deno/tddims/Unit.ts';
 import {INCH, distanceUnits, inches} from '../../P0019/src/sgutils/deno/tddims/units.ts';
 import ComplexAmount, * as camt from '../../P0019/src/sgutils/deno/tddims/ComplexAmount.ts';
-import PrettyXMLEmitter, {XMLElement} from '../../P0019/src/sgutils/deno/prettyxmlemitter.ts';
+import PrettyXMLEmitter from '../../P0019/src/sgutils/deno/prettyxmlemitter.ts';
+import {XMLElement, XMLNode} from '../../P0019/src/sgutils/deno/rdfxml.ts';
 
 //// Types!
 
@@ -446,6 +447,7 @@ const STANDARD_SVG_DEFS = [
 	GENERAL_BUMP_GRADIENT_SVG_DEF,
 	SCREW_GRADIENT_SVG_DEF,
 	CABLE_HOLE_SVG_DEF,
+	...await loadSvgDefsFrom("../panel-designs/front-panel-with-svg-filters.svg")
 ];
 
 
@@ -515,7 +517,7 @@ function mountingScrewShadowSvg() : XMLElement {
 					"fill": "black",
 					"stroke": "black",
 					"stroke-width": "0.01",
-					"filter": "url(../../../../panel-designs/front-panel-with-svg-filters.svg#panel-drop-shadow)"
+					"filter": "url(#panel-drop-shadow)"
 				})
 			}
 		}
@@ -562,7 +564,7 @@ function flipperPanelSvg(color:SurfaceColor) : XMLElement[] {
 					//"stroke": "url(#general-edge-gradient)",
 					//"stroke-opacity": 0.3,
 					//"stroke-width": 0.025,
-					"filter": "url(../../../../panel-designs/front-panel-with-svg-filters.svg#beveled-panel)"
+					"filter": "url(#beveled-panel)"
 				})
 			}
 		},
@@ -571,6 +573,36 @@ function flipperPanelSvg(color:SurfaceColor) : XMLElement[] {
 		svgTranslated({x: -msx, y:+msy}, subPanelMountingScrewSvg(300)),
 		svgTranslated({x: +msx, y:+msy}, subPanelMountingScrewSvg(400)),
 	]
+}
+
+import * as rdfxml from '../../P0019/src/sgutils/deno/rdfxml.ts';
+
+function loadDefs(element:XMLElement, into:XMLNode[]) {
+	if( !element.children ) return;
+
+	if( element.name == 'defs' ) {
+		for( const subElement of element.children ) {
+			if( typeof(subElement) == 'object' ) {
+				into.push(subElement);
+			}
+		}
+	} else {
+		for( const subElement of element.children ) {
+			if( typeof(subElement) == 'object' ) {
+				loadDefs(subElement, into);
+			}
+		}		
+	}
+}
+
+async function loadSvgDefsFrom(file:string) : Promise<XMLElement[]> {
+	const text = await Deno.readTextFile(file);
+	const root = rdfxml.parseXmlNode(text, {filename:file, lineNumber:1, columnNumber:1}, {trimWhitespace: true});
+	const defs : XMLElement[] = [];
+	if( typeof(root) == 'object' ) {
+		loadDefs(root, defs);
+	}
+	return defs;
 }
 
 function frontPanelSvg(imageSize:RectangleSize<ComplexAmount>) : XMLElement {
@@ -687,8 +719,7 @@ const FRONT_PANEL_ATTRS = {
 		"stroke": "black", "stroke-width": "0.01",
 		"fill-rule": "evenodd",
 		"filter": [
-			"url(../../../../panel-designs/front-panel-with-svg-filters.svg#beveled-panel)",
-			//"url(../../../../panel-designs/front-panel-with-svg-filters.svg#panel-drop-shadow-panel)",
+			"url(#beveled-panel)",
 		].join(" "),
 	})
 }
@@ -700,7 +731,7 @@ const FRONT_PANEL_DROP_SHADOW_ATTRS = {
 		"stroke-width": "0.01",
 		"fill-rule": "evenodd",
 		"filter": [
-			"url(../../../../panel-designs/front-panel-with-svg-filters.svg#panel-drop-shadow)"
+			"url(#panel-drop-shadow)"
 		].join(" "),
 	})
 }

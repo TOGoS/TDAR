@@ -130,7 +130,7 @@ void SGP20R::renderBatch(const TJBox_PropertyDiff iPropertyDiffs[], TJBox_UInt32
 	TJBox_AudioSample leftBuffer[kBatchSize];
 	TJBox_AudioSample rightBuffer[kBatchSize];
 	
-	float maxFrequencyChangePerSample = std::powf(this->maxFrequencyChangePerSecond, 1 / sampleRate);
+	float maxFrequencyChangePerSample = 21.0/20.0;
 
 #if REALLY_DEBUG 
 	TJBox_Value traceValues[] = {
@@ -155,7 +155,7 @@ void SGP20R::renderBatch(const TJBox_PropertyDiff iPropertyDiffs[], TJBox_UInt32
 				this->phase
 			);
 		*/
-		this->phase += targetFrequency / sampleRate;
+		this->phase += this->frequency / sampleRate;
 		phase = flooredDivisionModulo(phase, maxPeriods);
 		JBOX_ASSERT(phase >= 0);
 		JBOX_ASSERT(phase < maxPeriods);

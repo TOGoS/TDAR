@@ -52,7 +52,6 @@ protected:
 #endif
 
 	const float minGain = 1.0/65536.0;
-	const float maxFrequencyChangePerSecond = 64; // i.e. 6 octaves
 
 	float frequency;
 	float gain;

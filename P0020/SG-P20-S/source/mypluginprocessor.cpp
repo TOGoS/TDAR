@@ -81,7 +81,7 @@ template <typename SampleType>
 void generateAudio(SampleType** out, int32 channelCount, int32 sampleCount, float gain, float phase0, float frequency, float sampleRate) {
 	for( int32 i=0; i<channelCount; ++i ) {
 		SampleType *channelSamples = out[i];
-		for( int32 k=sampleCount; k >= 0; --k ) {
+		for( int32 k=0; k < sampleCount; ++k ) {
 			float phase = phase0 + (k * frequency) / sampleRate;
 			(*channelSamples++) = gain * std::sin(phase * SG_PLUGIN_NAMESPACE::pi * 2);
 		}

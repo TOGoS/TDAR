@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.14.0)
+cmake_minimum_required(VERSION 3.12.0)
 
 set(PLUGIN_PROJECT_NAME "P0008C")
 

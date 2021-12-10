@@ -7,74 +7,24 @@
 #include "mypluginparamids.h"
 // TODO: These should be #include <whatevers>
 #include "pluginterfaces/base/ustring.h"	// for UString128
+#include "pluginterfaces/base/fplatform.h"	// for PLUGIN_API...
 #include "public.sdk/source/vst/vstparameters.h"
 #include "vstgui/plugin-bindings/vst3editor.h"
+#include "GainParameter.hpp"
+#include "version.h"
 
 using namespace Steinberg;
 
 SG_PLUGIN_NAMESPACE_OPEN
 
-// GainParameter stolen directly from AGain
-class GainParameter : public Vst::Parameter
+class FrequencyParameter : public Vst::Parameter
 {
-public:
-	GainParameter(int32 flags, int32 id);
+	FrequencyParameter(int32_t flags, int32_t id);
 
 	void toString(Vst::ParamValue normValue, Vst::String128 string) const SMTG_OVERRIDE;
 	bool fromString(const Vst::TChar *string, Vst::ParamValue& normValue) const SMTG_OVERRIDE;
 };
-
-//------------------------------------------------------------------------
-// GainParameter Implementation
-//------------------------------------------------------------------------
-GainParameter::GainParameter(int32 flags, int32 id)
-{
-	Steinberg::UString(info.title, USTRINGSIZE(info.title)).assign(USTRING("Gain"));
-	Steinberg::UString(info.units, USTRINGSIZE(info.units)).assign(USTRING("dB"));
-
-	info.flags = flags;
-	info.id = id;
-	info.stepCount = 0;
-	info.defaultNormalizedValue = 0.5f;
-	info.unitId = 0;
-}
-
-//------------------------------------------------------------------------
-void GainParameter::toString(Vst::ParamValue normValue, Vst::String128 string) const
-{
-	char text[32];
-	if(normValue > 0.0001)
-	{
-		sprintf(text, "%.2f", 20 * log10f((float)normValue));
-	}
-	else
-	{
-		strcpy(text, "-oo");
-	}
-
-	Steinberg::UString(string, 128).fromAscii(text);
-}
-
-//------------------------------------------------------------------------
-bool GainParameter::fromString(const Vst::TChar *string, Vst::ParamValue& normValue) const
-{
-	String wrapper((Vst::TChar*)string); // don't know buffer size here!
-	double tmp = 0.0;
-	if(wrapper.scanFloat(tmp))
-	{
-		// allow only values between -oo and 0dB
-		if(tmp > 0.0)
-		{
-			tmp = -tmp;
-		}
-
-		normValue = expf(logf(10.f) *(float)tmp / 20.f);
-		return true;
-	}
-	return false;
-}
-
-		
+	
 //------------------------------------------------------------------------
 // SG_PLUGIN_CONTROLLER_CLASS_NAME Implementation
 //------------------------------------------------------------------------

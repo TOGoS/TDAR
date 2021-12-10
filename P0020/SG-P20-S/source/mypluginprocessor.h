@@ -19,6 +19,8 @@ public:
 	~SG_PLUGIN_PROCESSOR_CLASS_NAME () SMTG_OVERRIDE;
 
 	float gain = 0.5f;
+	float frequency = 440.0f;
+	float phase = 0.0f;
 
     // Create function
 	static Steinberg::FUnknown* createInstance (void* /*context*/) 

@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.14.0)
+cmake_minimum_required(VERSION 3.12.0)
 
 # Project name used by CMake
 set(PLUGIN_PROJECT_NAME "SGP20S")
@@ -8,22 +8,21 @@ if(NOT VST3_SDK_DIR)
 endif()
 
 project(${PLUGIN_PROJECT_NAME})
-  
+ 
 set(SMTG_VSTGUI_ROOT "${VST3_SDK_DIR}")
 set(vst3sdk_SOURCE_DIR "${VST3_SDK_DIR}")
 
 add_subdirectory(${VST3_SDK_DIR} ${PROJECT_BINARY_DIR}/vst3sdk)
 smtg_enable_vst3_sdk()
 
-smtg_add_vst3plugin(${PLUGIN_PROJECT_NAME}
-    source/version.h
-    source/myplugincids.h
-    source/mypluginprocessor.h
-    source/mypluginprocessor.cpp
-    source/myplugincontroller.h
-    source/myplugincontroller.cpp
-    source/mypluginentry.cpp
+file(GLOB_RECURSE plugin_source_files
+	"source/*.cpp" "source/*.hpp" "source/*.h"
+	# Naughty!  Come up with a scheme for sharing C++ libs later.
+	"../../P0018/src/sgtatool-libs/cpp/sg2100/util/stringutil.cpp"
 )
+
+smtg_add_vst3plugin(${PLUGIN_PROJECT_NAME} ${plugin_source_files})
+target_include_directories(${PLUGIN_PROJECT_NAME} PRIVATE "../../P0018/src/sgtatool-libs/cpp")
 
 #- VSTGUI Wanted ----
 if(SMTG_ADD_VSTGUI)

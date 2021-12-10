@@ -12,9 +12,14 @@
 
 #include "public.sdk/source/vst/vstaudioprocessoralgo.h"
 
+#include <sg2100/util/ssprintf.hpp>
+
 using namespace Steinberg;
 
 SG_PLUGIN_NAMESPACE_OPEN
+
+// #include <cmath> is unreliable at defining this, so...
+static const double pi = 3.14159265358979323846;
 
 //------------------------------------------------------------------------
 // SG_PLUGIN_PROCESSOR_CLASS_NAME
@@ -68,16 +73,17 @@ tresult PLUGIN_API SG_PLUGIN_PROCESSOR_CLASS_NAME::setActive (TBool state)
 	return AudioEffect::setActive (state);
 }
 
-#include "jsf.h"
-
-jsf32na jsfRand(0xcafe5ee1);
+inline float flooredDivisionModulo(float dividend, float divisor) {
+	return dividend - divisor * std::floor(dividend / divisor);
+}
 
 template <typename SampleType>
-void generateAudio(SampleType** out, int32 channelCount, int32 sampleCount, float gain) {
+void generateAudio(SampleType** out, int32 channelCount, int32 sampleCount, float gain, float phase0, float frequency, float sampleRate) {
 	for( int32 i=0; i<channelCount; ++i ) {
 		SampleType *channelSamples = out[i];
 		for( int32 k=sampleCount; k >= 0; --k ) {
-			(*channelSamples++) = gain * (((int32)(jsfRand()) & 0xFFFF) / 32767.5f - 1.0f);
+			float phase = phase0 + (k * frequency) / sampleRate;
+			(*channelSamples++) = gain * std::sin(phase * SG_PLUGIN_NAMESPACE::pi * 2);
 		}
 	}
 }
@@ -118,11 +124,19 @@ tresult PLUGIN_API SG_PLUGIN_PROCESSOR_CLASS_NAME::process( Vst::ProcessData& da
 	int32 numChannels = data.outputs[0].numChannels;
 	void **out = getChannelBuffersPointer (processSetup, data.outputs[0]);
 	
-	if( data.symbolicSampleSize == Steinberg::Vst::kSample32 ) {
-		generateAudio<Sample32>( (Sample32**)out, numChannels, data.numSamples, gain );
-	} else {
-		generateAudio<Sample64>( (Sample64**)out, numChannels, data.numSamples, gain );
+
+	switch( data.symbolicSampleSize ) {
+	case Steinberg::Vst::kSample32:
+		generateAudio<Sample32>((Sample32**)out, numChannels, data.numSamples, gain, this->phase, this->frequency, this->processSetup.sampleRate);
+		break;
+	case Steinberg::Vst::kSample64:
+		generateAudio<Sample64>((Sample64**)out, numChannels, data.numSamples, gain, this->phase, this->frequency, this->processSetup.sampleRate);
+		break;
+	default:
+		throw std::runtime_error(sg2100::util::ssprintf("Unsupported sample size: %d", data.symbolicSampleSize));
 	}
+	const int maxPeriods = 2 * 2 * 3 * 3; // 44100 is nice but maybe too high for float32 phase tracking
+	this->phase = flooredDivisionModulo(this->phase + this->frequency * data.numSamples / this->processSetup.sampleRate, maxPeriods);
 	
 	return kResultOk;
 }

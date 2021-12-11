@@ -1,8 +1,6 @@
-//import Builder, {BuildContext, BuildFunction, BuildFunctionTransformer, BuildRule} from '../../../TDBuilder/Builder.ts';
-//import * as fsutil from '../../../TDBuilder/FSUtil.ts';
-import Builder, {BuildContext, BuildFunction, BuildFunctionTransformer, BuildRule} from 'https://deno.land/x/tdbuilder@0.5.6/Builder.ts';
-import * as fsutil from 'https://deno.land/x/tdbuilder@0.5.6/FSUtil.ts';
-import Logger, {NULL_LOGGER} from 'https://deno.land/x/tdbuilder@0.5.6/Logger.ts';
+import Builder, {BuildContext, BuildFunction, BuildFunctionTransformer, BuildRule} from '../src/sgp20-utils/deno/Builder.ts';
+import * as fsutil from '../src/sgp20-utils/deno/FSUtil.ts';
+import Logger, {PrefixLogger, NULL_LOGGER} from '../src/sgp20-utils/deno/Logger.ts';
 import Unit, {UnitTable} from '../../P0019/src/sgutils/deno/tddims/Unit.ts';
 import {INCH, distanceUnits, inches} from '../../P0019/src/sgutils/deno/tddims/units.ts';
 import ComplexAmount, * as camt from '../../P0019/src/sgutils/deno/tddims/ComplexAmount.ts';
@@ -53,23 +51,6 @@ const JUKEBOX_SDK_DIR = requireEnv("JUKEBOX_SDK_DIR");
 
 const UNIVERSAL45_PATH = "Output/Universal45/p0020r.u45";
 const LOCAL45_PATH = "Intermediate-llvm/Testing"; // a somewhat arbitrary choice!
-
-class PrefixLogger implements Logger {
-	public constructor(protected prefix: string, protected parent:Logger) {}
-
-	// deno-lint-ignore no-explicit-any
-	public log(thing:any, ...stuff:any[]) {
-		this.parent.log(this.prefix, thing, ...stuff);	
-	}
-	// deno-lint-ignore no-explicit-any
-	public warn(thing:any, ...stuff:any[]) {
-		this.parent.warn(this.prefix, thing, ...stuff);
-	}
-	// deno-lint-ignore no-explicit-any
-	public error(thing:any, ...stuff:any[]) {
-		this.parent.error(this.prefix, thing, ...stuff);
-	}
-}
 
 /*
 1U = 1.75 inch = 345 hdrpx
@@ -1071,7 +1052,7 @@ function makeBuildFunctionMutexer(mutex:Mutex) : BuildFunctionTransformer {
 }
 
 const buildMutex = new Mutex();
-buildMutex.logger = new PrefixLogger("P0020 build mutex:", console);
+buildMutex.logger = new PrefixLogger("SG-P20-R build mutex:", console);
 
 const buildMutexer = makeBuildFunctionMutexer(buildMutex);
 
@@ -1239,7 +1220,7 @@ brb.addRules({
 });
 
 const builder = new Builder({
-	logger: new PrefixLogger("P0020 builder:", console),
+	logger: new PrefixLogger("SG-P20-R builder:", console),
 	rules: brb.rules,
 	globalPrerequisiteNames: ["make.ts"],
 	defaultTargetNames: ["local45", "universal45"],

@@ -2,8 +2,8 @@
 	"vstgui-ui-description": {
 		"version": "1",
 		"bitmaps": {
-			"knob001": {
-				"path": "C:\\Users\\dan.stevens\\stuff\\proj\\SynthGen2100\\P0008\\P0008C\\resource\\knob001-60.png"
+			"knob002": {
+				"path": "knob45.png"
 			}
 		},
 		"fonts": {},
@@ -66,41 +66,42 @@
 			]
 		},
 		"control-tags": {
-			"GANE": "0"
+			"gain": "1",
+			"frequency": "2"
 		},
 		"custom": {
 			"FocusDrawing": {},
 			"VST3Editor": {
-				"Path": "C:\\Users\\dan.stevens\\stuff\\proj\\SynthGen2100\\P0008\\P0008C\\build\\VST3\\Debug\\P0008C.vst3\\Contents\\Resources\\myplugineditor.uidesc"
+				"Path": "C:\\Users\\TOGoS\\stuff\\proj\\SynthGen2100\\P0020\\SG-P20-S\\resource\\myplugineditor.uidesc"
 			},
 			"UIGridController": {
 				"Grids": "1x 1,5x 5,10x 10,12x 12,15x 15",
-				"Size": "15, 15"
+				"Size": "12, 12"
 			},
 			"UITemplateController": {
 				"SelectedTemplate": "view"
 			},
 			"UIEditController": {
 				"EditViewScale": "1",
-				"EditorSize": "0, 0, 1593, 842",
-				"SplitViewSize_0_0": "0.7487745098039215729812667632359080016613",
-				"SplitViewSize_0_1": "0.2267156862745098033773416545955114997923",
-				"SplitViewSize_1_0": "0.6151960784313725838501341058872640132904",
-				"SplitViewSize_1_1": "0.3799019607843137080749329470563679933548",
-				"SplitViewSize_2_0": "0.7633396107972378885619946231599897146225",
-				"SplitViewSize_2_1": "0.2335216572504708043567234199144877493382",
-				"TabSwitchValue": "0",
+				"EditorSize": "0, 0, 1350, 740",
+				"SplitViewSize_0_0": "0.4747899159663865331637566669087391346693",
+				"SplitViewSize_0_1": "0.4971988795518207382428954588249325752258",
+				"SplitViewSize_1_0": "0.6316526610644257466731232852907851338387",
+				"SplitViewSize_1_1": "0.3627450980392156743015164011012529954314",
+				"SplitViewSize_2_0": "0.659259259259259211560788571659941226244",
+				"SplitViewSize_2_1": "0.337037037037037023878838226664811372757",
+				"TabSwitchValue": "1",
 				"Version": "1"
 			},
 			"UIAttributesController": {},
 			"UIViewCreatorDataSource": {
-				"SelectedRow": "8"
+				"SelectedRow": "0"
 			},
 			"UIGradientsDataSource": {
 				"SelectedRow": "0"
 			},
 			"UITagsDataSource": {
-				"SelectedRow": "0"
+				"SelectedRow": "1"
 			},
 			"UIColorsDataSource": {
 				"SelectedRow": "1"
@@ -121,7 +122,7 @@
 					"mouse-enabled": "true",
 					"opacity": "1",
 					"origin": "0, 0",
-					"size": "180, 180",
+					"size": "252, 252",
 					"transparent": "false",
 					"wants-focus": "false"
 				},
@@ -137,11 +138,11 @@
 							"gradient-style": "linear",
 							"mouse-enabled": "false",
 							"opacity": "1",
-							"origin": "15, 15",
+							"origin": "0, 0",
 							"radial-center": "0.5, 0.5",
 							"radial-radius": "1",
 							"round-rect-radius": "5",
-							"size": "150, 150",
+							"size": "252, 252",
 							"transparent": "false",
 							"uidesc-label": "Panel",
 							"wants-focus": "false"
@@ -149,23 +150,23 @@
 					},
 					"CTextLabel": {
 						"attributes": {
-							"back-color": "Desat Label BG",
+							"back-color": "~ TransparentCColor",
 							"background-offset": "0, 0",
 							"class": "CTextLabel",
 							"default-value": "0.5",
 							"font": "~ NormalFont",
 							"font-antialias": "true",
-							"font-color": "Label Text",
-							"frame-color": "Desat Label Frame",
+							"font-color": "~ WhiteCColor",
+							"frame-color": "None",
 							"frame-width": "1",
 							"max-value": "1",
 							"min-value": "0",
 							"mouse-enabled": "false",
 							"opacity": "1",
-							"origin": "45, 45",
+							"origin": "24, 48",
 							"round-rect-radius": "6",
-							"shadow-color": "Label Text Shadow",
-							"size": "90, 15",
+							"shadow-color": "None",
+							"size": "72, 18",
 							"style-3D-in": "false",
 							"style-3D-out": "false",
 							"style-no-draw": "false",
@@ -177,91 +178,12 @@
 							"text-inset": "0, 0",
 							"text-rotation": "0",
 							"text-shadow-offset": "-1, -1",
-							"title": "Volyoom",
+							"title": "Gain",
 							"transparent": "false",
-							"uidesc-label": "Volyoom Label",
+							"uidesc-label": "Gain Label",
 							"value-precision": "2",
 							"wants-focus": "false",
 							"wheel-inc-value": "0.1"
-						}
-					},
-					"CGradientView": {
-						"attributes": {
-							"class": "CGradientView",
-							"draw-antialiased": "true",
-							"frame-color": "None",
-							"frame-width": "1",
-							"gradient": "Knob Shadow",
-							"gradient-angle": "0",
-							"gradient-style": "linear",
-							"mouse-enabled": "false",
-							"opacity": "0.176692",
-							"origin": "67.5, 97.5",
-							"radial-center": "0.5, 0.5",
-							"radial-radius": "1",
-							"round-rect-radius": "22.5",
-							"size": "45, 45",
-							"transparent": "false",
-							"uidesc-label": "Knob Shadow",
-							"wants-focus": "false"
-						}
-					},
-					"CGradientView": {
-						"attributes": {
-							"class": "CGradientView",
-							"draw-antialiased": "true",
-							"frame-color": "~ BlackCColor",
-							"frame-width": "1",
-							"gradient": "Knob Face",
-							"gradient-angle": "0",
-							"gradient-style": "linear",
-							"mouse-enabled": "false",
-							"opacity": "1",
-							"origin": "67.5, 82.5",
-							"radial-center": "0.5, 0.5",
-							"radial-radius": "1",
-							"round-rect-radius": "22.5",
-							"size": "45, 45",
-							"transparent": "false",
-							"uidesc-label": "Knob",
-							"wants-focus": "false"
-						}
-					},
-					"CKnob": {
-						"attributes": {
-							"angle-range": "270",
-							"angle-start": "135",
-							"circle-drawing": "false",
-							"class": "CKnob",
-							"control-tag": "GANE",
-							"corona-color": "~ WhiteCColor",
-							"corona-dash-dot": "false",
-							"corona-dash-dot-lengths": "1.26,0.1",
-							"corona-drawing": "true",
-							"corona-from-center": "false",
-							"corona-inset": "12",
-							"corona-inverted": "false",
-							"corona-line-cap-butt": "true",
-							"corona-outline": "true",
-							"corona-outline-width-add": "2",
-							"default-value": "0.5",
-							"handle-color": "~ WhiteCColor",
-							"handle-line-width": "8",
-							"handle-shadow-color": "~ BlackCColor",
-							"max-value": "1",
-							"min-value": "0",
-							"mouse-enabled": "true",
-							"opacity": "1",
-							"origin": "45, 60",
-							"size": "90, 90",
-							"skip-handle-drawing": "false",
-							"tooltip": "Gain",
-							"transparent": "false",
-							"uidesc-label": "Volyoom Knob",
-							"value-inset": "32.5",
-							"wants-focus": "true",
-							"wheel-inc-value": "0.1",
-							"zoom-factor": "1.5"
 						}
 					},
 					"CTextLabel": {
@@ -279,10 +201,10 @@
 							"min-value": "0",
 							"mouse-enabled": "false",
 							"opacity": "1",
-							"origin": "15, 15",
+							"origin": "0, 0",
 							"round-rect-radius": "6",
 							"shadow-color": "Label Text Shadow",
-							"size": "150, 30",
+							"size": "252, 24",
 							"style-3D-in": "false",
 							"style-3D-out": "false",
 							"style-no-draw": "false",
@@ -294,11 +216,101 @@
 							"text-inset": "0, 0",
 							"text-rotation": "1.3",
 							"text-shadow-offset": "-1, -1",
-							"title": "NOYZ",
+							"title": "SG-P20-S",
 							"transparent": "false",
 							"value-precision": "2",
 							"wants-focus": "false",
 							"wheel-inc-value": "0.1"
+						}
+					},
+					"CAnimKnob": {
+						"attributes": {
+							"angle-range": "270",
+							"angle-start": "135",
+							"bitmap": "knob002",
+							"class": "CAnimKnob",
+							"control-tag": "gain",
+							"default-value": "0.5",
+							"height-of-one-image": "72",
+							"inverse-bitmap": "false",
+							"max-value": "1",
+							"min-value": "0",
+							"mouse-enabled": "true",
+							"opacity": "1",
+							"origin": "24, 72",
+							"size": "72, 72",
+							"sub-pixmaps": "64",
+							"tooltip": "Gain",
+							"transparent": "false",
+							"uidesc-label": "Gain knob",
+							"value-inset": "0",
+							"wants-focus": "false",
+							"wheel-inc-value": "0.1",
+							"zoom-factor": "1.5"
+						}
+					},
+					"CTextLabel": {
+						"attributes": {
+							"back-color": "~ TransparentCColor",
+							"background-offset": "0, 0",
+							"class": "CTextLabel",
+							"default-value": "0.5",
+							"font": "~ NormalFont",
+							"font-antialias": "true",
+							"font-color": "~ WhiteCColor",
+							"frame-color": "None",
+							"frame-width": "1",
+							"max-value": "1",
+							"min-value": "0",
+							"mouse-enabled": "false",
+							"opacity": "1",
+							"origin": "144, 48",
+							"round-rect-radius": "6",
+							"shadow-color": "None",
+							"size": "72, 18",
+							"style-3D-in": "false",
+							"style-3D-out": "false",
+							"style-no-draw": "false",
+							"style-no-frame": "false",
+							"style-no-text": "false",
+							"style-round-rect": "true",
+							"style-shadow-text": "true",
+							"text-alignment": "center",
+							"text-inset": "0, 0",
+							"text-rotation": "0",
+							"text-shadow-offset": "-1, -1",
+							"title": "Frequency",
+							"transparent": "false",
+							"uidesc-label": "Frequency Label",
+							"value-precision": "2",
+							"wants-focus": "false",
+							"wheel-inc-value": "0.1"
+						}
+					},
+					"CAnimKnob": {
+						"attributes": {
+							"angle-range": "270",
+							"angle-start": "135",
+							"bitmap": "knob002",
+							"class": "CAnimKnob",
+							"control-tag": "frequency",
+							"default-value": "0.5",
+							"height-of-one-image": "72",
+							"inverse-bitmap": "false",
+							"max-value": "1",
+							"min-value": "0",
+							"mouse-enabled": "true",
+							"opacity": "1",
+							"origin": "144, 72",
+							"size": "72, 72",
+							"sub-pixmaps": "64",
+							"tooltip": "Frequency",
+							"transparent": "false",
+							"uidesc-label": "Frequency knob",
+							"value-inset": "0",
+							"wants-focus": "false",
+							"wheel-inc-value": "0.1",
+							"zoom-factor": "1.5"
 						}
 					}
 				}

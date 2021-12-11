@@ -113,7 +113,13 @@ tresult PLUGIN_API SG_PLUGIN_PROCESSOR_CLASS_NAME::process( Vst::ProcessData& da
 					case PARAM_GAIN:
 						// TODO: Don't just use the last one
 						if( paramQueue->getPoint(numPoints - 1, sampleOffset, value) == kResultTrue ) {
-							gain = (float)value;
+							this->gain = (float)value;
+						}
+						break;
+					case PARAM_FREQUENCY:
+						// TODO: Don't just use the last one
+						if( paramQueue->getPoint(numPoints - 1, sampleOffset, value) == kResultTrue ) {
+							this->frequency = 440 * powf(2.0f, (value - 0.5) * 8);
 						}
 						break;
 				}

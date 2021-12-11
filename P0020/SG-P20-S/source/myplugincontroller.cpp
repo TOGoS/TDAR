@@ -11,20 +11,13 @@
 #include "public.sdk/source/vst/vstparameters.h"
 #include "vstgui/plugin-bindings/vst3editor.h"
 #include "GainParameter.hpp"
+#include "FrequencyParameter.hpp"
 #include "version.h"
 
 using namespace Steinberg;
 
 SG_PLUGIN_NAMESPACE_OPEN
 
-class FrequencyParameter : public Vst::Parameter
-{
-	FrequencyParameter(int32_t flags, int32_t id);
-
-	void toString(Vst::ParamValue normValue, Vst::String128 string) const SMTG_OVERRIDE;
-	bool fromString(const Vst::TChar *string, Vst::ParamValue& normValue) const SMTG_OVERRIDE;
-};
-	
 //------------------------------------------------------------------------
 // SG_PLUGIN_CONTROLLER_CLASS_NAME Implementation
 //------------------------------------------------------------------------
@@ -42,6 +35,10 @@ tresult PLUGIN_API SG_PLUGIN_CONTROLLER_CLASS_NAME::initialize(FUnknown* context
 	auto *gainParam = new GainParameter(Vst::ParameterInfo::kCanAutomate, PARAM_GAIN);
 	gainParam->setNormalized(0.5f); // To match the processor's default
 	parameters.addParameter(gainParam);
+
+	auto *frequencyParam = new FrequencyParameter(Vst::ParameterInfo::kCanAutomate, PARAM_FREQUENCY);
+	frequencyParam->setNormalized(0.5f); // To match the processor's default
+	parameters.addParameter(frequencyParam);
 
 	// Here you could register some parameters
 

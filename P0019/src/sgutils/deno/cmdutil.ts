@@ -1,6 +1,8 @@
 // deno-lint-ignore-file no-explicit-any
 
-type LogFunction = (...stuff:any[]) => void;
+interface Logger {
+	log(message:string, ...stuff:any[]) : void;
+}
 
 export function prettyCmdArg(arg:any) : string {
 	arg = ""+arg;
@@ -15,12 +17,12 @@ export function prettyCmd(cmd:any[]) : string {
 	return cmd.map(prettyCmdArg).join(' ');
 }
 
-export async function runCmdAndRequireSuccess(opts:Deno.RunOptions, logger:LogFunction=()=>{}) : Promise<void> {
+export async function runCmdAndRequireSuccess(opts:Deno.RunOptions, otherOpts:{logger?: Logger}={}) : Promise<void> {
 	const additionalInfos : string[] = [];
 	if( opts.cwd ) additionalInfos.push(`cwd: ${prettyCmdArg(opts.cwd)}`);
 	if( opts.env ) additionalInfos.push("custom env");
 	const cmdInfoStr = "`"+prettyCmd(opts.cmd)+"`" + (additionalInfos.length == 0 ? "" : " (" + additionalInfos.join(", ") + ")");
-	logger(`Running ${cmdInfoStr}...`);
+	if(otherOpts.logger) otherOpts.logger.log(`Running ${cmdInfoStr}...`);
 	let status : Deno.ProcessStatus;
 	try {
 		const proc = await Deno.run(opts);

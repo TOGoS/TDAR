@@ -403,7 +403,7 @@ Deno.test("resolve concat string", async () => {
 	assertEquals(await resolver.resolve("active:http://ns.nuke24.net/TOGVM/Functions/Concatenate+item@data:,Hello,%20+item@data:,world!", {}, "String"), "Hello, world!");
 });
 
-import { runCmdAndRequireSuccess } from "../src/sgutils/deno/cmdutils.ts";
+import { runCmdAndRequireSuccess } from "../src/sgutils/deno/cmdutil.ts";
 
 function requireEnv(name:string) : string {
 	const v = Deno.env.get(name);
@@ -449,9 +449,7 @@ const BATIK_RASTERIZE_AFUNC : ActiveFunctionImplementation = async (args:NamedVa
 	await runCmdAndRequireSuccess({
 		cmd: [JAVA_EXE,"-jar",BATIK_RASTERIZER_JAR,inFile,"-w",""+outWidth,"-h",""+outHeight,"-d",outFile.path],
 		cwd: tempDir,
-	},
-	ctx.logger.log.bind(ctx.logger)
-	);
+	}, ctx);
 
 	return outFile;
 }

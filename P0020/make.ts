@@ -1,6 +1,6 @@
 import Builder, {BuildContext, BuildRule} from './src/sgp20-utils/deno/Builder.ts';
 import Logger, {PrefixLogger, NULL_LOGGER} from './src/sgp20-utils/deno/Logger.ts';
-import * as cmdutil from './src/sgp20-utils/deno/cmdutil.ts';
+import * as cmdutil from '../P0019/src/sgutils/deno/cmdutil.ts';
 
 const DENO_EXE = Deno.execPath();
 

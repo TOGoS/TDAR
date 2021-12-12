@@ -24,6 +24,7 @@ export async function runCmdAndRequireSuccess(opts:Deno.RunOptions, ctx:BuildCon
 	try {
 		const proc = await Deno.run(opts);
 		status = await proc.status();
+		proc.close();
 	} catch( e ) {
 		const message = e.message || ""+e;
 		throw new BuildError(`Failed to run command: ${cmdInfoStr}: ${message}`, ctx.buildRuleTrace);

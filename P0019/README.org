@@ -11,17 +11,30 @@ and published to in a globally-addressable and immutable way,
 such as to a package repository like npm or deno.land, in ContentCouch
 (https://deno-files.nuke24.net/uri-res/raw/...../SOMELIB.ts).
 
-As an alternative to publishing on the internet, there could be a 'SYNTHGEN_LIBS_DIR'
-variable that points to a directory full of versioned library directories
-(maybe of the structure `LIBRARY/VERSION`).  This directory might actually
-be stored under "P0019/packages" or somesuch, but we should use that environment
-variable to avoid using relative paths between prototype folders
-(this way the library folder remains theoretically independent).
+As an alternative to publishing on the internet
+(since there will be a lot of 'experimental' bits of library code),
+packages can be put in ~packages/~.
+You can then use ~"SGP0019PACKAGES/": (path to P0019/packages)~ in your Deno import map file.
+If using environment variables, set ~SGP0019_PACKAGES_DIR~.
+
+Package directory names should be of the form "<package name>@<major version>",
+e.g. "~my-cool-library@0.3~".
+To avoid generating a bajillion little directories that clutter
+checkouts, new directories don't need to be made for non-API-breaking changes (e.g. ~0.3.4~),
+and obsoleted packages may be removed.
+Packages that turn out to be great should probably be extracted to their own project.
+
+Previously I was putting things in "~src/<component>/<lang>/...~",
+but that scheme
+(A) jumbled all the packages together,
+(B) didn't allow for multiple versions, and
+(C) conflicted with each package having its own internal layout.
 
 ** Structure
 
-I may decide to change this so that each library is under its own package directory.
-
+- ~packages~ :: versioned packages that can be somewhat safely referenced from outside this sub-project
 - ~scripts~ :: command-line scripts
 - ~src/(library)/(language)~ :: Source code for $library, e.g. "src/foolib/java".  For Deno scripts, language="deno".
 - ~src/(library)-test/(language)~ :: Source code for $library's automated tests
+
+** TODO Move everything out of src/ and into packages/

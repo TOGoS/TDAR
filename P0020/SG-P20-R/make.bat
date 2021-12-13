@@ -13,7 +13,7 @@ if not defined CCOLLECT_CMD set CCOLLECT_CMD=deno run --allow-read --allow-write
 
 if defined any_usage_errors goto fail
 
-deno run --allow-all make.ts %*
+deno run --import-map=../../P0019/import-map.json --allow-all make.ts %*
 goto eof
 
 

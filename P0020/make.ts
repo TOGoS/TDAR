@@ -1,6 +1,6 @@
 import Builder, {BuildContext, BuildRule} from './src/sgp20-utils/deno/Builder.ts';
 import Logger, {PrefixLogger, NULL_LOGGER} from './src/sgp20-utils/deno/Logger.ts';
-import * as cmdutil from '../P0019/src/sgutils/deno/cmdutil.ts';
+import * as cmdutil from 'SGP0019PACKAGES/sgutils@0.1/cmdutil.ts';
 
 const DENO_EXE = Deno.execPath();
 
@@ -15,7 +15,7 @@ function subBuildRule(dir:string, targetNames:string[] = []) : BuildRule {
 		targetType: "phony",
 		invoke(ctx:BuildContext) {
 			return cmdutil.runCmdAndRequireSuccess({
-				cmd: [DENO_EXE, "run", "--allow-all", "make.ts", ...verbosityFlags(ctx.logger), ...targetNames],
+				cmd: [DENO_EXE, "run", "--import-map=../../P0019/import-map.json","--allow-all", "make.ts", ...verbosityFlags(ctx.logger), ...targetNames],
 				cwd: dir
 			}, ctx);
 		}

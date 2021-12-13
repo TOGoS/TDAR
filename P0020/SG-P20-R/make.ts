@@ -1,9 +1,9 @@
 import Builder, {BuildContext, BuildFunction, BuildFunctionTransformer, BuildRule} from '../src/sgp20-utils/deno/Builder.ts';
 import * as fsutil from '../src/sgp20-utils/deno/FSUtil.ts';
 import Logger, {PrefixLogger, NULL_LOGGER} from '../src/sgp20-utils/deno/Logger.ts';
-import Unit, {UnitTable} from '../../P0019/src/sgutils/deno/tddims/Unit.ts';
-import {INCH, distanceUnits, inches} from '../../P0019/src/sgutils/deno/tddims/units.ts';
-import ComplexAmount, * as camt from '../../P0019/src/sgutils/deno/tddims/ComplexAmount.ts';
+import Unit, {UnitTable} from 'SGP0019PACKAGES/tddims@0.1/Unit.ts';
+import {INCH, distanceUnits, inches} from 'SGP0019PACKAGES/tddims@0.1/units.ts';
+import ComplexAmount, * as camt from 'SGP0019PACKAGES/tddims@0.1/ComplexAmount.ts';
 import PrettyXMLEmitter from '../../P0019/src/sgutils/deno/prettyxmlemitter.ts';
 import {XMLElement, XMLNode} from '../../P0019/src/sgutils/deno/rdfxml.ts';
 

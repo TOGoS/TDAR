@@ -3,9 +3,12 @@
 import { mkParentDirs } from "https://deno.land/x/tdbuilder@0.5.8/FSUtil.ts";
 import Logger, { NULL_LOGGER } from "https://deno.land/x/tdbuilder@0.5.8/Logger.ts";
 
+type URI = string;
+type FilePath = string;
+
 const DIRNAME_BASENAME_REGEX = /^(.*?)\/([^\/]+)$/;
 
-function splitPath(path:string) {
+function splitPath(path:FilePath) {
 	if( path.endsWith('/') ) throw new Error("Ambiguous '/'-suffixed path passed to splitPath");
 	const m = DIRNAME_BASENAME_REGEX.exec(path);
 	if( m ) {
@@ -15,7 +18,7 @@ function splitPath(path:string) {
 	}
 }
 
-async function linkOrAtomicishCopy(source:string, dest:string) : Promise<void> {
+async function linkOrAtomicishCopy(source:FilePath, dest:FilePath) : Promise<void> {
 	if( source == dest ) return;
 	await mkParentDirs(dest);
 	try {
@@ -30,6 +33,7 @@ async function linkOrAtomicishCopy(source:string, dest:string) : Promise<void> {
 
 ////
 
+/** Also used as URI reference!  variableName is simply a URI in that case. */
 interface Variable {
 	classRef: "http://ns.nuke24.net/TOGVM/Expression/Variable",
 	variableName: string,
@@ -98,27 +102,29 @@ function parseUri(uri:string) : Expression {
 	}
 }
 
-interface FileRef {
-	classRef: "xx:FileRef",
-	path: string,
-	// If a function returns a temporary file,
-	// it may be deleted at will by the caller
-	isTemporary?: boolean
+function uriToFilePath(uri:URI) : FilePath|undefined {
+	return uri.startsWith("file:") ? decodeURIComponent(uri.substring(5)) : undefined;
 }
-
-function isFileRef(v:any) : v is FileRef {
-	return v.classRef == "xx:FileRef";
+function expressionToFilePath(v:Expression) : FilePath|undefined {
+	if( v.classRef == "http://ns.nuke24.net/TOGVM/Expression/Variable" ) {
+		return uriToFilePath(v.variableName);
+		
+	} else {
+		return undefined;
+	}
 }
-
-interface URIRef {
-	classRef: "xx:URIRef",
-	uri: string
+function isFileExpression(expr:Expression) : expr is FileExpression {
+	return expr.classRef == "http://ns.nuke24.net/TOGVM/Expression/Variable" && expr.variableName.startsWith("file:");
 }
-
-function isUriRef(v:any) : v is FileRef {
-	return v.classRef == "xx:URIRef";
+function filePathToUri(path:FilePath) : string {
+	return "file:" + encodeURIComponent(path).replaceAll('%2F','/');
 }
-
+function filePathToExpression(path:FilePath) : Expression {
+	return {
+		classRef: "http://ns.nuke24.net/TOGVM/Expression/Variable",
+		variableName: filePathToUri(path),
+	}
+}
 
 // deno-lint-ignore no-empty-interface
 interface ResolveOpts {
@@ -126,29 +132,22 @@ interface ResolveOpts {
 	// should go in here
 }
 
-type ActiveReturnableTypeName = "Any"|"Blob"|"String"|"File"|"Resource";
-
-type ActiveReturnableType<Name> =
-	Name extends "Any" ? any :
-	Name extends "Blob" ? Blob :
-	Name extends "String" ? string :
-	Name extends "File" ? FileRef :
-	Name extends "Resource" ? URIRef :
-	never;
-
 // deno-lint-ignore no-empty-interface
 interface CheckoutOptions {
 }
 
 interface ActiveResolver {
-	resolve<TypeName extends ActiveReturnableTypeName>(expr:string|Expression, ctx:ResolveOpts, returnType:TypeName) : Promise<ActiveReturnableType<TypeName>>;
+	resolve(expr:string|Expression, opts?:ResolveOpts) : Promise<SimplifiedExpression>;
+	getString(expr:SimplifiedExpression) : Promise<string>;
+	getBlob(expr:SimplifiedExpression) : Promise<Blob>;
+	getFile(expr:SimplifiedExpression) : Promise<FilePath>;
 	/**
 	 * Put the result of the given expression at the specified location
 	 * Files may be hardlinks into a repository so should not be changed!
 	 * Checked out files should always be read-only.
 	 */
-	checkOutFile(expr:string|Expression, dest:string, opts?:CheckoutOptions) : Promise<void>;
-	makeTempFile() : Promise<FileRef>;
+	checkOutFile(expr:string|Expression, dest:FilePath, opts?:CheckoutOptions) : Promise<void>;
+	makeTempFile() : Promise<FilePath>;
 }
 
 interface ActiveContext extends ResolveOpts {
@@ -173,7 +172,23 @@ function errorIndicatesAnotherImplementationShouldBeTried(e:Error) : boolean {
 	return (e as any).callerShouldTryAnotherImplementation === true;
 }
 
-type ActiveFunctionImplementation = (args:NamedValueExpression[], ctx:ActiveContext) => Promise<any>;
+interface FileExpression extends Variable {
+	variableName: `file:${string}`
+}
+interface HashURIExpression extends Variable {
+	variableName: `urn:sha1:${string}`
+}
+
+/** Either a literal string value or a variable with a hash URI */
+type SimplifiedExpression = HashURIExpression|LiteralStringExpression | FileExpression /* TODO: not file expressions! */;
+
+interface NamedSimplifiedValueExpression {
+	classRef: "http://ns.nuke24.net/TOGVM/Expression/NamedValue",
+	name: string,
+	valueExpression: SimplifiedExpression,
+}
+
+type ActiveFunctionImplementation = (args:NamedSimplifiedValueExpression[], ctx:ActiveContext) => Promise<Expression>;
 
 class AnActiveResolver implements ActiveResolver {
 	public logger : Logger = NULL_LOGGER;
@@ -190,24 +205,18 @@ class AnActiveResolver implements ActiveResolver {
 		this.functionImplementations[functionRef].unshift(impl);
 	}
 
-	protected canonicalizeArgumentList(argumentExpressions:NamedValueExpression[]) : NamedValueExpression[] {
+	protected canonicalizeArgumentList<X extends NamedValueExpression>(argumentExpressions:X[]) : X[] {
 		return argumentExpressions.sort( (e1,e2) => {
 			return e1.name < e2.name ? -1 : e1.name > e2.name ? +1 : 0;
 		});
 	}
 
-	protected valueToCanonicalExpression(value:any) : Promise<Expression> {
-		if( typeof(value) === 'string' ) {
-			return Promise.resolve({
-				classRef: "http://ns.nuke24.net/TOGVM/Expression/LiteralString",
-				literalValue: value,
-			});
-		} else {
-			return Promise.reject(new Error("Canonicalization of "+typeof(value)+" not yet implemented"));
-		}
+	protected canonicalize(expr:SimplifiedExpression) : Promise<SimplifiedExpression> {
+		return Promise.resolve(expr);
+		// TODO: hash everything!
 	}
 
-	protected async applyFunction(functionRef:string, argumentExpressions:NamedValueExpression[]) : Promise<any> {
+	protected async applyFunction(functionRef:string, argumentExpressions:NamedSimplifiedValueExpression[]) : Promise<Expression> {
 		const possibleImplementations = this.functionImplementations[functionRef] ?? EMPTY_LIST;
 		const messages : string[] = [];
 		for( const impl of possibleImplementations ) {
@@ -230,113 +239,106 @@ class AnActiveResolver implements ActiveResolver {
 		return Promise.reject(new UnhandleableByThisImplementation(message));
 	}
 
-	protected async eval(expression:Expression) : Promise<any> {
+	/** Evaluates any functions and resolves URIs other than  */
+	protected async eval(expression:Expression) : Promise<SimplifiedExpression> {
 		switch( expression.classRef ) {
 		case "http://ns.nuke24.net/TOGVM/Expression/LiteralString":
-			return Promise.resolve(expression.literalValue);
+			return expression;
 		case "http://ns.nuke24.net/TOGVM/Expression/Variable":
+			{
+				if( isFileExpression(expression) ) {
+					// TODO: Store it in the repo
+					this.logger.warn("Treating a file expression as simplified: "+expression.variableName);
+					return expression;
+				}
+			}
 			return Promise.reject(new Error(`Don't know how to resolve '${expression.variableName}'`));
 		case "http://ns.nuke24.net/TOGVM/Expression/FunctionApplication":
 			{
-				const canonicalizedArguments1 : NamedValueExpression[] = await Promise.all(expression.argumentExpressions.map( async ae => {
+				const canonicalizedArguments1 : NamedSimplifiedValueExpression[] = await Promise.all(expression.argumentExpressions.map( async ae => {
 					const argumentValue = await this.eval(ae.valueExpression)
-					const canonicalizedValueExpression = await this.valueToCanonicalExpression(argumentValue);
+					const canonicalizedValueExpression = await this.canonicalize(argumentValue);
 					return {
 						classRef: "http://ns.nuke24.net/TOGVM/Expression/NamedValue",
 						name: ae.name,
 						valueExpression: canonicalizedValueExpression
-					} as NamedValueExpression;
+					} as NamedSimplifiedValueExpression;
 				}));
 				const canonicalizedArguments2 = this.canonicalizeArgumentList(canonicalizedArguments1);
 				// At this point we could stringify the expression and use it to look up a cached result
-				return this.applyFunction(expression.functionRef, canonicalizedArguments2);
+				return this.eval(await this.applyFunction(expression.functionRef, canonicalizedArguments2));
 			}
 		}
 	}
 
-	protected tempFilesCreated : string[] = [];
+	protected tempFiles : {[path:FilePath]: FilePath} = {};
 
-	public async makeTempFile() : Promise<FileRef> {
+	public async makeTempFile() : Promise<FilePath> {
 		const path = await Deno.makeTempFile();
-		this.tempFilesCreated.push(path);
-		return {
-			classRef: "xx:FileRef",
-			path,
-			isTemporary: true,
-		};
+		this.tempFiles[path] = path;
+		return path;
 	}
-	protected recycleTempFile(path:string) {
-		Deno.remove(path).catch( _err => {
-			this.logger.warn(`Failed to remove temp file ${path}`);
-		});
-	}
-
-	protected async convert<TypeName extends ActiveReturnableTypeName>(value:any, desiredType:TypeName) : Promise<ActiveReturnableType<TypeName>> {
-		switch( desiredType ) {
-		case "Any":
-			return Promise.resolve(value);
-		case "String":
-			if( typeof(value) == "string" ) {
-				return value as ActiveReturnableType<TypeName>;
-			}
-			break;
-		case "Blob":
-			if( typeof(value) == 'string' ) {
-				value = new TextEncoder().encode(value);
-			}
-			if( value instanceof Uint8Array ) {
-				value = new Blob([value.buffer]);
-			}
-			if( isFileRef(value) ) {
-				return new Blob([await Deno.readFile(value.path)]) as ActiveReturnableType<TypeName>;
-			}
-			break;
-		case "File":
-			if( isFileRef(value) ) {
-				return value as ActiveReturnableType<TypeName>;
-			}
-			if( typeof(value) == 'string' ) {
-				value = new TextEncoder().encode(value);
-			}
-			if( value instanceof Uint8Array ) {
-				value = new Blob([value.buffer]);
-			}
-			if( value instanceof Blob ) {
-				const file = await this.makeTempFile();
-				const writer = await Deno.open(file.path, {write: true, create: true});
-				try {
-					const reader = value.stream().getReader();
-					let readResult : ReadableStreamReadResult<Uint8Array>;
-					while( (readResult = await reader.read()) ) {
-						if( readResult.value ) await writer.write(readResult.value);
-						if( readResult.done ) break;
-					}
-				} finally {
-					writer.close();
-				}
-				return file as ActiveReturnableType<TypeName>;
-			}
+	protected recycleIfTempFile(path:FilePath) {
+		if( this.tempFiles[path] ) {
+			Deno.remove(path).catch( _err => {
+				this.logger.warn(`Failed to remove temp file ${path}`);
+			})
+			delete this.tempFiles[path];
 		}
-		throw new Error("convert not yet implemented");
 	}
 
-	public resolve<TypeName extends ActiveReturnableTypeName>(expr:string|Expression, _opts:ResolveOpts, desiredType:ActiveReturnableTypeName) : Promise<ActiveReturnableType<TypeName>> {
+	public getString(expr:SimplifiedExpression) : Promise<string> {
+		if( expr.classRef == "http://ns.nuke24.net/TOGVM/Expression/LiteralString" ) {
+			return Promise.resolve(expr.literalValue);
+		}
+		throw new Error(`Don't know how to get string from expression: ${JSON.stringify(expr)}`);
+	}
+
+	public async getBlob(expr:SimplifiedExpression) : Promise<Blob> {
+		if( expr.classRef == "http://ns.nuke24.net/TOGVM/Expression/LiteralString" ) {
+			return new Blob([new TextEncoder().encode(expr.literalValue).buffer]);
+		}
+		let filePath : FilePath|undefined;
+		if( (filePath = expressionToFilePath(expr)) !== undefined ) {
+			return new Blob([await Deno.readFile(filePath)]);
+		}
+		throw new Error(`Don't know how to get blob from expression: ${JSON.stringify(expr)}`);
+	}
+
+	public async getFile(expr:SimplifiedExpression) : Promise<FilePath> {
+		let filePath : FilePath|undefined;
+		if( (filePath = expressionToFilePath(expr)) !== undefined ) {
+			return filePath;
+		}
+
+		const blob = await this.getBlob(expr);
+		filePath = await this.makeTempFile();
+		const writer = await Deno.open(filePath, {write: true, create: true});
+		try {
+			const reader = blob.stream().getReader();
+			let readResult : ReadableStreamReadResult<Uint8Array>;
+			while( (readResult = await reader.read()) ) {
+				if( readResult.value ) await writer.write(readResult.value);
+				if( readResult.done ) break;
+			}
+		} finally {
+			writer.close();
+		}
+		return filePath;
+	}
+
+	public resolve(expr:string|Expression, _opts:ResolveOpts={}) : Promise<SimplifiedExpression> {
 		if( typeof(expr) == "string" ) expr = parseUri(expr);
 		//this.logger.log("Resolving", expr);
-		return this.eval(expr).then( v => {
-			//this.logger.log("Resolved", expr, " -> ", v);
-			return this.convert(v, desiredType)
-		});
+		return this.eval(expr);
 	}
 	
-	public async checkOutFile(expr:string|Expression, dest:string, _opts:CheckoutOptions={}) : Promise<void> {
-		const result : FileRef = await this.resolve(expr, {}, "File");
-		if( result.path == dest ) return Promise.resolve();
+	public async checkOutFile(expr:URI|Expression, dest:FilePath, _opts:CheckoutOptions={}) : Promise<void> {
+		const resultPath = await this.getFile(await this.resolve(expr));
+		if( resultPath == dest ) return Promise.resolve();
 
-		await linkOrAtomicishCopy(result.path, dest);
-		if( result.isTemporary ) {
-			await Deno.remove(result.path);
-		}
+		await linkOrAtomicishCopy(resultPath, dest);
+		this.recycleIfTempFile(resultPath);
 		return Promise.resolve();
 	}
 
@@ -381,7 +383,7 @@ Deno.test("parse active URI with one argument", () => {
 
 Deno.test("resolve trivial string", async () => {
 	const resolver = new AnActiveResolver();
-	assertEquals(await resolver.resolve("data:,Hello,%20world!", {}, "String"), "Hello, world!");
+	assertEquals(await resolver.getString(await resolver.resolve("data:,Hello,%20world!")), "Hello, world!");
 });
 
 const CONCAT_FUNCREF = "http://ns.nuke24.net/TOGVM/Functions/Concatenate";
@@ -389,7 +391,7 @@ const CONCAT_AFUNC = async (args:NamedValueExpression[], ctx:ActiveContext) : Pr
 	const results : string[] = [];
 	for( const a of args ) {
 		if( a.name == "item" ) {
-			results.push(await ctx.resolver.resolve(a.valueExpression, {}, "String"));
+			results.push(await ctx.resolver.getString(await ctx.resolver.resolve(a.valueExpression)));
 		} else {
 			throw new Error(`Non-'item' argument given to concat: ${a.name}`);
 		}
@@ -400,7 +402,7 @@ const CONCAT_AFUNC = async (args:NamedValueExpression[], ctx:ActiveContext) : Pr
 Deno.test("resolve concat string", async () => {
 	const resolver = new AnActiveResolver();
 	resolver.prependFunctionImplementation(CONCAT_FUNCREF, CONCAT_AFUNC);
-	assertEquals(await resolver.resolve("active:http://ns.nuke24.net/TOGVM/Functions/Concatenate+item@data:,Hello,%20+item@data:,world!", {}, "String"), "Hello, world!");
+	assertEquals(await resolver.getString(await resolver.resolve("active:http://ns.nuke24.net/TOGVM/Functions/Concatenate+item@data:,Hello,%20+item@data:,world!")), "Hello, world!");
 });
 
 import { runCmdAndRequireSuccess } from "../src/sgutils/deno/cmdutil.ts";
@@ -411,16 +413,22 @@ function requireEnv(name:string) : string {
 	throw new Error(`${name} (environment variable) not set`);
 }
 
+interface ArgSpec<T, ReturnAs extends "item"|"list"> {
+	arity?: "1"|"?"|"+"|"*",
+	returnAs?: "item"|"list",
+	transformer: (v:any) => T
+}
+
 const BATIK_RASTERIZE_FUNCREF = "http://ns.nuke24.net/SynthGen2100/Functions/RasterizeUsingBatik";
-const BATIK_RASTERIZE_AFUNC : ActiveFunctionImplementation = async (args:NamedValueExpression[], ctx:ActiveContext) : Promise<FileRef> => {
+const BATIK_RASTERIZE_AFUNC : ActiveFunctionImplementation = async (args:NamedSimplifiedValueExpression[], ctx:ActiveContext) : Promise<Expression> => {
 	let outWidth : number|undefined;
 	let outHeight : number|undefined;
 	let input : Expression|undefined;
 	let m : RegExpExecArray|null;
 	const siblingFiles : {[fn:string]: Expression} = {};
 	for( const arg of args ) {
-		if( arg.name == "width" ) outWidth = +await ctx.resolver.resolve(arg.valueExpression, ctx, "String");
-		else if( arg.name == "height" ) outHeight = +await ctx.resolver.resolve(arg.valueExpression, ctx, "String");
+		if( arg.name == "width" ) outWidth = +await ctx.resolver.getString(arg.valueExpression);
+		else if( arg.name == "height" ) outHeight = +await ctx.resolver.getString(arg.valueExpression);
 		else if( arg.name == "input" ) input = arg.valueExpression;
 		else if( (m = /^files\/(.*)$/.exec(arg.name)) !== null ) {
 			siblingFiles[m[1]] = arg.valueExpression;
@@ -447,14 +455,13 @@ const BATIK_RASTERIZE_AFUNC : ActiveFunctionImplementation = async (args:NamedVa
 	const outFile = await ctx.resolver.makeTempFile();
 
 	await runCmdAndRequireSuccess({
-		cmd: [JAVA_EXE,"-jar",BATIK_RASTERIZER_JAR,inFile,"-w",""+outWidth,"-h",""+outHeight,"-d",outFile.path],
+		cmd: [JAVA_EXE,"-jar",BATIK_RASTERIZER_JAR,inFile,"-w",""+outWidth,"-h",""+outHeight,"-d",outFile],
 		cwd: tempDir,
 	}, ctx);
 
-	return outFile;
+	return filePathToExpression(outFile);
 }
 
-/*
 Deno.test("rasterize", async () => {
 	const resolver = new AnActiveResolver();
 	resolver.prependFunctionImplementation(CONCAT_FUNCREF, CONCAT_AFUNC);
@@ -468,13 +475,11 @@ Deno.test("rasterize", async () => {
 		"+input@"+encodeURIComponent("data:,"+encodeURI(someSvg))+
 		"+width@data:,128"+
 		"+height@data:,96";
-	console.log("SVG rasterozatopm IRO", uri);
+	console.log("SVG rasterization URI", uri);
 	assertEquals(await resolver.resolve(
 		uri, // squish it!
-		{}, "Blob"
 	) instanceof Blob, true);
 });
-*/
 
 // deno-lint-ignore no-namespace
 namespace SARG {

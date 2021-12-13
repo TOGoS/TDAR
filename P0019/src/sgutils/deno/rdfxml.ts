@@ -728,3 +728,8 @@ export class XMLEmitter {
 export function encodeXmlPiece<T>(piece:XMLPiece, emitter:(x:string)=>unknown ) : void {
 	new XMLEmitter(emitter).feed(piece);
 }
+
+export function encodeXmlPieces<T>(pieces:XMLPiece[], emitter:(x:string)=>unknown ) : void {
+	const xmlEmitter = new XMLEmitter(emitter);
+	for( const piece of pieces ) xmlEmitter.feed(piece);
+}

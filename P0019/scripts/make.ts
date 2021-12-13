@@ -4,7 +4,7 @@ const builder = new Builder({
 	rules: {
 		"test": {
 			description: "Run all unit tests for P0-019",
-			cmd: [Deno.execPath(),"test", "--allow-read=src", "src/sgutils-test"]
+			cmd: [Deno.execPath(), "test", "--allow-read=src", "src", "packages"]
 		},
 	},
 	logger: console,

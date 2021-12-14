@@ -26,7 +26,7 @@ global_rtc = {
 		-- in rtc_bindings we will get callback in on_sample_sound_progress when it has finished loading. 
 		-- Note that there is a guarantee that race conditions can't occur given this setup. If we change sample rate often
 		-- and loading takes time only the last loaded sound will in the end be stored in the property.
-		local new_sound = jbox.load_sample_async("/Private/Sample_" .. new_sample_rate .. ".wav")
+		-- local new_sound = jbox.load_sample_async("/Private/Sample_" .. new_sample_rate .. ".wav")
 		--jbox.store_property("/custom_properties/sample_sound", new_sound)
 	end,
 	

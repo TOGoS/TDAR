@@ -694,39 +694,6 @@ interface TextWriter {
 	write(text:string):Promise<unknown>;
 }
 
-async function openTextWriter(file:string) : Promise<TextWriter & Deno.Closer> {
-	await fsutil.mkParentDirs(file);
-	await fsutil.makeRemoved(file, {recursive:true});
-	const writer = await Deno.open(file, {createNew:true, write: true});
-	const textEncoder = new TextEncoder();
-	return {
-		write(text:string) {
-			return writer.write(textEncoder.encode(text));
-		},
-		close() : void {
-			return writer.close();
-		}
-	}
-}
-
-function textFileBuildRule(emittable:(emitter:TextEmitter)=>Promise<void>) : BuildRule {
-	return {
-		async invoke(ctx:BuildContext) {
-			const textWriter = await openTextWriter(ctx.targetName);
-			try {
-				let writePromise:Promise<unknown> = Promise.resolve();
-				const emitter = (text:string) => {
-					writePromise = writePromise.then(() => textWriter.write(text));
-				};
-				await emittable(emitter);
-				await writePromise;
-			} finally {
-				textWriter.close();
-			}
-		}
-	}
-}
-
 function deleteBeforeBuild(bf:BuildFunction) : BuildFunction {
 	return async (ctx:BuildContext) => {
 		await fsutil.makeRemoved(ctx.targetName);

@@ -1,2 +1,2 @@
 @echo off
-deno run --allow-all make.ts %*
+deno run --import-map=../../P0019/import-map.json --allow-all make.ts %*

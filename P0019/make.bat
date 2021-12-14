@@ -1,2 +1,2 @@
 @rem --unstable for utime
-@deno run --allow-all --unstable scripts\make.ts %*
+@deno run --import-map=../P0019/ --allow-all --unstable scripts\make.ts %*

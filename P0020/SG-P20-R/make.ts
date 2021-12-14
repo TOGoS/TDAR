@@ -1,27 +1,32 @@
 import Builder, {BuildContext, BuildFunction, BuildFunctionTransformer, BuildRule} from '../src/sgp20-utils/deno/Builder.ts';
 import * as fsutil from '../src/sgp20-utils/deno/FSUtil.ts';
 import Logger, {PrefixLogger, NULL_LOGGER} from '../src/sgp20-utils/deno/Logger.ts';
-import Unit, {UnitTable} from 'SGP0019PACKAGES/tddims@0.1/Unit.ts';
-import {INCH, distanceUnits, inches} from 'SGP0019PACKAGES/tddims@0.1/units.ts';
 import ComplexAmount, * as camt from 'SGP0019PACKAGES/tddims@0.1/ComplexAmount.ts';
+import Unit from 'SGP0019PACKAGES/tddims@0.1/Unit.ts';
 import PrettyXMLEmitter from '../../P0019/src/sgutils/deno/prettyxmlemitter.ts';
 import {XMLElement, XMLNode} from '../../P0019/src/sgutils/deno/rdfxml.ts';
+import {
+	REASON_HD_PIXEL, INCH, inches,
 
-//// Types!
+	Rectangle, RectangleSize, Vector2D,
+	decodeComplexSize, decodeComplexVector2D,
 
-interface Vector2D<N> {
-	x: N, y: N
-}
+	PathBuilder,
 
-interface RectangleSize<N> {
-	width: N;
-	height: N;
-}
+	WidgetFilmstripInfo, filmstripSize,
 
-interface Rectangle<N> {
-	minX: N; minY: N;
-	maxX: N; maxY: N;
-}
+	svg, svgDefs, knobSvg, svgTransformed, svgTranslated,
+	filmstripSvg,
+
+	mkdirAndWriteXmlFile,
+
+	SurfaceColor, surfaceColorToSvgFillAttrs,
+
+	P0020_SHADOW_COLOR,
+	P0020_BACK_COLOR,
+	P0020_FRONT_COLOR,
+	P0020_FRONT_SUBPANEL_COLOR,
+} from '../src/sgp20-utils/deno/panels.ts';
 
 //// Functions!
 
@@ -66,27 +71,6 @@ const LOCAL45_PATH = "Intermediate-llvm/Testing"; // a somewhat arbitrary choice
 */
 
 //// Units
-
-const REASON_HD_PIXEL : Unit = {
-	unitValue: {numerator: 889, denominator: 6900000},
-	name: "reason-rack-hd-pixel",
-	abbreviation: "reasonhdpx",
-	aliases: ["reasonhdpx"]
-};
-
-const REASON_LD_PIXEL : Unit = {
-	unitValue: {numerator: 889, denominator: 1380000},
-	name: "reason-rack-ld-pixel",
-	abbreviation: "reasonldpx",
-	aliases: ["reasonldpx"]
-};
-
-
-const REASON_UNIT_TABLE : UnitTable = {
-	"reason-rack-hd-pixel": REASON_HD_PIXEL,
-	"reason-rack-ld-pixel": REASON_LD_PIXEL,
-	...distanceUnits
-};
 
 function reasonLdpx(numerator:number, denominator=1) {
 	return {"reason-rack-ld-pixel": {numerator, denominator}};
@@ -166,84 +150,10 @@ const REASON_RACK_DIMS : {[k:string]: RectangleSize<ComplexAmount>} = {
 	}
 };
 
-/**
- * Red, green, blue, and alpha values, stored as intensity.
- * You must apply a transfer function (approximated by linearToSrgb)
- * to get 0-255 RGB values.
-*/
-interface SurfaceColor {
-	r:number, g:number, b:number, a:number
-}
-function linearToSrgb(i:number):number {
-	const c = Math.pow(i, 0.45);
-	if( c > 1 ) return 255;
-	return (c*255)|0;
-}
-function scaleSurfaceColorBrightness(c:SurfaceColor, s:number) : SurfaceColor {
-	return {
-		r: c.r * s,
-		g: c.g * s,
-		b: c.b * s,
-		a: c.a
-	};
-}
-
-const CC_0 = '0'.charCodeAt(0);
-const CC_A_MINUS_10 = 'A'.charCodeAt(0) - 10;
-function hexDigit(n:number) : string {
-	n = n & 0xF;
-	return String.fromCharCode(n + (n < 10 ? CC_0 : CC_A_MINUS_10));
-}
-/** Turn a linear intensity value into a pair of hex digits representing the sRGB-encoded value */
-function mex(c:number) {
-	c = linearToSrgb(c);
-	return hexDigit(c/16) + hexDigit(c);
-}
-
-/**
- * rgba(...) values not universally supported (e.g. Batik doesn't like them).
- * Combine fill with fill-opacity, instead.
- */
-function surfaceColorToSvgFillAttrs(c:SurfaceColor) : {"fill": string, "fill-opacity": string} {
-	return {
-		"fill": `#${mex(c.r)}${mex(c.g)}${mex(c.b)}`,
-		"fill-opacity": ""+c.a
-	};
-}
-
-const P0020_FRONT_COLOR : SurfaceColor = {r:0.20, g:0.25, b:0.20, a:1.0};
-const P0020_FRONT_SUBPANEL_COLOR : SurfaceColor = scaleSurfaceColorBrightness(P0020_FRONT_COLOR, 1.25);
-const P0020_BACK_COLOR : SurfaceColor = scaleSurfaceColorBrightness(P0020_FRONT_COLOR, 0.625);
-/** Color of widget shadows on panels */
-const P0020_SHADOW_COLOR : SurfaceColor = {r:0, g:0, b:0, a:1/6};
-
-function decodeComplexSize(size:RectangleSize<ComplexAmount>, unit:Unit, unitTable:UnitTable) : RectangleSize<number> {
-	return {
-		width: camt.decode(size.width, unit, unitTable),
-		height: camt.decode(size.height, unit, unitTable),
-	};
-}
-
-function decodeComplexVector2D(vect:Vector2D<ComplexAmount>, unit:Unit, unitTable:UnitTable) : Vector2D<number> {
-	return {
-		x: camt.decode(vect.x, unit, unitTable),
-		y: camt.decode(vect.y, unit, unitTable),
-	}
-}
-
-function getInches(amount:ComplexAmount) : number {
-	return camt.decode(amount, INCH, REASON_UNIT_TABLE);
-}
-
 type TextEmitter = (text:string)=>unknown;
 type PrettyXMLEmittable = (xmlEmitter:PrettyXMLEmitter) => Promise<void>;
 
 //// SVG emission stuff
-
-interface SVGOptions {
-	size: RectangleSize<ComplexAmount>,
-	bounds: Rectangle<number>,
-}
 
 function emitXml(xml:XMLElement, emitter:TextEmitter) : Promise<void> {
 	const xmlEmitter = new PrettyXMLEmitter(emitter, {pretty: true});
@@ -251,43 +161,7 @@ function emitXml(xml:XMLElement, emitter:TextEmitter) : Promise<void> {
 	return Promise.resolve();
 }
 
-async function emitSvg(content:PrettyXMLEmittable, opts:SVGOptions, emitter:TextEmitter) : Promise<void> {
-	const xmlEmitter = new PrettyXMLEmitter(emitter, {pretty: true});
-	
-	emitter('<?xml version="1.0" standalone="no"?>\n');
-	const svgTag = svg(opts);
-	xmlEmitter.openElement(svgTag.name, svgTag.attributes);
-	await content(xmlEmitter);
-	xmlEmitter.closeElement("svg");
-	xmlEmitter.endFile();
-}
-
 //// SVG Element Generation
-
-function svg(opts:SVGOptions, children:XMLElement[]=[]) : XMLElement {
-	const bounds = opts.bounds;
-	const widthIn = getInches(opts.size.width);
-	const heightIn = getInches(opts.size.height);
-
-	return {
-		name: "svg",
-		attributes:	{
-			"xmlns": "http://www.w3.org/2000/svg",
-			"xmlns:xlink": "http://www.w3.org/1999/xlink",
-			"width": `${widthIn}in`,
-			"height": `${heightIn}in`,
-			"viewBox": `${bounds.minX} ${bounds.minY} ${bounds.maxX - bounds.minX} ${bounds.maxY - bounds.minY}`
-		},
-		children
-	}
-}
-
-function svgDefs(children:XMLElement[]) : XMLElement {
-	return {
-		name: "defs",
-		children
-	};
-}
 
 function svgIdentified(id:string, elements:XMLElement[]) : XMLElement {
 	return {
@@ -299,18 +173,6 @@ function svgIdentified(id:string, elements:XMLElement[]) : XMLElement {
 	}
 }
 
-function svgTransformed(transform:string, transformed:XMLElement[]) : XMLElement {
-	return {
-		name: "g",
-		attributes: {
-			transform
-		},
-		children: transformed
-	}
-}
-function svgTranslated(t:Vector2D<number>, transformed:XMLElement[]) : XMLElement {
-	return svgTransformed(`translate(${t.x}, ${t.y})`, transformed);
-}
 function centeredBounds(size:RectangleSize<number>) : Rectangle<number> {
 	return {
 		minX: -size.width/2,
@@ -587,7 +449,7 @@ async function loadSvgDefsFrom(file:string) : Promise<XMLElement[]> {
 }
 
 function frontPanelSvg(imageSize:RectangleSize<ComplexAmount>) : XMLElement {
-	const imageBounds = centeredBounds(decodeComplexSize(imageSize, INCH, REASON_UNIT_TABLE));
+	const imageBounds = centeredBounds(decodeComplexSize(imageSize, INCH));
 	const panelBounds = imageBounds;
 
 	const screwPositions = REASON_1U_SCREW_POSITIONS_EXCEPT_TOP_LEFT;
@@ -597,13 +459,13 @@ function frontPanelSvg(imageSize:RectangleSize<ComplexAmount>) : XMLElement {
 	for( const pos of screwPositions) {
 		mountingScrewRackShadowSvgs.push(
 			svgTranslated(
-				decodeComplexVector2D(pos, INCH, REASON_UNIT_TABLE),
+				decodeComplexVector2D(pos, INCH),
 				[ mountingScrewShadowSvg() ],
 			)
 		);
 		mountingScrewSvgs.push(
 			svgTranslated(
-				decodeComplexVector2D(pos, INCH, REASON_UNIT_TABLE),
+				decodeComplexVector2D(pos, INCH),
 				mountingScrewSvg(rotRand),
 			)
 		);
@@ -617,9 +479,9 @@ function frontPanelSvg(imageSize:RectangleSize<ComplexAmount>) : XMLElement {
 			minX: -0.25, minY: -0.125,
 			maxX: +0.25, maxY: +0.125,
 		},
-		positions: mountingHolePositions.map(pos => decodeComplexVector2D(pos, INCH, REASON_UNIT_TABLE))
+		positions: mountingHolePositions.map(pos => decodeComplexVector2D(pos, INCH))
 	};
-	return svg( {size: imageSize, bounds: imageBounds}, [
+	return svg( {size: imageSize, bounds: imageBounds, distanceUnit: INCH}, [
 		svgDefs(STANDARD_SVG_DEFS),
 
 		...mountingScrewRackShadowSvgs,
@@ -634,56 +496,13 @@ function frontPanelSvg(imageSize:RectangleSize<ComplexAmount>) : XMLElement {
 		},
 		svgTranslated(
 			vector2dAdd(
-				decodeComplexVector2D(REASON_RACK_FLIPPER_POSITION_FROM_TOP_LEFT, INCH, REASON_UNIT_TABLE),
+				decodeComplexVector2D(REASON_RACK_FLIPPER_POSITION_FROM_TOP_LEFT, INCH),
 				{ x: imageBounds.minX, y: imageBounds.minY }
 			),
 			flipperPanelSvg(P0020_FRONT_SUBPANEL_COLOR)
 		),
 		...mountingScrewSvgs
 	]);
-}
-
-// TTSGCG's path representations are better lol
-class PathBuilder {
-	protected tokens : (string|number)[] = [];
-	public offset : Vector2D<number> = {x:0, y:0};
-
-	protected addPoint(type:string, ...params:(number)[]) {
-		this.tokens.push(type)
-		for( let i=0; i<params.length; ++i ) {
-			this.tokens.push( params[i] + ((i%2 == 0) ? this.offset.x : this.offset.y));
-		}
-	}
-
-	M(x:number, y:number) {
-		this.addPoint("M", x, y);
-	}
-	L(x:number, y:number) {
-		this.addPoint("L", x, y);
-	}
-	Q(x1:number, y1:number, x:number, y:number) {
-		this.addPoint("Q", x1, y1, x, y);
-	}
-
-	rectangle(bounds: Rectangle<number>, rx:number) {
-		this.M(bounds.minX + rx, bounds.minY);
-		this.L(bounds.maxX - rx, bounds.minY);
-		this.Q(bounds.maxX, bounds.minY, bounds.maxX, bounds.minY + rx);
-		this.L(bounds.maxX, bounds.maxY - rx);
-		this.Q(bounds.maxX, bounds.maxY, bounds.maxX - rx, bounds.maxY);
-		this.L(bounds.minX + rx, bounds.maxY);
-		this.Q(bounds.minX, bounds.maxY, bounds.minX, bounds.maxY - rx);
-		this.L(bounds.minX, bounds.minY + rx);
-		this.Q(bounds.minX, bounds.minY, bounds.minX + rx, bounds.minY);
-	}
-
-	public clear() {
-		this.tokens.length = 0;
-	}
-
-	public toD() {
-		return this.tokens.map(t => (typeof(t) === 'number') ? t.toFixed(4) : t).join(" ");
-	}
 }
 
 function encodeStyleAttr(cssAttrs:{[k:string]: string|number}):string {
@@ -767,10 +586,11 @@ function backPanelRect(bounds:Rectangle<number>) : XMLElement {
 }
 
 function frontFoldedPanelSvg() : XMLElement {
-	const imageBounds = centeredBounds(decodeComplexSize(REASON_RACK_DIMS.PANEL_FOLDED, INCH, REASON_UNIT_TABLE))
+	const imageBounds = centeredBounds(decodeComplexSize(REASON_RACK_DIMS.PANEL_FOLDED, INCH))
 	return svg({
 		size: REASON_RACK_DIMS.PANEL_FOLDED,
-		bounds: imageBounds
+		bounds: imageBounds,
+		distanceUnit: INCH,
 	}, [
 		svgDefs(STANDARD_SVG_DEFS),
 		frontPanelRect(imageBounds, [], FRONT_PANEL_DROP_SHADOW_ATTRS),
@@ -785,7 +605,7 @@ function frontFoldedPanelSvg() : XMLElement {
 		},
 		svgTranslated(
 			vector2dAdd(
-				decodeComplexVector2D(REASON_RACK_FLIPPER_POSITION_FROM_TOP_LEFT, INCH, REASON_UNIT_TABLE),
+				decodeComplexVector2D(REASON_RACK_FLIPPER_POSITION_FROM_TOP_LEFT, INCH),
 				{ x: imageBounds.minX, y: imageBounds.minY }
 			),
 			flipperPanelSvg(P0020_FRONT_SUBPANEL_COLOR)
@@ -794,12 +614,13 @@ function frontFoldedPanelSvg() : XMLElement {
 }
 
 function backFoldedPanelSvg() : XMLElement {
-	const imageBounds = centeredBounds(decodeComplexSize(REASON_RACK_DIMS.PANEL_FOLDED, INCH, REASON_UNIT_TABLE))
-	const panelBounds = centeredBounds(decodeComplexSize(REASON_RACK_DIMS.BACK_FOLDED, INCH, REASON_UNIT_TABLE))
-	const fakeBounds = centeredBounds(decodeComplexSize(REASON_RACK_DIMS.PANEL_1U, INCH, REASON_UNIT_TABLE))
+	const imageBounds = centeredBounds(decodeComplexSize(REASON_RACK_DIMS.PANEL_FOLDED, INCH))
+	const panelBounds = centeredBounds(decodeComplexSize(REASON_RACK_DIMS.BACK_FOLDED, INCH))
+	const fakeBounds = centeredBounds(decodeComplexSize(REASON_RACK_DIMS.PANEL_1U, INCH))
 	return svg({
 		size: REASON_RACK_DIMS.PANEL_FOLDED,
-		bounds: imageBounds
+		bounds: imageBounds,
+		distanceUnit: INCH,
 	}, [
 		svgDefs(STANDARD_SVG_DEFS),
 		rackBgImageSvg("back-edging", fakeBounds),
@@ -849,11 +670,12 @@ function cvDotAndLabelSvg(pos:Vector2D<number>, text:string) : XMLElement {
 
 
 function backPanelSvg(imageSize:RectangleSize<ComplexAmount>, panelSize:RectangleSize<ComplexAmount>) : XMLElement {
-	const imageBounds = centeredBounds(decodeComplexSize(imageSize, INCH, REASON_UNIT_TABLE));
-	const panelBounds = centeredBounds(decodeComplexSize(panelSize, INCH, REASON_UNIT_TABLE));
+	const imageBounds = centeredBounds(decodeComplexSize(imageSize, INCH));
+	const panelBounds = centeredBounds(decodeComplexSize(panelSize, INCH));
 	return svg({
 		size: REASON_RACK_DIMS.PANEL_1U,
-		bounds: imageBounds
+		bounds: imageBounds,
+		distanceUnit: INCH,
 	}, [
 		rackBgImageSvg("back-edging", imageBounds),
 		rackBgImageSvg("back-rails+blackness", imageBounds),
@@ -866,71 +688,6 @@ function backPanelSvg(imageSize:RectangleSize<ComplexAmount>, panelSize:Rectangl
 			cvDotAndLabelSvg({x:10, y:1+1/4}, "R"),
 		])
 	]);
-}
-
-type Degrees = number;
-
-function knobSvg(knobDiameter:ComplexAmount, angle:Degrees) : XMLElement[] {
-	const knobDiamIn = camt.decode(knobDiameter, INCH, REASON_UNIT_TABLE);
-	const knobRadIn = knobDiamIn / 2;
-
-	return [
-		{
-			name: "circle",
-			attributes: {
-				"cx": knobRadIn/8,
-				"cy": knobRadIn/5,
-				"r": knobRadIn,
-				...surfaceColorToSvgFillAttrs(P0020_SHADOW_COLOR),
-			}
-		},
-		{
-			name: "circle",
-			attributes: {
-				"stroke": "black",
-				"fill": "silver",
-				"stroke-width": "0.01",
-				"r": knobRadIn,
-			}
-		},
-		{
-			name: "line",
-			attributes: {
-				"stroke": "black",
-				"stroke-width": "0.1",
-				"x1": 0, "y1": 0,
-				"x2": knobRadIn*Math.cos(angle),
-				"y2": knobRadIn*Math.sin(angle),
-			}
-		}
-	]
-}
-
-function emitKnobSvg(controlArea:RectangleSize<ComplexAmount>, knobDiameter:ComplexAmount, frameCount:number, emitter:TextEmitter) : Promise<void> {
-	const imageSize:RectangleSize<ComplexAmount> = {
-		width: controlArea.width,
-		height: camt.scale(controlArea.height, frameCount)
-	};
-	const frameWidth = camt.decode(controlArea.width, INCH, REASON_UNIT_TABLE);
-	const frameHeight = camt.decode(controlArea.height, INCH, REASON_UNIT_TABLE);
-	const stripHeight = camt.decode(imageSize.height, INCH, REASON_UNIT_TABLE)
-	const imageBounds : Rectangle<number> = {
-		minX: 0, minY: 0,
-		maxX: frameWidth, maxY: stripHeight,
-	}
-	const knobCX = frameWidth/2;
-	const knobCY = frameHeight/2;
-
-	const minAngle = Math.PI * 2 * 3 / 8;
-	const maxAngle = Math.PI * 2 * 9 / 8;
-
-	return emitSvg( xmlEmitter => {
-		for( let f=0; f<frameCount; ++f ) {
-			const angle = minAngle + f / (frameCount-1) * (maxAngle - minAngle);
-			xmlEmitter.emit(svgTransformed(`translate(${knobCX}, ${f * frameHeight + knobCY})`, knobSvg(knobDiameter, angle)));
-		}
-		return Promise.resolve();
-	}, {size: imageSize, bounds: imageBounds}, emitter);
 }
 
 interface TextWriter {
@@ -1079,28 +836,25 @@ async function *join(...iterables:(Iterable<string>|AsyncIterable<string>)[]) : 
 	}
 }
 
-interface WidgetGraphicInfo {
-	frameCount: number,
-	panelSize: RectangleSize<ComplexAmount>,
-}
-const smallKnobGraphic : WidgetGraphicInfo = {
+const knobMinAngle = Math.PI * 2 * 3 / 8;
+const knobMaxAngle = Math.PI * 2 * 9 / 8;
+
+const smallKnobGraphic : WidgetFilmstripInfo = {
 	frameCount: 64,
-	panelSize: {
+	minValue: knobMinAngle,
+	maxValue: knobMaxAngle,
+	frameSize: {
 		width: {"reasonldpx": {numerator: 20, denominator: 1}},
 		height: {"reasonldpx": {numerator: 20, denominator: 1}},
 	}
 }
-const knobGraphic : WidgetGraphicInfo = {
+const knobGraphic : WidgetFilmstripInfo = {
 	frameCount: 64,
-	panelSize: {
+	minValue: knobMinAngle,
+	maxValue: knobMaxAngle,
+	frameSize: {
 		width: {"reasonldpx": {numerator: 50, denominator: 1}},
 		height: {"reasonldpx": {numerator: 50, denominator: 1}},
-	}
-}
-function filmstripSize(graphicInfo:WidgetGraphicInfo) : RectangleSize<ComplexAmount> {
-	return {
-		width: graphicInfo.panelSize.width,
-		height: camt.scale(graphicInfo.panelSize.height, graphicInfo.frameCount)
 	}
 }
 
@@ -1145,22 +899,36 @@ class BuildRuleBuilder {
 	}
 }
 
+function knobSvgGenerator(diameter:ComplexAmount) : (angle:number, distanceUnit:Unit) => Promise<XMLElement[]> {
+	return (angle:number, distanceUnit:Unit) => Promise.resolve(knobSvg(diameter, angle, distanceUnit));
+}
+
+function xmlFileGenerationRule(xmlGenerator:() => XMLElement|Promise<XMLElement>) : BuildRule {
+	return {
+		targetType: "file",
+		prereqs: ["make.ts"],
+		async invoke(ctx:BuildContext) : Promise<void> {
+			return mkdirAndWriteXmlFile(ctx.targetName, await xmlGenerator());
+		}
+	}
+}
+
 const brb = new BuildRuleBuilder();
 
-brb.addSvgTarget("src/gen/svg/front.svg", textFileBuildRule((emitter:TextEmitter) => emitXml(frontPanelSvg(REASON_RACK_DIMS.PANEL_1U), emitter))),
-brb.addSvgTarget("src/gen/svg/front-folded.svg", textFileBuildRule((emitter:TextEmitter) => emitXml(frontFoldedPanelSvg(), emitter))),
-brb.addSvgTarget("src/gen/svg/back.svg", textFileBuildRule((emitter:TextEmitter) => emitXml(backPanelSvg(REASON_RACK_DIMS.PANEL_1U, REASON_RACK_DIMS.BACK_1U), emitter))),
-brb.addSvgTarget("src/gen/svg/back-folded.svg", textFileBuildRule((emitter:TextEmitter) => emitXml(backFoldedPanelSvg(), emitter))),
-brb.addSvgTarget("src/gen/svg/knob.svg", textFileBuildRule((emitter:TextEmitter) => emitKnobSvg(knobGraphic.panelSize, inches(1), knobGraphic.frameCount, emitter))),
-brb.addSvgTarget("src/gen/svg/small-knob.svg", textFileBuildRule((emitter:TextEmitter) => emitKnobSvg(smallKnobGraphic.panelSize, inches(0.5), knobGraphic.frameCount, emitter))),
+brb.addSvgTarget("src/gen/svg/front.svg"       , xmlFileGenerationRule(() => frontPanelSvg(REASON_RACK_DIMS.PANEL_1U))),
+brb.addSvgTarget("src/gen/svg/front-folded.svg", xmlFileGenerationRule(frontFoldedPanelSvg)),
+brb.addSvgTarget("src/gen/svg/back.svg"        , xmlFileGenerationRule(() => backPanelSvg(REASON_RACK_DIMS.PANEL_1U, REASON_RACK_DIMS.BACK_1U))),
+brb.addSvgTarget("src/gen/svg/back-folded.svg" , xmlFileGenerationRule(() => backFoldedPanelSvg())),
+brb.addSvgTarget("src/gen/svg/knob.svg"        , xmlFileGenerationRule(() => filmstripSvg(knobGraphic, knobSvgGenerator(inches(1)), INCH))),
+brb.addSvgTarget("src/gen/svg/small-knob.svg"  , xmlFileGenerationRule(() => filmstripSvg(smallKnobGraphic, knobSvgGenerator(inches(0.5)), INCH))),
 
 brb.addRules({
-	"GUI2D/front.png": svgRasterizationBuildRule("front", decodeComplexSize(REASON_RACK_DIMS.PANEL_1U, REASON_HD_PIXEL, REASON_UNIT_TABLE)),
-	"GUI2D/front-folded.png": svgRasterizationBuildRule("front-folded", decodeComplexSize(REASON_RACK_DIMS.PANEL_FOLDED, REASON_HD_PIXEL, REASON_UNIT_TABLE)),
-	"GUI2D/back.png": svgRasterizationBuildRule("back", decodeComplexSize(REASON_RACK_DIMS.PANEL_1U, REASON_HD_PIXEL, REASON_UNIT_TABLE)),
-	"GUI2D/back-folded.png": svgRasterizationBuildRule("back-folded", decodeComplexSize(REASON_RACK_DIMS.PANEL_FOLDED, REASON_HD_PIXEL, REASON_UNIT_TABLE)),
-	"GUI2D/knob.png": svgRasterizationBuildRule("knob", decodeComplexSize(filmstripSize(knobGraphic), REASON_HD_PIXEL, REASON_UNIT_TABLE)),
-	"GUI2D/small-knob.png": svgRasterizationBuildRule("small-knob", decodeComplexSize(filmstripSize(smallKnobGraphic), REASON_HD_PIXEL, REASON_UNIT_TABLE)),
+	"GUI2D/front.png": svgRasterizationBuildRule("front", decodeComplexSize(REASON_RACK_DIMS.PANEL_1U, REASON_HD_PIXEL)),
+	"GUI2D/front-folded.png": svgRasterizationBuildRule("front-folded", decodeComplexSize(REASON_RACK_DIMS.PANEL_FOLDED, REASON_HD_PIXEL)),
+	"GUI2D/back.png": svgRasterizationBuildRule("back", decodeComplexSize(REASON_RACK_DIMS.PANEL_1U, REASON_HD_PIXEL)),
+	"GUI2D/back-folded.png": svgRasterizationBuildRule("back-folded", decodeComplexSize(REASON_RACK_DIMS.PANEL_FOLDED, REASON_HD_PIXEL)),
+	"GUI2D/knob.png": svgRasterizationBuildRule("knob", decodeComplexSize(filmstripSize(knobGraphic), REASON_HD_PIXEL)),
+	"GUI2D/small-knob.png": svgRasterizationBuildRule("small-knob", decodeComplexSize(filmstripSize(smallKnobGraphic), REASON_HD_PIXEL)),
 	...linkRules(gui2dFilesToCopyFromExample),
 	"info.lua": {
 		targetType: "file",

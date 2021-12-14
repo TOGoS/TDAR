@@ -20,6 +20,8 @@ import {
 
 	mkdirAndWriteXmlFile,
 
+	HoleSet,
+
 	SurfaceColor, surfaceColorToSvgFillAttrs,
 
 	P0020_SHADOW_COLOR,
@@ -473,8 +475,8 @@ function frontPanelSvg(imageSize:RectangleSize<ComplexAmount>) : XMLElement {
 	}
 
 	const mountingHolePositions = STANDARD_1U_SCREW_POSITIONS;
-	const mountingHoleSet : HoleSet = {
-		rx: 0.125,
+	const mountingHoleSet : HoleSet<number> = {
+		cornerRadius: 0.125,
 		bounds: {
 			minX: -0.25, minY: -0.125,
 			maxX: +0.25, maxY: +0.125,
@@ -536,14 +538,7 @@ const FRONT_PANEL_DROP_SHADOW_ATTRS = {
 	})
 }
 
-
-interface HoleSet {
-	rx: number,
-	bounds: Rectangle<number>,
-	positions: Vector2D<number>[],
-}
-
-function frontPanelRect(bounds:Rectangle<number>, holes:HoleSet[]=[], attrs:{[name:string]: string|number}) : XMLElement {
+function frontPanelRect(bounds:Rectangle<number>, holes:HoleSet<number>[]=[], attrs:{[name:string]: string|number}) : XMLElement {
 	const pb = new PathBuilder();
 	pb.offset = {x: -bounds.minX, y: -bounds.minY};
 	pb.rectangle(bounds, 0.125);
@@ -551,7 +546,7 @@ function frontPanelRect(bounds:Rectangle<number>, holes:HoleSet[]=[], attrs:{[na
 	for( const hole of holes ) {
 		for( const pos of hole.positions ) {
 			pb.offset = {x: pos.x - bounds.minX, y: pos.y - bounds.minY};
-			pb.rectangle(hole.bounds, hole.rx);
+			pb.rectangle(hole.bounds, hole.cornerRadius);
 		}
 	}
 
@@ -565,7 +560,7 @@ function frontPanelRect(bounds:Rectangle<number>, holes:HoleSet[]=[], attrs:{[na
 	}
 }
 
-function frontPanelWithDropShadow(panelBounds:Rectangle<number>, holes:HoleSet[]) : XMLElement[] {
+function frontPanelWithDropShadow(panelBounds:Rectangle<number>, holes:HoleSet<number>[]) : XMLElement[] {
 	return [
 		frontPanelRect(panelBounds, holes, FRONT_PANEL_DROP_SHADOW_ATTRS),
 		frontPanelRect(panelBounds, holes, FRONT_PANEL_ATTRS),

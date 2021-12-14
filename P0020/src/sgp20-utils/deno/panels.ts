@@ -318,6 +318,22 @@ export function mkdirAndWriteXmlFile(path:string, xml:XMLElement) : Promise<void
 
 ////
 
+// For now all holes are rounded rectangles!
+// TTSGCG's approach, where you can apply a bunch of arbitrary transforms
+// to a bunch of arbitrary shapes would probably be better!
+export interface HoleSet<N> {
+	positions: Vector2D<N>[],
+	bounds: Rectangle<N>,
+	cornerRadius: N,
+}
+
+export interface Panel {
+	bounds: Rectangle<ComplexAmount>,
+	cornerRadius: ComplexAmount,
+	color: SurfaceColor,
+	holeSets: HoleSet<ComplexAmount>[]
+}
+
 export interface WidgetGraphicInfo {
 	frameSize: RectangleSize<ComplexAmount>,
 }

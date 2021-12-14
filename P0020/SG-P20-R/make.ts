@@ -594,7 +594,7 @@ function frontFoldedPanelSvg() : XMLElement {
 	}, [
 		svgDefs(STANDARD_SVG_DEFS),
 		frontPanelRect(imageBounds, [], FRONT_PANEL_DROP_SHADOW_ATTRS),
-		//frontPanelRect(imageBounds, [], FRONT_PANEL_ATTRS),
+		frontPanelRect(imageBounds, [], FRONT_PANEL_ATTRS),
 		{
 			name: "text",
 			attributes: {

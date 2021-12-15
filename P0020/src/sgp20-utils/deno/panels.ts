@@ -6,7 +6,7 @@ import ComplexAmount, * as camt from 'SGP0019PACKAGES/tddims@0.1/ComplexAmount.t
 import Unit, { UnitTable } from 'SGP0019PACKAGES/tddims@0.1/Unit.ts';
 import { INCH, inches, distanceUnits } from 'SGP0019PACKAGES/tddims@0.1/units.ts';
 export { INCH, inches } from 'SGP0019PACKAGES/tddims@0.1/units.ts';
-import PrettyXMLEmitter, { XMLElement } from '../../../../P0019/src/sgutils/deno/prettyxmlemitter.ts';
+import PrettyXMLEmitter, { XMLElement, XMLNode } from '../../../../P0019/src/sgutils/deno/prettyxmlemitter.ts';
 import * as fsutil from '../../../src/sgp20-utils/deno/FSUtil.ts';
 
 
@@ -45,6 +45,28 @@ export const SGP20_DISTANCE_UNITS : UnitTable = {
 export function decodeDistance(amount:ComplexAmount, unit:Unit) : number {
 	return camt.decode(amount, unit, SGP20_DISTANCE_UNITS);
 }
+export function decodeVector2d(vect:Vector2D<ComplexAmount>, unit:Unit) : Vector2D<number> {
+	return {
+		x: decodeDistance(vect.x, unit),
+		y: decodeDistance(vect.y, unit),
+	};
+}
+export function decodeRectangle(rect:Rectangle<ComplexAmount>, unit:Unit) : Rectangle<number> {
+	return {
+		minX: decodeDistance(rect.minX, unit),
+		minY: decodeDistance(rect.minY, unit),
+		maxX: decodeDistance(rect.maxX, unit),
+		maxY: decodeDistance(rect.maxY, unit),
+	};
+}
+
+export function decodeRectangleSize(rect:RectangleSize<ComplexAmount>, unit:Unit) : RectangleSize<number> {
+	return {
+		width: decodeDistance(rect.width, unit),
+		height: decodeDistance(rect.height, unit),
+	};
+}
+
 
 //// 2D vectors, etc
 
@@ -63,13 +85,6 @@ export interface Rectangle<N> {
 }
 
 //// Complex conversion
-
-export function decodeComplexSize(size:RectangleSize<ComplexAmount>, unit:Unit, unitTable:UnitTable=SGP20_DISTANCE_UNITS) : RectangleSize<number> {
-	return {
-		width: camt.decode(size.width, unit, unitTable),
-		height: camt.decode(size.height, unit, unitTable),
-	};
-}
 
 export function decodeComplexVector2D(vect:Vector2D<ComplexAmount>, unit:Unit, unitTable:UnitTable=SGP20_DISTANCE_UNITS) : Vector2D<number> {
 	return {
@@ -125,6 +140,13 @@ export function surfaceColorToSvgFillAttrs(c:SurfaceColor) : {"fill": string, "f
 	};
 }
 
+export function encodeStyleAttr(cssAttrs:{[k:string]: string|number}):string {
+	const p = [];
+	for( const k in cssAttrs ) {
+		p.push(`${k}:${cssAttrs[k]}`);
+	}
+	return p.join('; ');
+}
 
 //// SVG Generation
 
@@ -175,12 +197,18 @@ type Radians = number;
 
 export interface SVGOptions {
 	size: RectangleSize<ComplexAmount>,
+
+	// Viewbox bounds and distance unit
 	bounds: Rectangle<number>,
 	distanceUnit: Unit
 }
 
 export function svg(opts:SVGOptions, children:XMLElement[]=[]) : XMLElement {
 	const bounds = opts.bounds;
+	// For now, always use inches for the outer size,
+	// because we have to pick something.
+	// opts.dimensionUnit refers to the viewbox units,
+	// which might be some non-standard thing that we can't include in our width attribute.
 	const widthIn = decodeDistance(opts.size.width, INCH);
 	const heightIn = decodeDistance(opts.size.height, INCH);
 
@@ -254,6 +282,35 @@ export function knobSvg(knobDiameter:ComplexAmount, angle:Radians, distanceUnit:
 	]
 }
 
+export function panelShapeSvg(panelShape:PanelShape, unit:Unit, attrs:{[name:string]: string|number}={}) : XMLElement {
+	const bounds = decodeRectangle(panelShape.bounds, unit);
+
+	const pb = new PathBuilder();
+	pb.offset = {x: -bounds.minX, y: -bounds.minY};
+	pb.rectangle(bounds, decodeDistance(panelShape.cornerRadius, unit));
+
+	for( const holeSet of panelShape.holeSets ) {
+		const holeBounds = decodeRectangle(holeSet.bounds, unit);
+		const rx = decodeDistance(holeSet.cornerRadius, unit);
+		for( const holePos of holeSet.positions ) {
+			const pos = decodeVector2d(holePos, unit);
+			pb.offset = {x: pos.x - bounds.minX, y: pos.y - bounds.minY};
+			pb.rectangle(holeBounds, rx);
+		}
+	}
+
+	return {
+		name: "path",
+		attributes: {
+			"transform": `translate(${bounds.minX} ${bounds.minY})`,
+			"d": pb.toD(),
+			"fill-rule": "evenodd",
+			...attrs,
+		}
+	}
+}
+
+
 export async function filmstripSvg(filmstripInfo:WidgetFilmstripInfo, frameGenerator: (value:number, distanceUnit:Unit) => Promise<XMLElement[]>, distanceUnit:Unit) : Promise<XMLElement> {
 	const frameCount = filmstripInfo.frameCount;
 	const imageSize:RectangleSize<ComplexAmount> = {
@@ -316,6 +373,38 @@ export function mkdirAndWriteXmlFile(path:string, xml:XMLElement) : Promise<void
 	return mkdirAndWriteFile(path, xmlBlob(xml));
 }
 
+//// Read some XML
+
+import * as rdfxml from '../../../../P0019/src/sgutils/deno/rdfxml.ts';
+
+export function loadSvgDefs(element:XMLElement, into:XMLNode[]) {
+	if( !element.children ) return;
+
+	if( element.name == 'defs' ) {
+		for( const subElement of element.children ) {
+			if( typeof(subElement) == 'object' ) {
+				into.push(subElement);
+			}
+		}
+	} else {
+		for( const subElement of element.children ) {
+			if( typeof(subElement) == 'object' ) {
+				loadSvgDefs(subElement, into);
+			}
+		}
+	}
+}
+
+export async function loadSvgDefsFrom(file:string) : Promise<XMLElement[]> {
+	const text = await Deno.readTextFile(file);
+	const root = rdfxml.parseXmlNode(text, {filename:file, lineNumber:1, columnNumber:1}, {trimWhitespace: true});
+	const defs : XMLElement[] = [];
+	if( typeof(root) == 'object' ) {
+		loadSvgDefs(root, defs);
+	}
+	return defs;
+}
+
 ////
 
 // For now all holes are rounded rectangles!
@@ -327,10 +416,9 @@ export interface HoleSet<N> {
 	cornerRadius: N,
 }
 
-export interface Panel {
+export interface PanelShape {
 	bounds: Rectangle<ComplexAmount>,
 	cornerRadius: ComplexAmount,
-	color: SurfaceColor,
 	holeSets: HoleSet<ComplexAmount>[]
 }
 

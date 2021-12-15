@@ -5,13 +5,18 @@ import { PrefixLogger } from '../src/sgp20-utils/deno/Logger.ts';
 import {
 	SGVST_PIXEL,
 
-	SurfaceColor, surfaceColorToSvgFillAttrs,
-	
-	decodeComplexSize,
-
 	Rectangle, RectangleSize, Vector2D,
+	WidgetFilmstripInfo, PanelShape,
 
-	WidgetFilmstripInfo, filmstripSize, filmstripSvg, knobSvg,
+	SurfaceColor, surfaceColorToSvgFillAttrs,
+
+	decodeDistance, decodeRectangle, decodeRectangleSize,
+
+	svg, svgDefs,
+	filmstripSize, filmstripSvg, knobSvg, panelShapeSvg,
+	encodeStyleAttr,
+
+	loadSvgDefsFrom,
 
 	xmlBlob, mkdirAndWriteFile, mkdirAndWriteXmlFile,
 
@@ -24,14 +29,15 @@ import Unit, { UnitTable } from 'SGP0019PACKAGES/tddims@0.1/Unit.ts';
 import { INCH, distanceUnits, inches } from 'SGP0019PACKAGES/tddims@0.1/units.ts';
 import PrettyXMLEmitter, { XMLElement } from '../../P0019/src/sgutils/deno/prettyxmlemitter.ts';
 
+interface Panel {
+	shape: PanelShape,
+	color: SurfaceColor,
+}
+
 const SGP20S_PANEL_SIZE : RectangleSize<ComplexAmount> = {
-	width: {"inch": {numerator: 6, denominator: 1}},
+	width: {"inch": {numerator: 7, denominator: 2}},
 	height: {"inch": {numerator: 7, denominator: 2}},
 }
-function *togPanelScrewHolePositions(panelSize:RectangleSize<ComplexAmount>) : Generator<Vector2D<ComplexAmount>> {
-
-}
-
 
 function requireEnv(name:string, example?:string) : string {
 	const v = Deno.env.get(name);
@@ -54,20 +60,7 @@ function svgToPngCmd(svgFile:string, pngFile:string, targetSize:RectangleSize<nu
 	return [...BATIK_RASTERIZER_CMD,svgFile,"-w",""+targetSize.width,"-h",""+targetSize.height,"-d",pngFile];
 }
 
-const knobMinAngle = Math.PI * 2 * 3 / 8;
-const knobMaxAngle = Math.PI * 2 * 9 / 8; 
-
-const knobFilmstripInfo : WidgetFilmstripInfo = {
-	frameCount: 64,
-	minValue: knobMinAngle,
-	maxValue: knobMaxAngle,
-	frameSize: {
-		width: {"inch": {numerator: 1, denominator: 1}},
-		height: {"inch": {numerator: 1, denominator: 1}},
-	}
-}
-
-function xmlFileGenerationRule(xmlGenerator:() => Promise<XMLElement>) : BuildRule {
+function xmlFileGenerationRule(xmlGenerator:() => XMLElement|Promise<XMLElement>) : BuildRule {
 	return {
 		targetType: "file",
 		prereqs: ["make.ts"],
@@ -77,6 +70,101 @@ function xmlFileGenerationRule(xmlGenerator:() => Promise<XMLElement>) : BuildRu
 	}
 }
 
+const STANDARD_SVG_DEFS = [
+	...await loadSvgDefsFrom("../panel-designs/front-panel-with-svg-filters.svg")
+];
+
+const knobMinAngle = Math.PI * 2 * 3 / 8;
+const knobMaxAngle = Math.PI * 2 * 9 / 8; 
+
+const KNOB72_FILMSTRIP_INFO : WidgetFilmstripInfo = {
+	frameCount: 64,
+	minValue: knobMinAngle,
+	maxValue: knobMaxAngle,
+	frameSize: {
+		width: {"inch": {numerator: 1, denominator: 1}},
+		height: {"inch": {numerator: 1, denominator: 1}},
+	}
+}
+
+
+const SGP20S_PANEL_SHAPE : PanelShape = {
+	bounds: {
+		minX: {},
+		minY: {},
+		maxX: SGP20S_PANEL_SIZE.width,
+		maxY: SGP20S_PANEL_SIZE.height,
+	},
+	cornerRadius: {"inch": {numerator: 1, denominator: 8}},
+	holeSets: [
+		{
+			bounds: {
+				// For &6 screws, 5/32" is good!
+				minX: {"inch": {numerator: -5, denominator: 64}},
+				minY: {"inch": {numerator: -5, denominator: 64}},
+				maxX: {"inch": {numerator: +5, denominator: 64}},
+				maxY: {"inch": {numerator: +5, denominator: 64}},
+			},
+			cornerRadius: {"inch": {numerator: +5, denominator: 64}},
+			positions: [
+				0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12
+			].flatMap(x => {
+				x = x/2+0.25;
+				return [{x, y:0.25}, {x, y:3.25}]
+			}).map(pos => ({x: inches(pos.x), y: inches(pos.y)}))
+		}
+	]
+}
+
+const SGP20S_PANEL : Panel = {
+	color: P0020_FRONT_COLOR,
+	shape: SGP20S_PANEL_SHAPE,
+};
+
+const PANEL_EDGE_STROKE_WIDTH : ComplexAmount = inches(1, 100);
+
+function beveledPanelSvg(panel:Panel, unit:Unit) : XMLElement {
+	// TODO: Use a mask so that we can draw whatever graphics we want
+	// on the front of the panel and have lighting apply correctly
+	return panelShapeSvg(panel.shape, unit, {
+		...surfaceColorToSvgFillAttrs(panel.color),
+		"style": encodeStyleAttr({
+			"stroke": "black",
+			"stroke-width": decodeDistance(PANEL_EDGE_STROKE_WIDTH, unit),
+			"filter": "url(#beveled-panel)"
+		})
+	})
+}
+
+function panelShadowSvg(panel:Panel, unit:Unit) : XMLElement {
+	return panelShapeSvg(panel.shape, unit, {
+		"style": encodeStyleAttr({
+			"stroke": "black",
+			"stroke-width": decodeDistance(PANEL_EDGE_STROKE_WIDTH, unit),
+			"filter": "url(#panel-drop-shadow)"
+		})
+	})
+}
+
+
+function sgp20PanelFullSvg(unit:Unit) : XMLElement {
+	return svg({
+		size: SGP20S_PANEL_SIZE,
+
+		// Bounds refers to the viewBox, which is in whatever units we want
+		distanceUnit: unit,
+		bounds: {
+			minX: 0,
+			minY: 0,
+			maxX: decodeDistance(SGP20S_PANEL_SIZE.width, unit),
+			maxY: decodeDistance(SGP20S_PANEL_SIZE.height, unit),
+		},
+	}, [
+		svgDefs(STANDARD_SVG_DEFS),
+		panelShadowSvg(SGP20S_PANEL, unit),
+		beveledPanelSvg(SGP20S_PANEL, unit),
+	])
+}
 
 class BuildRuleBuilder {
 	rules: {[targetName:string]: BuildRule} = {};
@@ -86,6 +174,17 @@ class BuildRuleBuilder {
 		this.rules[targetName] = buildRule;
 		this.svgTargetNames.push(targetName);
 	}
+	addSvgPngTarget(
+		svgTargetName:string, svgBuildRule:BuildRule,
+		pngTargetName:string, pngSize:RectangleSize<ComplexAmount>
+	) {
+		this.addSvgTarget(svgTargetName, svgBuildRule);
+		this.rules[pngTargetName] = {
+			prereqs: [svgTargetName],
+			cmd: svgToPngCmd("tdb:prereq", "tdb:target", decodeRectangleSize(pngSize, SGVST_PIXEL))
+		}
+	}
+
 	addRules(rules: {[targetName:string]: BuildRule}) {
 		for( const r in rules ) {
 			this.rules[r] = rules[r];
@@ -104,21 +203,29 @@ const pluginName = "SGP20S";
 const cmakeGenerateResult = `${buildDir}/CMakeCache.txt`
 const vst3Target = `${buildDir}/VST3/Debug/${pluginName}.vst3`;
 
-brb.addSvgTarget("src/gen/svg/knob72.svg", xmlFileGenerationRule(() => filmstripSvg(knobFilmstripInfo, (angle, distanceUnit) => Promise.resolve(knobSvg(inches(0.75), angle, distanceUnit)), SGVST_PIXEL)));
+// SGVST_PIXEL would result in nicer numbers,
+// but the filters assume inches, so we gotta use inches:
+const SVG_DISTANCE_UNIT = INCH;
 
+brb.addSvgPngTarget(
+	"src/gen/svg/knob72.svg", xmlFileGenerationRule(() => filmstripSvg(KNOB72_FILMSTRIP_INFO, (angle, distanceUnit) => Promise.resolve(knobSvg(inches(0.75), angle, distanceUnit)), SVG_DISTANCE_UNIT)),
+	"resource/knob72.png", filmstripSize(KNOB72_FILMSTRIP_INFO)
+);
+brb.addSvgPngTarget(
+	"src/gen/svg/panel.svg", xmlFileGenerationRule(() => sgp20PanelFullSvg(SVG_DISTANCE_UNIT)),
+	"resource/panel.png", SGP20S_PANEL_SIZE
+);
 brb.addRules({
 	[cmakeGenerateResult]: {
 		prereqs: ["CMakeLists.txt", "source"],
 		cmd: ["cmake","-G",VST3_CMAKE_COMPILER,"-A",cmakeArch,"-D",`VST3_SDK_DIR=${VST3_SDK_DIR}`,"-D","SMTG_CREATE_PLUGIN_LINK=0","-S",".","-B",buildDir]
 	},
-	"resource/knob72.png": {
-		prereqs: ["src/gen/svg/knob72.svg", "make.ts"],
-		// Let's say uhh, 72px = 1inch.
-		cmd: svgToPngCmd("tdb:prereq", "tdb:target", decodeComplexSize(filmstripSize(knobFilmstripInfo), SGVST_PIXEL))
+	"generated-svgs": {
+		prereqs: brb.svgTargetNames,
 	},
 	[vst3Target]: {
 		targetType: "phony", // Let CMake figure it out!
-		prereqs: [cmakeGenerateResult, "resource/knob72.png"],
+		prereqs: [cmakeGenerateResult, "resource/knob72.png", "resource/panel.png"],
 		cmd: ["cmake","--build",buildDir]
 	},
 });

@@ -9,15 +9,18 @@ import {
 	REASON_HD_PIXEL, INCH, inches,
 
 	Rectangle, RectangleSize, Vector2D,
-	decodeComplexSize, decodeComplexVector2D,
+	decodeRectangleSize, decodeComplexVector2D,
 
 	PathBuilder,
 
 	WidgetFilmstripInfo, filmstripSize,
 
 	svg, svgDefs, knobSvg, svgTransformed, svgTranslated,
+	encodeStyleAttr,
 	filmstripSvg,
 
+	loadSvgDefsFrom,
+	
 	mkdirAndWriteXmlFile,
 
 	HoleSet,
@@ -420,38 +423,8 @@ function flipperPanelSvg(color:SurfaceColor) : XMLElement[] {
 	]
 }
 
-import * as rdfxml from '../../P0019/src/sgutils/deno/rdfxml.ts';
-
-function loadDefs(element:XMLElement, into:XMLNode[]) {
-	if( !element.children ) return;
-
-	if( element.name == 'defs' ) {
-		for( const subElement of element.children ) {
-			if( typeof(subElement) == 'object' ) {
-				into.push(subElement);
-			}
-		}
-	} else {
-		for( const subElement of element.children ) {
-			if( typeof(subElement) == 'object' ) {
-				loadDefs(subElement, into);
-			}
-		}		
-	}
-}
-
-async function loadSvgDefsFrom(file:string) : Promise<XMLElement[]> {
-	const text = await Deno.readTextFile(file);
-	const root = rdfxml.parseXmlNode(text, {filename:file, lineNumber:1, columnNumber:1}, {trimWhitespace: true});
-	const defs : XMLElement[] = [];
-	if( typeof(root) == 'object' ) {
-		loadDefs(root, defs);
-	}
-	return defs;
-}
-
 function frontPanelSvg(imageSize:RectangleSize<ComplexAmount>) : XMLElement {
-	const imageBounds = centeredBounds(decodeComplexSize(imageSize, INCH));
+	const imageBounds = centeredBounds(decodeRectangleSize(imageSize, INCH));
 	const panelBounds = imageBounds;
 
 	const screwPositions = REASON_1U_SCREW_POSITIONS_EXCEPT_TOP_LEFT;
@@ -507,14 +480,6 @@ function frontPanelSvg(imageSize:RectangleSize<ComplexAmount>) : XMLElement {
 	]);
 }
 
-function encodeStyleAttr(cssAttrs:{[k:string]: string|number}):string {
-	const p = [];
-	for( const k in cssAttrs ) {
-		p.push(`${k}:${cssAttrs[k]}`);
-	}
-	return p.join('; ');
-}
-
 const FRONT_PANEL_ATTRS = {
 	"style": encodeStyleAttr({
 		...surfaceColorToSvgFillAttrs(P0020_FRONT_COLOR),
@@ -560,10 +525,10 @@ function frontPanelRect(bounds:Rectangle<number>, holes:HoleSet<number>[]=[], at
 	}
 }
 
-function frontPanelWithDropShadow(panelBounds:Rectangle<number>, holes:HoleSet<number>[]) : XMLElement[] {
+function frontPanelWithDropShadow(panelBounds:Rectangle<number>, holeSets:HoleSet<number>[]) : XMLElement[] {
 	return [
-		frontPanelRect(panelBounds, holes, FRONT_PANEL_DROP_SHADOW_ATTRS),
-		frontPanelRect(panelBounds, holes, FRONT_PANEL_ATTRS),
+		frontPanelRect(panelBounds, holeSets, FRONT_PANEL_DROP_SHADOW_ATTRS),
+		frontPanelRect(panelBounds, holeSets, FRONT_PANEL_ATTRS),
 	];
 }
 
@@ -581,7 +546,8 @@ function backPanelRect(bounds:Rectangle<number>) : XMLElement {
 }
 
 function frontFoldedPanelSvg() : XMLElement {
-	const imageBounds = centeredBounds(decodeComplexSize(REASON_RACK_DIMS.PANEL_FOLDED, INCH))
+	const imageBounds = centeredBounds(decodeRectangleSize(REASON_RACK_DIMS.PANEL_FOLDED, INCH))
+
 	return svg({
 		size: REASON_RACK_DIMS.PANEL_FOLDED,
 		bounds: imageBounds,
@@ -609,9 +575,9 @@ function frontFoldedPanelSvg() : XMLElement {
 }
 
 function backFoldedPanelSvg() : XMLElement {
-	const imageBounds = centeredBounds(decodeComplexSize(REASON_RACK_DIMS.PANEL_FOLDED, INCH))
-	const panelBounds = centeredBounds(decodeComplexSize(REASON_RACK_DIMS.BACK_FOLDED, INCH))
-	const fakeBounds = centeredBounds(decodeComplexSize(REASON_RACK_DIMS.PANEL_1U, INCH))
+	const imageBounds = centeredBounds(decodeRectangleSize(REASON_RACK_DIMS.PANEL_FOLDED, INCH))
+	const panelBounds = centeredBounds(decodeRectangleSize(REASON_RACK_DIMS.BACK_FOLDED, INCH))
+	const fakeBounds = centeredBounds(decodeRectangleSize(REASON_RACK_DIMS.PANEL_1U, INCH))
 	return svg({
 		size: REASON_RACK_DIMS.PANEL_FOLDED,
 		bounds: imageBounds,
@@ -665,8 +631,8 @@ function cvDotAndLabelSvg(pos:Vector2D<number>, text:string) : XMLElement {
 
 
 function backPanelSvg(imageSize:RectangleSize<ComplexAmount>, panelSize:RectangleSize<ComplexAmount>) : XMLElement {
-	const imageBounds = centeredBounds(decodeComplexSize(imageSize, INCH));
-	const panelBounds = centeredBounds(decodeComplexSize(panelSize, INCH));
+	const imageBounds = centeredBounds(decodeRectangleSize(imageSize, INCH));
+	const panelBounds = centeredBounds(decodeRectangleSize(panelSize, INCH));
 	return svg({
 		size: REASON_RACK_DIMS.PANEL_1U,
 		bounds: imageBounds,
@@ -885,12 +851,12 @@ brb.addSvgTarget("src/gen/svg/knob.svg"        , xmlFileGenerationRule(() => fil
 brb.addSvgTarget("src/gen/svg/small-knob.svg"  , xmlFileGenerationRule(() => filmstripSvg(smallKnobGraphic, knobSvgGenerator(inches(0.5)), INCH))),
 
 brb.addRules({
-	"GUI2D/front.png": svgRasterizationBuildRule("front", decodeComplexSize(REASON_RACK_DIMS.PANEL_1U, REASON_HD_PIXEL)),
-	"GUI2D/front-folded.png": svgRasterizationBuildRule("front-folded", decodeComplexSize(REASON_RACK_DIMS.PANEL_FOLDED, REASON_HD_PIXEL)),
-	"GUI2D/back.png": svgRasterizationBuildRule("back", decodeComplexSize(REASON_RACK_DIMS.PANEL_1U, REASON_HD_PIXEL)),
-	"GUI2D/back-folded.png": svgRasterizationBuildRule("back-folded", decodeComplexSize(REASON_RACK_DIMS.PANEL_FOLDED, REASON_HD_PIXEL)),
-	"GUI2D/knob.png": svgRasterizationBuildRule("knob", decodeComplexSize(filmstripSize(knobGraphic), REASON_HD_PIXEL)),
-	"GUI2D/small-knob.png": svgRasterizationBuildRule("small-knob", decodeComplexSize(filmstripSize(smallKnobGraphic), REASON_HD_PIXEL)),
+	"GUI2D/front.png": svgRasterizationBuildRule("front", decodeRectangleSize(REASON_RACK_DIMS.PANEL_1U, REASON_HD_PIXEL)),
+	"GUI2D/front-folded.png": svgRasterizationBuildRule("front-folded", decodeRectangleSize(REASON_RACK_DIMS.PANEL_FOLDED, REASON_HD_PIXEL)),
+	"GUI2D/back.png": svgRasterizationBuildRule("back", decodeRectangleSize(REASON_RACK_DIMS.PANEL_1U, REASON_HD_PIXEL)),
+	"GUI2D/back-folded.png": svgRasterizationBuildRule("back-folded", decodeRectangleSize(REASON_RACK_DIMS.PANEL_FOLDED, REASON_HD_PIXEL)),
+	"GUI2D/knob.png": svgRasterizationBuildRule("knob", decodeRectangleSize(filmstripSize(knobGraphic), REASON_HD_PIXEL)),
+	"GUI2D/small-knob.png": svgRasterizationBuildRule("small-knob", decodeRectangleSize(filmstripSize(smallKnobGraphic), REASON_HD_PIXEL)),
 	...linkRules(gui2dFilesToCopyFromExample),
 	"info.lua": {
 		targetType: "file",

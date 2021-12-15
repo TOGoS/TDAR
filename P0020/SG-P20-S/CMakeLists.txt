@@ -35,9 +35,13 @@ if(SMTG_ADD_VSTGUI)
             vstgui_support
     )
     smtg_add_vst3_resource(${PLUGIN_PROJECT_NAME} "resource/myplugineditor.uidesc")
+    # smtg_add_vst3_resource(${PLUGIN_PROJECT_NAME} "resource/panel.png")
+    # smtg_add_vst3_resource(${PLUGIN_PROJECT_NAME} "resource/knob72.png")
 
     file(GLOB_RECURSE ui_image_files "resource/*.png")
-    smtg_add_vst3_resource(${PLUGIN_PROJECT_NAME} ${ui_image_files})
+    foreach(ui_image_file ${ui_image_files})
+        smtg_add_vst3_resource(${PLUGIN_PROJECT_NAME} ${ui_image_file})
+    endforeach()
 endif()
 # -------------------
 

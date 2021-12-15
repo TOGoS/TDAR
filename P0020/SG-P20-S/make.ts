@@ -243,6 +243,16 @@ function *widgetLayer(widgets:PlacedWidget[], unit:Unit) : Generator<XMLElement>
 	}
 }
 
+function *togPanelScrewHolePositions(panelSize:RectangleSize<ComplexAmount>) : Generator<Vector2D<ComplexAmount>> {
+	const widthIn = decodeDistance(panelSize.width, INCH);
+	const heightIn = decodeDistance(panelSize.height, INCH);
+	for( let y of [0.25, heightIn-0.25]) {
+		for( let x=0.25; x<widthIn; x += 0.5) {
+			yield({x: inches(x), y: inches(y)});
+		}
+	}
+}
+
 
 //// Specific widget info
 
@@ -282,12 +292,7 @@ const SGP20S_PANEL_SHAPE : PanelShape = {
 				maxY: {"inch": {numerator: +5, denominator: 64}},
 			},
 			cornerRadius: {"inch": {numerator: +5, denominator: 64}},
-			positions: [
-				0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12
-			].flatMap(x => {
-				x = x/2+0.25;
-				return [{x, y:0.25}, {x, y:3.25}]
-			}).map(pos => ({x: inches(pos.x), y: inches(pos.y)}))
+			positions: [...togPanelScrewHolePositions(SGP20S_PANEL_SIZE)]
 		}
 	]
 }

@@ -286,6 +286,7 @@ export function panelShapeSvg(panelShape:PanelShape, unit:Unit, attrs:{[name:str
 	const bounds = decodeRectangle(panelShape.bounds, unit);
 
 	const pb = new PathBuilder();
+	// Offset to make all numbers positive so that filters work!
 	pb.offset = {x: -bounds.minX, y: -bounds.minY};
 	pb.rectangle(bounds, decodeDistance(panelShape.cornerRadius, unit));
 
@@ -302,7 +303,7 @@ export function panelShapeSvg(panelShape:PanelShape, unit:Unit, attrs:{[name:str
 	return {
 		name: "path",
 		attributes: {
-			"transform": `translate(${bounds.minX} ${bounds.minY})`,
+			"transform": `translate(${bounds.minX} ${bounds.minY})`, // compensate for offset
 			"d": pb.toD(),
 			"fill-rule": "evenodd",
 			...attrs,
@@ -349,9 +350,10 @@ type FilePath = string;
 
 export async function mkdirAndWriteFile( path:FilePath, writable:Blob ) : Promise<void> {
 	await fsutil.mkParentDirs(path);
+	fsutil.makeRemoved(path); // I prefer to replace rather than to truncate!
 	const outStream = await Deno.open(path, {
 		write: true,
-		create: true,
+		createNew: true,
 	});
 	try {
 		const stream = writable.stream();

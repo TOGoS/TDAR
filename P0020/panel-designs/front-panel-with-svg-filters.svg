@@ -28,6 +28,17 @@
 			<feOffset in="black-panel" dx="0.02" dy="0.05" result="offset-black-panel"/>
 			<feGaussianBlur in="offset-black-panel" stdDeviation="0.05" result="blurred"/>
 		</filter>
+		<filter xmlns="http://www.w3.org/2000/svg" id="screw-drop-shadow" filterUnits="userSpaceOnUse" x="-10%" width="120%">
+			<!-- Batik doesn't support feDropShadow?? -->
+			<!-- feDropShadow in="SourceAlpha" dx="0.02" dy="0.05" stdDeviation="0.05" result="dropShadow"/ -->
+			<feFlood flood-color="black" result="blackness"/>
+			<feComposite in="blackness" in2="SourceAlpha" operator="in" result="black-panel"/>
+			<feOffset in="black-panel" dx="0.005" dy="0.01" result="offset-black-panel"/>
+			<feGaussianBlur in="offset-black-panel" stdDeviation="0.02" result="blurred"/>
+			<feComponentTransfer>
+				<feFuncA type="linear" slope="0.5"/>
+			</feComponentTransfer>
+		</filter>
 		<filter xmlns="http://www.w3.org/2000/svg" id="beveled-panel" filterUnits="userSpaceOnUse" x="-10%" width="120%">
 			<feGaussianBlur in="SourceAlpha" stdDeviation="0.01" result="blur"/>
 			

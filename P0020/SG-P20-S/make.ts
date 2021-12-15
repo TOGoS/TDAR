@@ -10,9 +10,9 @@ import {
 
 	SurfaceColor, surfaceColorToSvgFillAttrs,
 
-	decodeDistance, decodeRectangle, decodeRectangleSize,
+	decodeDistance, decodeVector2d, decodeRectangleSize,
 
-	svg, svgDefs,
+	svg, svgDefs, svgTransformed, svgTranslated,
 	filmstripSize, filmstripSvg, knobSvg, panelShapeSvg,
 	encodeStyleAttr,
 
@@ -29,15 +29,54 @@ import Unit, { UnitTable } from 'SGP0019PACKAGES/tddims@0.1/Unit.ts';
 import { INCH, distanceUnits, inches } from 'SGP0019PACKAGES/tddims@0.1/units.ts';
 import PrettyXMLEmitter, { XMLElement } from '../../P0019/src/sgutils/deno/prettyxmlemitter.ts';
 
+// TODO: The RDF schema already defines panels and screws.
+// Use those!
 interface Panel {
+	classRef: "xx:Widget/Panel",
 	shape: PanelShape,
 	color: SurfaceColor,
 }
 
-const SGP20S_PANEL_SIZE : RectangleSize<ComplexAmount> = {
-	width: {"inch": {numerator: 7, denominator: 2}},
-	height: {"inch": {numerator: 7, denominator: 2}},
+interface ScrewHead {
+	classRef: "xx:Widget/ScrewHead",
+	diameter: ComplexAmount,
+	driveStyle: "xx:ScrewDrive/None"|"xx:ScrewDrive/Phillips"
+	rotation: ComplexAmount
 }
+
+type Widget = Panel | ScrewHead;
+
+interface PlacedWidget {
+	position: Vector2D<ComplexAmount>,
+	widget: Widget
+}
+
+//// Additional utility functions
+
+function rat(numerator:number, denominator=1) {
+	return {numerator, denominator}
+}
+
+//// Additional units
+
+const DEGREE : Unit = {
+	name: "degree",
+	unitValue: {numerator: 1, denominator: 360},
+	abbreviation: "deg",
+	aliases: ["deg", "degree"],
+};
+const RADIAN : Unit = {
+	name: "radian",
+	unitValue: {numerator: 1, denominator: 2*Math.PI},
+	abbreviation: "rad",
+	aliases: ["rad", "radian"],
+};
+const ROTATION_UNITS : UnitTable = {
+	"degree": DEGREE,
+	"radian": RADIAN,
+};
+
+//// Load environment, set some consts
 
 function requireEnv(name:string, example?:string) : string {
 	const v = Deno.env.get(name);
@@ -56,6 +95,8 @@ const BATIK_RASTERIZER_JAR = Deno.env.get("BATIK_RASTERIZER_JAR") ?? "(please se
 const JAVA_EXE = Deno.env.get("JAVA_EXE") ?? "java";
 const BATIK_RASTERIZER_CMD : string[] = BATIK_RASTERIZER_EXE ? [BATIK_RASTERIZER_EXE] : [JAVA_EXE, "-jar", BATIK_RASTERIZER_JAR];
 
+const FILTERS_SVG_FILE = "../panel-designs/front-panel-with-svg-filters.svg";
+
 function svgToPngCmd(svgFile:string, pngFile:string, targetSize:RectangleSize<number>) {
 	return [...BATIK_RASTERIZER_CMD,svgFile,"-w",""+targetSize.width,"-h",""+targetSize.height,"-d",pngFile];
 }
@@ -69,10 +110,141 @@ function xmlFileGenerationRule(xmlGenerator:() => XMLElement|Promise<XMLElement>
 		}
 	}
 }
+function svgFileGenerationRule(xmlGenerator:() => XMLElement|Promise<XMLElement>) : BuildRule {
+	return {
+		...xmlFileGenerationRule(xmlGenerator),
+		prereqs: ["make.ts", FILTERS_SVG_FILE]
+	}
+}
+
 
 const STANDARD_SVG_DEFS = [
-	...await loadSvgDefsFrom("../panel-designs/front-panel-with-svg-filters.svg")
+	...await loadSvgDefsFrom(FILTERS_SVG_FILE)
 ];
+
+//// Generic SVG generation
+
+//// SVG Generation
+
+function beveledPanelSvg(panel:Panel, unit:Unit) : XMLElement {
+	// TODO: Use a mask so that we can draw whatever graphics we want
+	// on the front of the panel and have lighting apply correctly
+	return panelShapeSvg(panel.shape, unit, {
+		...surfaceColorToSvgFillAttrs(panel.color),
+		"style": encodeStyleAttr({
+			"stroke": "black",
+			"stroke-width": decodeDistance(PANEL_EDGE_STROKE_WIDTH, unit),
+			"filter": "url(#beveled-panel)"
+		})
+	})
+}
+
+function phillipsDriveSvg(rotation:ComplexAmount, slotLength:ComplexAmount, unit:Unit) : XMLElement {
+	const degrees = camt.decode(rotation, DEGREE, ROTATION_UNITS);
+	const diam = decodeDistance(slotLength, unit);
+	return svgTransformed(
+		`rotate(${degrees % 360})`,
+		[
+			{
+				name: "line",
+				attributes: {
+					"stroke": "black",
+					"stroke-opacity": 0.5,
+					"stroke-width": diam/4,
+					"x1": -diam/2, "x2": diam/2,
+					"y1": 0, "y2": 0,
+				}
+			},
+			{
+				name: "line",
+				attributes: {
+					"stroke": "black",
+					"stroke-opacity": 0.5,
+					"stroke-width": diam/4,
+					"x1": 0, "x2": 0,
+					"y1": -diam/2, "y2": diam/2,
+				}
+			}
+		]
+	)
+}
+
+function screwHeadSvg(screw:ScrewHead, unit:Unit) : XMLElement[] {
+	return [
+		{
+			name: "circle",
+			attributes: {
+				"fill": "url(#screw-gradient)",
+				"stroke": "black",
+				"stroke-width": decodeDistance(inches(1, 100), unit),
+				"r": decodeDistance(screw.diameter, unit)/2,
+			}
+		},
+		phillipsDriveSvg(screw.rotation, camt.scale(screw.diameter, rat(1, 2)), unit)
+	];
+}
+
+function widgetSvg(widget:Widget, unit:Unit) : XMLElement[] {
+	switch( widget.classRef ) {
+	case 'xx:Widget/Panel':
+		return [beveledPanelSvg(widget, unit)];
+	case 'xx:Widget/ScrewHead':
+		return screwHeadSvg(widget, unit);
+	}
+}
+
+function widgetPanelShape(widget:Widget) : PanelShape {
+	switch( widget.classRef ) {
+	case 'xx:Widget/Panel':
+		return widget.shape;
+	case 'xx:Widget/ScrewHead':
+		return {
+			bounds: {
+				minX: camt.scale(widget.diameter, rat(-1,2)),
+				minY: camt.scale(widget.diameter, rat(-1,2)),
+				maxX: camt.scale(widget.diameter, rat(+1,2)),
+				maxY: camt.scale(widget.diameter, rat(+1,2)),
+			},
+			cornerRadius: camt.scale(widget.diameter, rat(+1,2)),
+			holeSets: []
+		}
+	}
+}
+
+type ShadowFilterRef = "#panel-drop-shadow"|"#screw-drop-shadow";
+
+function shadowSvg(shape:PanelShape, unit:Unit, filterRef:ShadowFilterRef) : XMLElement {
+	return panelShapeSvg(shape, unit, {
+		"style": encodeStyleAttr({
+			"stroke": "black",
+			"stroke-width": decodeDistance(PANEL_EDGE_STROKE_WIDTH, unit),
+			"filter": `url(${filterRef})`
+		})
+	})
+}
+
+// This code is so bclunky!
+// TTSGCG is already so much better.
+// e.g. I have an SVGGenerator that knows the native unit
+// so unit doesn't have to be explicitly passed into each function!
+//
+// I guess I am doing things intentionally clunky to drive home the point
+// that P0020 is a prototype.
+
+/** shadows and then widgets */
+function *shadowLayer(widgets:PlacedWidget[], unit:Unit, filterRef:ShadowFilterRef) : Generator<XMLElement> {
+	for( const w of widgets ) {
+		yield svgTranslated(decodeVector2d(w.position, unit), [shadowSvg(widgetPanelShape(w.widget), unit, filterRef)]);
+	}
+}
+function *widgetLayer(widgets:PlacedWidget[], unit:Unit) : Generator<XMLElement> {
+	for( const w of widgets ) {
+		yield svgTranslated(decodeVector2d(w.position, unit), widgetSvg(w.widget, unit));
+	}
+}
+
+
+//// Specific widget info
 
 const knobMinAngle = Math.PI * 2 * 3 / 8;
 const knobMaxAngle = Math.PI * 2 * 9 / 8; 
@@ -87,6 +259,10 @@ const KNOB72_FILMSTRIP_INFO : WidgetFilmstripInfo = {
 	}
 }
 
+const SGP20S_PANEL_SIZE : RectangleSize<ComplexAmount> = {
+	width: {"inch": {numerator: 7, denominator: 2}},
+	height: {"inch": {numerator: 7, denominator: 2}},
+}
 
 const SGP20S_PANEL_SHAPE : PanelShape = {
 	bounds: {
@@ -117,37 +293,60 @@ const SGP20S_PANEL_SHAPE : PanelShape = {
 }
 
 const SGP20S_PANEL : Panel = {
+	classRef: 'xx:Widget/Panel',
 	color: P0020_FRONT_COLOR,
 	shape: SGP20S_PANEL_SHAPE,
 };
 
 const PANEL_EDGE_STROKE_WIDTH : ComplexAmount = inches(1, 100);
 
-function beveledPanelSvg(panel:Panel, unit:Unit) : XMLElement {
-	// TODO: Use a mask so that we can draw whatever graphics we want
-	// on the front of the panel and have lighting apply correctly
-	return panelShapeSvg(panel.shape, unit, {
-		...surfaceColorToSvgFillAttrs(panel.color),
-		"style": encodeStyleAttr({
-			"stroke": "black",
-			"stroke-width": decodeDistance(PANEL_EDGE_STROKE_WIDTH, unit),
-			"filter": "url(#beveled-panel)"
-		})
-	})
+interface Translarotation {
+	position: Vector2D<ComplexAmount>,
+	rotation: ComplexAmount,
 }
-
-function panelShadowSvg(panel:Panel, unit:Unit) : XMLElement {
-	return panelShapeSvg(panel.shape, unit, {
-		"style": encodeStyleAttr({
-			"stroke": "black",
-			"stroke-width": decodeDistance(PANEL_EDGE_STROKE_WIDTH, unit),
-			"filter": "url(#panel-drop-shadow)"
-		})
-	})
-}
-
 
 function sgp20PanelFullSvg(unit:Unit) : XMLElement {
+
+	const placedPanel : PlacedWidget = {
+		position: {x: {}, y: {}},
+		widget: SGP20S_PANEL
+	};
+	const number6ScrewHead : Omit<ScrewHead, "rotation"> = {
+		classRef: "xx:Widget/ScrewHead",
+		diameter: inches(1, 4),
+		driveStyle: "xx:ScrewDrive/Phillips",
+	}
+	const placedScrews : PlacedWidget[] = [
+		{
+			position: {x: inches(3,4), y:inches(1,4)},
+			widget: {
+				...number6ScrewHead,
+				rotation: {"degree": rat(10)},
+			}
+		},
+		{
+			position: {x: inches(3.5*4 - 1,4), y:inches(1,4)},
+			widget: {
+				...number6ScrewHead,
+				rotation: {"degree": rat(66)},
+			}
+		},
+		{
+			position: {x: inches(1,4), y:inches(13,4)},
+			widget: {
+				...number6ScrewHead,
+				rotation: {"degree": rat(33)},
+			}
+		},
+		{
+			position: {x: inches(3.5*4 - 1,4), y:inches(13,4)},
+			widget: {
+				...number6ScrewHead,
+				rotation: {"degree": rat(80)},
+			}
+		}
+	];
+
 	return svg({
 		size: SGP20S_PANEL_SIZE,
 
@@ -161,9 +360,11 @@ function sgp20PanelFullSvg(unit:Unit) : XMLElement {
 		},
 	}, [
 		svgDefs(STANDARD_SVG_DEFS),
-		panelShadowSvg(SGP20S_PANEL, unit),
-		beveledPanelSvg(SGP20S_PANEL, unit),
-	])
+		...shadowLayer([placedPanel, ...placedScrews], unit, "#panel-drop-shadow"),
+		...widgetLayer([placedPanel],	unit),
+		...shadowLayer([...placedScrews], unit, "#screw-drop-shadow"),
+		...widgetLayer([...placedScrews], unit),
+	]);
 }
 
 class BuildRuleBuilder {
@@ -208,11 +409,11 @@ const vst3Target = `${buildDir}/VST3/Debug/${pluginName}.vst3`;
 const SVG_DISTANCE_UNIT = INCH;
 
 brb.addSvgPngTarget(
-	"src/gen/svg/knob72.svg", xmlFileGenerationRule(() => filmstripSvg(KNOB72_FILMSTRIP_INFO, (angle, distanceUnit) => Promise.resolve(knobSvg(inches(0.75), angle, distanceUnit)), SVG_DISTANCE_UNIT)),
+	"src/gen/svg/knob72.svg", svgFileGenerationRule(() => filmstripSvg(KNOB72_FILMSTRIP_INFO, (angle, distanceUnit) => Promise.resolve(knobSvg(inches(0.75), angle, distanceUnit)), SVG_DISTANCE_UNIT)),
 	"resource/knob72.png", filmstripSize(KNOB72_FILMSTRIP_INFO)
 );
 brb.addSvgPngTarget(
-	"src/gen/svg/panel.svg", xmlFileGenerationRule(() => sgp20PanelFullSvg(SVG_DISTANCE_UNIT)),
+	"src/gen/svg/panel.svg", svgFileGenerationRule(() => sgp20PanelFullSvg(SVG_DISTANCE_UNIT)),
 	"resource/panel.png", SGP20S_PANEL_SIZE
 );
 brb.addRules({

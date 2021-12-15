@@ -6,7 +6,7 @@
 - Basic but custom graphics
 - Minimal build automation
 
-** TODO SG-P20-R
+** DONE SG-P20-R
 
 *** DONE Copy P0015C as SG-P20-R, make it compile
 
@@ -121,13 +121,28 @@ Need to put an image behind it to do the shadows and stuff.
 
 VST3 plugin version ("S" is for Steinberg, I guess)
 
+*** DONE SVG-based panels matching the style of SG-P20-R
+
+*** TODO Slew limit gain and pitch changes
+
+I hear audible clicks otherwise when changing gain.
+
+Actually think about this for a minute,
+come up with an algorithm, and apply it to SG-P20-R, also.
+Probably want it defined in terms of milliseconds/dB and milliseconds/octave.
+
 ** TODO SG-P20-C
 
-VCV Rack version
+VCV Rack version.
+Should be able to generate it using P0002!
+Probably doesn't need slew limiting as VCV rack maybe does tha internally
+when you fiddle a knob and parameter values are given per sample.
 
 ** TODO SG-P20-P
 
-P0018 processor version
+P0018 processor version.
+
+I guess it should do the same slew-limited gain/pitch changes as the others.
 
 * Version 0.2.0
 

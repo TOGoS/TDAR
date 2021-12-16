@@ -8,21 +8,23 @@ if(NOT VST3_SDK_DIR)
 endif()
 
 project(${PLUGIN_PROJECT_NAME})
- 
+
 set(SMTG_VSTGUI_ROOT "${VST3_SDK_DIR}")
 set(vst3sdk_SOURCE_DIR "${VST3_SDK_DIR}")
 
 add_subdirectory(${VST3_SDK_DIR} ${PROJECT_BINARY_DIR}/vst3sdk)
 smtg_enable_vst3_sdk()
 
+set(SGP0019_PACKAGES_DIR ../../P0019/packages)
+set(sgcpplib_src_dir "${SGP0019_PACKAGES_DIR}/sgcpplib@0.1/src/sgcpplib/cpp")
+
 file(GLOB_RECURSE plugin_source_files
 	"src/plugin/cpp/*.cpp" "src/plugin/cpp/*.hpp" "src/plugin/cpp/*.h"
-	# Naughty!  Come up with a scheme for sharing C++ libs later.
-	"../../P0018/src/sgtatool-libs/cpp/sg2100/util/stringutil.cpp"
+	"${sgcpplib_src_dir}/sg2100/util/stringutil.cpp"
 )
 
 smtg_add_vst3plugin(${PLUGIN_PROJECT_NAME} ${plugin_source_files})
-target_include_directories(${PLUGIN_PROJECT_NAME} PRIVATE "../../P0018/src/sgtatool-libs/cpp")
+target_include_directories(${PLUGIN_PROJECT_NAME} PRIVATE "${sgcpplib_src_dir}")
 
 #- VSTGUI Wanted ----
 if(SMTG_ADD_VSTGUI)

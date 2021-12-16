@@ -97,6 +97,24 @@ and George has suggested that mostly people just use the former these days.
 *** Vult
 *** [[https://www.soonth.com/][Soonth]]
 
+*** [[http://www.synthedit.com/][SynthEdit]] - "Build your own Synth"
+
+Seems very similar to the SynthGen2100 idea.
+Even limitations of the demo version are similar to what I had in mind:
+
+#+BEGIN_QUOTE
+Limitations:
+- Limited to 2 Audio output channels.
+- Limited to 16 presets. (128 in Full Version).
+- User sees 'SynthEdit' as plugin creator, not you.
+- No background graphics in your plugins.
+- VSTs panel works only on your machine (not others).
+- 'DEMO' appears in pink over plugin control panel.
+- 'Nag Screen' feature disabled.
+#+END_QUOTE
+
+See also [[https://en.wikipedia.org/wiki/Generalized_Music_Plug-in_Interface]]
+
 ** Sequencing / mixing
 
 *** [[https://ossia.io/][Ossia Score]]

@@ -350,7 +350,7 @@ type FilePath = string;
 
 export async function mkdirAndWriteFile( path:FilePath, writable:Blob ) : Promise<void> {
 	await fsutil.mkParentDirs(path);
-	fsutil.makeRemoved(path); // I prefer to replace rather than to truncate!
+	await fsutil.makeRemoved(path); // I prefer to replace rather than to truncate!
 	const outStream = await Deno.open(path, {
 		write: true,
 		createNew: true,

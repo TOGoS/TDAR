@@ -123,13 +123,16 @@ VST3 plugin version ("S" is for Steinberg, I guess)
 
 *** DONE SVG-based panels matching the style of SG-P20-R
 
-*** TODO Slew limit gain and pitch changes
+*** DONE Slew limit gain and pitch changes
 
 I hear audible clicks otherwise when changing gain.
 
 Actually think about this for a minute,
 come up with an algorithm, and apply it to SG-P20-R, also.
 Probably want it defined in terms of milliseconds/dB and milliseconds/octave.
+
+- Made a SlewLimiter class
+- But also properly handle parameter change points
 
 ** TODO SG-P20-C
 

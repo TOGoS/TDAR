@@ -5,7 +5,9 @@
 #pragma once
 
 #include "version.h"
+#include "LinearParameterValueCodec.hpp"
 #include "public.sdk/source/vst/vstaudioeffect.h"
+#include <sg2100/util/paramutil.hpp>
 
 SG_PLUGIN_NAMESPACE_OPEN
 
@@ -18,8 +20,16 @@ public:
 	SG_PLUGIN_PROCESSOR_CLASS_NAME ();
 	~SG_PLUGIN_PROCESSOR_CLASS_NAME () SMTG_OVERRIDE;
 
-	float gain = 0.5f;
-	float frequency = 440.0f;
+	sg2100::util::SlewLimiter gainLimiter;
+	sg2100::util::SlewLimiter octaveLimiter;
+
+	std::vector<float> gainBuffer;
+	std::vector<float> freqBuffer;
+	std::vector<float> phaseBuffer;
+
+	float targetGainDb = 1.0f;
+	float targetOctave = 0.0f;
+
 	float phase = 0.0f;
 
     // Create function

@@ -4,14 +4,14 @@
 
 #include "myplugincontroller.h"
 #include "myplugincids.h"
-#include "mypluginparamids.h"
+#include "paraminfo.h"
 // TODO: These should be #include <whatevers>
 #include "pluginterfaces/base/ustring.h"	// for UString128
 #include "pluginterfaces/base/fplatform.h"	// for PLUGIN_API...
 #include "public.sdk/source/vst/vstparameters.h"
 #include "vstgui/plugin-bindings/vst3editor.h"
 #include "GainParameter.hpp"
-#include "FrequencyParameter.hpp"
+#include "OctfreqParameter.hpp"
 #include "version.h"
 
 using namespace Steinberg;
@@ -32,15 +32,13 @@ tresult PLUGIN_API SG_PLUGIN_CONTROLLER_CLASS_NAME::initialize(FUnknown* context
 		return result;
 	}
 
-	auto *gainParam = new GainParameter(Vst::ParameterInfo::kCanAutomate, PARAM_GAIN);
+	auto *gainParam = new GainParameter(Vst::ParameterInfo::kCanAutomate, PARAM_GAIN, gainParameterInfo.getCodec<Vst::ParamValue>());
 	gainParam->setNormalized(0.5f); // To match the processor's default
 	parameters.addParameter(gainParam);
 
-	auto *frequencyParam = new FrequencyParameter(Vst::ParameterInfo::kCanAutomate, PARAM_FREQUENCY);
+	auto *frequencyParam = new OctfreqParameter(Vst::ParameterInfo::kCanAutomate, PARAM_FREQUENCY, octfreqParameterInfo.getCodec<Vst::ParamValue>());
 	frequencyParam->setNormalized(0.5f); // To match the processor's default
 	parameters.addParameter(frequencyParam);
-
-	// Here you could register some parameters
 
 	return result;
 }

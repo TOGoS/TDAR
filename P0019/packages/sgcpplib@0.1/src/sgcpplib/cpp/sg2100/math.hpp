@@ -35,6 +35,10 @@ constexpr inline float max(float a, float b) {
 	return a > b ? a : b;
 }
 
+constexpr inline float clamp(float a, float floor, float ceiling) {
+	return min(ceiling, max(a, floor));
+}
+
 // How do our wavetables map an instant to index of sample data?
 // If data at offset 0 represents the instant at 0.5 samples,
 // then we need to add/substract 0.5.

@@ -9,7 +9,8 @@ namespace Vst = Steinberg::Vst;
 //------------------------------------------------------------------------
 // GainParameter Implementation
 //------------------------------------------------------------------------
-SG_PLUGIN_NAMESPACE::GainParameter::GainParameter(int32_t flags, int32_t id)
+SG_PLUGIN_NAMESPACE::GainParameter::GainParameter(int32_t flags, int32_t id, LinearParameterValueCodec<double> codec)
+	: codec(codec)
 {
 	Steinberg::UString(info.title, USTRINGSIZE(info.title)).assign(USTRING("Gain"));
 	Steinberg::UString(info.units, USTRINGSIZE(info.units)).assign(USTRING("dB"));
@@ -27,7 +28,7 @@ void SG_PLUGIN_NAMESPACE::GainParameter::toString(Vst::ParamValue normValue, Vst
 	char text[32];
 	if(normValue > 0.0001)
 	{
-		sprintf(text, "%.2f", 20 * log10f((float)normValue));
+		sprintf(text, "%.2f", 20 * log10f(codec.decode(normValue)));
 	}
 	else
 	{
@@ -50,7 +51,7 @@ bool SG_PLUGIN_NAMESPACE::GainParameter::fromString(const Vst::TChar *string, Vs
 			tmp = -tmp;
 		}
 
-		normValue = expf(logf(10.f) *(float)tmp / 20.f);
+		normValue = expf(logf(10.f) *(float)codec.encode(tmp) / 20.f);
 		return true;
 	}
 	return false;

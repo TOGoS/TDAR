@@ -423,7 +423,7 @@ brb.addSvgPngTarget(
 );
 brb.addRules({
 	[cmakeGenerateResult]: {
-		prereqs: ["CMakeLists.txt", "source"],
+		prereqs: ["CMakeLists.txt", "src/plugin/cpp"],
 		cmd: ["cmake","-G",VST3_CMAKE_COMPILER,"-A",cmakeArch,"-D",`VST3_SDK_DIR=${VST3_SDK_DIR}`,"-D","SMTG_CREATE_PLUGIN_LINK=0","-S",".","-B",buildDir]
 	},
 	"generated-svgs": {

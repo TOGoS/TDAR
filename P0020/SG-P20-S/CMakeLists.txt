@@ -16,7 +16,7 @@ add_subdirectory(${VST3_SDK_DIR} ${PROJECT_BINARY_DIR}/vst3sdk)
 smtg_enable_vst3_sdk()
 
 file(GLOB_RECURSE plugin_source_files
-	"source/*.cpp" "source/*.hpp" "source/*.h"
+	"src/plugin/cpp/*.cpp" "src/plugin/cpp/*.hpp" "src/plugin/cpp/*.h"
 	# Naughty!  Come up with a scheme for sharing C++ libs later.
 	"../../P0018/src/sgtatool-libs/cpp/sg2100/util/stringutil.cpp"
 )

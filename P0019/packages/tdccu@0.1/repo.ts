@@ -59,7 +59,7 @@ export async function store(blob:Blob, opts:StoreOptions) : Promise<StoreInfo> {
 	if( !await exists(destPath) ) {
 		// TODO: If it exists in another sector, link it over.
 		const dawf = splitPath(destPath);
-		Deno.mkdir(dawf.dir, {
+		await Deno.mkdir(dawf.dir, {
 			recursive: true
 		});
 		const tempPath = generateTempPath(dawf.dir, dawf.name);

@@ -25,11 +25,11 @@ export function utf8Encode(str:string):Uint8Array {
 
 export function toUint8Array(data:Bytesable):Uint8Array {
 	if( data instanceof Uint8Array ) {
-		return <Uint8Array>data;
+		return data;
 	} else if( typeof(data) == 'string' ) {
 		return utf8Encode(data);
 	} else if( data instanceof ArrayBuffer ) {
-		return new Uint8Array(<ArrayBuffer>data);
+		return new Uint8Array(data);
 	} else {
 		throw new Error("Don't know how to convert "+JSON.stringify(data)+" to Uint8Array");
 	}
@@ -41,11 +41,11 @@ export async function toUint8Array2(data:Bytesable|Blob):Promise<Uint8Array> {
 		data = await data.arrayBuffer();
 	}
 	if( data instanceof Uint8Array ) {
-		return <Uint8Array>data;
+		return data;
 	} else if( typeof(data) == 'string' ) {
 		return utf8Encode(data);
 	} else if( data instanceof ArrayBuffer ) {
-		return new Uint8Array(<ArrayBuffer>data);
+		return new Uint8Array(data);
 	} else {
 		throw new Error("Don't know how to convert "+JSON.stringify(data)+" to Uint8Array");
 	}

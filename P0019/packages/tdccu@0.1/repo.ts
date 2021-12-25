@@ -1,5 +1,6 @@
 import { HashAlgorithm } from './hash.ts';
 import { exists } from "https://deno.land/std@0.118.0/fs/mod.ts"
+import { toUint8Array } from './_util/bufutil.ts';
 import { splitPath, generateTempPath } from './_util/pathutil.ts';
 
 export const SCHEMA_SYMBOL = Symbol.for("http://ns.nuke24.net/Synx/schema");
@@ -51,7 +52,7 @@ export async function store(blob:Blob, opts:StoreOptions) : Promise<StoreInfo> {
 	const hasher = opts.hashAlgorithm.createHasher();
 	const arrbuf = await blob.arrayBuffer();
 	hasher.update(arrbuf);
-	const dig = hasher.digest();
+	const dig = toUint8Array(hasher.digest());
 	const psp = opts.hashAlgorithm.getPostSectorPath(dig);
 	const urn = opts.hashAlgorithm.getUrn(dig);
 	const destPath = opts.repoDir+"/data/"+opts.sector+"/"+psp;

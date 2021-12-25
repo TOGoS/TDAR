@@ -1,5 +1,5 @@
-import { assert, assertEquals, assertNotEquals } from "https://deno.land/std@0.118.0/testing/asserts.ts";
-import { exists } from "https://deno.land/std@0.118.0/fs/mod.ts"
+import { assert, assertEquals, assertNotEquals } from "https://deno.land/std@0.119.0/testing/asserts.ts";
+import { exists } from "https://deno.land/std@0.119.0/fs/mod.ts"
 
 import { SHA1_ALGORITHM } from './hash.ts';
 import { store } from './repo.ts';

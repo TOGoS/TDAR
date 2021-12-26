@@ -30,15 +30,15 @@ export interface StoreInfo {
 	urn: URI,
 }
 
-export async function findFile(urn:URI, opts:StoreOptions) : Promise<FSPath> {
+export async function findFile(urn:URI, opts:StoreOptions) : Promise<FSPath|undefined> {
 	const hash = opts.hashAlgorithm.decodeUrn(urn);
 	const psp = opts.hashAlgorithm.getPostSectorPath(hash);
 	const sectors = Deno.readDir(opts.repoDir + "/data");
 	for await( const sector of sectors ) {
-		const file = opts.repoDir + "/data/" + sector + "/" + psp;
+		const file = opts.repoDir + "/data/" + sector.name + "/" + psp;
 		if( await exists(file) ) return file;
 	}
-	throw new Deno.errors.NotFound(`Could not find ${urn} in ${opts.repoDir}`);
+	return undefined;
 }
 
 function validateSector(sector:string) {
@@ -57,14 +57,20 @@ export async function store(blob:Blob, opts:StoreOptions) : Promise<StoreInfo> {
 	const urn = opts.hashAlgorithm.getUrn(dig);
 	const destPath = opts.repoDir+"/data/"+opts.sector+"/"+psp;
 	if( !await exists(destPath) ) {
-		// TODO: If it exists in another sector, link it over.
 		const dawf = splitPath(destPath);
-		await Deno.mkdir(dawf.dir, {
-			recursive: true
-		});
-		const tempPath = generateTempPath(dawf.dir, dawf.name);
-		await Deno.writeFile(tempPath, new Uint8Array(arrbuf));
-		await Deno.rename(tempPath, destPath);
+		await Deno.mkdir(dawf.dir, {recursive: true});
+
+		const inAnySector = await findFile(urn, opts);
+		if( inAnySector != undefined ) {
+			await Deno.link(inAnySector, destPath);
+			// Well, link might not work.  Maybe the different sectors
+			// are symlinks to different filesystems.
+			// Maybe this is out of scope of 'store'.
+		} else {
+			const tempPath = generateTempPath(dawf.dir, dawf.name);
+			await Deno.writeFile(tempPath, new Uint8Array(arrbuf));
+			await Deno.rename(tempPath, destPath);
+		}
 	}
 	return { file: destPath, urn };
 }

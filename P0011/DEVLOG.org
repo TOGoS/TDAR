@@ -3950,7 +3950,7 @@ But basically, you tell the phase tracker to give you the next $sampleCount phas
 and then use the result the same you would any other value in synthgen-ese.
 
 
-** [2021-10-27] Iidea: Virtual machinesa
+** [2021-10-27] Idea: Virtual machines
 :PROPERTIES:
 :CUSTOM_ID: 2021-10-27-SG2100-VM
 :END:
@@ -3967,6 +3967,9 @@ Might want each buffer to know its sample rate, too.
 Then resampling can be in the scope of these processors
 (in spf18 Processor, it is not; it is assumed in and out are the same sample rate)
 
+Buffers can also be used for static data, like wavetables.
+These buffers' effective t=0 would always be fixed at their beginning.
+
 
 Programs are similar to Factorio noise programs,
 in that they are made of basic blocks, within which there are no branches,
@@ -3980,6 +3983,26 @@ do loops, do things with vectors of different sizes, etc.
 e.g. you might have a 'select' op that is given two vectors:
 one with values, and one with indexes into the values one.
 
+[2021-11-04T17:50:53-05:00] thoughts:
+
+- VM programs may be divided into modules.
+- Each module has input, scratch, and output buffers, which are provided by the runtime
+  based on the modules' needs and the current vector size.
+- Modules may nest.
+- Module = BasicBlock | CompoundModule
+- A basic block consists of a list of operations which are unconditionally run in order.
+- 'sample buffers' are a very common type.  They can be sampled at arbitrary points,
+  which means between samples, and in the past and future!
+  For recording into the past, they act as circular buffers.
+  - It may be useful in some cases to store both value at t=0samples and dv/dt (dt being in samples) for each sample,
+    both to more accurately represent signals with discontinuities, and to simplify interpolation
+    (otherwise to samples need to be referenced)
+    - To convert to a traditional sample, take the average value.
+  
+
+Research:
+- Vult
+- FFT
 
 ** [2021-10-27] P0015 stuff
 :PROPERTIES:
@@ -4855,3 +4878,70 @@ TJBox_Value instances.
 I think it might be living only on my laptop 300 miles away.
 
 I will start a ~p0019b~ branch and do some related work there.
+
+** [2021-11-03] SPF18 should borrow from the VST3 API as much as reasonable to stay 'simplified'
+** [2021-11-04] Meeting agenda
+
+** [2021-11-05] - Orca :software:
+
+These guys are cool: http://100r.co/site/orca.html
+
+#+BEGIN_QUOTE
+While solving some of our issues, Electron was rapidly increasing in size
+and soon joined the rest of the software that we wanted to do away with.
+Our focus shifted toward reducing our energy use,
+and to ensure reliability by removing all dependencies.
+#+END_QUOTE
+
+Hell yeah.
+
+#+BEGIN_QUOTE
+And so, in 2021 we took our biggest leap yet toward longtermism and
+designed a small virtual machine with a focus on implementability;
+meaning that moving forward, our software will live on a virtual
+machine. In other words, the code will stop having to be ported, but
+instead to make something available on a new platform would our needs
+or devices change, the emulator remains the only piece of code to be
+ported, which is explicitly designed to be easily implemented.
+#+END_QUOTE
+
+Huh, maybe I should check out their VM.
+
+** [2021-12-27] VCV Rack 2 on Hacker News
+
+#+BEGIN_QUOTE
+There's room for innovation here; Someone in the programming world has a more intuitive, more informative way of visualizing data in a graph that could be adapted into DAW paradigms. 
+#+END_QUOTE
+
+https://news.ycombinator.com/item?id=29705008
+
+
+#+BEGIN_QUOTE
+It's certainly messy because it tries to mimic the hardware 1:1, but there are more ergonomic alternatives.
+
+Some examples: Bitwig's Grid (https://www.bitwig.com/the-grid/) and Patcher in FL Studio
+(https://www.image-line.com/fl-studio-learning/fl-studio-online-manual/html/plugins/Patcher.htm).
+Afaik there is no equivalent in Ableton which I really miss sometimes
+(unless you consider Max4Live which is on a different level of usability).
+#+END_QUOTE
+
+OH SHIT
+
+#+BEGIN_QUOTE
+DPF is designed to make development of new plugins an easy and enjoyable task.
+It allows developers to create plugins with custom UIs using a simple C++ API.
+The framework facilitates exporting various different plugin formats from the same code-base.
+
+DPF can build for LADSPA, DSSI, LV2 and VST formats.
+All current plugin format implementations are complete.
+A JACK/Standalone mode is also available, allowing you to quickly test plugins.
+
+Plugin DSP and UI communication is done via key-value string pairs.
+You send messages from the UI to the DSP side, which is automatically saved in the host when required.
+(You can also store state internally if needed, but this breaks DSSI compatibility).
+
+Getting time information from the host is possible.
+It uses the same format as the JACK Transport API, making porting some code easier.
+#+END_QUOTE
+
+https://github.com/DISTRHO/DPF/

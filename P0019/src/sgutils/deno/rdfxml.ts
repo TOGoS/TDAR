@@ -18,6 +18,8 @@ interface RDFObject {
 
 type RDFValue = RDFObject | string | null;
 
+//// Low-level XML fragment types
+
 export enum XMLPieceType {
 	TEXT = "http://ns.nuke24.net/SynthGen2100/P0019/XMLParse/Piece/Text",
 	OPEN_TAG = "http://ns.nuke24.net/SynthGen2100/P0019/XMLParse/Piece/OpenTag",
@@ -57,9 +59,27 @@ interface EOF {
 
 export const EOF_INSTANCE : EOF = { classRef: XMLPieceType.EOF };
 
-export function isEof(item:any) : item is EOF {
-	return typeof(item) == "object" && item.classRef == XMLPieceType.EOF;
+export function isEof(item:unknown) : item is EOF {
+	return typeof(item) == "object" && (item as Record<string,unknown>).classRef == XMLPieceType.EOF;
 }
+
+//// Higher-level XML types (shared with prettyxmlemitter.ts)
+
+export interface XMLElement {
+	name: string,
+	attributes?: {[name:string]: string|number},
+	children?: XMLNode[],
+
+	sourceLocation?: SourceLocation,
+}
+export type XMLNode = XMLElement|string;
+
+function isXmlElement(e:XMLElement|XMLNode) : e is XMLElement {
+	return typeof(e) == 'object';
+}
+
+
+//// Parser
 
 // Types of states the parser can be in.
 // Generally named after the char we expect to read next.
@@ -76,11 +96,12 @@ enum XMLParseState {
 	TAG_ATTRIBUTE_VALUE, // Somewhere inside the value, which is going into textBuffer
 	TAG_ATTRIBUTE_CLOSE_QUOTE, // Ready to read a double-quote to end an attribute value
 	CLOSING_ANGLE, // Expecting '>'
+	IGNORING_UNTIL_CLOSING_ANGLE, // Hack to skip <?xml blah blah?> and <!-- blah blah -->
 }
 
 type ParseCallback<T> = (value:T|EOF) => void;
 
-export type SimpleXMLPiece = XMLTagOpen | XMLAttribute | XMLTagClose | XMLText;
+export type XMLPiece = XMLTagOpen | XMLAttribute | XMLTagClose | XMLText;
 
 export function xmlDecodeText(xmlText:string) : string {
 	return xmlText.replaceAll('&quot;','"').replaceAll('&apos;',"'").replace('&lt;','<').replaceAll('&gt;','>').replaceAll('&amp;','&');
@@ -153,6 +174,9 @@ class SourceLocationTracker extends SmartSourceLocation {
 function sourceLocationToString(sl:SourceLocation) : string {
 	return sl.filename+":"+sl.lineNumber+","+sl.columnNumber;
 }
+function atSlSuffix(sl:SourceLocation|undefined) : string {
+	return sl == undefined ? "" : sourceLocationToString(sl);
+}
 
 const SLASH_CHARCODE = "/".charCodeAt(0);
 const SPACE_CHARCODE = " ".charCodeAt(0);
@@ -164,6 +188,8 @@ const QUOTE_CHARCODE = '"'.charCodeAt(0);
 const LT_CHARCODE = "<".charCodeAt(0);
 const GT_CHARCODE = ">".charCodeAt(0);
 const EQUALS_CHARCODE = "=".charCodeAt(0);
+const BANG_CHARCODE = "!".charCodeAt(0);
+const QUESTION_MARK_CHARCODE = "?".charCodeAt(0);
 const NUL_CHARCODE = 0;
 
 function isValidXmlNameCharCode(cc:number) : boolean {
@@ -220,7 +246,7 @@ function skipXmlWhitespace(input:string, offset:number) : number {
 
 export class XMLParser {
 	protected state : XMLParseState = XMLParseState.UNINITIALIZED;
-	protected textBuffer : string = ""; // Text, tag/attribute names, attribute values are built here
+	protected textBuffer = ""; // Text, tag/attribute names, attribute values are built here
 	protected openTags : XMLTagStackEntry[] = [];
 	// Line/column of beginning of text, attribute, or tag:
 	protected itemLineNumber = 0;
@@ -230,7 +256,7 @@ export class XMLParser {
 	/** A mutable sourcelocation object */
 	protected sourceLocationTracker : SourceLocationTracker;
 	
-	constructor(protected pieceCallback:ParseCallback<SimpleXMLPiece>, sourceLocation:SourceLocation) {
+	constructor(protected pieceCallback:ParseCallback<XMLPiece>, sourceLocation:SourceLocation) {
 		this.sourceLocationTracker = new SourceLocationTracker(sourceLocation);
 		this.setStateAndMarkItemStart(XMLParseState.TEXT);
 	}
@@ -266,10 +292,10 @@ export class XMLParser {
 	}
 	
 	protected takeTakeableXmlText() {
-		let lastAmp = this.textBuffer.lastIndexOf('&');
+		const lastAmp = this.textBuffer.lastIndexOf('&');
 		let takeableTo;
 		if( lastAmp != -1 ) {
-			let lastSemicolon = this.textBuffer.lastIndexOf(';');
+			const lastSemicolon = this.textBuffer.lastIndexOf(';');
 			if( lastSemicolon < lastAmp ) {
 				takeableTo = lastAmp;
 			} else {
@@ -278,13 +304,13 @@ export class XMLParser {
 		} else {
 			takeableTo = this.textBuffer.length;
 		}
-		let taken = this.textBuffer.substring(0, takeableTo);
+		const taken = this.textBuffer.substring(0, takeableTo);
 		this.textBuffer = this.textBuffer.substring(takeableTo);
 		return taken;
 	}
 
 	protected takeTextBuffer() {
-		let text = this.textBuffer;
+		const text = this.textBuffer;
 		this.textBuffer = "";
 		return text;
 	}
@@ -321,7 +347,7 @@ export class XMLParser {
 	
 	protected bufferTextAndAdjustSourceLocation(text:string, offset:number) : number {
 		this.textBuffer += text;
-		let newOffset = this.adjustSourceLocation(text, offset);
+		const newOffset = this.adjustSourceLocation(text, offset);
 		return newOffset;
 	}
 
@@ -335,7 +361,7 @@ export class XMLParser {
 	}
 
 	protected skipWhitespace(input:string, offset:number) : number {
-		let whitespaceEnd = skipXmlWhitespace(input, offset);
+		const whitespaceEnd = skipXmlWhitespace(input, offset);
 		return this.adjustSourceLocation(input.substring(offset, whitespaceEnd), offset);
 	}
 	
@@ -357,7 +383,7 @@ export class XMLParser {
 			switch( this.state ) {
 			case XMLParseState.TEXT:
 			{
-				let nextAngle = input.indexOf('<', offset);
+				const nextAngle = input.indexOf('<', offset);
 				if( nextAngle == -1 ) {
 					offset = this.bufferTextAndAdjustSourceLocation(input.substring(offset), offset);
 					this.flushFlushableText();
@@ -377,6 +403,10 @@ export class XMLParser {
 					this.state = XMLParseState.CLOSE_TAG_NAME;
 					offset = this.adjustSourceLocation("/", offset);
 					break;
+				} else if( input.charCodeAt(offset) == QUESTION_MARK_CHARCODE || input.charCodeAt(offset) == BANG_CHARCODE ) {
+					this.state = XMLParseState.IGNORING_UNTIL_CLOSING_ANGLE;
+					offset = this.adjustSourceLocation(input.charAt(offset), offset);
+					break;
 				} else {
 					this.assertTextBufferEmpty("switching to OPEN_TAG_NAME state");
 					this.state = XMLParseState.OPEN_TAG_NAME;
@@ -384,29 +414,33 @@ export class XMLParser {
 				}
 			case XMLParseState.OPEN_TAG_NAME:
 				offset = this.readTagNameIntoBuffer(input, offset);
-				const openTagName = this.takeTextBuffer();
-				if( offset < input.length ) {
-					this.pushToTagStack(openTagName, this.itemSourceLocation);
-					this.pieceCallback({
-						classRef: XMLPieceType.OPEN_TAG,
-						tagName: openTagName,
-						sourceLocation: this.itemSourceLocation
-					});
-					this.state = XMLParseState.TAG_ATTRIBUTES;
+				{
+					const openTagName = this.takeTextBuffer();
+					if( offset < input.length ) {
+						this.pushToTagStack(openTagName, this.itemSourceLocation);
+						this.pieceCallback({
+							classRef: XMLPieceType.OPEN_TAG,
+							tagName: openTagName,
+							sourceLocation: this.itemSourceLocation
+						});
+						this.state = XMLParseState.TAG_ATTRIBUTES;
+					}
 				}
 				break;
 			case XMLParseState.CLOSE_TAG_NAME:
 				offset = this.readTagNameIntoBuffer(input, offset);
-				const closeTagName = this.takeTextBuffer();
-				if( offset < input.length ) {
-					this.pieceCallback({
-						classRef: XMLPieceType.CLOSE_TAG,
-						tagName: closeTagName,
-						isSelfClose: false,
-						sourceLocation: this.itemSourceLocation
-					});
-					this.popFromTagStack(closeTagName);
-					this.state = XMLParseState.CLOSING_ANGLE;
+				{
+					const closeTagName = this.takeTextBuffer();
+					if( offset < input.length ) {
+						this.pieceCallback({
+							classRef: XMLPieceType.CLOSE_TAG,
+							tagName: closeTagName,
+							isSelfClose: false,
+							sourceLocation: this.itemSourceLocation
+						});
+						this.popFromTagStack(closeTagName);
+						this.state = XMLParseState.CLOSING_ANGLE;
+					}
 				}
 				break;
 			case XMLParseState.TAG_ATTRIBUTES:
@@ -419,14 +453,16 @@ export class XMLParser {
 					switch( cc ) {
 					case SLASH_CHARCODE:
 						offset = this.adjustSourceLocation('/', offset);
-						const tagInfo = this.popFromTagStack();
-						this.pieceCallback({
-							classRef: XMLPieceType.CLOSE_TAG,
-							tagName: tagInfo.tagName,
-							isSelfClose: true,
-							sourceLocation: tagInfo.sourceLocation
-						})
-						this.state = XMLParseState.CLOSING_ANGLE;
+						{
+							const tagInfo = this.popFromTagStack();
+							this.pieceCallback({
+								classRef: XMLPieceType.CLOSE_TAG,
+								tagName: tagInfo.tagName,
+								isSelfClose: true,
+								sourceLocation: tagInfo.sourceLocation
+							})
+							this.state = XMLParseState.CLOSING_ANGLE;
+						}
 						break;
 					case GT_CHARCODE:
 						this.state = XMLParseState.CLOSING_ANGLE;
@@ -467,12 +503,14 @@ export class XMLParser {
 				}
 				break;
 			case XMLParseState.TAG_ATTRIBUTE_VALUE:
-				let nextQuote = input.indexOf('"', offset);
-				if( nextQuote == -1 ) {
-					offset = this.bufferTextAndAdjustSourceLocation(input.substring(offset), offset);
-				} else {
-					offset = this.bufferTextAndAdjustSourceLocation(input.substring(offset, nextQuote), offset);
-					this.state = XMLParseState.TAG_ATTRIBUTE_CLOSE_QUOTE;
+				{
+					const nextQuote = input.indexOf('"', offset);
+					if( nextQuote == -1 ) {
+						offset = this.bufferTextAndAdjustSourceLocation(input.substring(offset), offset);
+					} else {
+						offset = this.bufferTextAndAdjustSourceLocation(input.substring(offset, nextQuote), offset);
+						this.state = XMLParseState.TAG_ATTRIBUTE_CLOSE_QUOTE;
+					}
 				}
 				break;
 			case XMLParseState.TAG_ATTRIBUTE_CLOSE_QUOTE:
@@ -498,6 +536,19 @@ export class XMLParser {
 				offset = this.adjustSourceLocation(">", offset);
 				this.setStateAndMarkItemStart(XMLParseState.TEXT);
 				break;
+			case XMLParseState.IGNORING_UNTIL_CLOSING_ANGLE:
+				{
+					// TODO: Actually record and pass through declarations and comments.
+					// Write unit tests to verify this!
+					const closeAngle = input.indexOf('>', offset);
+					if( closeAngle == -1 ) {
+						offset = this.adjustSourceLocation(input, offset);
+					} else {
+						offset = this.adjustSourceLocation(input.substring(offset, closeAngle+1), offset);
+						this.setStateAndMarkItemStart(XMLParseState.TEXT);
+					}
+				}
+				break;
 			default:
 				throw new Error("XMLParser doesn't yet know how to handle state: "+this.state);
 			}
@@ -510,16 +561,14 @@ interface CompoundXMLPiece {
 	components: XMLPiece[],
 }
 
-type XMLPiece = SimpleXMLPiece | CompoundXMLPiece;
-
 /** Parse a self-contained XML source string and return a self-contained XMLPiece */
-export function parseXml(xml:string, sourceLocation:SourceLocation) : XMLPiece {
+export function parseXmlPieces(xml:string, sourceLocation:SourceLocation) : XMLPiece[] {
 	let eofReached = false;
-	let pieces : XMLPiece[] = [];
+	const pieces : XMLPiece[] = [];
 	const parser = new XMLParser(piece => {
 		if( eofReached ) {
 			throw new Error("Somehow more pieces found by XMLParser after EOF, which probably indicates a bug");
-		};
+		}
 		if( isEof(piece) ) {
 			eofReached = true;
 		} else {
@@ -528,16 +577,105 @@ export function parseXml(xml:string, sourceLocation:SourceLocation) : XMLPiece {
 	}, sourceLocation);
 	parser.feed(xml);
 	parser.feed(EOF_INSTANCE);
-	return pieces.length == 1 ? pieces[0] : {
-		classRef: XMLPieceType.COMPOUND,
-		components: pieces
-	}
+	return pieces;
 }
+
+/** @deprecated Use parseXmlPieces, instead */
+export const parseXml = parseXmlPieces;
+
+interface ParseXMLNodeOptions {
+	trimWhitespace?: boolean,
+}
+
+function trimWhitespace(nodes:XMLNode[]) {
+	return nodes.filter( m => {
+		// TODO: This isn't quite right.
+		// trimWhitespace(["a", " ", "b"]) should retain all nodes.
+		// Whitespace between non-whitespace text nodes should be kept.
+		return typeof(m) == 'object' || /^\s+$/.exec(m) === null
+	})
+}
+
+const ROOT_ELEMENT_NAME = "--[[XXX-THE-ROOT-XXX]]--";
+export function parseXmlNode(xml:string, sourceLocation:SourceLocation, opts?:ParseXMLNodeOptions) : XMLNode {
+	// TODO: I suppose it might be nice
+	// to extract the core logic of this so that it can be used
+	// when reading asynchronously from streams also.
+	const shouldTrimWhitespace:boolean = opts?.trimWhitespace == true;
+	interface StackNode {
+		parent?: StackNode,
+		name: string,
+		attributes: {[name:string]: string},
+		children: XMLNode[],
+	}
+	let stack:StackNode = {
+		name: ROOT_ELEMENT_NAME,
+		attributes: {},
+		children: [],
+	};
+
+	let eofReached = false;
+	const parser = new XMLParser(piece => {
+		if( eofReached ) {
+			throw new Error(`Got EOF after EOF${atSlSuffix(piece.sourceLocation)}`);
+		}
+
+		switch( piece.classRef ) {
+		case XMLPieceType.TEXT:
+			stack.children.push(piece.value);
+			break;
+		case XMLPieceType.OPEN_TAG:
+			stack = {
+				parent: stack,
+				name: piece.tagName,
+				attributes: {},
+				children: [],
+			};
+			break;
+		case XMLPieceType.ATTRIBUTE:
+			stack.attributes[piece.name] = piece.value;
+			break;
+		case XMLPieceType.CLOSE_TAG:
+			if( stack.name != piece.tagName ) {
+				throw new Error(`Expected </${stack.name}> but found </${piece.tagName}>${atSlSuffix(piece.sourceLocation)}`)
+			}
+			stack.parent!.children.push({
+				name: stack.name,
+				attributes: stack.attributes,
+				children: shouldTrimWhitespace ? trimWhitespace(stack.children) : stack.children,
+			});
+			stack = stack.parent!;
+			break;
+		case XMLPieceType.EOF:
+			if( stack.name != ROOT_ELEMENT_NAME ) {
+				throw new Error(`Expected </${stack.name}> but found EOF${atSlSuffix(piece.sourceLocation)}`)
+			}
+			eofReached = true;
+			break;
+		}
+	}, sourceLocation);
+	parser.feed(xml);
+	parser.feed(EOF_INSTANCE);
+	if( !eofReached ) {
+		throw new Error(`parseXmlNode bug!  eofReached is somehow false after parsing ${sourceLocation.filename}`);
+	}
+	const rootElements : XMLElement[] = stack.children.filter(isXmlElement);
+	// If there are no elements, return the text!
+	if( rootElements.length == 0 ) {
+		return stack.children.join();
+	}
+	if( rootElements.length > 1 ) {
+		const elementList = rootElements.map( n => `- ${n.name}${atSlSuffix(n.sourceLocation)}` );
+		throw new Error(`Multiple XML root nodes found in ${sourceLocation.filename}:\n${elementList.join('\n')}`);
+	}
+	return rootElements[0];
+}
+
 
 export class XMLEmitter {
 	constructor(protected textEmitter:(xml:string)=>unknown) { }
 
-	protected inTag : boolean = false;
+	protected inTag = false;
 
 	closeOutTag() {
 		if( this.inTag ) {
@@ -546,7 +684,7 @@ export class XMLEmitter {
 		}
 	}
 
-	feed(piece:XMLPiece) {
+	feed(piece:XMLPiece|CompoundXMLPiece) {
 		switch(piece.classRef) {
 		case XMLPieceType.TEXT:
 			this.closeOutTag();
@@ -588,4 +726,9 @@ export class XMLEmitter {
 /** Encode a piece of XML, calling emitter() for each resulting chunk of source text */
 export function encodeXmlPiece<T>(piece:XMLPiece, emitter:(x:string)=>unknown ) : void {
 	new XMLEmitter(emitter).feed(piece);
+}
+
+export function encodeXmlPieces<T>(pieces:XMLPiece[], emitter:(x:string)=>unknown ) : void {
+	const xmlEmitter = new XMLEmitter(emitter);
+	for( const piece of pieces ) xmlEmitter.feed(piece);
 }

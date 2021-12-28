@@ -1,15 +1,15 @@
 // deno-lint-ignore-file no-inferrable-types
 import {
 	SourceLocation, xmlEncodeText, xmlEncodeAttributeValue,
-	XMLParser, XMLPieceType,
-	SimpleXMLPiece, isEof, parseXml, encodeXmlPiece, EOF_INSTANCE
+	XMLParser, XMLPiece, XMLPieceType,
+	isEof, parseXml, encodeXmlPieces, EOF_INSTANCE
 } from '../../sgutils/deno/rdfxml.ts';
 import { assertEquals } from "https://deno.land/std@0.113.0/testing/asserts.ts";
 
 function parseAndReencode(xml:string, sourceLocation:SourceLocation) : string {
-	const piece = parseXml(xml, sourceLocation);
+	const pieces = parseXml(xml, sourceLocation);
 	const reEmitted : string[] = [];
-	encodeXmlPiece(piece, chunk => reEmitted.push(chunk));
+	encodeXmlPieces(pieces, chunk => reEmitted.push(chunk));
 	return reEmitted.join('');
 }
 
@@ -34,8 +34,8 @@ Deno.test("xmlEncodeAttributeValue", () => {
 	);
 });
 
-function parseXmlPieces(xml:string, sourceName:string = "some test string") : SimpleXMLPiece[] {
-	const pieces : SimpleXMLPiece[] = [];
+function parseXmlPieces(xml:string, sourceName:string = "some test string") : XMLPiece[] {
+	const pieces : XMLPiece[] = [];
 	const sourceLocation = {filename:sourceName, lineNumber: 1, columnNumber: 1};
 	const parser = new XMLParser(p => {
 		if( !isEof(p) ) {

@@ -1,0 +1,336 @@
+** RE2DRender errors
+
+*** RE2DRender says: "AssertionError: Panel '%s' has no background image"
+
+I have gotten this when images were the wrong size.
+E.g. I was accidentally making one of my panel images 3440 pixels wide instead of 3770.
+
+*** Uninformative AssertionError relating to a film strip
+
+#+BEGIN_QUOTE
+Traceback (most recent call last):
+  File "C:\stuff\scm_p4\Projects\RE2D\RE2DRender\Dev\Source\RE2DRenderStart.py", line 48, in RE2DRender
+  File "C:\stuff\scm_p4\Projects\RE2D\RE2DRender\Dev\Source\Process2DGUI.py", line 299, in Process2DGUI
+  File "C:\stuff\scm_p4\Projects\RE2D\RE2DRender\Dev\Source\CookPanelGUI.py", line 146, in CookPanelGUI
+  File "C:\stuff\scm_p4\Projects\RE2D\RE2DRender\Dev\Source\CookPanelGUI.py", line 45, in RectangularItemFromWidget
+  File "C:\stuff\scm_p4\Projects\RE2D\RE2DRender\Dev\Source\CookPanelGUI.py", line 32, in FilmstripFrameBounds
+AssertionError
+#+END_QUOTE
+
+This seems to happen if the height * frame count != total height of the filmstrip image.
+
+*** NameError: name 'Device2DFormatError' is not defined
+
+e.g.
+
+#+BEGIN_EXAMPLE
+  File "C:\stuff\scm_p4\Projects\RE2D\RE2DRender\Dev\Source\Device2D.py", line 93, in ReadNodeOffset
+  File "C:\stuff\scm_p4\Projects\RE2D\RE2DRender\Dev\Source\JBoxLua.py", line 120, in JBoxCoordPairFromLuaTableEntry
+NameError: name 'Device2DFormatError' is not defined
+#+END_EXAMPLE
+
+This happened to me when I did some math in the Lua code.
+
+#+BEGIN_SRC
+offset = {(754 - big_knob_size)/2*Q, (69 - big_knob_size)/2*Q},
+#+END_SRC
+
+instead of
+
+#+BEGIN_SRC
+offset = {352*Q, 15*Q},
+#+END_SRC
+
+It seems that it was upset that one of the numbers was not an integer.
+Use ~math.floor~ to fix; e.g.:
+
+#+BEGIN_SRC
+		S_frequency_knob = {
+			offset = {math.floor((754 - small_knob_size)/2)*Q, math.floor((30 - small_knob_size)/2)*Q},
+			{path="small-knob", frames = 64}
+		}
+#+END_SRC
+
+** Graphical problems
+
+If you've been iterating and Recon is showing you something nonsensical,
+try restarting Recon.  It caches some stuff.
+
+*** Can I move the fold/unfold arrow?  It's right on top of a mounting hole!
+
+...maybe not?  [[https://developer.reasonstudios.com/documentation/rack-extension-sdk/4.2.0/jukebox-scripting-specification#hd_gui][the page describing all the different widgets]] doesn't seem to say anything about it.
+
+It is centered at 20.5x15.5 reasonldpx from the top-left corner of the panel,
+and is 9 x 5 reasonldpix wide and tall (not including some shading that extends to its right).
+
+** Recon errors
+
+*** Error when creating device: Lua file could not be opened for reading (ItemReference)
+
+- Make sure you have:
+  - ~realtime_controller.lua~
+  - ~motherboard_def.lua~
+
+*** Recon complains that my device is too old!
+
+- Make sure no patches specify a newer version of the device
+- Try closing Recon, rebuilding your device, and restarting Recon
+
+*** None of my traces are showing up in device log!
+
+It seems that logging is only enabled when the version string has a 'd' in it.
+e.g. "0.1.2d5" will trace, but "0.1.2" will not.
+
+** CV standards
+
+https://developer.reasonstudios.com/documentation/rack-extension-sdk/4.2.0/jukebox-concepts#_cv_standard_in_reason
+
+#+BEGIN_QUOTE
+CV sockets contain a floating point value that represents the CV
+signal for the current batch. For compatibility with other Reason
+devices, it is important to follow the CV level standards used by
+Reason.
+#+END_QUOTE
+
+| Signal type            |  min | max | description                                                                                                           |
+|------------------------+------+-----+-----------------------------------------------------------------------------------------------------------------------|
+| Unipolar               |    0 |   1 | Reason standard unipolar signals, as produced by the Matrix in the corresponding mode.                                |
+| Bipolar                |   -1 |   1 | Reason standard bipolar signal, as produced by the Matrix in the corresponding mode.                                  |
+| Thor Bipolar           | -0.5 | 0.5 | Thor internally uses this CV range for bipolar values, which is exposed on CV outputs when connected to such sources. |
+| Note/Gate CV           |    0 |   1 | This is much like Unipolar, but quantized to 127 steps to fit the legacy note and velocity resolution of MIDI.        |
+| Thor frequency control |   -1 |   1 | 7 octaves / volt pitch control signal.                                                                                |
+
+All ranges are inclusive.
+
+:long_quote:
+#+BEGIN_QUOTE
+The range specified for a CV type represents the signal level needed
+for nominal full range modulation of the corresponding parameter. That
+is, a full range LFO producing standard Matrix bipolar output should
+result in a signal in range [-1.0, 1.0] on the corresponding CV
+output.
+
+Typically, the nominal full range corresponds to 100% modulation, but
+it is up to the receiving device to decide what levels are usable. A
+CV mixer might allow signals greater than 1.0 for instance, and some
+devices might allow modulating filter frequencies to 130%.
+
+Devices with CV inputs are responsible for clamping incoming CV
+signals to a useful range before mapping to internal parameters.
+
+It is common for CV inputs to have a trim knob that can be used to
+scale the signal before clamping and mapping. The scaling applied by
+trim knobs ranges from 0.0 to 1.0. By default, trim knobs are set to
+1.0.
+
+As described above, note and velocity values in Jukebox have the same
+range as in the MIDI standard, [0, 127]. To convert from a note or
+velocity value to CV, divide the value by 127:
+
+#+BEGIN_SRC C++
+TJBox_Float32 noteCV = noteValue / 127.0f;
+TJBox_Float32 velocityCV = velocity / 127.0f;
+#+END_SRC
+
+For historical reasons, the conversion from CV to note or velocity
+must be done slightly differently. Please use the following conversion
+to ensure consistency with Reason’s legacy devices:
+
+#+BEGIN_SRC C++
+// Truncates a float value to an integer and
+// limits the result to [lower, upper]
+TJBox_Int32 clamp(TJBox_Float32 in, TJBox_Int32 lower, TJBox_Int32 upper) {
+	...
+}
+
+...
+
+TJBox_Int32 noteValue = clamp(noteCV * 127.0f + 0.1f, 0, 127);
+TJBox_Int32 velocity = clamp(velocityCV * 127.0f, 0, 127);
+#+END_SRC
+
+Velocity CV is commonly called "Gate" since it is used for monophonic
+triggering as well as transferring velocity information. Jukebox
+devices that react to gate should trigger on the positive flank of the
+velocity signal’s corresponding integer value. That is, when the value
+of the gate CV changes from below 1/127 to 1/127 and above.
+
+Instrument devices must retrigger notes if the note CV changes while the gate is open (1/127 and above).
+
+#+END_QUOTE
+:END:
+
+*** How do I tell if a thing is connected?  How do I get the value?
+
+Use the 'connected' and 'value' properties of the CV object.  e.g.:
+
+#+BEGIN_SRC C++
+	TJBox_ObjectRef noteCvRef = JBox_GetMotherboardObjectRef("/cv_inputs/note_cv");
+	TJBox_PropertyRef noteCvValueRef = JBox_MakePropertyRef(noteCvRef, "value");
+	TJBox_PropertyRef noteCvConnectedRef = JBox_MakePropertyRef(noteCvRef, "connected");
+#+END_SRC
+
+** Graphics
+
+*** Converstion to real-world units
+
+Unit values
+
+| Unit       | Value         | Comment                                                            |
+|            | (meters)      |                                                                    |
+|------------+---------------+--------------------------------------------------------------------|
+| meter      | 1             | Arbitrarily chosen as native 'unit value'                          |
+| inch       | 254 / 10000   |                                                                    |
+| 1U         | 4445 / 100000 | Minimum height of a rack panel                                     |
+| reasonldpx | 889 / 1380000 | Width of a pixel in Reason low-res graphics (69 reasonldpx = 1U)   |
+| reasonhdpx | 889 / 6900000 | Width of a pixel in Reason high-res graphics (345 reasonldpx = 1U) |
+
+Dimensions
+
+| What                            | ldpx | hdpx |     inches | meters      |
+|---------------------------------+------+------+------------+-------------|
+| 1U                              |   69 |  345 |       1.75 | 889 / 20000 |
+| Reason Rack panel width         |  754 | 3770 |  19.123188 |             |
+| Space between Reason Rack rails |  688 | 3440 |  17.449275 |             |
+| Apparent rail width             |   33 |  165 | 0.83695652 |             |
+| CV jack hex nut                 |   13 |   65 | 0.32971014 |             |
+| audo jack hex nut               |   15 |   75 | 0.38043478 |             |
+#+TBLFM: $3=$2*5::$4=$2*1.75/69
+
+:algebra_to_verify_the_above:
+
+The base dimension unit of by unit conversion system is meters, so 'unit value' of another unit
+is how many meters one of that other unit represents.
+
+So what is the unit value of reason's high and low resolution pixels?
+
+Reason's 19" rack panels seem a little wider than 19" given
+their 1U = 69reasonldpx and width of a panel is 754px.
+~754 * 1.75 / 69~ = 19.123.
+
+But the distance between centers of the mounting holes on Reason's rack
+is about 721px, equivalent to 18.29" apart, just *under* the real-life
+value of 18+3/8".
+
+Therefore I have decided to go use the height of 1U detedmine the cale: 1U = 69reasonldpx = 7/4".
+
+Unit value of an inch is 254/10000:
+
+#+BEGIN_SRC
+- 1 in = 25.4 mm
+       = 254 / 10 mm
+       = 254 / 10000 m
+#+END_SRC
+
+Low-res graphics:
+
+#+BEGIN_SRC
+- 69 readonldpx = 1.75 in
+- 276 reasonldpx = 7 in
+- 276 reasonldpx = 7 in
+                 = 7 * 254 / 10000 m
+                 = 1778 / 10000 m
+                 = 889 / 5000 m
+- 1 reasonldpx = 7 / 276 in
+- 1 reasonldpx = 1778 / 2760000 m
+               = 889 / 1380000 m
+               or
+               = 889 / 5000 / 276
+               = 889 / 1380000 m
+#+END_SRC
+
+Check with Wolfram Alpha:
+
+#+BEGIN_SRC mathematica
+(((7/4) * (254/10000)) / 69)
+#+END_SRC
+
+Result:
+
+#+BEGIN_EXAMPLE
+889/1380000
+#+END_EXAMPLE
+
+Cool.
+
+
+
+The high-res graphics are 1/5 the size, so they should be:
+
+#+BEGIN_SRC
+- 1 reasonhdpx = 1/5 reasonldpix
+               = 1/5 * 889/1380000 m
+               = 889 / (1380000 * 5) m
+               = 889 / 6900000 m
+#+END_SRC
+
+Double-check:
+
+#+BEGIN_SRC
+- 345 reasonhdpx = 1.75 in
+- 345 reasonhdpx = 7/4 in
+- 345*4 reasonhdpx = 7 in
+- 345*4 reasonhdpx = 7 * 254 / 10000 m
+- 1 reasonhdpx = 7 * 254 / 10000 / 345 / 4 m
+               = 1778 / 13800000 m
+               = 889 / 6900000 m
+#+END_SRC
+
+Wolfram Alpha agrees that ~(((7/4) * (254/10000)) / 345)~ = ~889 / 6900000~
+
+:END:
+
+*** Do I need a device label?
+
+It may compile your thing without a label.
+Propellerhead might reject your thing, though.
+
+*** TODO Can I put widgets on the folded version?
+
+Well, you can at least have the label there.
+
+*** Backside
+
+The backside will *not* be cropped to fit between rails.
+It will cover the rails, same as the front.
+You can leave the sides transparent and the rails will show through,
+but Reason automatically draws a shadow below the panel, but *not* on the rails,
+so you need to add your own shadows!
+
+*** Transparency
+
+Reason will draw rails behind your panel, which will show through any transparent parts of your panel image.
+
+*** Shadows and lighting
+
+Some advice on https://developer.reasonstudios.com/documentation/rack-extension-sdk/4.2.0/gui-design-guidelines#_design_guidelines_for_2d:
+
+#+BEGIN_QUOTE
+Lighting the device consistently with the Reason Studios devices
+makes the user experience of the rack consistent. Try to make the
+direction and contrast of shadows similar to those in the legacy
+Reason devices.
+
+| Light source | Direction        | Color (RGB)            |
+|--------------+------------------+------------------------|
+| Main         | -0.08, 0.38, 1.0 | 3, 3, 3                |
+| Env 1        | -1, 0.02, 0.1    | 0.9563, 0.8467, 0.6864 |
+| Env 2        | 1.0, 0.02, 0.1   | 0.7253, 0.8484, 0.9925 |
+| Env 3        | 0.15, 0.0, 1.0   | 0.4369, 0.4369, 0.4369 |
+#+END_QUOTE
+
+In low-res graphics, the shadow of the wires appears
+4 pixels to the left and 8 pixels below that of the cable.
+
+0x7e gray, shadowed, becomes 0x61, suggesting a multiplication factor of (/ (float #x61) #x7e) = ~0.77 for shadows.
+Shadows on the rails at the bottom-right corner of the backside are completely black, though.
+
+To match the shadows that are drawn under devices, the rails need to be shaded in a very particular way.
+This might be approximated by some black-to-transparent gradients, but to really match,
+you need to also remove the 'shine' from around the bottom/right edges of the holes.
+
+This might be best accomplished with some replacement graphics that you just paste onto the sides.
+
+** Stuff about native objects and poiinters...
+
+- TODO: See docs in P0015 or devlog; how did I solve this?

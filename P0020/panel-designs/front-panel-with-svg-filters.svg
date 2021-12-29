@@ -1,0 +1,154 @@
+<?xml version="1.0" encoding="utf-8"?>
+<svg
+	xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+	width="19in" height="1.75in"
+	xwidth="1024px" xheight="128px"
+	viewBox="-9.5 -0.875 19 1.75"
+>
+	<defs>
+		<rect fill="black" height="0.25" id="mounting-hole" rx="0.125" width="0.5" x="-0.25" y="-0.125"/>
+		<linearGradient id="general-edge-gradient" x1="0.2" x2="0.8" y1="0" y2="1">
+			<stop offset="0%" stop-color="#FFF"/>
+			<stop offset="100%" stop-color="#000"/>
+		</linearGradient>
+		<radialGradient cx="0.5" cy="0.5" fx="0.35" fy="0.15" id="general-bump-gradient" r="0.5">
+			<stop offset="0%" stop-color="#FFF"/>
+			<stop offset="100%" stop-color="#000"/>
+		</radialGradient>
+		<radialGradient cx="0.5" cy="0.5" fx="0.35" fy="0.15" id="screw-gradient" r="0.5">
+			<stop offset="0%" stop-color="silver"/>
+			<stop offset="100%" stop-color="gray"/>
+		</radialGradient>
+		<rect fill="black" height="0.25" id="cable-hole" rx="0.125" width="4" x="-2" y="-0.125"/>
+		<filter xmlns="http://www.w3.org/2000/svg" id="panel-drop-shadow" filterUnits="userSpaceOnUse" x="-10%" width="120%">
+			<!-- Batik doesn't support feDropShadow?? -->
+			<!-- feDropShadow in="SourceAlpha" dx="0.02" dy="0.05" stdDeviation="0.05" result="dropShadow"/ -->
+			<feFlood flood-color="black" result="blackness"/>
+			<feComposite in="blackness" in2="SourceAlpha" operator="in" result="black-panel"/>
+			<feOffset in="black-panel" dx="0.02" dy="0.05" result="offset-black-panel"/>
+			<feGaussianBlur in="offset-black-panel" stdDeviation="0.05" result="blurred"/>
+		</filter>
+		<filter xmlns="http://www.w3.org/2000/svg" id="screw-drop-shadow" filterUnits="userSpaceOnUse" x="-10%" width="120%">
+			<!-- Batik doesn't support feDropShadow?? -->
+			<!-- feDropShadow in="SourceAlpha" dx="0.02" dy="0.05" stdDeviation="0.05" result="dropShadow"/ -->
+			<feFlood flood-color="black" result="blackness"/>
+			<feComposite in="blackness" in2="SourceAlpha" operator="in" result="black-panel"/>
+			<feOffset in="black-panel" dx="0.005" dy="0.01" result="offset-black-panel"/>
+			<feGaussianBlur in="offset-black-panel" stdDeviation="0.02" result="blurred"/>
+			<feComponentTransfer>
+				<feFuncA type="linear" slope="0.5"/>
+			</feComponentTransfer>
+		</filter>
+		<filter xmlns="http://www.w3.org/2000/svg" id="beveled-panel" filterUnits="userSpaceOnUse" x="-10%" width="120%">
+			<feGaussianBlur in="SourceAlpha" stdDeviation="0.01" result="blur"/>
+			
+			<feSpecularLighting in="blur" kernelUnitLength="0.01" surfaceScale="0.05" style="lighting-color:white" specularConstant="1" specularExponent="16" result="spec">
+				<feDistantLight azimuth="-100" elevation="45"/>
+			</feSpecularLighting>
+			<!-- feComposite in="spec" in2="SourceGraphic" operator="in" result="specOut"/ -->
+			
+			<feDiffuseLighting in="blur" result="diffuseOut" kernelUnitLength="0.01" surfaceScale="0.05">
+				<feDistantLight azimuth="-100" elevation="40"/>
+			</feDiffuseLighting>
+			<feComposite in="SourceGraphic" in2="diffuseOut" result="diffuseComposite"
+							 operator="arithmetic" k1="1" k2="0.375" k3="0" k4="0"/>
+
+			<!-- j/k just use... -->
+			<feComposite in="diffuseComposite" in2="spec"
+							 operator="arithmetic" k1="0" k2="1" k3="0"/>
+			<!-- Only within bounds of the source! -->
+			<feComposite in2="SourceGraphic" operator="in"/>
+		</filter>
+		<rect id="fold-button-subpanel" height="0.625" rx="0.125" width="0.875"/>
+	</defs>
+	<!-- rect transform="translate(-9.5 -0.875)"
+			width="19" height="1.75" rx="0.125"
+			style="fill:#7B887B; stroke:black; stroke-width:0.01; filter:url(#beveled-panel)"/ -->
+	<!-- rect transform="translate(-9.5 -0.875)" width="19" height="1.75" style="fill: red"/ -->
+	<path transform="translate(-9.5 -0.875)"
+			d="M 0.125 0 L 19 0 L 19 1.75 L 0 1.75 L 0 0.125 Q 0 0 0.125 0
+				M  0.3125 0.25  m -0.2 -0.1 l 0.4 0 l 0 0.2 l -0.4 0 l 0 -0.2
+				M  0.3125 0.875 m -0.2 -0.1 l 0.4 0 l 0 0.2 l -0.4 0 l 0 -0.2
+				M  0.3125 1.5   m -0.2 -0.1 l 0.4 0 l 0 0.2 l -0.4 0 l 0 -0.2
+				M 18.6875 0.25  m -0.2 -0.1 l 0.4 0 l 0 0.2 l -0.4 0 l 0 -0.2
+				M 18.6875 0.875 m -0.2 -0.1 l 0.4 0 l 0 0.2 l -0.4 0 l 0 -0.2
+				M 18.6875 1.5   m -0.2 -0.1 l 0.4 0 l 0 0.2 l -0.4 0 l 0 -0.2
+				"
+			style="fill:#7B887B; stroke:black; fill-rule:evenodd; stroke-width:0.01; filter:url(#panel-drop-shadow)"/>
+	<path transform="translate(-9.5 -0.875)"
+			d="M 0.125 0 L 19 0 L 19 1.75 L 0 1.75 L 0 0.125 Q 0 0 0.125 0
+				M  0.3125 0.25  m -0.2 -0.1 l 0.4 0 l 0 0.2 l -0.4 0 l 0 -0.2
+				M  0.3125 0.875 m -0.2 -0.1 l 0.4 0 l 0 0.2 l -0.4 0 l 0 -0.2
+				M  0.3125 1.5   m -0.2 -0.1 l 0.4 0 l 0 0.2 l -0.4 0 l 0 -0.2
+				M 18.6875 0.25  m -0.2 -0.1 l 0.4 0 l 0 0.2 l -0.4 0 l 0 -0.2
+				M 18.6875 0.875 m -0.2 -0.1 l 0.4 0 l 0 0.2 l -0.4 0 l 0 -0.2
+				M 18.6875 1.5   m -0.2 -0.1 l 0.4 0 l 0 0.2 l -0.4 0 l 0 -0.2
+				"
+			style="fill:#7B887B; stroke:black; fill-rule:evenodd; stroke-width:0.01; filter:url(#beveled-panel)"/>
+	<text style="font-family: Arial Black; font-size:0.5; fill:white; opacity:0.75; stroke:none; alignment-baseline: middle" x="-8.5" y="-0.325">SG-P20-R</text>
+	<!--
+	<use x="-9.1875" xlink:href="#mounting-hole" y="-0.625"/>
+	<use x="-9.1875" xlink:href="#mounting-hole" y="0"/>
+	<use x="-9.1875" xlink:href="#mounting-hole" y="0.625"/>
+	<use x="9.1875" xlink:href="#mounting-hole" y="-0.625"/>
+	<use x="9.1875" xlink:href="#mounting-hole" y="0"/>
+	<use x="9.1875" xlink:href="#mounting-hole" y="0.625"/>
+	-->
+	<g transform="translate(-9.041666666666666, -0.4945652173913043)">
+		<!-- use id="stroked-subpanel" xlink:href="#fold-button-subpanel"
+			  style="stroke:url(#general-edge-gradient); stroke-opacity:0.3; stroke-width: 0.025; fill:#889788; fill-opacity:1"/ -->
+		<use id="embossed-subpanel" transform="translate(-0.4375 -0.3125)" xlink:href="#fold-button-subpanel" style="fill:#889788; stroke-width:0.01; filter:url(#beveled-panel)" />
+		<g transform="translate(-0.3125, -0.1875)">
+			<circle fill="url(#general-bump-gradient)" fill-opacity="0.3" r="0.125"/>
+			<g transform="rotate(100)">
+				<line stroke="black" stroke-opacity="0.5" stroke-width="0.025" x1="-0.05" x2="0.05" y1="0" y2="0"/>
+				<line stroke="black" stroke-opacity="0.5" stroke-width="0.025" x1="0" x2="0" y1="-0.05" y2="0.05"/>
+			</g>
+		</g>
+		<g transform="translate(0.3125, -0.1875)">
+			<circle fill="url(#general-bump-gradient)" fill-opacity="0.3" r="0.125"/>
+			<g transform="rotate(200)">
+				<line stroke="black" stroke-opacity="0.5" stroke-width="0.025" x1="-0.05" x2="0.05" y1="0" y2="0"/>
+				<line stroke="black" stroke-opacity="0.5" stroke-width="0.025" x1="0" x2="0" y1="-0.05" y2="0.05"/>
+			</g>
+		</g>
+		<g transform="translate(-0.3125, 0.1875)">
+			<circle fill="url(#general-bump-gradient)" fill-opacity="0.3" r="0.125"/>
+			<g transform="rotate(300)">
+				<line stroke="black" stroke-opacity="0.5" stroke-width="0.025" x1="-0.05" x2="0.05" y1="0" y2="0"/>
+				<line stroke="black" stroke-opacity="0.5" stroke-width="0.025" x1="0" x2="0" y1="-0.05" y2="0.05"/>
+			</g>
+		</g>
+		<g transform="translate(0.3125, 0.1875)">
+			<circle fill="url(#general-bump-gradient)" fill-opacity="0.3" r="0.125"/>
+			<g transform="rotate(40)">
+				<line stroke="black" stroke-opacity="0.5" stroke-width="0.025" x1="-0.05" x2="0.05" y1="0" y2="0"/>
+				<line stroke="black" stroke-opacity="0.5" stroke-width="0.025" x1="0" x2="0" y1="-0.05" y2="0.05"/>
+			</g>
+		</g>
+	</g>
+	<g transform="translate(-9.130434782608695, 0.6340579710144928)">
+		<circle cx="0.01" cy="0.02" fill="#000000" fill-opacity="0.16666666666666666" r="0.175"/>
+		<circle fill="url(#screw-gradient)" r="0.175" stroke="black" stroke-width="0.01"/>
+		<g transform="rotate(123)">
+			<line stroke="black" stroke-opacity="0.5" stroke-width="0.05" x1="-0.1" x2="0.1" y1="0" y2="0"/>
+			<line stroke="black" stroke-opacity="0.5" stroke-width="0.05" x1="0" x2="0" y1="-0.1" y2="0.1"/>
+		</g>
+	</g>
+	<g transform="translate(9.130434782608695, -0.6340579710144928)">
+		<circle cx="0.01" cy="0.02" fill="#000000" fill-opacity="0.16666666666666666" r="0.175"/>
+		<circle fill="url(#screw-gradient)" r="0.175" stroke="black" stroke-width="0.01"/>
+		<g transform="rotate(62)">
+			<line stroke="black" stroke-opacity="0.5" stroke-width="0.05" x1="-0.1" x2="0.1" y1="0" y2="0"/>
+			<line stroke="black" stroke-opacity="0.5" stroke-width="0.05" x1="0" x2="0" y1="-0.1" y2="0.1"/>
+		</g>
+	</g>
+	<g transform="translate(9.130434782608695, 0.6340579710144928)">
+		<circle cx="0.01" cy="0.02" fill="#000000" fill-opacity="0.16666666666666666" r="0.175"/>
+		<circle fill="url(#screw-gradient)" r="0.175" stroke="black" stroke-width="0.01"/>
+		<g transform="rotate(49)">
+			<line stroke="black" stroke-opacity="0.5" stroke-width="0.05" x1="-0.1" x2="0.1" y1="0" y2="0"/>
+			<line stroke="black" stroke-opacity="0.5" stroke-width="0.05" x1="0" x2="0" y1="-0.1" y2="0.1"/>
+		</g>
+	</g>
+</svg>

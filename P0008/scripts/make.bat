@@ -22,9 +22,12 @@ set self_name=%~nx0
 rem Be careful if changing this variable,
 rem as it is potentially used as an argument to 'rmdir /S /Q' (the Windows equivalent of 'rm -rf')
 rem It had better be unique, non-empty, ant not be "C:\"!
-set build_dir=build
+set build_dir=build64
+rem Win32 for 32-bit, x64 for 64-bit (but also Windows)
+set cmake_arch=x64
 
 if not defined VST3_SDK_DIR goto :vst3_sdk_dir_not_set
+if not defined VST3_CMAKE_COMPILER set "VST3_CMAKE_COMPILER=Visual Studio 16 2019"
 
 echo %self_name%: build_dir=%build_dir%
 
@@ -36,7 +39,7 @@ goto generate
 
 :generate
 echo %self_name%: Generating build dir using CMake...
-call cmake -S . -G "Visual Studio 16 2019" -D VST3_SDK_DIR="%VST3_SDK_DIR%" -D SMTG_CREATE_PLUGIN_LINK=0 -B "%build_dir%"
+call cmake -S . -G "%VST3_CMAKE_COMPILER%" -D VST3_SDK_DIR="%VST3_SDK_DIR%" -A %cmake_arch% -D SMTG_CREATE_PLUGIN_LINK=0 -B "%build_dir%"
 rem 'if errorlevel X Y' does Y if errorlevel is greater or equal to X.
 rem Therefore we need this 3-liner to detect positive or negative errorlevels:
 if errorlevel 1 goto cmake_fail

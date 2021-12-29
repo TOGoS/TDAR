@@ -8,11 +8,25 @@ export const INCH : Unit = {
 	aliases: ["inch", "in", '"', "inch", "inches"],
 };
 
+export const FOOT : Unit = {
+	unitValue: {numerator:254*12, denominator:10000},
+	name: "foot",
+	abbreviation: "ft",
+	aliases: ["foot", "ft", "'", "feet"],
+};
+
 export const MM : Unit = {
 	unitValue: {numerator:1, denominator:1000},
 	name: "millimeter",
 	abbreviation: "mm",
 	aliases: ["millimeter", "mm", "millimeters"],
+};
+
+export const CM : Unit = {
+	unitValue: {numerator:1, denominator:100},
+	name: "centimeter",
+	abbreviation: "cm",
+	aliases: ["centimeter", "cm", "centimeters"],
 };
 
 export const METER : Unit = {
@@ -24,7 +38,10 @@ export const METER : Unit = {
 
 export const distanceUnits:{[k:string]:Unit} = {
 	"inch": INCH,
+	"foot": FOOT,
 	"millimeter": MM,
+	"centimeter": CM,
+	"meter": METER,
 }
 
 export function amount(unitName:string, numerator:number, denominator=1):ComplexAmount {

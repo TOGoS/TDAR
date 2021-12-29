@@ -30,7 +30,7 @@ but that scheme
 (B) didn't allow for multiple versions, and
 (C) conflicted with each package having its own internal layout.
 
-** Structure
+** Directory Structure
 
 - ~packages~ :: versioned packages that can be somewhat safely referenced from outside this sub-project
 - ~scripts~ :: command-line scripts

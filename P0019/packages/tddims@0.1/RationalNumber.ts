@@ -18,20 +18,42 @@ function gcd(a: number, b: number) {
 }
 
 export function add(a:RationalNumber, b:RationalNumber) {
+	if( a.denominator == b.denominator ) {
+		return {
+			numerator: a.numerator + b.numerator,
+			denominator: b.denominator,
+		}
+	}
 	return simplify({
 		numerator: a.numerator*b.denominator + b.numerator*a.denominator,
 		denominator: a.denominator*b.denominator
 	})
 }
 
-export function multiply(a:RationalNumber, b:RationalNumber) {
+export function subtract(a:RationalNumber, b:RationalNumber) {
+	if( a.denominator == b.denominator ) {
+		return {
+			numerator: a.numerator - b.numerator,
+			denominator: b.denominator,
+		}
+	}
+	return simplify({
+		numerator: a.numerator*b.denominator - b.numerator*a.denominator,
+		denominator: a.denominator*b.denominator
+	})
+}
+
+
+export function multiply(a:RationalNumber, b:RationalNumber|number) : RationalNumber {
+	b = from(b);
 	return simplify({
 		numerator: a.numerator * b.numerator,
 		denominator: a.denominator * b.denominator,
 	})
 }
 
-export function divide(a:RationalNumber, b:RationalNumber) {
+export function divide(a:RationalNumber, b:RationalNumber|number) : RationalNumber {
+	b = from(b);
 	return simplify({
 		numerator: a.numerator * b.denominator,
 		denominator: a.denominator * b.numerator,
@@ -63,6 +85,10 @@ export function from(n:number|RationalNumber):RationalNumber {
 	return n;
 }
 
+export function toNumber(n:RationalNumber):number {
+	return n.numerator == 0 ? 0 : n.numerator / n.denominator;
+}
+
 export function formatNumber(n:number):string {
 	const def = ""+n;
 	const fixed = n.toFixed(4);
@@ -83,4 +109,12 @@ export function simplify(r:RationalNumber):RationalNumber {
 		denominator = -denominator;
 	}
 	return {numerator, denominator};
+}
+
+export function areEqual(a:RationalNumber, b:RationalNumber) {
+	if( a.denominator == b.denominator ) {
+		return a.numerator == b.numerator;
+	} else {
+		return a.numerator * b.denominator == b.numerator * a.denominator;
+	}
 }

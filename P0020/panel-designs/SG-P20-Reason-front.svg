@@ -1,0 +1,16 @@
+<?xml version="1.0" standalone="no"?>
+<svg xmlns="http://www.w3.org/2000/svg"
+	  xmlns:xlink="http://www.w3.org/1999/xlink"
+	  width="19.123in" height="1.75in" viewBox="-9.5615 -0.875 19.123 1.75">
+	<defs>
+		<rect id="mounting-hole" fill="black" x="-0.25" y="-0.125" width="0.5" height="0.25" rx="0.125"/>
+	</defs>
+	<g>
+		<rect x="-9.5615" y="-0.875" width="19.123" height="1.75" rx="0.125" fill="gray" stroke="black" stroke-width="0.01"/>
+		<text x="-8.5" y="-0.325" style="font-family: Arial Black; font-size:0.5; fill:white; opacity:0.75; stroke:none">SG-P20-R</text>
+		<use xlink:href="#mounting-hole" transform="translate(-9.1875,-0.625)"/>
+		<use xlink:href="#mounting-hole" transform="translate(+9.1875,-0.625)"/>
+		<use xlink:href="#mounting-hole" transform="translate(-9.1875,+0.625)"/>
+		<use xlink:href="#mounting-hole" transform="translate(+9.1875,+0.625)"/>
+	</g>
+</svg>

@@ -238,7 +238,7 @@ pathprepend /mingw64/bin
 
 *** Reason SDK, a.k.a. 'Jukebox', and Recon
 
-The Rack extension SDK, also called the "Jukebox SDK",
+The Rack extension SDK, also caTlled the "Jukebox SDK",
 can be downloaded from https://developer.reasonstudios.com/downloads/rack-extension-sdk
 
 Here's a direct link from [2021-10-22]: https://a.phcdn.se/developers/RackExtensionSDK/4/420/JukeboxSDK_420_132_Win.zip
@@ -262,3 +262,16 @@ You may need to install
 
 Documentation included in the SDK is limited to a checklist for releasing plugins.
 More documentation can be found at https://developer.reasonstudios.com/documentation/rack-extension-sdk/4.2.0/
+
+*** Barik
+
+Used for SVG rasterization, because GraphicsMagick completely sucks at it.
+
+I have successfully used [[https://dlcdn.apache.org//xmlgraphics/batik/binaries/batik-bin-1.14.zip][batik-bin-1.14.zip]] (urn:bitprint:E4L7PFTG4I3CTWLU6IK45KJVVM6SN6RY.5T7OCFUAS7NLCRYU5STY66OEHIF6TR76DMHX2XQ).
+Unzip it somewhere and set your ~BATIK_RASTERIZER_JAR~ environment variable as the path to ~batik-rasterizer-1.14.jar~.
+This can be done in your [[#win10-system-environment-variables][system-wide environment variables]] or by running (perhaps in a ~.env.bat~ file):
+
+#+BEGIN_SRC bat
+set "BATIK_RASTERIZER_JAR=C:\Apps\batik-1.14\batik-rasterizer-1.14.jar"
+#+END_SRC
+

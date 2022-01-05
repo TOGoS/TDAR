@@ -1,7 +1,6 @@
 // deno-lint-ignore-file no-explicit-any
-
-import { mkParentDirs } from "https://deno.land/x/tdbuilder@0.5.8/FSUtil.ts";
-import Logger, { NULL_LOGGER } from "https://deno.land/x/tdbuilder@0.5.8/Logger.ts";
+import { mkParentDirs } from "https://deno.land/x/tdbuilder@0.5.10/FSUtil.ts";
+import Logger, { NULL_LOGGER } from "https://deno.land/x/tdbuilder@0.5.10/Logger.ts";
 
 export type URI = string;
 export type FilePath = string;
@@ -23,7 +22,7 @@ async function linkOrAtomicishCopy(source:FilePath, dest:FilePath) : Promise<voi
 	await mkParentDirs(dest);
 	try {
 		await Deno.link(source, dest);
-	} catch( e ) {
+	} catch( _e ) {
 		const {dirname: destDirname, basename: destBasename} = splitPath(dest);
 		const tempName = `${destDirname}/.${destBasename}.temp${new Date().getTime()}`;
 		await Deno.copyFile(source, tempName);

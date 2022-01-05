@@ -1,5 +1,12 @@
 title: SynthGen RDF Schema
 version: 0.1.0
+# tef-x = undocumented extensions to TEF
+tef-x:namespace-aliases/rdfs: http://www.w3.org/2000/01/rdf-schema#
+tef-x:namespace-aliases/rdf: http://www.w3.org/1999/02/22-rdf-syntax-ns#
+tef-x:type-aliases/type: http://www.w3.org/2000/01/rdf-schema#Class
+tef-x:properties/extends: http://www.w3.org/2000/01/rdf-schema#subClassOf
+tef-x:properties/extends.value-interpretation: URIReference
+tef-x:properties/comment: http://www.w3.org/2000/01/rdf-schema#comment
 
 Effort should be made not to change meanings of defined words.  But
 until version 1.0.0 (which would presumably correspond to some sort of
@@ -92,7 +99,7 @@ Decimal points, '+' and '/' can be used.
 
 Complex example:
 
-  <size rdf:datatype="http://ns.nuke24.net/SynthGen2100/Length/Inches">1+1/2, 3.5</size>
+	<size rdf:datatype="http://ns.nuke24.net/SynthGen2100/Length/Inches">1+1/2, 3.5</size>
 
 'size' is a vector containing 1.5 inches and 3.5 inches.
 
@@ -396,6 +403,13 @@ rather than by using separate objects with URLs.
 In some cases, 'source' may instead be 'sourceExpression',
 whose object is a TOGVM expression that generates the data.
 
+Actions may succeed or fail.  In the future I may define
+some way in which an action can return additional information.
+e.g. RunCommand might return (or fail!) an object that includes
+exit code and, if indicated on the action, standard output and/or standard error content.
+Until then all actions should be modeled as `() => Promise<void>` (TypeScript).
+
+
 =attribute http://ns.nuke24.net/SynthGen2100/FSAction/target
 json-name: target
 collection-json-name: targets
@@ -422,17 +436,52 @@ Ensure that a directory exists, creating any parent directories as needed.
 
 =type http://ns.nuke24.net/SynthGen2100/FSAction/WriteFile
 required-attribute: http://ns.nuke24.net/SynthGen2100/FSAction/source
+	: comment @ "Data to be written"
 required-attribute: http://ns.nuke24.net/SynthGen2100/FSAction/target
-  : comment @ "File to be written"
+	: comment @ "File to be written"
 
-Ensure that a directory exists, creating any parent directories as needed.
+Write a file.
 
 
 =type http://ns.nuke24.net/SynthGen2100/FSAction/AppendFile
 required-attribute: http://ns.nuke24.net/SynthGen2100/FSAction/source
-  : comment @ "Source of bytes to be written.  May be a file, a literal, or some other resource"
+	: comment @ "Source of bytes to be written.  May be a file, a literal, or some other resource"
 required-attribute: http://ns.nuke24.net/SynthGen2100/FSAction/target
-  : comment @ "File to be appended"
+	: comment @ "File to be appended"
 
 Write data onto the end of a file.
 If the file does not exist, it will be created.
+
+
+=type http://ns.nuke24.net/SynthGen2100/FSAction/RunCommand
+required-attribute: http://ns.nuke24.net/SynthGen2100/FSAction/argv
+	: comment @ "List of arguments that form command, the first naming the program to run"
+optional-attribute: http://ns.nuke24.net/SynthGen2100/FSAction/source
+  : comment @ "What is to be provided on standard input?  Default is nothing"
+optional-attribute: http://ns.nuke24.net/SynthGen2100/FSAction/target
+  : comment @ "Where is standard output to be sent?  Default is effectively /dev/null"
+	: comment @ "Resources representing 'capture' TBD"
+
+
+=type http://ns.nuke24.net/SynthGen2100/FSAction/AssertFileInfo
+required-attribute: http://ns.nuke24.net/SynthGen2100/FSAction/target
+required-attribute: http://ns.nuke24.net/SynthGen2100/FSAction/targetRequirements
+  : rdfs:domain @ http://ns.nuke24.net/SynthGen2100/FSAction/FileRequirements
+
+Assert that target has certain attributes, which are indicated by fileRequirements.
+
+A more general assert with a TOGVM expression would be nice but
+might require extending TOGVM and I don't want to do that right now.
+
+
+=type http://ns.nuke24.net/SynthGen2100/FSAction/FileRequirements
+optional-attribute: http://ns.nuke24.net/SynthGen2100/FSAction/FileRequirements/exists
+  : rdfs:domain @ http://www.w3.org/TR/xmlschema11-2/#boolean
+optional-attribute: http://ns.nuke24.net/SynthGen2100/FSAction/FileRequirements/isFile
+  : rdfs:domain @ http://www.w3.org/TR/xmlschema11-2/#boolean
+optional-attribute: http://ns.nuke24.net/SynthGen2100/FSAction/FileRequirements/isDirectory
+  : rdfs:domain @ http://www.w3.org/TR/xmlschema11-2/#boolean
+optional-attribute: http://ns.nuke24.net/SynthGen2100/FSAction/FileRequirements/isSymlink
+  : rdfs:domain @ http://www.w3.org/TR/xmlschema11-2/#boolean
+optional-attribute: http://ns.nuke24.net/SynthGen2100/FSAction/FileRequirements/minSize
+  : comment @ "Minimum size, in bytes"

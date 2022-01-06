@@ -1,4 +1,6 @@
-import { Expression, uriToExpression, AnActiveResolver, CONCAT_FUNCREF, CONCAT_AFUNC } from './activeresolver.ts';
+import { Expression, uriToExpression } from './expressions.ts';
+import { AnActiveResolver } from './activeresolver.ts';
+import { CONCAT } from './basicfunctions.ts';
 import { assertEquals } from "https://deno.land/std@0.119.0/testing/asserts.ts";
 
 Deno.test("parse active URI with no arguments", () => {
@@ -32,6 +34,6 @@ Deno.test("resolve trivial string", async () => {
 
 Deno.test("resolve concat string", async () => {
 	const resolver = new AnActiveResolver();
-	resolver.prependFunctionImplementation(CONCAT_FUNCREF, CONCAT_AFUNC);
-	assertEquals(await resolver.getString(await resolver.resolve(`active:${CONCAT_FUNCREF}+item@data:,Hello,%20+item@data:,world!`)), "Hello, world!");
+	resolver.prependFunctionImplementation(CONCAT.functionRef, CONCAT.implementation);
+	assertEquals(await resolver.getString(await resolver.resolve(`active:${CONCAT.functionRef}+item@data:,Hello,%20+item@data:,world!`)), "Hello, world!");
 });

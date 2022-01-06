@@ -1,9 +1,19 @@
 // deno-lint-ignore-file no-explicit-any
+import {
+	Expression,
+	NamedValueExpression,
+	SHA1URNExpression,
+	LiteralStringExpression,
+	expressionToFilePath,
+	uriToExpression,
+	isFileExpression,
+	isSha1UrnExpression,
+} from './expressions.ts';
 import { mkParentDirs } from "https://deno.land/x/tdbuilder@0.5.10/FSUtil.ts";
 import Logger, { NULL_LOGGER } from "https://deno.land/x/tdbuilder@0.5.10/Logger.ts";
 
-export type URI = string;
-export type FilePath = string;
+type URI = string;
+type FilePath = string;
 
 const DIRNAME_BASENAME_REGEX = /^(.*?)\/([^\/]+)$/;
 
@@ -27,112 +37,6 @@ async function linkOrAtomicishCopy(source:FilePath, dest:FilePath) : Promise<voi
 		const tempName = `${destDirname}/.${destBasename}.temp${new Date().getTime()}`;
 		await Deno.copyFile(source, tempName);
 		await Deno.rename(tempName, dest);
-	}
-}
-
-//// TOGVM[-like] expression classes
-
-/** Also used as URI reference!  variableName is simply a URI in that case. */
-export interface Variable {
-	classRef: "http://ns.nuke24.net/TOGVM/Expression/Variable",
-	variableName: string,
-}
-
-export interface NamedValueExpression {
-	classRef: "http://ns.nuke24.net/TOGVM/Expression/NamedValue",
-	name: string,
-	valueExpression: Expression,
-}
-
-export interface LiteralStringExpression {
-	classRef: "http://ns.nuke24.net/TOGVM/Expression/LiteralString",
-	literalValue: string,
-}
-
-// Active URIs actually encode TOGVM expressions!
-export interface FunctionApplication {
-	classRef: "http://ns.nuke24.net/TOGVM/Expression/FunctionApplication",
-	functionRef: string,
-	// TOGVM-Spec allows any expression, but for simplicity let's
-	// assume they're all named
-	argumentExpressions: NamedValueExpression[]
-}
-
-export type Expression = Variable|FunctionApplication|LiteralStringExpression;
-
-const activeUriRegex = /^active:([^\+]+)(?:\+(.*))?$/;
-const activeArgRegex = /^([^\+@]+)@([^\+]*)$/;
-const dataUriRegex = /^data:([^,]*),(.*)$/;
-
-export function uriToExpression(uri:string) : Expression {
-	let m : RegExpExecArray|null;
-	if( (m = activeUriRegex.exec(uri)) !== null) {
-		const functionRef = decodeURIComponent(m[1]);
-		const argumentExpressions : NamedValueExpression[] = [];
-		if( m[2] !== undefined ) for( const argKv of m[2].split(/\+/) ) {
-			if( (m = activeArgRegex.exec(argKv)) ) {
-				argumentExpressions.push({
-					classRef: "http://ns.nuke24.net/TOGVM/Expression/NamedValue",
-					name: decodeURIComponent(m[1]),
-					valueExpression: uriToExpression(decodeURIComponent(m[2]))
-				});
-			} else {
-				throw new Error(`Badly formeed argument in active URI: '${argKv}' (full URI: '${uri}')`);
-			}
-		}
-		return {
-			classRef: "http://ns.nuke24.net/TOGVM/Expression/FunctionApplication",
-			functionRef,
-			argumentExpressions
-		}
-	} else if( (m = dataUriRegex.exec(uri)) !== null ) {
-		if( /;base64/.exec(m[1]) ) {
-			throw new Error("base64 data URIs not yet supported");
-		}
-		return {
-			classRef: "http://ns.nuke24.net/TOGVM/Expression/LiteralString",
-			literalValue: decodeURIComponent(m[2]),
-		}
-	} else {
-		return {
-			classRef: "http://ns.nuke24.net/TOGVM/Expression/Variable",
-			variableName: uri
-		}
-	}
-}
-
-function uriToFilePath(uri:URI) : FilePath|undefined {
-	return uri.startsWith("file:") ? decodeURIComponent(uri.substring(5)) : undefined;
-}
-function expressionToFilePath(v:Expression) : FilePath|undefined {
-	if( v.classRef == "http://ns.nuke24.net/TOGVM/Expression/Variable" ) {
-		return uriToFilePath(v.variableName);
-		
-	} else {
-		return undefined;
-	}
-}
-function isFileExpression(expr:Expression) : expr is FileExpression {
-	return expr.classRef == "http://ns.nuke24.net/TOGVM/Expression/Variable" && expr.variableName.startsWith("file:");
-}
-export function filePathToUri(path:FilePath) : string {
-	return "file:" + encodeURIComponent(path).replaceAll('%2F','/');
-}
-export function filePathToExpression(path:FilePath) : Expression {
-	return {
-		classRef: "http://ns.nuke24.net/TOGVM/Expression/Variable",
-		variableName: filePathToUri(path),
-	}
-}
-
-export function literalValueExpression(v:any) : Expression {
-	if( typeof(v) == 'string' ) {
-		return {
-			classRef: "http://ns.nuke24.net/TOGVM/Expression/LiteralString",
-			literalValue: v
-		}
-	} else {
-		throw new Error(`${typeof(v)} values not yet supported by literalValueExpression`);
 	}
 }
 
@@ -175,6 +79,7 @@ export class UnhandleableByThisImplementation extends Error {
 	public get callerShouldTryAnotherImplementation() : boolean { return true; }
 	constructor(message?:string) {
 		super(message);
+		this.name = "UnhandleableByThisImplementation";
 	}
 }
 
@@ -182,15 +87,8 @@ function errorIndicatesAnotherImplementationShouldBeTried(e:Error) : boolean {
 	return (e as any).callerShouldTryAnotherImplementation === true;
 }
 
-export interface FileExpression extends Variable {
-	variableName: `file:${string}`
-}
-export interface SHA1URNExpression extends Variable {
-	variableName: `urn:sha1:${string}`
-}
-
 /** Either a literal string value or a variable with a hash URI */
-type SimplifiedExpression = SHA1URNExpression|LiteralStringExpression | FileExpression /* TODO: not file expressions! */;
+export type SimplifiedExpression = SHA1URNExpression|LiteralStringExpression;
 
 export interface NamedSimplifiedValueExpression {
 	classRef: "http://ns.nuke24.net/TOGVM/Expression/NamedValue",
@@ -199,6 +97,11 @@ export interface NamedSimplifiedValueExpression {
 }
 
 export type ActiveFunctionImplementation = (args:NamedSimplifiedValueExpression[], ctx:ActiveContext) => Promise<Expression>;
+
+export interface ActiveFunctionWithImplementation {
+	functionRef: URI,
+	implementation: ActiveFunctionImplementation,
+}
 
 export class AnActiveResolver implements ActiveResolver {
 	public logger : Logger = NULL_LOGGER;
@@ -213,6 +116,15 @@ export class AnActiveResolver implements ActiveResolver {
 			this.functionImplementations[functionRef] = [];
 		}
 		this.functionImplementations[functionRef].unshift(impl);
+	}
+
+	/** Prepends the functions to the internal list in reverse order
+	 * (i.e. last in the input list will be end up on the front of the
+	 * implementations list) */
+	public prependFunctions(functions:ActiveFunctionWithImplementation[]) {
+		for( const af of functions ) {
+			this.prependFunctionImplementation(af.functionRef, af.implementation);
+		}
 	}
 
 	protected aliases : {[name:string]: Expression} = {};
@@ -271,10 +183,12 @@ export class AnActiveResolver implements ActiveResolver {
 					usedAliases.push(expression.variableName);
 					return this.eval(this.aliases[expression.variableName], usedAliases);
 				}
-				if( isFileExpression(expression) ) {
-					// TODO: Store it in the repo
-					this.logger.warn("Treating a file expression as simplified: "+expression.variableName);
+				if( isSha1UrnExpression(expression) ) {
 					return expression;
+				}
+				if( isFileExpression(expression) ) {
+					// need to store it!
+					throw new Error(`Need to store ${expression.variableName} to complete evaluation of expression, but that logic is not yet implemented`);
 				}
 			}
 			return Promise.reject(new Error(`Don't know how to resolve '${expression.variableName}'`));
@@ -376,16 +290,3 @@ export class AnActiveResolver implements ActiveResolver {
 		}
 	}
 }
-
-export const CONCAT_FUNCREF = "http://ns.nuke24.net/TOGVM/Functions/Concatenate";
-export const CONCAT_AFUNC : ActiveFunctionImplementation = async (args:NamedValueExpression[], ctx:ActiveContext) => {
-	const results : string[] = [];
-	for( const a of args ) {
-		if( a.name == "item" ) {
-			results.push(await ctx.resolver.getString(await ctx.resolver.resolve(a.valueExpression)));
-		} else {
-			throw new Error(`Non-'item' argument given to concat: ${a.name}`);
-		}
-	}
-	return literalValueExpression(results.join(""));
-};

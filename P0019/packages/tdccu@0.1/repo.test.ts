@@ -4,7 +4,7 @@ import { exists } from "https://deno.land/std@0.119.0/fs/mod.ts"
 import { SHA1_ALGORITHM } from './hash.ts';
 import { store } from './repo.ts';
 
-const testRepoPath = "./.temp/test-repo";
+const testRepoPath = `${Deno.env.get("TEMP") ?? ".temp"}/test-repo`;
 
 function canDo(pd:Deno.PermissionDescriptor) : Promise<boolean> {
 	return Deno.permissions.query(pd).then(status => status.state == "granted");

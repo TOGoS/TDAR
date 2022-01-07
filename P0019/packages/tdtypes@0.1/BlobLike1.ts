@@ -36,22 +36,7 @@ export class BlobBlobLike1 implements BlobLike1 {
 	public constructor(protected blob:Blob) {}
 
 	public getChunkIterable(_buffer?:ArrayBuffer) : AsyncIterable<Uint8Array> {
-		const blob = this.blob;
-		return {
-			[Symbol.asyncIterator]: async function*() : AsyncGenerator<Uint8Array> {
-				const stream : ReadableStream<Uint8Array> = blob.stream();
-				try {
-					// Maybe someday: use 'byob' if buffer provided
-					const reader : ReadableStreamDefaultReader = stream.getReader();
-					let result : ReadableStreamReadResult<Uint8Array>;
-					while( (result = await reader.read()).value != undefined ) {
-						yield result.value;
-					}
-				} finally {
-					await stream.cancel();
-				}
-			}
-		}
+		return this.blob.stream();
 	}
 }
 

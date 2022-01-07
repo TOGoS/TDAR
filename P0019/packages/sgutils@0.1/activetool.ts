@@ -40,7 +40,12 @@ namespace SARG {
 	export interface NoAction {
 		classRef: "SARG:NoOp",
 	}
-	export type Action = CopyAction|NoAction;
+	export interface RunWebServer {
+		classRef: "SARG:RunWebServer",
+		serviceName?: string,
+		port: number
+	}
+	export type Action = CopyAction|NoAction|RunWebServer;
 
 	const URIREGEX = /^[a-z][a-z0-9\+\.\-]+:/;
 
@@ -67,10 +72,105 @@ namespace SARG {
 				sourceRef: figureUri(args[1]),
 				destRef: args[2]
 			}
+		} else if( args[0] == 'run-web-server' ) {
+			let port = 80;
+			for( const arg of args.slice(1) ) {
+				let m : RegExpExecArray|null;
+				if( (m = /^--port=(\d+)/.exec(arg)) !== null ) {
+					port = +m[1];
+				} else {
+					throw new Error(`Unrecognized argument to run-web-server: '${arg}'`);
+				}
+			}
+			return {
+				classRef: "SARG:RunWebServer",
+				port,
+			}
 		}
 	
 		throw new Error(`Unrecognized action: '${args[0]}'`);
 	}
+}
+
+import { Server as WebServer, ConnInfo } from 'https://deno.land/std@0.119.0/http/server.ts';
+
+interface URIResParams {
+	relativePathToUriRes : string;
+	style : "raw"|"browse";
+	urn : string;
+	name? : string;
+	subPath? : string;
+}
+
+function charCount(haystack:string, needle:string) : number {
+	let count = 0;
+	for( const c of haystack ) {
+		if( c == needle ) ++count;
+	}
+	return count;
+}
+
+function parseUriResParams(url:URL) : URIResParams|null {
+	if( url.pathname == "/uri-res/N2R" ) {
+		return {
+			relativePathToUriRes: "./",
+			style: "raw",
+			urn: url.search
+		}
+	}
+	const m = /^\/uri-res\/(raw|browse)\/([^\/]+)(?:\/([^\/]+))?(\/.*)?$/.exec(url.pathname)
+	if( m != null ) {
+		return {
+			relativePathToUriRes: "../".repeat(charCount(url.pathname, "/")-2),
+			style: m[1] as "raw"|"browse",
+			urn: m[2],
+			name: m[3],
+			subPath: m[4],
+		}
+	}
+	return null;
+}
+
+import { toReadableStream } from 'SGP0019PACKAGES/tdtypes@0.1/BlobLike1.ts';
+
+function runWebServer(opts:SARG.RunWebServer, ctx:ActiveContext) : Promise<void> {
+	const serv = new WebServer({
+		handler: async (request:Request, _connInfo:ConnInfo) : Promise<Response> => {
+			const url = new URL(request.url);
+			if( url.pathname == '/' ) {
+				return Promise.resolve(new Response("Welcome to ActiveTool web server.  Maybe try /uri-res/something"));
+			}
+			const uriResParams = parseUriResParams(url);
+			if( uriResParams ) {
+				try {
+					const simplified = await ctx.resolver.resolve(uriResParams.urn);
+					const blob = await ctx.resolver.getBlob(simplified);
+					return new Response(
+						toReadableStream(blob),
+						{
+							status: 200,
+							statusText: "Found you a blob",
+						}
+					);
+				} catch( err ) {
+					return new Response(
+						err.stack ?? ""+err,
+						{
+							status: 500,
+							statusText: "Problems!",
+							headers: {
+								"content-type": "text/plain" // Or somethiung idk
+							}	
+						}
+					);
+				}
+			}
+			
+			return Promise.resolve(new Response("Hello from '"+request.url+": "+JSON.stringify(uriResParams)));
+		}
+	});
+	console.info(`Starting web server on port ${opts.port}...`);
+	return serv.serve(Deno.listen({port: opts.port, transport: "tcp"}));
 }
 
 function doSargAction(act:SARG.Action, ctx:ActiveContext) : Promise<void> {
@@ -79,6 +179,8 @@ function doSargAction(act:SARG.Action, ctx:ActiveContext) : Promise<void> {
 		return Promise.resolve();
 	case "SARG:Copy":
 		return ctx.resolver.checkOutFile(act.sourceRef, act.destRef);
+	case "SARG:RunWebServer":
+		return runWebServer(act, ctx);
 	default:
 		return Promise.reject(new Error((act as SARG.Action).classRef + " action not implemented"));
 	}

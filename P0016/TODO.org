@@ -1,0 +1,19 @@
+#+TITLE: P0016 TODO
+
+** TODO Improve dependency installer
+
+*** TODO Add jdk to installed things
+
+Which one?
+
+~choco install openjdk~ installed a 17 one, which might work...
+
+*** TODO Install Batik
+
+#+BEGIN_QUOTE
+I have successfully used [[https://dlcdn.apache.org//xmlgraphics/batik/binaries/batik-bin-1.14.zip][batik-bin-1.14.zip]]
+(urn:bitprint:E4L7PFTG4I3CTWLU6IK45KJVVM6SN6RY.5T7OCFUAS7NLCRYU5STY66OEHIF6TR76DMHX2XQ).
+#+END_QUOTE
+([[./dev-environment-setup.org]])
+
+Could use CCouch / TDCCU to extract it to ~P0019/packages/batik@1.14/~.

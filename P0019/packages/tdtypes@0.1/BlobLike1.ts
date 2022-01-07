@@ -63,6 +63,23 @@ export function isBlobLike1(blob:BlobLike1|unknown) : blob is BlobBlobLike1 {
 	return false;
 }
 
+async function copy<X>(source:Iterable<X>|AsyncIterable<X>, dest:WritableStreamDefaultWriter<X>) : Promise<void> {
+	try {
+		for await( const item of source ) {
+			dest.write(item);
+		}
+	} finally {
+		dest.close();
+	}
+}
+
+export function toReadableStream(blob:BlobLike1) : ReadableStream<Uint8Array> {
+	const ts = new TransformStream<Uint8Array>()
+	const writer = ts.writable.getWriter();
+	copy<Uint8Array>(blob.getChunkIterable(), writer); // Promise leak?
+	return ts.readable;
+}
+
 export function join(blobs:Iterable<BlobLike1>|AsyncIterable<BlobLike1>) : BlobLike1 {
 	return new ConcatenatedBlobLike1(blobs);
 }

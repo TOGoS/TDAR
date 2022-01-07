@@ -212,7 +212,6 @@ export async function createDemoResolverFromEnv(env:EnvLike) : Promise<AnActiveR
 			hashAlgorithm: BITPRINT_ALGORITHM,
 		})
 	});
-	resolver.logger = console;
 
 	resolver.defineAlias("builtin:circle.svg", literalValueExpression(BLACK_CIRCLE_SVG));
 	resolver.defineAlias("builtin:rasterized-circle",

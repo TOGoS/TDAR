@@ -28,8 +28,8 @@ Deno.test("parse active URI with one argument", () => {
 		]
 	} as Expression, uriToExpression("active:http://example.com/Function/Foo+xyz@data:,Hello,%20world!"));
 });
-Deno.test("resolve trivial string", async () => {
 
+Deno.test("resolve trivial string", async () => {
 	const resolver = new AnActiveResolver({
 		datastore: new MemoryDatastore()
 	});

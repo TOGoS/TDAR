@@ -3,14 +3,17 @@ import {
 	createDemoResolverFromEnv
 } from './activetool.ts';
 import {
-	UnhandleableByThisImplementation
-} from 'SGP0019PACKAGES/tdar@0.1/activeresolver.ts';
+	isSha1UrnExpression
+} from 'SGP0019PACKAGES/tdar@0.1/expressions.ts';
 
-import { assertEquals, assertStringIncludes, assertRejects } from "https://deno.land/std@0.119.0/testing/asserts.ts";
+import { assertEquals, assert, assertStringIncludes, assertRejects } from "https://deno.land/std@0.119.0/testing/asserts.ts";
 
 const BATIK_RASTERIZER_JAR = Deno.env.get("BATIK_RASTERIZER_JAR");
 const JAVA_EXE = Deno.env.get("JAVA_EXE");
 const TEMP_DIR = Deno.env.get("TEMP") ?? ".temp";
+
+//console.log(`JAVA_EXE = ${JAVA_EXE}`);
+//console.log(`BATIK_RASTERIZER_JAR = ${BATIK_RASTERIZER_JAR}`);
 
 const ccouchEnv = new Map<string,string|undefined>();
 ccouchEnv.set("ccouch_repo_name", "demo_repo");
@@ -26,7 +29,7 @@ Deno.test({
 	fn: async () => {
 		const resolver = await createDemoResolverFromEnv(batikEnv);
 		const rasterizedCircle = await resolver.resolve("builtin:rasterized-circle");
-		console.log("Rasterized: "+JSON.stringify(rasterizedCircle));
+		assert(isSha1UrnExpression(rasterizedCircle));
 	}
 });
 
@@ -37,7 +40,8 @@ Deno.test({
 		assertRejects(
 			() => resolver.resolve("builtin:rasterized-circle"),
 			(error:Error) => {
-				console.log(error.stack);
+				//console.log(error.stack);
+				//UnhandleableByThisImplementation
 				assertEquals(error.name, "UnhandleableByThisImplementation");
 				assertStringIncludes(error.message, "JAVA_EXE not set");
 				assertStringIncludes(error.message, "BATIK_RASTERIZER_JAR not set");

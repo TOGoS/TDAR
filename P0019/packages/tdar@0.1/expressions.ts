@@ -1,4 +1,4 @@
-import BlobLike1, { isBlobLike1 } from 'SGP0019PACKAGES/tdtypes@0.1/BlobLike1.ts';
+import BlobLike1, { from as blobLikeFrom, isBlobLike1 } from 'SGP0019PACKAGES/tdtypes@0.1/BlobLike1.ts';
 
 //// TOGVM[-like] expression classes
 
@@ -172,4 +172,73 @@ export function literalValueExpression(v:unknown) : Expression {
 	} else {
 		throw new Error(`${typeof(v)} values not yet supported by literalValueExpression`);
 	}
+}
+
+const CC_SMALL_A = "a".charCodeAt(0);
+const CC_SMALL_Z = "z".charCodeAt(0);
+const CC_BIG_A = "A".charCodeAt(0);
+const CC_BIG_Z = "Z".charCodeAt(0);
+const CC_PLUS = "+".charCodeAt(0);
+const CC_0 = "0".charCodeAt(0);
+const CC_9 = "9".charCodeAt(0);
+const CC_BIG_A_MINUS_10 = CC_BIG_A - 10;
+
+function hexDigit(n:number) : string {
+	n = n & 0xF;
+	return String.fromCharCode(n + (n < 10 ? CC_0 : CC_BIG_A_MINUS_10));
+}
+
+export function makeDataUri(value:string|BlobLike1) : URI {
+	if( typeof(value) == 'string' ) {
+		value = blobLikeFrom(value);
+	}
+	
+	const encoded = ["data:,"];
+	const chunks = value.getChunkIterable();
+	if( (chunks as Iterable<Uint8Array>)[Symbol.iterator] == undefined ) {
+		// I don't expect to be URI-encoding literal fileblobs!
+		throw new Error("makeDataUri only works on non-async BlobLike1s");
+	}
+	for( const chunk of (chunks as Iterable<Uint8Array>) ) {
+		for( const b of chunk ) {
+			if(
+				(b >= CC_SMALL_A && b <= CC_SMALL_Z) ||
+				(b >= CC_BIG_A && b <= CC_BIG_Z) ||
+				(b >= CC_PLUS && b <= CC_9)
+			) {
+				encoded.push(String.fromCharCode(b));
+			} else {
+				encoded.push("%" + hexDigit(b >> 4) + hexDigit(b));
+			}
+		}
+	}
+
+	return encoded.join("");
+}
+
+// Like encodeURIComponent, but leave some things unencoded
+// that don't need to be encoded for active: URIs
+function encodeActiveUriComponent(c:string) : string {
+	return encodeURIComponent(c).replaceAll("%2F", "/").replaceAll("%3A",":").replaceAll("%2C",",");
+}
+
+export function expressionToUri(expr:Expression) : URI {
+	if( expr.classRef == "http://ns.nuke24.net/TOGVM/Expression/Variable" ) {
+		return expr.variableName;
+	}
+	if( expr.classRef == "http://ns.nuke24.net/TOGVM/Expression/LiteralString" ) {
+		return makeDataUri(expr.literalValue);
+	}
+	if( expr.classRef == "http://ns.nuke24.net/TOGVM/Expression/LiteralNumber" ) {
+		// This might be wrong lol
+		return makeDataUri(""+expr.literalValue);
+	}
+	if( expr.classRef == "http://ns.nuke24.net/TOGVM/Expression/FunctionApplication" ) {
+		const parts = [encodeActiveUriComponent(expr.functionRef)]
+		for( const arg of expr.argumentExpressions ) {
+			parts.push(arg.name + "@" + encodeActiveUriComponent(expressionToUri(arg.valueExpression)));
+		}
+		return "active:" + parts.join("+");
+	}
+	throw new Error("Don't know how to encode expression as URI: "+JSON.stringify(expr));
 }

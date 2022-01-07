@@ -3,6 +3,7 @@ import {
 	SHA1URN,
 
 	Expression,
+	FunctionApplication,
 	NamedValueExpression,
 	SHA1URNExpression,
 	LiteralNumberExpression,
@@ -10,6 +11,7 @@ import {
 	RDFSubjectExpression,
 
 	expressionToFilePath,
+	expressionToUri,
 	uriToExpression,
 	isFileExpression,
 	isSha1Urn,
@@ -134,6 +136,8 @@ export class AnActiveResolver implements ActiveResolver {
 	 * Most specific should go first, as those will be tried first.
 	 */
 	protected functionImplementations : {[functionRef:string]: ActiveFunctionImplementation[]} = {};
+	// TODO: A persistent map of some sort, probably passed in the constructor
+	protected functionApplicationCache : Map<string,Promise<SimplifiedExpression>> = new Map();
 
 	constructor(params:AnActiveResolverParameters) {
 		this.datastore = params.datastore;
@@ -197,8 +201,14 @@ export class AnActiveResolver implements ActiveResolver {
 		return Promise.reject(new UnhandleableByThisImplementation(message));
 	}
 
-	/** Evaluates any functions and resolves URIs other than  */
 	protected async eval(expression:Expression, usedAliases:string[]=[]) : Promise<SimplifiedExpression> {
+		const result = await this._eval(expression, usedAliases);
+		//console.log("Eval", expression, " -> ", result);
+		return result;
+	}
+
+	/** Evaluates any functions and resolves URIs other than hash ones */
+	protected async _eval(expression:Expression, usedAliases:string[]=[]) : Promise<SimplifiedExpression> {
 		switch( expression.classRef ) {
 		case "http://ns.nuke24.net/TOGVM/Expression/LiteralString":
 			return expression;
@@ -240,8 +250,26 @@ export class AnActiveResolver implements ActiveResolver {
 					} as NamedSimplifiedValueExpression;
 				}));
 				const canonicalizedArguments2 = this.canonicalizeArgumentList(canonicalizedArguments1);
+				const canonicalizedExpression : FunctionApplication = {
+					classRef: "http://ns.nuke24.net/TOGVM/Expression/FunctionApplication",
+					functionRef: expression.functionRef,
+					argumentExpressions: canonicalizedArguments2,
+				}
+				const activeUri = await expressionToUri(canonicalizedExpression);
 				// At this point we could stringify the expression and use it to look up a cached result
-				return this.eval(await this.applyFunction(expression.functionRef, canonicalizedArguments2));
+				let result : Promise<SimplifiedExpression>|undefined = this.functionApplicationCache.get(activeUri);
+				if( result == undefined ) {
+					result = this.applyFunction(expression.functionRef, canonicalizedArguments2).then(res =>
+						this.eval(res)
+					).then( simp => this.canonicalize(simp) );
+					result.then( (res:SimplifiedExpression) => {
+						this.logger.log(activeUri, "->", res);
+					}, err => {
+						this.logger.log(activeUri, "resulted in error:", err);
+					})
+					this.functionApplicationCache.set(activeUri, result);
+				}
+				return result;
 			}
 		}
 		return Promise.reject(new Error(`Don't know how to resolve expression: ${JSON.stringify(expression)}`));

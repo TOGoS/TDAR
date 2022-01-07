@@ -1,4 +1,8 @@
+import BlobLike1, { isBlobLike1 } from 'SGP0019PACKAGES/tdtypes@0.1/BlobLike1.ts';
+
 //// TOGVM[-like] expression classes
+
+//// Some types copied from tdtypes:
 
 const SCHEMA_SYMBOL = Symbol.for("http://ns.nuke24.net/Synx/schema");
 
@@ -18,9 +22,13 @@ export interface NamedValueExpression {
 	valueExpression: Expression,
 }
 
+export interface LiteralNumberExpression {
+	classRef: "http://ns.nuke24.net/TOGVM/Expression/LiteralNumber",
+	literalValue: number,
+}
 export interface LiteralStringExpression {
 	classRef: "http://ns.nuke24.net/TOGVM/Expression/LiteralString",
-	literalValue: string,
+	literalValue: string|BlobLike1,
 }
 
 // Active URIs actually encode TOGVM expressions!
@@ -32,9 +40,9 @@ export interface FunctionApplication {
 	argumentExpressions: NamedValueExpression[]
 }
 
-export type Expression = VariableExpression|FunctionApplication|LiteralStringExpression;
+export type Expression = VariableExpression|FunctionApplication|LiteralNumberExpression|LiteralStringExpression;
 
-export type FileURN = `file:${string}`;
+export type FileURI = `file:${string}`;
 
 // What I'm going for here with SHA-1 URN is 'something that can be stored into the repository'.
 // Every ActiveResolver must have a repository into which to store results!
@@ -43,7 +51,7 @@ export type SHA1URN = `urn:sha1:${string}` | `urn:bitprint:${string}`;
 const SHA1URN_REGEX = /^urn:(?:sha1|bitprint):([a-zA-Z2-7]{32})/;
 
 export interface FileExpression extends VariableExpression {
-	variableName: FileURN
+	variableName: FileURI
 }
 export interface SHA1URNExpression extends VariableExpression {
 	variableName: SHA1URN
@@ -57,6 +65,10 @@ export interface RDFSubjectExpression<U extends string> extends VariableExpressi
 const activeUriRegex = /^active:([^\+]+)(?:\+(.*))?$/;
 const activeArgRegex = /^([^\+@]+)@([^\+]*)$/;
 const dataUriRegex = /^data:([^,]*),(.*)$/;
+
+export function uriToExpression(uri:SHA1URN) : SHA1URNExpression;
+export function uriToExpression(uri:FileURI) : FileExpression;
+export function uriToExpression(uri:string) : Expression;
 
 export function uriToExpression(uri:string) : Expression {
 	let m : RegExpExecArray|null;
@@ -96,7 +108,18 @@ export function uriToExpression(uri:string) : Expression {
 }
 
 export function uriToFilePath(uri:URI) : FilePath|undefined {
-	return uri.startsWith("file:") ? decodeURIComponent(uri.substring(5)) : undefined;
+	if( !uri.startsWith("file:") ) return undefined;
+	const filePath = decodeURIComponent(uri.substring(5));
+	let m;
+	if( (m = /^\/\/\/([A-Za-z]:.*)/.exec(filePath)) != null ) {
+		// e.g. "file:///C:/blah blah blah" => "C:/blah blah blah";
+		return m[1];
+	} else if( (m = /^\/\/(\/.*)/.exec(filePath)) != null ) {
+		// e.g. "file:///foo" -> "/foo";
+		return m[1];
+	} else {
+		return filePath;
+	}
 }
 export function expressionToFilePath(v:Expression) : FilePath|undefined {
 	if( v.classRef == "http://ns.nuke24.net/TOGVM/Expression/Variable" ) {
@@ -108,9 +131,12 @@ export function expressionToFilePath(v:Expression) : FilePath|undefined {
 export function isFileExpression(expr:Expression) : expr is FileExpression {
 	return expr.classRef == "http://ns.nuke24.net/TOGVM/Expression/Variable" && expr.variableName.startsWith("file:");
 }
+export function isSha1Urn(uri:string) : uri is SHA1URN {
+	return SHA1URN_REGEX.exec(uri) != null;
+}
 export function isSha1UrnExpression(expr:Expression) : expr is SHA1URNExpression {
 	return expr.classRef == "http://ns.nuke24.net/TOGVM/Expression/Variable" &&
-		SHA1URN_REGEX.exec(expr.variableName) != null;
+		isSha1Urn(expr.variableName);
 }
 
 export function filePathToUri(path:FilePath) : string {
@@ -133,10 +159,15 @@ export function filePathToExpression(path:FilePath) : Expression {
 }
 
 export function literalValueExpression(v:unknown) : Expression {
-	if( typeof(v) == 'string' || typeof(v) == 'number' ) {
+	if( typeof(v) == 'number' ) {
+		return {
+			classRef: "http://ns.nuke24.net/TOGVM/Expression/LiteralNumber",
+			literalValue: v
+		}
+	} else if( typeof(v) == 'string' || isBlobLike1(v) ) {
 		return {
 			classRef: "http://ns.nuke24.net/TOGVM/Expression/LiteralString",
-			literalValue: ""+v
+			literalValue: v
 		}
 	} else {
 		throw new Error(`${typeof(v)} values not yet supported by literalValueExpression`);

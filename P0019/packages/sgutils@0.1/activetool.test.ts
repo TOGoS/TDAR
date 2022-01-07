@@ -10,13 +10,21 @@ import { assertEquals, assertStringIncludes, assertRejects } from "https://deno.
 
 const BATIK_RASTERIZER_JAR = Deno.env.get("BATIK_RASTERIZER_JAR");
 const JAVA_EXE = Deno.env.get("JAVA_EXE");
+const TEMP_DIR = Deno.env.get("TEMP") ?? ".temp";
 
+const ccouchEnv = new Map<string,string|undefined>();
+ccouchEnv.set("ccouch_repo_name", "demo_repo");
+ccouchEnv.set("ccouch_repo_dir", TEMP_DIR+"/.ccouch");
+ccouchEnv.set("ccouch_store_sector", "tdar-test");
+const batikEnv = new Map<string,string|undefined>(ccouchEnv);
+batikEnv.set("BATIK_RASTERIZER_JAR", BATIK_RASTERIZER_JAR);
+batikEnv.set("JAVA_EXE", JAVA_EXE);
 
 Deno.test({
 	ignore: JAVA_EXE == undefined && BATIK_RASTERIZER_JAR == undefined,
 	name: "Batik rasterization of builtin circle.svg",
 	fn: async () => {
-		const resolver = await createDemoResolverFromEnv(Deno.env);
+		const resolver = await createDemoResolverFromEnv(batikEnv);
 		const rasterizedCircle = await resolver.resolve("builtin:rasterized-circle");
 		console.log("Rasterized: "+JSON.stringify(rasterizedCircle));
 	}
@@ -25,7 +33,7 @@ Deno.test({
 Deno.test({
 	name: "Attempt to use Batik when required env vars not defined",
 	fn: async () => {
-		const resolver = await createDemoResolverFromEnv(new Map());
+		const resolver = await createDemoResolverFromEnv(ccouchEnv);
 		assertRejects(
 			() => resolver.resolve("builtin:rasterized-circle"),
 			(error:Error) => {

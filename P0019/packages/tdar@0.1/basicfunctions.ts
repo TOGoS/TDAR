@@ -1,8 +1,8 @@
+import BlobLike1, { join as joinBlobs } from 'SGP0019PACKAGES/tdtypes@0.1/BlobLike1.ts';
 import {
 	NamedValueExpression,
 	literalValueExpression,
 } from './expressions.ts';
-
 import {
 	ActiveContext,
 	ActiveFunctionImplementation,
@@ -11,15 +11,15 @@ import {
 
 const CONCAT_FUNCREF = "http://ns.nuke24.net/TOGVM/Functions/Concatenate";
 const CONCAT_AFUNC : ActiveFunctionImplementation = async (args:NamedValueExpression[], ctx:ActiveContext) => {
-	const results : string[] = [];
+	const results : BlobLike1[] = [];
 	for( const a of args ) {
 		if( a.name == "item" ) {
-			results.push(await ctx.resolver.getString(await ctx.resolver.resolve(a.valueExpression)));
+			results.push(await ctx.resolver.getBlob(await ctx.resolver.resolve(a.valueExpression)));
 		} else {
 			throw new Error(`Non-'item' argument given to concat: ${a.name}`);
 		}
 	}
-	return literalValueExpression(results.join(""));
+	return literalValueExpression(joinBlobs(results));
 };
 export const CONCAT : ActiveFunctionWithImplementation = {
 	functionRef: CONCAT_FUNCREF,

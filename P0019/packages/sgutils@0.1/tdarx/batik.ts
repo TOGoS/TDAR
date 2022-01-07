@@ -25,8 +25,8 @@ export function makeRasterizationFunction(
 		let m : RegExpExecArray|null;
 		const siblingFiles : {[fn:string]: Expression} = {};
 		for( const arg of args ) {
-			if( arg.name == "width" ) outWidth = +await ctx.resolver.getString(arg.valueExpression);
-			else if( arg.name == "height" ) outHeight = +await ctx.resolver.getString(arg.valueExpression);
+			if( arg.name == "width" ) outWidth = await ctx.resolver.getNumber(arg.valueExpression);
+			else if( arg.name == "height" ) outHeight = await ctx.resolver.getNumber(arg.valueExpression);
 			else if( arg.name == "input" ) input = arg.valueExpression;
 			else if( (m = /^files\/(.*)$/.exec(arg.name)) !== null ) {
 				siblingFiles[m[1]] = arg.valueExpression;

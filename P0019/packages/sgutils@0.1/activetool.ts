@@ -6,6 +6,13 @@ import {
 } from 'SGP0019PACKAGES/tdar@0.1/expressions.ts';
 
 import {
+	FSDatastore
+} from 'SGP0019PACKAGES/tdccu@0.1/fsrepo.ts';
+import {
+	BITPRINT_ALGORITHM
+} from 'SGP0019PACKAGES/tdccu@0.1/hash.ts';
+
+import {
 	ActiveContext, AnActiveResolver,
 } from 'SGP0019PACKAGES/tdar@0.1/activeresolver.ts';
 
@@ -83,7 +90,26 @@ import { getFunctionsFromEnvironment, EnvLike } from './tdarx/functions.ts';
 import { makeRasterizationExpression } from './tdarx/batik.ts';
 
 export async function createDemoResolverFromEnv(env:EnvLike) : Promise<AnActiveResolver> {
-	const resolver = new AnActiveResolver;
+	const repoDir = env.get("ccouch_repo_dir");
+	const storeSector = env.get("ccouch_store_sector");
+	const problems : string[] = [];
+	if( repoDir == undefined ) {
+		problems.push("ccouch_repo_dir not defined");
+	}
+	if( storeSector == undefined ) {
+		problems.push("ccouch_store_sector not defined");
+	}
+	if( problems.length > 0 ) {
+		throw new Error(`Can't create resolver: ${problems.join(', ')}`);
+	}
+	const resolver = new AnActiveResolver({
+		datastore: new FSDatastore({
+			repoDir: repoDir!,
+			sector: storeSector!,
+			repoName: env.get("ccouch_repo_name"),
+			hashAlgorithm: BITPRINT_ALGORITHM,
+		})
+	});
 	resolver.logger = console;
 
 	resolver.defineAlias("builtin:circle.svg", literalValueExpression(BLACK_CIRCLE_SVG));

@@ -43,6 +43,16 @@ export interface WriteFile {
 	sourceExpression: SourceExpression,
 	targetPath: FilePath,
 }
+export interface LinkFile {
+	classRef: "http://ns.nuke24.net/SynthGen2100/FSAction/LinkFile",
+	sourcePath: FilePath,
+	targetPath: FilePath,
+}
+export interface RenameFile {
+	classRef: "http://ns.nuke24.net/SynthGen2100/FSAction/RenameFile",
+	sourcePath: FilePath,
+	targetPath: FilePath,
+}
 export interface AppendFile {
 	classRef: "http://ns.nuke24.net/SynthGen2100/FSAction/AppendFile",
 	sourceExpression: SourceExpression,
@@ -55,6 +65,11 @@ export interface MakeDirectory {
 export interface RemoveFile {
 	classRef: "http://ns.nuke24.net/SynthGen2100/FSAction/RemoveFileOrDirectory",
 	targetPath: FilePath,
+}
+export interface FallbackFSAction {
+	classRef: "http://ns.nuke24.net/SynthGen2100/FSAction/FallbackFSAction",
+	goalDescription?: string,
+	alternatives: FSAction[],
 }
 export interface SerialFSAction {
 	classRef: "http://ns.nuke24.net/SynthGen2100/FSAction/SerialFSAction",
@@ -81,4 +96,9 @@ export interface RunCommand {
 	argv: string[],
 }
 
-export type FSAction = WriteFile|AppendFile|MakeDirectory|RemoveFile|SerialFSAction|RunCommand|AssertFileInfo;
+export type FSAction =
+	AppendFile|AssertFileInfo|
+	FallbackFSAction|
+	LinkFile|MakeDirectory|
+	RemoveFile|RenameFile|RunCommand|
+	SerialFSAction|WriteFile;

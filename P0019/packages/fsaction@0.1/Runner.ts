@@ -129,6 +129,20 @@ export default class Runner {
 				await this.handle(component);
 			}
 			return;
+		case "http://ns.nuke24.net/SynthGen2100/FSAction/FallbackFSAction":
+			{
+				const messages : string[] = [];
+				for( const strategy of act.alternatives ) {
+					try {
+						await this.handle(strategy);
+						return;
+					} catch( e ) {
+						messages.push(""+e);
+					}
+				}
+				const goalPhrase = act.goalDescription == undefined ? "FSAction alternatives" : `attempts to ${act.goalDescription}`;
+				throw new Error(`All ${goalPhrase} failed:\n${messages.map(m => "- "+m.replaceAll("\n","\n  ")).join('\n')}`);
+			}
 		case "http://ns.nuke24.net/SynthGen2100/FSAction/MakeDirectory":
 			return Deno.mkdir(act.targetPath, {recursive:true});
 		case "http://ns.nuke24.net/SynthGen2100/FSAction/WriteFile":
@@ -146,6 +160,10 @@ export default class Runner {
 				throw new Error(`Refusing to rm -rf '${act.targetPath}`);
 			}
 			return Promise.reject("rm -rf not implemented");
+		case "http://ns.nuke24.net/SynthGen2100/FSAction/LinkFile":
+			return await Deno.link(act.sourcePath, act.targetPath);
+		case "http://ns.nuke24.net/SynthGen2100/FSAction/RenameFile":
+			return await Deno.rename(act.sourcePath, act.targetPath);
 		case "http://ns.nuke24.net/SynthGen2100/FSAction/RunCommand":
 			return runCmdAndRequireSuccess({
 				cmd: act.argv

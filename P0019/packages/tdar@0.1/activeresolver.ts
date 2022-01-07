@@ -1,19 +1,26 @@
 // deno-lint-ignore-file no-explicit-any
 import {
+	SHA1URN,
+
 	Expression,
 	NamedValueExpression,
 	SHA1URNExpression,
+	LiteralNumberExpression,
 	LiteralStringExpression,
+	RDFSubjectExpression,
+
 	expressionToFilePath,
 	uriToExpression,
 	isFileExpression,
+	isSha1Urn,
 	isSha1UrnExpression,
 } from './expressions.ts';
 import { mkParentDirs } from "https://deno.land/x/tdbuilder@0.5.10/FSUtil.ts";
 import Logger, { NULL_LOGGER } from "https://deno.land/x/tdbuilder@0.5.10/Logger.ts";
-
-type URI = string;
-type FilePath = string;
+import { URI, FilePath } from "SGP0019PACKAGES/tdtypes@0.1/synx.ts";
+import BlobLike1, { ALLOW_BUFFER_REUSE, from as blobLikeFrom } from "SGP0019PACKAGES/tdtypes@0.1/BlobLike1.ts";
+import FileBlobLike from 'SGP0019PACKAGES/tdccu@0.1/FileBlobLike.ts';
+import Datastore1 from "SGP0019PACKAGES/tdtypes@0.1/Datastore1.ts";
 
 const DIRNAME_BASENAME_REGEX = /^(.*?)\/([^\/]+)$/;
 
@@ -53,7 +60,8 @@ export interface CheckoutOptions {
 export interface ActiveResolver {
 	resolve(expr:string|Expression, opts?:ResolveOpts) : Promise<SimplifiedExpression>;
 	getString(expr:SimplifiedExpression) : Promise<string>;
-	getBlob(expr:SimplifiedExpression) : Promise<Blob>;
+	getNumber(expr:SimplifiedExpression) : Promise<number>;
+	getBlob(expr:SimplifiedExpression) : Promise<BlobLike1>;
 	getFile(expr:SimplifiedExpression) : Promise<FilePath>;
 	/**
 	 * Put the result of the given expression at the specified location
@@ -87,8 +95,17 @@ function errorIndicatesAnotherImplementationShouldBeTried(e:Error) : boolean {
 	return (e as any).callerShouldTryAnotherImplementation === true;
 }
 
-/** Either a literal string value or a variable with a hash URI */
-export type SimplifiedExpression = SHA1URNExpression|LiteralStringExpression;
+import * as rat from 'SGP0019PACKAGES/tddims@0.1/RationalNumber.ts';
+
+function parseNumber(numStr:number|string) : number {
+	if( typeof(numStr) == 'number' ) return numStr;
+	return rat.toNumber(rat.parse(numStr));
+}
+
+/** Either a literal value, a hash URI reference, or an RDFSubject thing */
+export type SimplifiedExpression =
+	LiteralNumberExpression|LiteralStringExpression|
+	SHA1URNExpression|RDFSubjectExpression<SHA1URN>;
 
 export interface NamedSimplifiedValueExpression {
 	classRef: "http://ns.nuke24.net/TOGVM/Expression/NamedValue",
@@ -103,13 +120,26 @@ export interface ActiveFunctionWithImplementation {
 	implementation: ActiveFunctionImplementation,
 }
 
+export interface AnActiveResolverParameters {
+	datastore : Datastore1;
+	logger? : Logger;
+	functions? : ActiveFunctionWithImplementation[];
+}
+
 export class AnActiveResolver implements ActiveResolver {
 	public logger : Logger = NULL_LOGGER;
+	protected datastore : Datastore1;
 	/**
 	 * List of implementations for each function name.
 	 * Most specific should go first, as those will be tried first.
 	 */
 	protected functionImplementations : {[functionRef:string]: ActiveFunctionImplementation[]} = {};
+
+	constructor(params:AnActiveResolverParameters) {
+		this.datastore = params.datastore;
+		if( params.logger != undefined ) this.logger = params.logger;
+		if( params.functions != undefined ) this.prependFunctions(params.functions);
+	}
 
 	public prependFunctionImplementation(functionRef:string, impl:ActiveFunctionImplementation) : void {
 		if( this.functionImplementations[functionRef] === undefined ) {
@@ -172,6 +202,8 @@ export class AnActiveResolver implements ActiveResolver {
 		switch( expression.classRef ) {
 		case "http://ns.nuke24.net/TOGVM/Expression/LiteralString":
 			return expression;
+		case "http://ns.nuke24.net/TOGVM/Expression/LiteralNumber":
+			return expression;
 		case "http://ns.nuke24.net/TOGVM/Expression/Variable":
 			{
 				if( this.aliases[expression.variableName] ) {
@@ -187,8 +219,12 @@ export class AnActiveResolver implements ActiveResolver {
 					return expression;
 				}
 				if( isFileExpression(expression) ) {
-					// need to store it!
-					throw new Error(`Need to store ${expression.variableName} to complete evaluation of expression, but that logic is not yet implemented`);
+					const fileBlob = new FileBlobLike(expressionToFilePath(expression)!);
+					const uri = await this.datastore.store(fileBlob);
+					if( !isSha1Urn(uri) ) {
+						throw new Error("datastore#store returned non-SHA1 URI: "+uri);
+					}
+					return uriToExpression(uri);
 				}
 			}
 			return Promise.reject(new Error(`Don't know how to resolve '${expression.variableName}'`));
@@ -227,21 +263,39 @@ export class AnActiveResolver implements ActiveResolver {
 		}
 	}
 
-	public getString(expr:SimplifiedExpression) : Promise<string> {
-		if( expr.classRef == "http://ns.nuke24.net/TOGVM/Expression/LiteralString" ) {
-			return Promise.resolve(expr.literalValue);
+	public getNumber(expr:SimplifiedExpression) : Promise<number> {
+		if( expr.classRef == "http://ns.nuke24.net/TOGVM/Expression/LiteralNumber" ) {
+			return Promise.resolve(parseNumber(expr.literalValue));
 		}
-		throw new Error(`Don't know how to get string from expression: ${JSON.stringify(expr)}`);
+		return this.getString(expr).then( str => parseNumber(str) );
 	}
 
-	public async getBlob(expr:SimplifiedExpression) : Promise<Blob> {
+	public getString(expr:SimplifiedExpression) : Promise<string> {
+		if( expr.classRef == "http://ns.nuke24.net/TOGVM/Expression/LiteralString" && typeof(expr.literalValue) == 'string' ) {
+			return Promise.resolve(expr.literalValue);
+		}
+		return this.getBlob(expr).then( async (blob) => {
+			const substrings : string[] = [];
+			const td = new TextDecoder();
+			for await( const part of blob.getChunkIterable(ALLOW_BUFFER_REUSE) ) {
+				substrings.push(td.decode(part));
+			}
+			return substrings.join('');
+		});
+	}
+
+	public getBlob(expr:SimplifiedExpression) : Promise<BlobLike1> {
 		if( expr.classRef == "http://ns.nuke24.net/TOGVM/Expression/LiteralString" ) {
-			return new Blob([new TextEncoder().encode(expr.literalValue).buffer]);
-		}
-		let filePath : FilePath|undefined;
-		if( (filePath = expressionToFilePath(expr)) !== undefined ) {
-			return new Blob([await Deno.readFile(filePath)]);
-		}
+			return Promise.resolve(blobLikeFrom(expr.literalValue));
+		} else if( isSha1UrnExpression(expr) ) {
+			return this.datastore.fetch(expr.variableName);
+		} /* else if( isFileExpression(expr) ) {
+			let filePath : FilePath|undefined;
+			if( (filePath = expressionToFilePath(expr)) !== undefined ) {
+				return Promise.resolve(new FileBlobLike(filePath));
+			}	
+		} */
+
 		throw new Error(`Don't know how to get blob from expression: ${JSON.stringify(expr)}`);
 	}
 
@@ -255,11 +309,8 @@ export class AnActiveResolver implements ActiveResolver {
 		filePath = await this.makeTempFile();
 		const writer = await Deno.open(filePath, {write: true, create: true});
 		try {
-			const reader = blob.stream().getReader();
-			let readResult : ReadableStreamReadResult<Uint8Array>;
-			while( (readResult = await reader.read()) ) {
-				if( readResult.value ) await writer.write(readResult.value);
-				if( readResult.done ) break;
+			for await( const chunk of blob.getChunkIterable() ) {
+				writer.write(chunk);
 			}
 		} finally {
 			writer.close();

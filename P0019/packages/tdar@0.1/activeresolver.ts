@@ -23,6 +23,7 @@ import { URI, FilePath } from "SGP0019PACKAGES/tdtypes@0.1/synx.ts";
 import BlobLike1, { ALLOW_BUFFER_REUSE, from as blobLikeFrom } from "SGP0019PACKAGES/tdtypes@0.1/BlobLike1.ts";
 import FileBlobLike from 'SGP0019PACKAGES/tdccu@0.1/FileBlobLike.ts';
 import Datastore1 from "SGP0019PACKAGES/tdtypes@0.1/Datastore1.ts";
+import { KeyValueStore, AsyncKeyValueStore, asyncKeyValueStoreFrom } from './kvstore.ts';
 
 const DIRNAME_BASENAME_REGEX = /^(.*?)\/([^\/]+)$/;
 
@@ -109,11 +110,23 @@ export type SimplifiedExpression =
 	LiteralNumberExpression|LiteralStringExpression|
 	SHA1URNExpression|RDFSubjectExpression<SHA1URN>;
 
-export interface NamedSimplifiedValueExpression {
+type NonCanonicalizedExpression = SimplifiedExpression & {
+	isCanonical?: false
+}
+type Canonicalized = {
+	isCanonical?: true
+}
+type CanonicalizedExpression = SHA1URNExpression | LiteralNumberExpression | SimplifiedExpression & {
+	isCanonical?: true
+}
+
+interface NamedValueEx<Exp> {
 	classRef: "http://ns.nuke24.net/TOGVM/Expression/NamedValue",
 	name: string,
-	valueExpression: SimplifiedExpression,
+	valueExpression: Exp,
 }
+
+export type NamedSimplifiedValueExpression = NamedValueEx<SimplifiedExpression>;
 
 export type ActiveFunctionImplementation = (args:NamedSimplifiedValueExpression[], ctx:ActiveContext) => Promise<Expression>;
 
@@ -124,25 +137,56 @@ export interface ActiveFunctionWithImplementation {
 
 export interface AnActiveResolverParameters {
 	datastore : Datastore1;
+	functionResultCache : KeyValueStore<string,string>|AsyncKeyValueStore<string,string>|Storage;
 	logger? : Logger;
 	functions? : ActiveFunctionWithImplementation[];
 }
 
+type ResolutionEvent = {
+	classRef: "anactiveresolver:Event/Calculating",
+	inputRef: URI,
+} | {
+	classRef: "anactiveresolver:Event/CalculationError",
+	inputRef: URI,
+	error: Error,
+} | {
+	classRef: "anactiveresolver:Event/Calculated",
+	inputRef: URI,
+	output: Expression,
+} | {
+	classRef: "anactiveresolver:Event/ReadFromPersistentCache",
+	inputRef: URI,
+	outputRef: URI,
+} | {
+	classRef: "anactiveresolver:Event/ReadFromProcessCache",
+	inputRef: URI,
+	output: SimplifiedExpression,
+};
+
+/** A string is 'canonical enough' if its data URI form is <30 chars. */
+const CANONICAL_ENOUGH_REGEX = /^(?:[A-Za-z0-9_+\.-]{3}|[\u00-\u7f]){0,10}$/;
+
 export class AnActiveResolver implements ActiveResolver {
 	public logger : Logger = NULL_LOGGER;
 	protected datastore : Datastore1;
+	protected functionResultCache : AsyncKeyValueStore<string,string>;
 	/**
 	 * List of implementations for each function name.
 	 * Most specific should go first, as those will be tried first.
 	 */
 	protected functionImplementations : {[functionRef:string]: ActiveFunctionImplementation[]} = {};
 	// TODO: A persistent map of some sort, probably passed in the constructor
-	protected functionApplicationCache : Map<string,Promise<SimplifiedExpression>> = new Map();
+	protected functionApplicationCache : Map<string,Promise<CanonicalizedExpression>> = new Map();
 
 	constructor(params:AnActiveResolverParameters) {
 		this.datastore = params.datastore;
 		if( params.logger != undefined ) this.logger = params.logger;
 		if( params.functions != undefined ) this.prependFunctions(params.functions);
+		this.functionResultCache = asyncKeyValueStoreFrom(params.functionResultCache);
+	}
+
+	protected logEvent(e:ResolutionEvent) {
+		this.logger.log(e);
 	}
 
 	public prependFunctionImplementation(functionRef:string, impl:ActiveFunctionImplementation) : void {
@@ -167,15 +211,39 @@ export class AnActiveResolver implements ActiveResolver {
 		this.aliases[name] = expression;
 	}
 
-	protected canonicalizeArgumentList<X extends NamedValueExpression>(argumentExpressions:X[]) : X[] {
-		return argumentExpressions.sort( (e1,e2) => {
-			return e1.name < e2.name ? -1 : e1.name > e2.name ? +1 : 0;
+	////
+
+	protected store(blob:BlobLike1) : Promise<SHA1URNExpression> {
+		return this.datastore.store(blob).then( uri => {
+			if( !isSha1Urn(uri) ) {
+				throw new Error("datastore#store returned non-SHA1 URI: "+uri);
+			}
+			return uriToExpression(uri);
 		});
 	}
 
-	protected canonicalize(expr:SimplifiedExpression) : Promise<SimplifiedExpression> {
-		return Promise.resolve(expr);
-		// TODO: hash everything!
+	protected canonicalizeArgumentList<X extends NamedValueExpression>(argumentExpressions:X[]) : X[]&Canonicalized {
+		return argumentExpressions.sort( (e1,e2) => {
+			return e1.name < e2.name ? -1 : e1.name > e2.name ? +1 : 0;
+		}) as X[]&Canonicalized;
+	}
+
+	protected async canonicalize(expr:SimplifiedExpression) : Promise<CanonicalizedExpression> {
+		const value = await Promise.resolve(expr);
+		if(
+			value.classRef == "http://ns.nuke24.net/TOGVM/Expression/LiteralNumber" ||
+			isSha1UrnExpression(value)
+		)
+		return value;
+		
+		if( value.classRef == "http://ns.nuke24.net/TOGVM/Expression/LiteralString" ) {
+			if( typeof(value.literalValue) == 'string' && CANONICAL_ENOUGH_REGEX.exec(value.literalValue) != null ) {
+				return value as CanonicalizedExpression;
+			}
+			return this.store(blobLikeFrom(value.literalValue));
+		}
+		
+		throw new Error(`Crap I don't know how to canonicalize ${JSON.stringify(value)}`);
 	}
 
 	protected async applyFunction(functionRef:string, argumentExpressions:NamedSimplifiedValueExpression[]) : Promise<Expression> {
@@ -201,7 +269,7 @@ export class AnActiveResolver implements ActiveResolver {
 		return Promise.reject(new UnhandleableByThisImplementation(message));
 	}
 
-	protected async eval(expression:Expression, usedAliases:string[]=[]) : Promise<SimplifiedExpression> {
+	protected async eval(expression:Expression, usedAliases:string[]=[]) : Promise<NonCanonicalizedExpression> {
 		const result = await this._eval(expression, usedAliases);
 		//console.log("Eval", expression, " -> ", result);
 		return result;
@@ -230,11 +298,7 @@ export class AnActiveResolver implements ActiveResolver {
 				}
 				if( isFileExpression(expression) ) {
 					const fileBlob = new FileBlobLike(expressionToFilePath(expression)!);
-					const uri = await this.datastore.store(fileBlob);
-					if( !isSha1Urn(uri) ) {
-						throw new Error("datastore#store returned non-SHA1 URI: "+uri);
-					}
-					return uriToExpression(uri);
+					return this.store(fileBlob);
 				}
 			}
 			return Promise.reject(new Error(`Don't know how to resolve '${expression.variableName}'`));
@@ -255,19 +319,50 @@ export class AnActiveResolver implements ActiveResolver {
 					functionRef: expression.functionRef,
 					argumentExpressions: canonicalizedArguments2,
 				}
+
 				const activeUri = await expressionToUri(canonicalizedExpression);
 				// At this point we could stringify the expression and use it to look up a cached result
-				let result : Promise<SimplifiedExpression>|undefined = this.functionApplicationCache.get(activeUri);
+				let result : Promise<CanonicalizedExpression>|undefined = this.functionApplicationCache.get(activeUri);
 				if( result == undefined ) {
-					result = this.applyFunction(expression.functionRef, canonicalizedArguments2).then(res =>
-						this.eval(res)
-					).then( simp => this.canonicalize(simp) );
-					result.then( (res:SimplifiedExpression) => {
-						this.logger.log(activeUri, "->", res);
-					}, err => {
-						this.logger.log(activeUri, "resulted in error:", err);
-					})
+					result = this.functionResultCache.getAsync(activeUri).then( cachedResultUri => {
+						if( cachedResultUri == undefined ) {
+							return this.applyFunction(expression.functionRef, canonicalizedArguments2).then(res =>
+								this.eval(res)
+							).then( simp => this.canonicalize(simp) ).then( canon => {
+								const resultUri = expressionToUri(canon);
+								this.functionResultCache.setAsync(activeUri, resultUri);
+								this.logEvent({
+									classRef: 'anactiveresolver:Event/Calculated',
+									inputRef: activeUri,
+									output: canon,
+								});
+								return canon;
+							}).catch( (error:Error) => {
+								this.logEvent({
+									classRef: "anactiveresolver:Event/CalculationError",
+									inputRef: activeUri,
+									error,
+								})
+								return Promise.reject(error);
+							});
+						} else {
+							this.logEvent({
+								classRef: "anactiveresolver:Event/ReadFromPersistentCache",
+								inputRef: activeUri,
+								outputRef: cachedResultUri
+							})
+							return uriToExpression(cachedResultUri) as CanonicalizedExpression;
+						}
+					});
 					this.functionApplicationCache.set(activeUri, result);
+				} else {
+					result.then( res => {
+						this.logEvent({
+							classRef: "anactiveresolver:Event/ReadFromProcessCache",
+							inputRef: activeUri,
+							output: res,
+						})
+					});
 				}
 				return result;
 			}

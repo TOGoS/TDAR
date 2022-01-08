@@ -41,7 +41,7 @@ namespace SARG {
 		classRef: "SARG:NoOp",
 	}
 	export interface RunWebServer {
-		classRef: "SARG:RunWebServer",
+		classRef?: "SARG:RunWebServer",
 		serviceName?: string,
 		port: number
 	}
@@ -133,7 +133,7 @@ function parseUriResParams(url:URL) : URIResParams|null {
 
 import { toReadableStream } from 'SGP0019PACKAGES/tdtypes@0.1/BlobLike1.ts';
 
-function runWebServer(opts:SARG.RunWebServer, ctx:ActiveContext) : Promise<void> {
+export function runWebServer(opts:SARG.RunWebServer, ctx:ActiveContext) : Promise<void> {
 	const serv = new WebServer({
 		handler: async (request:Request, _connInfo:ConnInfo) : Promise<Response> => {
 			const url = new URL(request.url);
@@ -204,13 +204,26 @@ export async function createDemoResolverFromEnv(env:EnvLike) : Promise<AnActiveR
 	if( problems.length > 0 ) {
 		throw new Error(`Can't create resolver: ${problems.join(', ')}`);
 	}
+
+	let frc;
+	try {
+		frc = localStorage;
+	} catch( e ) {
+		if( e.name != 'ReferenceError' ) throw e;
+		
+		console.warn("No localStorage because --location not passed to Deno!  Function results will not persist!");
+		frc = new Map<string,string>();
+	}
+
 	const resolver = new AnActiveResolver({
 		datastore: new FSDatastore({
 			repoDir: repoDir!,
 			sector: storeSector!,
 			repoName: env.get("ccouch_repo_name"),
 			hashAlgorithm: BITPRINT_ALGORITHM,
-		})
+		}),
+		functionResultCache: frc,
+		logger: console,
 	});
 
 	resolver.defineAlias("builtin:circle.svg", literalValueExpression(BLACK_CIRCLE_SVG));
@@ -231,6 +244,15 @@ if( import.meta.main ) {
 	const action = SARG.parseCommand(Deno.args);
 	doSargAction(action, resolver.makeContext());
 }
+
+export default {
+	"run-web-server": {
+		async invoke() : Promise<void> {
+			const resolver = await createDemoResolverFromEnv(Deno.env);
+			return runWebServer({port: 9191}, resolver.makeContext());
+		}
+	}
+};
 
 /*
 

@@ -31,14 +31,16 @@ Deno.test("parse active URI with one argument", () => {
 
 Deno.test("resolve trivial string", async () => {
 	const resolver = new AnActiveResolver({
-		datastore: new MemoryDatastore()
+		datastore: new MemoryDatastore(),
+		functionResultCache: new Map<string,string>(),
 	});
 	assertEquals(await resolver.getString(await resolver.resolve("data:,Hello,%20world!")), "Hello, world!");
 });
 
 Deno.test("resolve concat string", async () => {
 	const resolver = new AnActiveResolver({
-		datastore: new MemoryDatastore()
+		datastore: new MemoryDatastore(),
+		functionResultCache: new Map<string,string>(),
 	});
 	resolver.prependFunctionImplementation(CONCAT.functionRef, CONCAT.implementation);
 	assertEquals(await resolver.getString(await resolver.resolve(`active:${CONCAT.functionRef}+item@data:,Hello,%20+item@data:,world!`)), "Hello, world!");

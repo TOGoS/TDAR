@@ -1,9 +1,29 @@
 // deno-lint-ignore-file no-explicit-any
+import {
+	SHA1URN,
+
+	Expression,
+	FunctionApplication,
+	NamedValueExpression,
+	SHA1URNExpression,
+	LiteralNumberExpression,
+	LiteralStringExpression,
+	RDFSubjectExpression,
+
+	expressionToFilePath,
+	expressionToUri,
+	uriToExpression,
+	isFileExpression,
+	isSha1Urn,
+	isSha1UrnExpression,
+} from './expressions.ts';
 import { mkParentDirs } from "https://deno.land/x/tdbuilder@0.5.10/FSUtil.ts";
 import Logger, { NULL_LOGGER } from "https://deno.land/x/tdbuilder@0.5.10/Logger.ts";
-
-export type URI = string;
-export type FilePath = string;
+import { URI, FilePath } from "SGP0019PACKAGES/tdtypes@0.1/synx.ts";
+import BlobLike1, { ALLOW_BUFFER_REUSE, from as blobLikeFrom } from "SGP0019PACKAGES/tdtypes@0.1/BlobLike1.ts";
+import FileBlobLike from 'SGP0019PACKAGES/tdccu@0.1/FileBlobLike.ts';
+import Datastore1 from "SGP0019PACKAGES/tdtypes@0.1/Datastore1.ts";
+import { KeyValueStore, AsyncKeyValueStore, asyncKeyValueStoreFrom } from './kvstore.ts';
 
 const DIRNAME_BASENAME_REGEX = /^(.*?)\/([^\/]+)$/;
 
@@ -30,112 +50,6 @@ async function linkOrAtomicishCopy(source:FilePath, dest:FilePath) : Promise<voi
 	}
 }
 
-//// TOGVM[-like] expression classes
-
-/** Also used as URI reference!  variableName is simply a URI in that case. */
-export interface Variable {
-	classRef: "http://ns.nuke24.net/TOGVM/Expression/Variable",
-	variableName: string,
-}
-
-export interface NamedValueExpression {
-	classRef: "http://ns.nuke24.net/TOGVM/Expression/NamedValue",
-	name: string,
-	valueExpression: Expression,
-}
-
-export interface LiteralStringExpression {
-	classRef: "http://ns.nuke24.net/TOGVM/Expression/LiteralString",
-	literalValue: string,
-}
-
-// Active URIs actually encode TOGVM expressions!
-export interface FunctionApplication {
-	classRef: "http://ns.nuke24.net/TOGVM/Expression/FunctionApplication",
-	functionRef: string,
-	// TOGVM-Spec allows any expression, but for simplicity let's
-	// assume they're all named
-	argumentExpressions: NamedValueExpression[]
-}
-
-export type Expression = Variable|FunctionApplication|LiteralStringExpression;
-
-const activeUriRegex = /^active:([^\+]+)(?:\+(.*))?$/;
-const activeArgRegex = /^([^\+@]+)@([^\+]*)$/;
-const dataUriRegex = /^data:([^,]*),(.*)$/;
-
-export function uriToExpression(uri:string) : Expression {
-	let m : RegExpExecArray|null;
-	if( (m = activeUriRegex.exec(uri)) !== null) {
-		const functionRef = decodeURIComponent(m[1]);
-		const argumentExpressions : NamedValueExpression[] = [];
-		if( m[2] !== undefined ) for( const argKv of m[2].split(/\+/) ) {
-			if( (m = activeArgRegex.exec(argKv)) ) {
-				argumentExpressions.push({
-					classRef: "http://ns.nuke24.net/TOGVM/Expression/NamedValue",
-					name: decodeURIComponent(m[1]),
-					valueExpression: uriToExpression(decodeURIComponent(m[2]))
-				});
-			} else {
-				throw new Error(`Badly formeed argument in active URI: '${argKv}' (full URI: '${uri}')`);
-			}
-		}
-		return {
-			classRef: "http://ns.nuke24.net/TOGVM/Expression/FunctionApplication",
-			functionRef,
-			argumentExpressions
-		}
-	} else if( (m = dataUriRegex.exec(uri)) !== null ) {
-		if( /;base64/.exec(m[1]) ) {
-			throw new Error("base64 data URIs not yet supported");
-		}
-		return {
-			classRef: "http://ns.nuke24.net/TOGVM/Expression/LiteralString",
-			literalValue: decodeURIComponent(m[2]),
-		}
-	} else {
-		return {
-			classRef: "http://ns.nuke24.net/TOGVM/Expression/Variable",
-			variableName: uri
-		}
-	}
-}
-
-function uriToFilePath(uri:URI) : FilePath|undefined {
-	return uri.startsWith("file:") ? decodeURIComponent(uri.substring(5)) : undefined;
-}
-function expressionToFilePath(v:Expression) : FilePath|undefined {
-	if( v.classRef == "http://ns.nuke24.net/TOGVM/Expression/Variable" ) {
-		return uriToFilePath(v.variableName);
-		
-	} else {
-		return undefined;
-	}
-}
-function isFileExpression(expr:Expression) : expr is FileExpression {
-	return expr.classRef == "http://ns.nuke24.net/TOGVM/Expression/Variable" && expr.variableName.startsWith("file:");
-}
-export function filePathToUri(path:FilePath) : string {
-	return "file:" + encodeURIComponent(path).replaceAll('%2F','/');
-}
-export function filePathToExpression(path:FilePath) : Expression {
-	return {
-		classRef: "http://ns.nuke24.net/TOGVM/Expression/Variable",
-		variableName: filePathToUri(path),
-	}
-}
-
-export function literalValueExpression(v:any) : Expression {
-	if( typeof(v) == 'string' ) {
-		return {
-			classRef: "http://ns.nuke24.net/TOGVM/Expression/LiteralString",
-			literalValue: v
-		}
-	} else {
-		throw new Error(`${typeof(v)} values not yet supported by literalValueExpression`);
-	}
-}
-
 // deno-lint-ignore no-empty-interface
 interface ResolveOpts {
 	// Any info that users should pass to the resolver
@@ -149,7 +63,8 @@ export interface CheckoutOptions {
 export interface ActiveResolver {
 	resolve(expr:string|Expression, opts?:ResolveOpts) : Promise<SimplifiedExpression>;
 	getString(expr:SimplifiedExpression) : Promise<string>;
-	getBlob(expr:SimplifiedExpression) : Promise<Blob>;
+	getNumber(expr:SimplifiedExpression) : Promise<number>;
+	getBlob(expr:SimplifiedExpression) : Promise<BlobLike1>;
 	getFile(expr:SimplifiedExpression) : Promise<FilePath>;
 	/**
 	 * Put the result of the given expression at the specified location
@@ -158,6 +73,8 @@ export interface ActiveResolver {
 	 */
 	checkOutFile(expr:string|Expression, dest:FilePath, opts?:CheckoutOptions) : Promise<void>;
 	makeTempFile() : Promise<FilePath>;
+	/** Wait for any background tasks to finish */
+	join() : Promise<void>;
 }
 
 export interface ActiveContext extends ResolveOpts {
@@ -175,6 +92,7 @@ export class UnhandleableByThisImplementation extends Error {
 	public get callerShouldTryAnotherImplementation() : boolean { return true; }
 	constructor(message?:string) {
 		super(message);
+		this.name = "UnhandleableByThisImplementation";
 	}
 }
 
@@ -182,31 +100,98 @@ function errorIndicatesAnotherImplementationShouldBeTried(e:Error) : boolean {
 	return (e as any).callerShouldTryAnotherImplementation === true;
 }
 
-export interface FileExpression extends Variable {
-	variableName: `file:${string}`
-}
-export interface SHA1URNExpression extends Variable {
-	variableName: `urn:sha1:${string}`
+import * as rat from 'SGP0019PACKAGES/tddims@0.1/RationalNumber.ts';
+
+function parseNumber(numStr:number|string) : number {
+	if( typeof(numStr) == 'number' ) return numStr;
+	return rat.toNumber(rat.parse(numStr));
 }
 
-/** Either a literal string value or a variable with a hash URI */
-type SimplifiedExpression = SHA1URNExpression|LiteralStringExpression | FileExpression /* TODO: not file expressions! */;
+/** Either a literal value, a hash URI reference, or an RDFSubject thing */
+export type SimplifiedExpression =
+	LiteralNumberExpression|LiteralStringExpression|
+	SHA1URNExpression|RDFSubjectExpression<SHA1URN>;
 
-export interface NamedSimplifiedValueExpression {
+type NonCanonicalizedExpression = SimplifiedExpression & {
+	isCanonical?: false
+}
+type Canonicalized = {
+	isCanonical?: true
+}
+type CanonicalizedExpression = SHA1URNExpression | LiteralNumberExpression | SimplifiedExpression & {
+	isCanonical?: true
+}
+
+interface NamedValueEx<Exp> {
 	classRef: "http://ns.nuke24.net/TOGVM/Expression/NamedValue",
 	name: string,
-	valueExpression: SimplifiedExpression,
+	valueExpression: Exp,
 }
+
+export type NamedSimplifiedValueExpression = NamedValueEx<SimplifiedExpression>;
 
 export type ActiveFunctionImplementation = (args:NamedSimplifiedValueExpression[], ctx:ActiveContext) => Promise<Expression>;
 
+export interface ActiveFunctionWithImplementation {
+	functionRef: URI,
+	implementation: ActiveFunctionImplementation,
+}
+
+export type FunctionResultCacheInit = KeyValueStore<string,string>|AsyncKeyValueStore<string,string>|Storage;
+
+export interface AnActiveResolverParameters {
+	datastore : Datastore1;
+	functionResultCache : FunctionResultCacheInit;
+	logger? : Logger;
+	functions? : ActiveFunctionWithImplementation[];
+}
+
+type ResolutionEvent = {
+	classRef: "anactiveresolver:Event/Calculating",
+	inputRef: URI,
+} | {
+	classRef: "anactiveresolver:Event/CalculationError",
+	inputRef: URI,
+	error: Error,
+} | {
+	classRef: "anactiveresolver:Event/Calculated",
+	inputRef: URI,
+	output: Expression,
+} | {
+	classRef: "anactiveresolver:Event/ReadFromPersistentCache",
+	inputRef: URI,
+	outputRef: URI,
+} | {
+	classRef: "anactiveresolver:Event/ReadFromProcessCache",
+	inputRef: URI,
+	output: SimplifiedExpression,
+};
+
+/** A string is 'canonical enough' if its data URI form is <30 chars. */
+const CANONICAL_ENOUGH_REGEX = /^(?:[A-Za-z0-9_+\.-]{3}|[\u00-\u7f]){0,10}$/;
+
 export class AnActiveResolver implements ActiveResolver {
 	public logger : Logger = NULL_LOGGER;
+	protected datastore : Datastore1;
+	protected functionResultCache : AsyncKeyValueStore<string,string>;
 	/**
 	 * List of implementations for each function name.
 	 * Most specific should go first, as those will be tried first.
 	 */
 	protected functionImplementations : {[functionRef:string]: ActiveFunctionImplementation[]} = {};
+	// TODO: A persistent map of some sort, probably passed in the constructor
+	protected functionApplicationCache : Map<string,Promise<CanonicalizedExpression>> = new Map();
+
+	constructor(params:AnActiveResolverParameters) {
+		this.datastore = params.datastore;
+		if( params.logger != undefined ) this.logger = params.logger;
+		if( params.functions != undefined ) this.prependFunctions(params.functions);
+		this.functionResultCache = asyncKeyValueStoreFrom(params.functionResultCache);
+	}
+
+	protected logEvent(e:ResolutionEvent) {
+		this.logger.log(e);
+	}
 
 	public prependFunctionImplementation(functionRef:string, impl:ActiveFunctionImplementation) : void {
 		if( this.functionImplementations[functionRef] === undefined ) {
@@ -215,21 +200,54 @@ export class AnActiveResolver implements ActiveResolver {
 		this.functionImplementations[functionRef].unshift(impl);
 	}
 
+	/** Prepends the functions to the internal list in reverse order
+	 * (i.e. last in the input list will be end up on the front of the
+	 * implementations list) */
+	public prependFunctions(functions:ActiveFunctionWithImplementation[]) {
+		for( const af of functions ) {
+			this.prependFunctionImplementation(af.functionRef, af.implementation);
+		}
+	}
+
 	protected aliases : {[name:string]: Expression} = {};
 
 	public defineAlias(name:string, expression:Expression) {
 		this.aliases[name] = expression;
 	}
 
-	protected canonicalizeArgumentList<X extends NamedValueExpression>(argumentExpressions:X[]) : X[] {
-		return argumentExpressions.sort( (e1,e2) => {
-			return e1.name < e2.name ? -1 : e1.name > e2.name ? +1 : 0;
+	////
+
+	protected store(blob:BlobLike1) : Promise<SHA1URNExpression> {
+		return this.datastore.store(blob).then( uri => {
+			if( !isSha1Urn(uri) ) {
+				throw new Error("datastore#store returned non-SHA1 URI: "+uri);
+			}
+			return uriToExpression(uri);
 		});
 	}
 
-	protected canonicalize(expr:SimplifiedExpression) : Promise<SimplifiedExpression> {
-		return Promise.resolve(expr);
-		// TODO: hash everything!
+	protected canonicalizeArgumentList<X extends NamedValueExpression>(argumentExpressions:X[]) : X[]&Canonicalized {
+		return argumentExpressions.sort( (e1,e2) => {
+			return e1.name < e2.name ? -1 : e1.name > e2.name ? +1 : 0;
+		}) as X[]&Canonicalized;
+	}
+
+	protected async canonicalize(expr:SimplifiedExpression) : Promise<CanonicalizedExpression> {
+		const value = await Promise.resolve(expr);
+		if(
+			value.classRef == "http://ns.nuke24.net/TOGVM/Expression/LiteralNumber" ||
+			isSha1UrnExpression(value)
+		)
+		return value;
+		
+		if( value.classRef == "http://ns.nuke24.net/TOGVM/Expression/LiteralString" ) {
+			if( typeof(value.literalValue) == 'string' && CANONICAL_ENOUGH_REGEX.exec(value.literalValue) != null ) {
+				return value as CanonicalizedExpression;
+			}
+			return this.store(blobLikeFrom(value.literalValue));
+		}
+		
+		throw new Error(`Crap I don't know how to canonicalize ${JSON.stringify(value)}`);
 	}
 
 	protected async applyFunction(functionRef:string, argumentExpressions:NamedSimplifiedValueExpression[]) : Promise<Expression> {
@@ -255,10 +273,26 @@ export class AnActiveResolver implements ActiveResolver {
 		return Promise.reject(new UnhandleableByThisImplementation(message));
 	}
 
-	/** Evaluates any functions and resolves URIs other than  */
-	protected async eval(expression:Expression, usedAliases:string[]=[]) : Promise<SimplifiedExpression> {
+	protected async eval(expression:Expression, usedAliases:string[]=[]) : Promise<NonCanonicalizedExpression> {
+		const result = await this._eval(expression, usedAliases);
+		//console.log("Eval", expression, " -> ", result);
+		return result;
+	}
+
+	public async join() : Promise<void> {
+		for( const [k,p] of this.functionApplicationCache ) {
+			this.logger.log(`Waiting for ${k} to settle...`);
+			const result = await p.then( _ => "ok", _ => "error" );
+			this.logger.log(`${k} -> ${result}`);
+		}
+	}
+
+	/** Evaluates any functions and resolves URIs other than hash ones */
+	protected async _eval(expression:Expression, usedAliases:string[]=[]) : Promise<SimplifiedExpression> {
 		switch( expression.classRef ) {
 		case "http://ns.nuke24.net/TOGVM/Expression/LiteralString":
+			return expression;
+		case "http://ns.nuke24.net/TOGVM/Expression/LiteralNumber":
 			return expression;
 		case "http://ns.nuke24.net/TOGVM/Expression/Variable":
 			{
@@ -271,10 +305,12 @@ export class AnActiveResolver implements ActiveResolver {
 					usedAliases.push(expression.variableName);
 					return this.eval(this.aliases[expression.variableName], usedAliases);
 				}
-				if( isFileExpression(expression) ) {
-					// TODO: Store it in the repo
-					this.logger.warn("Treating a file expression as simplified: "+expression.variableName);
+				if( isSha1UrnExpression(expression) ) {
 					return expression;
+				}
+				if( isFileExpression(expression) ) {
+					const fileBlob = new FileBlobLike(expressionToFilePath(expression)!);
+					return this.store(fileBlob);
 				}
 			}
 			return Promise.reject(new Error(`Don't know how to resolve '${expression.variableName}'`));
@@ -290,8 +326,58 @@ export class AnActiveResolver implements ActiveResolver {
 					} as NamedSimplifiedValueExpression;
 				}));
 				const canonicalizedArguments2 = this.canonicalizeArgumentList(canonicalizedArguments1);
+				const canonicalizedExpression : FunctionApplication = {
+					classRef: "http://ns.nuke24.net/TOGVM/Expression/FunctionApplication",
+					functionRef: expression.functionRef,
+					argumentExpressions: canonicalizedArguments2,
+				}
+
+				const activeUri = await expressionToUri(canonicalizedExpression);
 				// At this point we could stringify the expression and use it to look up a cached result
-				return this.eval(await this.applyFunction(expression.functionRef, canonicalizedArguments2));
+				let resultPromise : Promise<CanonicalizedExpression>|undefined = this.functionApplicationCache.get(activeUri);
+				if( resultPromise == undefined ) {
+					resultPromise = this.functionResultCache.getAsync(activeUri).then( cachedResultUri => {
+						if( cachedResultUri == undefined ) {
+							return this.applyFunction(expression.functionRef, canonicalizedArguments2).then(res =>
+								this.eval(res)
+							).then( simp => this.canonicalize(simp) ).then( canon => {
+								const resultUri = expressionToUri(canon);
+								this.functionResultCache.setAsync(activeUri, resultUri);
+								this.logEvent({
+									classRef: 'anactiveresolver:Event/Calculated',
+									inputRef: activeUri,
+									output: canon,
+								});
+								return canon;
+							}).catch( (error:Error) => {
+								this.logEvent({
+									classRef: "anactiveresolver:Event/CalculationError",
+									inputRef: activeUri,
+									error,
+								})
+								return Promise.reject(error);
+							});
+						} else {
+							this.logEvent({
+								classRef: "anactiveresolver:Event/ReadFromPersistentCache",
+								inputRef: activeUri,
+								outputRef: cachedResultUri
+							})
+							return uriToExpression(cachedResultUri) as CanonicalizedExpression;
+						}
+					});
+					this.functionApplicationCache.set(activeUri, resultPromise);
+				} else {
+					resultPromise = resultPromise.then( res => {
+						this.logEvent({
+							classRef: "anactiveresolver:Event/ReadFromProcessCache",
+							inputRef: activeUri,
+							output: res,
+						});
+						return res;
+					});
+				}
+				return resultPromise;
 			}
 		}
 		return Promise.reject(new Error(`Don't know how to resolve expression: ${JSON.stringify(expression)}`));
@@ -313,21 +399,39 @@ export class AnActiveResolver implements ActiveResolver {
 		}
 	}
 
-	public getString(expr:SimplifiedExpression) : Promise<string> {
-		if( expr.classRef == "http://ns.nuke24.net/TOGVM/Expression/LiteralString" ) {
-			return Promise.resolve(expr.literalValue);
+	public getNumber(expr:SimplifiedExpression) : Promise<number> {
+		if( expr.classRef == "http://ns.nuke24.net/TOGVM/Expression/LiteralNumber" ) {
+			return Promise.resolve(parseNumber(expr.literalValue));
 		}
-		throw new Error(`Don't know how to get string from expression: ${JSON.stringify(expr)}`);
+		return this.getString(expr).then( str => parseNumber(str) );
 	}
 
-	public async getBlob(expr:SimplifiedExpression) : Promise<Blob> {
+	public getString(expr:SimplifiedExpression) : Promise<string> {
+		if( expr.classRef == "http://ns.nuke24.net/TOGVM/Expression/LiteralString" && typeof(expr.literalValue) == 'string' ) {
+			return Promise.resolve(expr.literalValue);
+		}
+		return this.getBlob(expr).then( async (blob) => {
+			const substrings : string[] = [];
+			const td = new TextDecoder();
+			for await( const part of blob.getChunkIterable(ALLOW_BUFFER_REUSE) ) {
+				substrings.push(td.decode(part));
+			}
+			return substrings.join('');
+		});
+	}
+
+	public getBlob(expr:SimplifiedExpression) : Promise<BlobLike1> {
 		if( expr.classRef == "http://ns.nuke24.net/TOGVM/Expression/LiteralString" ) {
-			return new Blob([new TextEncoder().encode(expr.literalValue).buffer]);
-		}
-		let filePath : FilePath|undefined;
-		if( (filePath = expressionToFilePath(expr)) !== undefined ) {
-			return new Blob([await Deno.readFile(filePath)]);
-		}
+			return Promise.resolve(blobLikeFrom(expr.literalValue));
+		} else if( isSha1UrnExpression(expr) ) {
+			return this.datastore.fetch(expr.variableName);
+		} /* else if( isFileExpression(expr) ) {
+			let filePath : FilePath|undefined;
+			if( (filePath = expressionToFilePath(expr)) !== undefined ) {
+				return Promise.resolve(new FileBlobLike(filePath));
+			}	
+		} */
+
 		throw new Error(`Don't know how to get blob from expression: ${JSON.stringify(expr)}`);
 	}
 
@@ -341,11 +445,8 @@ export class AnActiveResolver implements ActiveResolver {
 		filePath = await this.makeTempFile();
 		const writer = await Deno.open(filePath, {write: true, create: true});
 		try {
-			const reader = blob.stream().getReader();
-			let readResult : ReadableStreamReadResult<Uint8Array>;
-			while( (readResult = await reader.read()) ) {
-				if( readResult.value ) await writer.write(readResult.value);
-				if( readResult.done ) break;
+			for await( const chunk of blob.getChunkIterable() ) {
+				writer.write(chunk);
 			}
 		} finally {
 			writer.close();
@@ -376,16 +477,3 @@ export class AnActiveResolver implements ActiveResolver {
 		}
 	}
 }
-
-export const CONCAT_FUNCREF = "http://ns.nuke24.net/TOGVM/Functions/Concatenate";
-export const CONCAT_AFUNC : ActiveFunctionImplementation = async (args:NamedValueExpression[], ctx:ActiveContext) => {
-	const results : string[] = [];
-	for( const a of args ) {
-		if( a.name == "item" ) {
-			results.push(await ctx.resolver.getString(await ctx.resolver.resolve(a.valueExpression)));
-		} else {
-			throw new Error(`Non-'item' argument given to concat: ${a.name}`);
-		}
-	}
-	return literalValueExpression(results.join(""));
-};

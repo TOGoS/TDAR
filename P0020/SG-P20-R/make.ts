@@ -33,6 +33,8 @@ import {
 	P0020_FRONT_SUBPANEL_COLOR,
 } from '../src/sgp20-utils/deno/panels.ts';
 
+type FilePath = string;
+
 //// Functions!
 
 function vector2dAdd(a:Vector2D<number>, b:Vector2D<number>) : Vector2D<number> {
@@ -42,12 +44,26 @@ function vector2dAdd(a:Vector2D<number>, b:Vector2D<number>) : Vector2D<number> 
 	};
 }
 
+/** Prevent unhandled rejections from p from crashing the process */
+function muffle<V>(p:Promise<V>) : Promise<V> {
+	p.catch((e:Error) => {
+		console.warn(`Ignoring promise rejection: ${e.message}`);
+	})
+	return p;
+}
+
 //// Constants from the environment
 
-function requireEnv(name:string) : string {
+function requireEnvAsync(name:string) : Promise<string> {
 	const v = Deno.env.get(name);
-	if( v ) return v;
-	throw new Error(`${name} (environment variable) not set`);
+	const p =
+		v == undefined ?
+		Promise.reject(new Error(`${name} not set`)) :
+		Promise.resolve(v);
+	p.catch( err => {
+		console.warn(`Warning: ${err.message}; some targets might not be buildable`);
+	})
+	return p;
 }
 
 const BATIK_RASTERIZER_EXE = Deno.env.get("BATIK_EXE");
@@ -57,7 +73,8 @@ const BATIK_RASTERIZER_CMD : string[] = BATIK_RASTERIZER_EXE ? [BATIK_RASTERIZER
 const RE2DRENDER_EXE = Deno.env.get("RE2DRENDER_EXE") ?? "(please set RE2DRENDER_EXE)";
 const PYTHON_EXE = Deno.env.get("PYTHON_EXE") ?? "python";
 const BUILD45_PY = "../../P0015/scripts/build45.py";
-const JUKEBOX_SDK_DIR = requireEnv("JUKEBOX_SDK_DIR");
+// const JUKEBOX_SDK_DIR = requireEnv("JUKEBOX_SDK_DIR");
+const JUKEBOX_SDK_DIR_PROMISE = requireEnvAsync("JUKEBOX_SDK_DIR");
 
 const UNIVERSAL45_PATH = "Output/Universal45/p0020r.u45";
 const LOCAL45_PATH = "Intermediate-llvm/Testing"; // a somewhat arbitrary choice!
@@ -786,12 +803,18 @@ const knobGraphic : WidgetFilmstripInfo = {
 	}
 }
 
-function linkFrom(source:string) : BuildRule {
+async function* promiseListToAsyncIterable<V>(promises:Promise<V>[]) : AsyncIterable<V> {
+	for( const p of promises ) {
+		yield p;
+	}
+}
+
+function linkRule(sourcePathPromise:Promise<FilePath>) : BuildRule {
 	return {
-		prereqs: [source],
+		prereqs: promiseListToAsyncIterable([sourcePathPromise]),
 		invoke: async (ctx:BuildContext) => {
 			await fsutil.makeRemoved(ctx.targetName);
-			return Deno.link(source, ctx.targetName)
+			return Deno.link(await sourcePathPromise, ctx.targetName)
 		}
 	}
 }
@@ -804,10 +827,11 @@ const gui2dFilesToCopyFromExample = [
 	"GUI2D/Placeholder.png",
 ];
 
-function linkRules(toBecopied:string[]) : {[name:string]: BuildRule} {
+function linkRules(toBecopied:string[], fromDirPromise:Promise<FilePath>) : {[name:string]: BuildRule} {
 	const rules : {[name:string]: BuildRule} = {};
 	for(const name of toBecopied) {
-		rules[name] = linkFrom(`${JUKEBOX_SDK_DIR}/Examples/SimpleInstrument/${name}`);
+		//rules[name] = linkFrom(`${JUKEBOX_SDK_DIR}/Examples/SimpleInstrument/${name}`);
+		rules[name] = linkRule(muffle(fromDirPromise.then(fromDir => `${fromDir}/${name}`)));
 	}
 	return rules;
 }
@@ -857,7 +881,7 @@ brb.addRules({
 	"GUI2D/back-folded.png": svgRasterizationBuildRule("back-folded", decodeRectangleSize(REASON_RACK_DIMS.PANEL_FOLDED, REASON_HD_PIXEL)),
 	"GUI2D/knob.png": svgRasterizationBuildRule("knob", decodeRectangleSize(filmstripSize(knobGraphic), REASON_HD_PIXEL)),
 	"GUI2D/small-knob.png": svgRasterizationBuildRule("small-knob", decodeRectangleSize(filmstripSize(smallKnobGraphic), REASON_HD_PIXEL)),
-	...linkRules(gui2dFilesToCopyFromExample),
+	...linkRules(gui2dFilesToCopyFromExample, JUKEBOX_SDK_DIR_PROMISE.then(jukeboxSdkDir => `${jukeboxSdkDir}/Examples/SimpleInstrument`)),
 	"info.lua": {
 		targetType: "file",
 	},

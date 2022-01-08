@@ -7,7 +7,7 @@ $force = $false
 for ( $i = 0; $i -lt $args.count; $i++ ) {
 	if( $args[$i] -eq "-InstallExtras" ) {
 		$install_extras = $true
-	} elseif( $args[$i] -eq "-InstallExtras" ) {
+	} elseif( $args[$i] -eq "-Force" ) {
 		$force = $true
 	} else {
 		Write-Error "Invalid argument: $($args[$i])"
@@ -19,7 +19,7 @@ if (-not $force) {
 	$current_principal = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
 	if (-not $current_principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
 		Write-Error (@(
-			"Mot Administrator!"
+			"Not Administrator!"
 			"Try running this script as administrator,"
 			"or run with -Force to skip this check."
 		) -join "`r`n")

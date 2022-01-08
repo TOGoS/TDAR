@@ -47,6 +47,8 @@ if ($install_extras) {
 	choco install -y gimp
 	choco install -y vcvrack
 	choco install -y emacs
+	choco install -y openjdk
+	choco install -y vscode
 }
 
 $plink = (Get-Command plink -ErrorAction Ignore)

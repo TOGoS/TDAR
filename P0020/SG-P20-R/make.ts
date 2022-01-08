@@ -915,11 +915,15 @@ brb.addRules({
 	}
 });
 
-const builder = new Builder({
-	logger: new PrefixLogger("SG-P20-R builder:", console),
-	rules: brb.rules,
-	globalPrerequisiteNames: ["make.ts"],
-	defaultTargetNames: ["local45", "universal45"],
-});
+export default brb.rules;
 
-Deno.exit(await builder.processCommandLine(Deno.args));
+if( import.meta.main ) {
+	const builder = new Builder({
+		logger: new PrefixLogger("SG-P20-R builder:", console),
+		rules: brb.rules,
+		globalPrerequisiteNames: ["make.ts"],
+		defaultTargetNames: ["local45", "universal45"],
+	});
+
+	Deno.exit(await builder.processCommandLine(Deno.args));
+}

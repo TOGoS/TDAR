@@ -37,7 +37,7 @@ Deno.test({
 	name: "Attempt to use Batik when required env vars not defined",
 	fn: async () => {
 		const resolver = await createDemoResolverFromEnv(ccouchEnv);
-		assertRejects(
+		await assertRejects(
 			() => resolver.resolve("builtin:rasterized-circle"),
 			(error:Error) => {
 				//console.log(error.stack);

@@ -1,4 +1,4 @@
-import Builder from 'https://deno.land/x/tdbuilder@0.5.10/Builder.ts';
+import Builder, { BuildContext } from 'https://deno.land/x/tdbuilder@0.5.10/Builder.ts';
 
 let TEMP_DIR = Deno.env.get("TEMP");
 if( TEMP_DIR == undefined ) {
@@ -25,9 +25,9 @@ const builder = new Builder({
 			}
 		},
 		"run-web-server": {
-			async invoke() : Promise<void> {
+			async invoke(ctx:BuildContext) : Promise<void> {
 				const at = await import("SGP0019PACKAGES/sgutils@0.1/activetool.ts");
-				return at.default["run-web-server"].invoke();
+				return at.default["run-web-server"].invoke(ctx);
 			}
 		},
 	},

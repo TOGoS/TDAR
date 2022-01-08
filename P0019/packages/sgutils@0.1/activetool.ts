@@ -190,8 +190,14 @@ import { BASIC_FUNCTIONS } from 'SGP0019PACKAGES/tdar@0.1/basicfunctions.ts';
 import { getFunctionsFromEnvironment, EnvLike } from './tdarx/functions.ts';
 
 import { makeRasterizationExpression } from './tdarx/batik.ts';
+import { BuildContext } from 'https://deno.land/x/tdbuilder@0.5.10/Builder.ts'
+import Logger from 'https://deno.land/x/tdbuilder@0.5.10/Logger.ts'
 
-export async function createDemoResolverFromEnv(env:EnvLike) : Promise<AnActiveResolver> {
+interface DemoResolverOptions {
+	logger?: Logger
+}
+
+export async function createDemoResolverFromEnv(env:EnvLike, opts:DemoResolverOptions={}) : Promise<AnActiveResolver> {
 	const repoDir = env.get("ccouch_repo_dir");
 	const storeSector = env.get("ccouch_store_sector");
 	const problems : string[] = [];
@@ -223,7 +229,7 @@ export async function createDemoResolverFromEnv(env:EnvLike) : Promise<AnActiveR
 			hashAlgorithm: BITPRINT_ALGORITHM,
 		}),
 		functionResultCache: frc,
-		logger: console,
+		logger: opts.logger,
 	});
 
 	resolver.defineAlias("builtin:circle.svg", literalValueExpression(BLACK_CIRCLE_SVG));
@@ -247,8 +253,8 @@ if( import.meta.main ) {
 
 export default {
 	"run-web-server": {
-		async invoke() : Promise<void> {
-			const resolver = await createDemoResolverFromEnv(Deno.env);
+		async invoke(ctx:BuildContext) : Promise<void> {
+			const resolver = await createDemoResolverFromEnv(Deno.env, { logger: ctx.logger });
 			return runWebServer({port: 9191}, resolver.makeContext());
 		}
 	}

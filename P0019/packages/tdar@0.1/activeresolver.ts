@@ -73,6 +73,8 @@ export interface ActiveResolver {
 	 */
 	checkOutFile(expr:string|Expression, dest:FilePath, opts?:CheckoutOptions) : Promise<void>;
 	makeTempFile() : Promise<FilePath>;
+	/** Wait for any background tasks to finish */
+	join() : Promise<void>;
 }
 
 export interface ActiveContext extends ResolveOpts {
@@ -135,9 +137,11 @@ export interface ActiveFunctionWithImplementation {
 	implementation: ActiveFunctionImplementation,
 }
 
+export type FunctionResultCacheInit = KeyValueStore<string,string>|AsyncKeyValueStore<string,string>|Storage;
+
 export interface AnActiveResolverParameters {
 	datastore : Datastore1;
-	functionResultCache : KeyValueStore<string,string>|AsyncKeyValueStore<string,string>|Storage;
+	functionResultCache : FunctionResultCacheInit;
 	logger? : Logger;
 	functions? : ActiveFunctionWithImplementation[];
 }
@@ -275,6 +279,14 @@ export class AnActiveResolver implements ActiveResolver {
 		return result;
 	}
 
+	public async join() : Promise<void> {
+		for( const [k,p] of this.functionApplicationCache ) {
+			this.logger.log(`Waiting for ${k} to settle...`);
+			const result = await p.then( _ => "ok", _ => "error" );
+			this.logger.log(`${k} -> ${result}`);
+		}
+	}
+
 	/** Evaluates any functions and resolves URIs other than hash ones */
 	protected async _eval(expression:Expression, usedAliases:string[]=[]) : Promise<SimplifiedExpression> {
 		switch( expression.classRef ) {
@@ -322,9 +334,9 @@ export class AnActiveResolver implements ActiveResolver {
 
 				const activeUri = await expressionToUri(canonicalizedExpression);
 				// At this point we could stringify the expression and use it to look up a cached result
-				let result : Promise<CanonicalizedExpression>|undefined = this.functionApplicationCache.get(activeUri);
-				if( result == undefined ) {
-					result = this.functionResultCache.getAsync(activeUri).then( cachedResultUri => {
+				let resultPromise : Promise<CanonicalizedExpression>|undefined = this.functionApplicationCache.get(activeUri);
+				if( resultPromise == undefined ) {
+					resultPromise = this.functionResultCache.getAsync(activeUri).then( cachedResultUri => {
 						if( cachedResultUri == undefined ) {
 							return this.applyFunction(expression.functionRef, canonicalizedArguments2).then(res =>
 								this.eval(res)
@@ -354,17 +366,18 @@ export class AnActiveResolver implements ActiveResolver {
 							return uriToExpression(cachedResultUri) as CanonicalizedExpression;
 						}
 					});
-					this.functionApplicationCache.set(activeUri, result);
+					this.functionApplicationCache.set(activeUri, resultPromise);
 				} else {
-					result.then( res => {
+					resultPromise = resultPromise.then( res => {
 						this.logEvent({
 							classRef: "anactiveresolver:Event/ReadFromProcessCache",
 							inputRef: activeUri,
 							output: res,
-						})
+						});
+						return res;
 					});
 				}
-				return result;
+				return resultPromise;
 			}
 		}
 		return Promise.reject(new Error(`Don't know how to resolve expression: ${JSON.stringify(expression)}`));

@@ -4,7 +4,7 @@ import {
 	uriToExpression,
 	URI,
 } from 'SGP0019PACKAGES/tdar@0.1/expressions.ts';
-
+import Datastore1 from "SGP0019PACKAGES/tdtypes@0.1/Datastore1.ts";
 import {
 	FSDatastore
 } from 'SGP0019PACKAGES/tdccu@0.1/fsrepo.ts';
@@ -13,7 +13,7 @@ import {
 } from 'SGP0019PACKAGES/tdccu@0.1/hash.ts';
 
 import {
-	ActiveContext, AnActiveResolver,
+	ActiveContext, AnActiveResolver, FunctionResultCacheInit
 } from 'SGP0019PACKAGES/tdar@0.1/activeresolver.ts';
 
 const BLACK_CIRCLE_SVG =
@@ -190,44 +190,57 @@ import { BASIC_FUNCTIONS } from 'SGP0019PACKAGES/tdar@0.1/basicfunctions.ts';
 import { getFunctionsFromEnvironment, EnvLike } from './tdarx/functions.ts';
 
 import { makeRasterizationExpression } from './tdarx/batik.ts';
-import { BuildContext } from 'https://deno.land/x/tdbuilder@0.5.10/Builder.ts'
-import Logger from 'https://deno.land/x/tdbuilder@0.5.10/Logger.ts'
+import { BuildContext } from 'https://deno.land/x/tdbuilder@0.5.10/Builder.ts';
+import Logger from 'https://deno.land/x/tdbuilder@0.5.10/Logger.ts';
 
+/** Mirrors resolver constructor parameters, but more optional */
 interface DemoResolverOptions {
-	logger?: Logger
+	datastore? : Datastore1;
+	functionResultCache?: FunctionResultCacheInit;
+	logger?: Logger;
 }
 
 export async function createDemoResolverFromEnv(env:EnvLike, opts:DemoResolverOptions={}) : Promise<AnActiveResolver> {
-	const repoDir = env.get("ccouch_repo_dir");
-	const storeSector = env.get("ccouch_store_sector");
 	const problems : string[] = [];
-	if( repoDir == undefined ) {
-		problems.push("ccouch_repo_dir not defined");
+
+	let datastore = opts.datastore;
+	if( datastore == undefined ) {
+		const repoDir = env.get("ccouch_repo_dir");
+		const storeSector = env.get("ccouch_store_sector");
+		if( repoDir == undefined ) {
+			problems.push("ccouch_repo_dir not defined");
+		}
+		if( storeSector == undefined ) {
+			problems.push("ccouch_store_sector not defined");
+		}
+		if( repoDir != undefined && storeSector != undefined ) {
+			datastore = new FSDatastore({
+				repoDir: repoDir,
+				sector: storeSector,
+				repoName: env.get("ccouch_repo_name"),
+				hashAlgorithm: BITPRINT_ALGORITHM,
+			})
+		}
 	}
-	if( storeSector == undefined ) {
-		problems.push("ccouch_store_sector not defined");
+
+	let frc = opts.functionResultCache;
+	if( frc == undefined ) {
+		try {
+			frc = localStorage;
+		} catch( e ) {
+			if( e.name != 'ReferenceError' ) throw e;
+			
+			console.warn("No localStorage because --location not passed to Deno!  Function results will not persist!");
+			frc = new Map<string,string>();
+		}
 	}
-	if( problems.length > 0 ) {
+	
+	if( datastore == undefined || problems.length > 0 ) {
 		throw new Error(`Can't create resolver: ${problems.join(', ')}`);
 	}
-
-	let frc;
-	try {
-		frc = localStorage;
-	} catch( e ) {
-		if( e.name != 'ReferenceError' ) throw e;
-		
-		console.warn("No localStorage because --location not passed to Deno!  Function results will not persist!");
-		frc = new Map<string,string>();
-	}
-
+	
 	const resolver = new AnActiveResolver({
-		datastore: new FSDatastore({
-			repoDir: repoDir!,
-			sector: storeSector!,
-			repoName: env.get("ccouch_repo_name"),
-			hashAlgorithm: BITPRINT_ALGORITHM,
-		}),
+		datastore,
 		functionResultCache: frc,
 		logger: opts.logger,
 	});

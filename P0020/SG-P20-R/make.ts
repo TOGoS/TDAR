@@ -5,6 +5,7 @@ import ComplexAmount, * as camt from 'SGP0019PACKAGES/tddims@0.1/ComplexAmount.t
 import Unit from 'SGP0019PACKAGES/tddims@0.1/Unit.ts';
 import PrettyXMLEmitter from '../../P0019/src/sgutils/deno/prettyxmlemitter.ts';
 import {XMLElement, XMLNode} from '../../P0019/src/sgutils/deno/rdfxml.ts';
+import { runCmdAndRequireSuccess } from 'SGP0019PACKAGES/sgutils@0.1/cmdutil.ts';
 import {
 	REASON_HD_PIXEL, INCH, inches,
 
@@ -46,8 +47,8 @@ function vector2dAdd(a:Vector2D<number>, b:Vector2D<number>) : Vector2D<number> 
 
 /** Prevent unhandled rejections from p from crashing the process */
 function muffle<V>(p:Promise<V>) : Promise<V> {
-	p.catch((e:Error) => {
-		console.warn(`Ignoring promise rejection: ${e.message}`);
+	p.catch((_e:Error) => {
+		//console.warn(`Ignoring promise rejection: ${e.message}`);
 	})
 	return p;
 }
@@ -70,10 +71,9 @@ const BATIK_RASTERIZER_EXE = Deno.env.get("BATIK_EXE");
 const BATIK_RASTERIZER_JAR = Deno.env.get("BATIK_RASTERIZER_JAR") ?? "(please set BATIK_RASTERIZER_JAR)";
 const JAVA_EXE = Deno.env.get("JAVA_EXE") ?? "java";
 const BATIK_RASTERIZER_CMD : string[] = BATIK_RASTERIZER_EXE ? [BATIK_RASTERIZER_EXE] : [JAVA_EXE, "-jar", BATIK_RASTERIZER_JAR];
-const RE2DRENDER_EXE = Deno.env.get("RE2DRENDER_EXE") ?? "(please set RE2DRENDER_EXE)";
+const RE2DRENDER_EXE_PROMISE = requireEnvAsync("RE2DRENDER_EXE");
 const PYTHON_EXE = Deno.env.get("PYTHON_EXE") ?? "python";
 const BUILD45_PY = "../../P0015/scripts/build45.py";
-// const JUKEBOX_SDK_DIR = requireEnv("JUKEBOX_SDK_DIR");
 const JUKEBOX_SDK_DIR_PROMISE = requireEnvAsync("JUKEBOX_SDK_DIR");
 
 const UNIVERSAL45_PATH = "Output/Universal45/p0020r.u45";
@@ -925,7 +925,15 @@ brb.addRules({
 	// Phony targets for convenience
 	"run-re2drender": {
 		// Note lack of prereqs!
-		cmd: [RE2DRENDER_EXE, "GUI2D", "GUI"],
+		async invoke(ctx:BuildContext) : Promise<void> {
+			const cmd = [
+				await RE2DRENDER_EXE_PROMISE,
+				"GUI2D", "GUI"
+			]
+			return runCmdAndRequireSuccess({
+				cmd
+			}, { logger: ctx.logger });
+		},
 		buildFunctionTransformer: buildMutexer,
 	},
 	"generate-svgs": {

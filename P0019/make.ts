@@ -27,7 +27,7 @@ const builder = new Builder({
 		"run-web-server": {
 			async invoke(ctx:BuildContext) : Promise<void> {
 				const at = await import("SGP0019PACKAGES/sgutils@0.1/activetool.ts");
-				return at.default["run-web-server"].invoke(ctx);
+				return at.buildRules["run-web-server"].invoke(ctx);
 			}
 		},
 	},

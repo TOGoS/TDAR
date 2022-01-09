@@ -264,7 +264,7 @@ if( import.meta.main ) {
 	doSargAction(action, resolver.makeContext());
 }
 
-export default {
+export const buildRules = {
 	"run-web-server": {
 		async invoke(ctx:BuildContext) : Promise<void> {
 			const resolver = await createDemoResolverFromEnv(Deno.env, { logger: ctx.logger });

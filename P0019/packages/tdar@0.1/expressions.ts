@@ -145,11 +145,11 @@ export function filePathToUri(path:FilePath) : string {
 		// Oooh a network path
 	} else if( path.startsWith("/") ) {
 		path = "//" + path;
-	} else {
+	} else if( /^[A-Za-z]:\//.exec(path) ) {
 		// Presumably a Windows path like "C:/something or other";
 		path = "///" + path;
 	}
-	return "file:" + encodeURIComponent(path).replaceAll('%2F','/');
+	return "file:" + encodeURIComponent(path).replaceAll('%3A',':').replaceAll('%2F','/');
 }
 export function filePathToExpression(path:FilePath) : Expression {
 	return {

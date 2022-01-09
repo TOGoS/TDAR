@@ -22,37 +22,46 @@ export function makeRasterizationFunction(
 		let outWidth : number|undefined;
 		let outHeight : number|undefined;
 		let input : Expression|undefined;
+		let inputFilename : string|undefined;
 		let m : RegExpExecArray|null;
-		const siblingFiles : {[fn:string]: Expression} = {};
+		const files : {[fn:string]: Expression} = {};
 		for( const arg of args ) {
 			if( arg.name == "width" ) outWidth = await ctx.resolver.getNumber(arg.valueExpression);
 			else if( arg.name == "height" ) outHeight = await ctx.resolver.getNumber(arg.valueExpression);
 			else if( arg.name == "input" ) input = arg.valueExpression;
+			else if( arg.name == "input-filename" ) inputFilename = await ctx.resolver.getString(arg.valueExpression);
 			else if( (m = /^files\/(.*)$/.exec(arg.name)) !== null ) {
-				siblingFiles[m[1]] = arg.valueExpression;
+				files[m[1]] = arg.valueExpression;
 			} else {
 				throw new Error(`Unrecognized argument: ${arg.name}`);
 			}
 		}
-
-		if( input === undefined ) throw new Error('`input` parameter required, but was not specified');
+		
+		if( inputFilename != undefined ) {
+			if( files[inputFilename] == undefined ) {
+				throw new Error(`'input-filename' = ${JSON.stringify(inputFilename)}, but no 'files/${inputFilename}' was specified`)
+			}
+		} else if( input != undefined ) {
+			inputFilename = "xxxinput.svg";
+			files[inputFilename] = input;
+		} else {
+			throw new Error('`input` parameter required, but was not specified');
+		}
 		if( outWidth === undefined ) throw new Error('`width` parameter required, but was not specified');
 		if( outHeight === undefined ) throw new Error('`height` parameter required, but was not specified');
-
+		
 		//const JAVA_EXE = Deno.env.get("JAVA_EXE") ?? "java";
 		//const BATIK_RASTERIZER_JAR = requireEnv("BATIK_RASTERIZER_JAR");
-
+		
 		const tempDir = await Deno.makeTempDir({ prefix: "rasterize" });
-		const inFile = `${tempDir}/xxxinput.svg`; // Name shouldn't matter?
 		const checkoutPromises = [];
-		checkoutPromises.push(ctx.resolver.checkOutFile(input, inFile));
-		for( const fn in siblingFiles ) {
-			checkoutPromises.push(ctx.resolver.checkOutFile(siblingFiles[fn], `${tempDir}/${fn}`));
+		for( const fn in files ) {
+			checkoutPromises.push(ctx.resolver.checkOutFile(files[fn], `${tempDir}/${fn}`));
 		}
 		await Promise.all(checkoutPromises);
 		const outFile = await ctx.resolver.makeTempFile();
-
-		const action : FSAction = batikCommand.getConversionAction(inFile, outFile, {
+		
+		const action : FSAction = batikCommand.getConversionAction(`${tempDir}/${inputFilename}`, outFile, {
 			width: outWidth,
 			height: outHeight,
 		});

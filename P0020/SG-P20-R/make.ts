@@ -96,13 +96,6 @@ function requireEnvAsync(name:string) : Promise<string> {
 	return p;
 }
 
-const BATIK_RASTERIZER_EXE_PROMISE = requireEnvAsync("BATIK_EXE");
-const BATIK_RASTERIZER_JAR_PROMISE = requireEnvAsync("BATIK_RASTERIZER_JAR");
-const JAVA_EXE_PROMISE = requireEnvAsync("JAVA_EXE");
-const BATIK_RASTERIZER_CMD_PROMISE : Promise<string[]> = BATIK_RASTERIZER_EXE_PROMISE.then(
-	exe => [exe],
-	_ => resolveList([JAVA_EXE_PROMISE, "-jar", BATIK_RASTERIZER_JAR_PROMISE])
-);
 const RE2DRENDER_EXE_PROMISE = requireEnvAsync("RE2DRENDER_EXE");
 const PYTHON_EXE_PROMISE = requireEnvAsync("PYTHON_EXE");
 const BUILD45_PY = "../../P0015/scripts/build45.py";
@@ -691,15 +684,87 @@ function deleteBeforeBuild(bf:BuildFunction) : BuildFunction {
 	}
 }
 
-function svgToPngCmd(svgFile:string, pngFile:string, targetSize:RectangleSize<number>) : Promise<string[]> {
-	return resolveList([BATIK_RASTERIZER_CMD_PROMISE,svgFile,"-w",""+targetSize.width,"-h",""+targetSize.height,"-d",pngFile]);
+import { createDemoResolverFromEnv } from 'SGP0019PACKAGES/sgutils@0.1/activetool.ts';
+import { BATIK_RASTERIZE_FUNCREF } from 'SGP0019PACKAGES/sgutils@0.1/tdarx/batik.ts';
+import { ActiveResolver } from 'SGP0019PACKAGES/tdar@0.1/activeresolver.ts';
+import { Expression, NamedValueExpression, FunctionApplication, filePathToExpression } from 'SGP0019PACKAGES/tdar@0.1/expressions.ts';
+
+let resolverPromise : Promise<ActiveResolver> | undefined;
+function getResolver( opts:{logger?:Logger}={} ) : Promise<ActiveResolver> {
+	return resolverPromise ??= createDemoResolverFromEnv(Deno.env, {
+		logger: opts.logger
+	});
+}
+
+type ArgValueExpressionish = Expression|string|number;
+function exp(v:ArgValueExpressionish) : Expression {
+	if( typeof(v) == 'number' ) {
+		return {
+			classRef: "http://ns.nuke24.net/TOGVM/Expression/LiteralNumber",
+			literalValue: v
+		}
+	} else if( typeof(v) == 'string' ) {
+		return {
+			classRef: "http://ns.nuke24.net/TOGVM/Expression/LiteralString",
+			literalValue: v
+		}
+	} else {
+		return v;
+	}
+}
+function arg(name:string, value:number|string|Expression) : NamedValueExpression {
+	return {
+		classRef: "http://ns.nuke24.net/TOGVM/Expression/NamedValue",
+		name,
+		valueExpression: exp(value)
+	};
+}
+function fileArg(path:string) {
+	return arg("files/"+path, filePathToExpression(path));
+}
+function funcall(functionRef:string, ...argLists:(NamedValueExpression[]|Record<string,ArgValueExpressionish>)[]) : FunctionApplication {
+	const argumentExpressions:NamedValueExpression[] = [];
+	for( const args of argLists ) {
+		if( Array.isArray(args) ) {
+			for( const arg of args ) {
+				argumentExpressions.push(arg);
+			}
+		} else {
+			for( const k in args ) {
+				argumentExpressions.push(arg(
+					k, args[k],
+				));
+			}
+		}
+	}
+	return {
+		classRef: "http://ns.nuke24.net/TOGVM/Expression/FunctionApplication",
+		functionRef,
+		argumentExpressions
+	}
 }
 
 function svgRasterizationBuildRule(name:string, targetSize:RectangleSize<number>) : BuildRule {
 	const inputSvgFile = `src/gen/svg/${name}.svg`;
 	return {
 		prereqs: [inputSvgFile, "src/images", "../panel-designs/front-panel-with-svg-filters.svg"],
-		invoke: cmdFunc(svgToPngCmd("tdb:prereq","tdb:target", targetSize)),
+		async invoke(ctx:BuildContext) : Promise<void> {
+			const resolver = await getResolver(ctx);
+			const imageArgs : NamedValueExpression[] = [];
+			// TODO: Scan the SVG for file references
+			for await( const entry of Deno.readDir("src/images") ) {
+				imageArgs.push(fileArg(`src/images/${entry.name}`));
+			}
+			imageArgs.push(fileArg(inputSvgFile))
+			const expr = funcall(
+				BATIK_RASTERIZE_FUNCREF, {
+					"width": targetSize.width,
+					"height": targetSize.height,
+					"input-filename": inputSvgFile,
+				}, imageArgs
+			);
+			return resolver.checkOutFile(expr, ctx.targetName);
+		},
 		buildFunctionTransformer: deleteBeforeBuild,
 		targetType: "file",
 	}
@@ -906,12 +971,7 @@ brb.addRules({
 	"GUI2D": {
 		targetType: "directory",
 		prereqs: [
-			"GUI2D/front.png",
-			"GUI2D/front-folded.png",
-			"GUI2D/back.png",
-			"GUI2D/back-folded.png",
-			"GUI2D/knob.png",
-			"GUI2D/small-knob.png",
+			"generated-pngs",
 			...gui2dFilesToCopyFromExample
 		],
 	},
@@ -940,7 +1000,19 @@ brb.addRules({
 		invoke: cmdFunc([RE2DRENDER_EXE_PROMISE, "GUI2D", "GUI"]),
 		buildFunctionTransformer: buildMutexer,
 	},
-	"generate-svgs": {
+	"generated-pngs": {
+		targetType: "phony",
+		prereqs: [
+			"GUI2D/front.png",
+			"GUI2D/front-folded.png",
+			"GUI2D/back.png",
+			"GUI2D/back-folded.png",
+			"GUI2D/knob.png",
+			"GUI2D/small-knob.png",
+		]
+	},
+	"generated-svgs": {
+		targetType: "phony",
 		prereqs: brb.svgTargetNames
 	},
 	"local45": {

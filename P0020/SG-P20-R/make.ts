@@ -45,6 +45,35 @@ function vector2dAdd(a:Vector2D<number>, b:Vector2D<number>) : Vector2D<number> 
 	};
 }
 
+type ResolveableList<T> = Promise<T[]>|(T|Promise<T>|Promise<T[]>)[];
+
+async function resolveList<T>(x:ResolveableList<T>) : Promise<T[]> {
+	if( Array.isArray(x) ) {
+		const result : T[] = [];
+		for( const p of x ) {
+			const g = await p;
+			if( Array.isArray(g) ) {
+				for( const h of g ) {
+					result.push(h);
+				}
+			} else {
+				result.push(g);
+			}
+		}
+		return result;
+	}
+	return x;
+}
+
+function cmdFunc(cmdish:ResolveableList<string>) : (ctx:BuildContext) => Promise<void> {
+	const resolvedCmd = muffle(resolveList(cmdish));
+	return (ctx:BuildContext) => {
+		return resolvedCmd.then(cmd => {
+			runCmdAndRequireSuccess({cmd}, {logger: ctx.logger});
+		});
+	};
+}
+
 /** Prevent unhandled rejections from p from crashing the process */
 function muffle<V>(p:Promise<V>) : Promise<V> {
 	p.catch((_e:Error) => {
@@ -67,12 +96,15 @@ function requireEnvAsync(name:string) : Promise<string> {
 	return p;
 }
 
-const BATIK_RASTERIZER_EXE = Deno.env.get("BATIK_EXE");
-const BATIK_RASTERIZER_JAR = Deno.env.get("BATIK_RASTERIZER_JAR") ?? "(please set BATIK_RASTERIZER_JAR)";
-const JAVA_EXE = Deno.env.get("JAVA_EXE") ?? "java";
-const BATIK_RASTERIZER_CMD : string[] = BATIK_RASTERIZER_EXE ? [BATIK_RASTERIZER_EXE] : [JAVA_EXE, "-jar", BATIK_RASTERIZER_JAR];
+const BATIK_RASTERIZER_EXE_PROMISE = requireEnvAsync("BATIK_EXE");
+const BATIK_RASTERIZER_JAR_PROMISE = requireEnvAsync("BATIK_RASTERIZER_JAR");
+const JAVA_EXE_PROMISE = requireEnvAsync("JAVA_EXE");
+const BATIK_RASTERIZER_CMD_PROMISE : Promise<string[]> = BATIK_RASTERIZER_EXE_PROMISE.then(
+	exe => [exe],
+	_ => resolveList([JAVA_EXE_PROMISE, "-jar", BATIK_RASTERIZER_JAR_PROMISE])
+);
 const RE2DRENDER_EXE_PROMISE = requireEnvAsync("RE2DRENDER_EXE");
-const PYTHON_EXE = Deno.env.get("PYTHON_EXE") ?? "python";
+const PYTHON_EXE_PROMISE = requireEnvAsync("PYTHON_EXE");
 const BUILD45_PY = "../../P0015/scripts/build45.py";
 const JUKEBOX_SDK_DIR_PROMISE = requireEnvAsync("JUKEBOX_SDK_DIR");
 
@@ -679,15 +711,15 @@ function deleteBeforeBuild(bf:BuildFunction) : BuildFunction {
 	}
 }
 
-function svgToPngCmd(svgFile:string, pngFile:string, targetSize:RectangleSize<number>) {
-	return [...BATIK_RASTERIZER_CMD,svgFile,"-w",""+targetSize.width,"-h",""+targetSize.height,"-d",pngFile];
+function svgToPngCmd(svgFile:string, pngFile:string, targetSize:RectangleSize<number>) : Promise<string[]> {
+	return resolveList([BATIK_RASTERIZER_CMD_PROMISE,svgFile,"-w",""+targetSize.width,"-h",""+targetSize.height,"-d",pngFile]);
 }
 
 function svgRasterizationBuildRule(name:string, targetSize:RectangleSize<number>) : BuildRule {
 	const inputSvgFile = `src/gen/svg/${name}.svg`;
 	return {
 		prereqs: [inputSvgFile, "src/images", "../panel-designs/front-panel-with-svg-filters.svg"],
-		cmd: svgToPngCmd("tdb:prereq","tdb:target", targetSize),
+		invoke: cmdFunc(svgToPngCmd("tdb:prereq","tdb:target", targetSize)),
 		buildFunctionTransformer: deleteBeforeBuild,
 		targetType: "file",
 	}
@@ -913,27 +945,19 @@ brb.addRules({
 	[LOCAL45_PATH]: {
 		prereqs: join(["GUI/Output", "info.lua", "motherboard_def.lua", "realtime_controller.lua", "Resources"], rackPluginPrereqs),
 		isDirectory: true,
-		cmd: [PYTHON_EXE, BUILD45_PY, "local45", "Testing"],
+		invoke: cmdFunc([PYTHON_EXE_PROMISE, BUILD45_PY, "local45", "Testing"]),
 		buildFunctionTransformer: buildMutexer,
 	},
 	[UNIVERSAL45_PATH]: {
 		prereqs: join(["GUI2D", "info.lua", "motherboard_def.lua", "realtime_controller.lua", "Resources"], rackPluginPrereqs),
-		cmd: [PYTHON_EXE, BUILD45_PY, "universal45"],
+		invoke: cmdFunc([PYTHON_EXE_PROMISE, BUILD45_PY, "universal45"]),
 		buildFunctionTransformer: buildMutexer,
 	},
 
 	// Phony targets for convenience
 	"run-re2drender": {
 		// Note lack of prereqs!
-		async invoke(ctx:BuildContext) : Promise<void> {
-			const cmd = [
-				await RE2DRENDER_EXE_PROMISE,
-				"GUI2D", "GUI"
-			]
-			return runCmdAndRequireSuccess({
-				cmd
-			}, { logger: ctx.logger });
-		},
+		invoke: cmdFunc([RE2DRENDER_EXE_PROMISE, "GUI2D", "GUI"]),
 		buildFunctionTransformer: buildMutexer,
 	},
 	"generate-svgs": {

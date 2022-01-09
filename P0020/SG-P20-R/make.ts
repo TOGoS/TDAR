@@ -207,26 +207,6 @@ const REASON_RACK_DIMS : {[k:string]: RectangleSize<ComplexAmount>} = {
 type TextEmitter = (text:string)=>unknown;
 type PrettyXMLEmittable = (xmlEmitter:PrettyXMLEmitter) => Promise<void>;
 
-//// SVG emission stuff
-
-function emitXml(xml:XMLElement, emitter:TextEmitter) : Promise<void> {
-	const xmlEmitter = new PrettyXMLEmitter(emitter, {pretty: true});
-	xmlEmitter.emit(xml);
-	return Promise.resolve();
-}
-
-//// SVG Element Generation
-
-function svgIdentified(id:string, elements:XMLElement[]) : XMLElement {
-	return {
-		name: "g",
-		attributes: {
-			"id": id,
-		},
-		children: elements
-	}
-}
-
 function centeredBounds(size:RectangleSize<number>) : Rectangle<number> {
 	return {
 		minX: -size.width/2,

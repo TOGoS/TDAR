@@ -1,11 +1,13 @@
-import Builder, {BuildContext, BuildFunction, BuildFunctionTransformer, BuildRule} from '../src/sgp20-utils/deno/Builder.ts';
+import Builder, {
+	BuildContext, BuildFunction, BuildFunctionTransformer, BuildRule,
+	cmdFunc, muffledThen, requireEnvAsync,
+} from '../src/sgp20-utils/deno/Builder.ts';
 import * as fsutil from '../src/sgp20-utils/deno/FSUtil.ts';
 import Logger, {PrefixLogger, NULL_LOGGER} from '../src/sgp20-utils/deno/Logger.ts';
 import ComplexAmount, * as camt from 'SGP0019PACKAGES/tddims@0.1/ComplexAmount.ts';
 import Unit from 'SGP0019PACKAGES/tddims@0.1/Unit.ts';
 import PrettyXMLEmitter from '../../P0019/src/sgutils/deno/prettyxmlemitter.ts';
-import {XMLElement, XMLNode} from '../../P0019/src/sgutils/deno/rdfxml.ts';
-import { runCmdAndRequireSuccess } from 'SGP0019PACKAGES/sgutils@0.1/cmdutil.ts';
+import {XMLElement} from '../../P0019/src/sgutils/deno/rdfxml.ts';
 import {
 	REASON_HD_PIXEL, INCH, inches,
 
@@ -33,8 +35,11 @@ import {
 	P0020_FRONT_COLOR,
 	P0020_FRONT_SUBPANEL_COLOR,
 } from '../src/sgp20-utils/deno/panels.ts';
+import { svgRasterizationBuildRule as batrazSvgRasterizationBuildRule } from '../src/sgp20-utils/deno/batraz.ts';
 
-type FilePath = string;
+export const SCHEMA_SYMBOL = Symbol.for("http://ns.nuke24.net/Synx/schema");
+export type FilePath      = string & {[SCHEMA_SYMBOL]?: "http://ns.nuke24.net/Synx/Schema/FilePath"};
+export type Slug          = string & {[SCHEMA_SYMBOL]?: "http://ns.nuke24.net/Synx/Schema/Slug"};
 
 //// Functions!
 
@@ -45,56 +50,13 @@ function vector2dAdd(a:Vector2D<number>, b:Vector2D<number>) : Vector2D<number> 
 	};
 }
 
-type ResolveableList<T> = Promise<T[]>|(T|Promise<T>|Promise<T[]>)[];
-
-async function resolveList<T>(x:ResolveableList<T>) : Promise<T[]> {
-	if( Array.isArray(x) ) {
-		const result : T[] = [];
-		for( const p of x ) {
-			const g = await p;
-			if( Array.isArray(g) ) {
-				for( const h of g ) {
-					result.push(h);
-				}
-			} else {
-				result.push(g);
-			}
-		}
-		return result;
-	}
-	return x;
-}
-
-function cmdFunc(cmdish:ResolveableList<string>) : (ctx:BuildContext) => Promise<void> {
-	const resolvedCmd = muffle(resolveList(cmdish));
-	return (ctx:BuildContext) => {
-		return resolvedCmd.then(cmd => {
-			runCmdAndRequireSuccess({cmd}, {logger: ctx.logger});
-		});
-	};
-}
-
-/** Prevent unhandled rejections from p from crashing the process */
-function muffle<V>(p:Promise<V>) : Promise<V> {
-	p.catch((_e:Error) => {
-		//console.warn(`Ignoring promise rejection: ${e.message}`);
-	})
-	return p;
+function sgP20RsvgRasterizationBuildRule(name:Slug, targetSize:RectangleSize<number>) : BuildRule {
+	return batrazSvgRasterizationBuildRule(`src/gen/svg/${name}.svg`, targetSize, {
+		additionalPrereqs: ["src/images"],
+	});
 }
 
 //// Constants from the environment
-
-function requireEnvAsync(name:string) : Promise<string> {
-	const v = Deno.env.get(name);
-	const p =
-		v == undefined ?
-		Promise.reject(new Error(`${name} not set`)) :
-		Promise.resolve(v);
-	p.catch( err => {
-		console.warn(`Warning: ${err.message}; some targets might not be buildable`);
-	})
-	return p;
-}
 
 const RE2DRENDER_EXE_PROMISE = requireEnvAsync("RE2DRENDER_EXE");
 const PYTHON_EXE_PROMISE = requireEnvAsync("PYTHON_EXE");
@@ -677,99 +639,6 @@ interface TextWriter {
 	write(text:string):Promise<unknown>;
 }
 
-function deleteBeforeBuild(bf:BuildFunction) : BuildFunction {
-	return async (ctx:BuildContext) => {
-		await fsutil.makeRemoved(ctx.targetName);
-		return bf(ctx);
-	}
-}
-
-import { createDemoResolverFromEnv } from 'SGP0019PACKAGES/sgutils@0.1/activetool.ts';
-import { BATIK_RASTERIZE_FUNCREF } from 'SGP0019PACKAGES/sgutils@0.1/tdarx/batik.ts';
-import { ActiveResolver } from 'SGP0019PACKAGES/tdar@0.1/activeresolver.ts';
-import { Expression, NamedValueExpression, FunctionApplication, filePathToExpression } from 'SGP0019PACKAGES/tdar@0.1/expressions.ts';
-
-let resolverPromise : Promise<ActiveResolver> | undefined;
-function getResolver( opts:{logger?:Logger}={} ) : Promise<ActiveResolver> {
-	return resolverPromise ??= createDemoResolverFromEnv(Deno.env, {
-		logger: opts.logger
-	});
-}
-
-type ArgValueExpressionish = Expression|string|number;
-function exp(v:ArgValueExpressionish) : Expression {
-	if( typeof(v) == 'number' ) {
-		return {
-			classRef: "http://ns.nuke24.net/TOGVM/Expression/LiteralNumber",
-			literalValue: v
-		}
-	} else if( typeof(v) == 'string' ) {
-		return {
-			classRef: "http://ns.nuke24.net/TOGVM/Expression/LiteralString",
-			literalValue: v
-		}
-	} else {
-		return v;
-	}
-}
-function arg(name:string, value:number|string|Expression) : NamedValueExpression {
-	return {
-		classRef: "http://ns.nuke24.net/TOGVM/Expression/NamedValue",
-		name,
-		valueExpression: exp(value)
-	};
-}
-function fileArg(path:string) {
-	return arg("files/"+path, filePathToExpression(path));
-}
-function funcall(functionRef:string, ...argLists:(NamedValueExpression[]|Record<string,ArgValueExpressionish>)[]) : FunctionApplication {
-	const argumentExpressions:NamedValueExpression[] = [];
-	for( const args of argLists ) {
-		if( Array.isArray(args) ) {
-			for( const arg of args ) {
-				argumentExpressions.push(arg);
-			}
-		} else {
-			for( const k in args ) {
-				argumentExpressions.push(arg(
-					k, args[k],
-				));
-			}
-		}
-	}
-	return {
-		classRef: "http://ns.nuke24.net/TOGVM/Expression/FunctionApplication",
-		functionRef,
-		argumentExpressions
-	}
-}
-
-function svgRasterizationBuildRule(name:string, targetSize:RectangleSize<number>) : BuildRule {
-	const inputSvgFile = `src/gen/svg/${name}.svg`;
-	return {
-		prereqs: [inputSvgFile, "src/images", "../panel-designs/front-panel-with-svg-filters.svg"],
-		async invoke(ctx:BuildContext) : Promise<void> {
-			const resolver = await getResolver(ctx);
-			const imageArgs : NamedValueExpression[] = [];
-			// TODO: Scan the SVG for file references
-			for await( const entry of Deno.readDir("src/images") ) {
-				imageArgs.push(fileArg(`src/images/${entry.name}`));
-			}
-			imageArgs.push(fileArg(inputSvgFile))
-			const expr = funcall(
-				BATIK_RASTERIZE_FUNCREF, {
-					"width": targetSize.width,
-					"height": targetSize.height,
-					"input-filename": inputSvgFile,
-				}, imageArgs
-			);
-			return resolver.checkOutFile(expr, ctx.targetName);
-		},
-		buildFunctionTransformer: deleteBeforeBuild,
-		targetType: "file",
-	}
-}
-
 class Mutex {
 	public logger : Logger = NULL_LOGGER;
 
@@ -908,7 +777,7 @@ function linkRules(toBecopied:string[], fromDirPromise:Promise<FilePath>) : {[na
 	const rules : {[name:string]: BuildRule} = {};
 	for(const name of toBecopied) {
 		//rules[name] = linkFrom(`${JUKEBOX_SDK_DIR}/Examples/SimpleInstrument/${name}`);
-		rules[name] = linkRule(muffle(fromDirPromise.then(fromDir => `${fromDir}/${name}`)));
+		rules[name] = linkRule(muffledThen(fromDirPromise, fromDir => `${fromDir}/${name}`));
 	}
 	return rules;
 }
@@ -952,12 +821,12 @@ brb.addSvgTarget("src/gen/svg/knob.svg"        , xmlFileGenerationRule(() => fil
 brb.addSvgTarget("src/gen/svg/small-knob.svg"  , xmlFileGenerationRule(() => filmstripSvg(smallKnobGraphic, knobSvgGenerator(inches(0.5)), INCH))),
 
 brb.addRules({
-	"GUI2D/front.png": svgRasterizationBuildRule("front", decodeRectangleSize(REASON_RACK_DIMS.PANEL_1U, REASON_HD_PIXEL)),
-	"GUI2D/front-folded.png": svgRasterizationBuildRule("front-folded", decodeRectangleSize(REASON_RACK_DIMS.PANEL_FOLDED, REASON_HD_PIXEL)),
-	"GUI2D/back.png": svgRasterizationBuildRule("back", decodeRectangleSize(REASON_RACK_DIMS.PANEL_1U, REASON_HD_PIXEL)),
-	"GUI2D/back-folded.png": svgRasterizationBuildRule("back-folded", decodeRectangleSize(REASON_RACK_DIMS.PANEL_FOLDED, REASON_HD_PIXEL)),
-	"GUI2D/knob.png": svgRasterizationBuildRule("knob", decodeRectangleSize(filmstripSize(knobGraphic), REASON_HD_PIXEL)),
-	"GUI2D/small-knob.png": svgRasterizationBuildRule("small-knob", decodeRectangleSize(filmstripSize(smallKnobGraphic), REASON_HD_PIXEL)),
+	"GUI2D/front.png": sgP20RsvgRasterizationBuildRule("front", decodeRectangleSize(REASON_RACK_DIMS.PANEL_1U, REASON_HD_PIXEL)),
+	"GUI2D/front-folded.png": sgP20RsvgRasterizationBuildRule("front-folded", decodeRectangleSize(REASON_RACK_DIMS.PANEL_FOLDED, REASON_HD_PIXEL)),
+	"GUI2D/back.png": sgP20RsvgRasterizationBuildRule("back", decodeRectangleSize(REASON_RACK_DIMS.PANEL_1U, REASON_HD_PIXEL)),
+	"GUI2D/back-folded.png": sgP20RsvgRasterizationBuildRule("back-folded", decodeRectangleSize(REASON_RACK_DIMS.PANEL_FOLDED, REASON_HD_PIXEL)),
+	"GUI2D/knob.png": sgP20RsvgRasterizationBuildRule("knob", decodeRectangleSize(filmstripSize(knobGraphic), REASON_HD_PIXEL)),
+	"GUI2D/small-knob.png": sgP20RsvgRasterizationBuildRule("small-knob", decodeRectangleSize(filmstripSize(smallKnobGraphic), REASON_HD_PIXEL)),
 	...linkRules(gui2dFilesToCopyFromExample, JUKEBOX_SDK_DIR_PROMISE.then(jukeboxSdkDir => `${jukeboxSdkDir}/Examples/SimpleInstrument`)),
 	"info.lua": {
 		targetType: "file",
@@ -1023,12 +892,12 @@ brb.addRules({
 	}
 });
 
-export default brb.rules;
+export const buildRules = brb.rules;
 
 if( import.meta.main ) {
 	const builder = new Builder({
 		logger: new PrefixLogger("SG-P20-R builder:", console),
-		rules: brb.rules,
+		rules: buildRules,
 		globalPrerequisiteNames: ["make.ts"],
 		defaultTargetNames: ["local45", "universal45"],
 	});

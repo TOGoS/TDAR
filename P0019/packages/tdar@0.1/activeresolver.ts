@@ -158,6 +158,9 @@ type ResolutionEvent = {
 	inputRef: URI,
 	output: Expression,
 } | {
+	classRef: "anactiveresolver:Event/CalculationResultMissing",
+	inputRef: URI,
+} | {
 	classRef: "anactiveresolver:Event/ReadFromPersistentCache",
 	inputRef: URI,
 	outputRef: URI,
@@ -287,6 +290,25 @@ export class AnActiveResolver implements ActiveResolver {
 		}
 	}
 
+	/**
+	 * Given a URI of a cached calculation result,
+	 * validate that the referenced object can be found in our datastore.
+	 * If so, the reference is returned, and if not, undefined is returned,
+	 * and maybe you should just run the calculation again to regenerate the data.
+	*/
+	protected validateCached(uri:URI|undefined, inputRef:URI) : Promise<URI|undefined> {
+		// TODO: If uri is a RDF subject (or similar), recurse.
+		return uri != undefined && isSha1Urn(uri) ?
+			this.datastore.fetch(uri).then( _ => uri, _ => {
+				this.logEvent({
+					classRef: "anactiveresolver:Event/CalculationResultMissing",
+					inputRef
+				})
+				return undefined;
+			}) :
+			Promise.resolve(undefined);
+	}
+
 	/** Evaluates any functions and resolves URIs other than hash ones */
 	protected async _eval(expression:Expression, usedAliases:string[]=[]) : Promise<SimplifiedExpression> {
 		switch( expression.classRef ) {
@@ -336,7 +358,7 @@ export class AnActiveResolver implements ActiveResolver {
 				// At this point we could stringify the expression and use it to look up a cached result
 				let resultPromise : Promise<CanonicalizedExpression>|undefined = this.functionApplicationCache.get(activeUri);
 				if( resultPromise == undefined ) {
-					resultPromise = this.functionResultCache.getAsync(activeUri).then( cachedResultUri => {
+					resultPromise = this.functionResultCache.getAsync(activeUri).then(uri => this.validateCached(uri, activeUri)).then( cachedResultUri => {
 						if( cachedResultUri == undefined ) {
 							return this.applyFunction(expression.functionRef, canonicalizedArguments2).then(res =>
 								this.eval(res)

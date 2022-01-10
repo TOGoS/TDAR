@@ -155,6 +155,8 @@ export default class Runner {
 				create: true,
 				append: true,
 			});
+		case "http://ns.nuke24.net/SynthGen2100/FSAction/RemoveFile":
+			return Deno.remove(act.targetPath);
 		case "http://ns.nuke24.net/SynthGen2100/FSAction/RemoveFileOrDirectory":
 			if( act.targetPath == '.' || act.targetPath == '' || act.targetPath == '/' ) {
 				throw new Error(`Refusing to rm -rf '${act.targetPath}`);

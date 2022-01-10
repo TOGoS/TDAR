@@ -334,8 +334,15 @@ export class AnActiveResolver implements ActiveResolver {
 					const fileBlob = new FileBlobLike(expressionToFilePath(expression)!);
 					return this.store(fileBlob);
 				}
+				// "a sequence of characters beginning with a letter and followed by any combination of letters, digits, plus (+), period (.), or hyphen (-)"
+				// -- https://en.wikipedia.org/wiki/Uniform_Resource_Identifier, on the 'scheme' component
+				if( /^[a-zA-Z][a-zA-Z0-9\+\.\-]+:.*/.exec(expression.variableName) != null ) {
+					// Then presumably a URI.  Could validate that the rest is well formed.
+					// AnActiveResolver doesn't know what to with it, but we can try fetching it!
+					return fetch(expression.variableName).then(res => res.blob()).then(blob => blobLikeFrom(blob)).then(blobLike => this.store(blobLike));
+				}
+				return Promise.reject(new Error(`Don't know how to resolve '${expression.variableName}'`));
 			}
-			return Promise.reject(new Error(`Don't know how to resolve '${expression.variableName}'`));
 		case "http://ns.nuke24.net/TOGVM/Expression/FunctionApplication":
 			{
 				const canonicalizedArguments1 : NamedSimplifiedValueExpression[] = await Promise.all(expression.argumentExpressions.map( async ae => {

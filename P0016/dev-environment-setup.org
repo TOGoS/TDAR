@@ -161,6 +161,8 @@ Has a nice Rust mode!  And an org-mode extension.  And other things.
 choco install -y visualstudio2019community visualstudio2019-workload-vctools visualstudio2019-workload-nativedesktop
 #+END_SRC
 
+CMake's name for this compiler is "Visual Studio 16 2019".
+
 *** Rust
 
 Go to https://rustup.rs/, download ~rustup-init.exe~, and run it.
@@ -241,11 +243,15 @@ pathprepend /mingw64/bin
 The Rack extension SDK, also caTlled the "Jukebox SDK",
 can be downloaded from https://developer.reasonstudios.com/downloads/rack-extension-sdk
 
+:old_version:
 Here's a direct link from [2021-10-22]: https://a.phcdn.se/developers/RackExtensionSDK/4/420/JukeboxSDK_420_132_Win.zip
 urn:bitprint:DKL6ED3AE7RGELFSBWSK6QAUNUHXUNAJ.5X7YZM3S5QPS6T2QII7VWKTA324E6NWHBA3VX3I
+:end:
 
-I like to unzip that to ~C:\Apps\JukeboxSDK_420_132_Win~, but you can put it wherever,
-so long as you remember where it is.
+Direct link: [[https://a.phcdn.se/developers/RackExtensionSDK/4/430/JukeboxSDK_430_157_Win.zip][JukeboxSDK_430_157_Win.zip]] (urn:sha1:XO3VU4O3P2B4KM6PZHCE3YTPR665E34B, [[magnet:?xt=urn:btih:6a70e0202c011628088a6ba47fcee09d9785df49&xt=urn:btmh:122023318effc65bbc4969b596b8faa20c7df5eb61d5b6d73077c46578d27f492faa&dn=JukeboxSDK_430_157_Win.zip&ws=https%3a%2f%2fa.phcdn.se%2fdevelopers%2fRackExtensionSDK%2f4%2f430%2fJukeboxSDK_430_157_Win.zip][torrent magnet link]])
+
+I like to unzip that to ~C:\Apps\JukeboxSDK_430_157_Win~, but you can put it wherever,
+so long as you remember where it is and can set an environment variable to point at it.
 
 Within that zip file is ~Recon/ReasonRecon_1121_d8-RESDK4_896_22.zip~ (urn:bitprint:ICTDFWUD4A3CS7GBG2HI3JFS4LGTNJNY.DYT4J5X2RWRGEGBWFUMWFIWFZA7M7G4DS645DUA)
 

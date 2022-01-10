@@ -464,6 +464,8 @@ export class AnActiveResolver implements ActiveResolver {
 		}
 
 		const blob = await this.getBlob(expr);
+		if( blob.filePath ) return blob.filePath;
+
 		filePath = await this.makeTempFile();
 		const writer = await Deno.open(filePath, {write: true, create: true});
 		try {

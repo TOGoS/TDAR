@@ -148,7 +148,7 @@ export default class Runner {
 		case "http://ns.nuke24.net/SynthGen2100/FSAction/WriteFile":
 			return writeFile(act.sourceExpression, act.targetPath, {
 				create: true,
-				append: false,				
+				append: false,
 			});
 		case "http://ns.nuke24.net/SynthGen2100/FSAction/AppendFile":
 			return writeFile(act.sourceExpression, act.targetPath, {

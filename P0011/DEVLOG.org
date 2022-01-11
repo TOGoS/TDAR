@@ -4945,3 +4945,20 @@ It uses the same format as the JACK Transport API, making porting some code easi
 #+END_QUOTE
 
 https://github.com/DISTRHO/DPF/
+
+** [2022-01-10] SynthGen Update #3
+
+Let's make a video about TDAR.
+
+- [X] Script :: [[./2022/tdar-demo/run-demo.ts]].
+- [X] Graphic for thumbnail / whatever
+- [X] Set up OBS studio
+- [X] Chicken video
+- [X] Record!
+- [X] Upload to YouTube :: [[https://youtu.be/sty29o8sUKI]]
+
+Points:
+
+- Welcome to SynthGen Update #3
+- OBS Studio sucks less
+- Here's a chicken

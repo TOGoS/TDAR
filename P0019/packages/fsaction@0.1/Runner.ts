@@ -4,7 +4,7 @@ import {
 	expressionToFilePath,
 	FilePath,
 } from './actions.ts';
-import { readonlify } from './_util/readonlify.ts';
+import { readonlify, removeFile } from './_util/readonlify.ts';
 
 interface Logger {
 	log(message:string, ...stuff:unknown[]) : void;
@@ -121,7 +121,17 @@ function checkFileAttributeEquals<T>(expected:T|undefined, actual:T, attrName:st
 	errors.push(`${attrName} = ${actual}, but expected ${expected}`);
 }
 
+export interface RunnerOptions {
+	fileRemovalFunction? : (path:FilePath) => Promise<void>;
+}
+
 export default class Runner {
+	protected fileRemovalFunction : (path:FilePath) => Promise<void>;
+
+	constructor(opts:RunnerOptions={}) {
+		this.fileRemovalFunction = opts.fileRemovalFunction ?? removeFile;
+	}
+
 	async handle(act:FSAction) : Promise<void> {
 		switch(act.classRef) {
 		case "http://ns.nuke24.net/SynthGen2100/FSAction/SerialFSAction":
@@ -156,7 +166,7 @@ export default class Runner {
 				append: true,
 			});
 		case "http://ns.nuke24.net/SynthGen2100/FSAction/RemoveFile":
-			return Deno.remove(act.targetPath);
+			return this.fileRemovalFunction(act.targetPath);
 		case "http://ns.nuke24.net/SynthGen2100/FSAction/RemoveFileOrDirectory":
 			if( act.targetPath == '.' || act.targetPath == '' || act.targetPath == '/' ) {
 				throw new Error(`Refusing to rm -rf '${act.targetPath}`);

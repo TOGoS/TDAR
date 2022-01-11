@@ -1,10 +1,13 @@
-import Builder, {BuildContext, BuildFunction, BuildFunctionTransformer, BuildRule} from '../src/sgp20-utils/deno/Builder.ts';
+import Builder, {
+	BuildContext, BuildFunction, BuildFunctionTransformer, BuildRule,
+	cmdFunc, muffledThen, requireEnvAsync,
+} from '../src/sgp20-utils/deno/Builder.ts';
 import * as fsutil from '../src/sgp20-utils/deno/FSUtil.ts';
 import Logger, {PrefixLogger, NULL_LOGGER} from '../src/sgp20-utils/deno/Logger.ts';
 import ComplexAmount, * as camt from 'SGP0019PACKAGES/tddims@0.1/ComplexAmount.ts';
 import Unit from 'SGP0019PACKAGES/tddims@0.1/Unit.ts';
 import PrettyXMLEmitter from '../../P0019/src/sgutils/deno/prettyxmlemitter.ts';
-import {XMLElement, XMLNode} from '../../P0019/src/sgutils/deno/rdfxml.ts';
+import {XMLElement} from '../../P0019/src/sgutils/deno/rdfxml.ts';
 import {
 	REASON_HD_PIXEL, INCH, inches,
 
@@ -32,6 +35,11 @@ import {
 	P0020_FRONT_COLOR,
 	P0020_FRONT_SUBPANEL_COLOR,
 } from '../src/sgp20-utils/deno/panels.ts';
+import { svgRasterizationBuildRule as batrazSvgRasterizationBuildRule } from '../src/sgp20-utils/deno/batraz.ts';
+
+export const SCHEMA_SYMBOL = Symbol.for("http://ns.nuke24.net/Synx/schema");
+export type FilePath      = string & {[SCHEMA_SYMBOL]?: "http://ns.nuke24.net/Synx/Schema/FilePath"};
+export type Slug          = string & {[SCHEMA_SYMBOL]?: "http://ns.nuke24.net/Synx/Schema/Slug"};
 
 //// Functions!
 
@@ -42,22 +50,18 @@ function vector2dAdd(a:Vector2D<number>, b:Vector2D<number>) : Vector2D<number> 
 	};
 }
 
-//// Constants from the environment
-
-function requireEnv(name:string) : string {
-	const v = Deno.env.get(name);
-	if( v ) return v;
-	throw new Error(`${name} (environment variable) not set`);
+function sgP20RsvgRasterizationBuildRule(name:Slug, targetSize:RectangleSize<number>) : BuildRule {
+	return batrazSvgRasterizationBuildRule(`src/gen/svg/${name}.svg`, targetSize, {
+		additionalPrereqs: ["src/images"],
+	});
 }
 
-const BATIK_RASTERIZER_EXE = Deno.env.get("BATIK_EXE");
-const BATIK_RASTERIZER_JAR = Deno.env.get("BATIK_RASTERIZER_JAR") ?? "(please set BATIK_RASTERIZER_JAR)";
-const JAVA_EXE = Deno.env.get("JAVA_EXE") ?? "java";
-const BATIK_RASTERIZER_CMD : string[] = BATIK_RASTERIZER_EXE ? [BATIK_RASTERIZER_EXE] : [JAVA_EXE, "-jar", BATIK_RASTERIZER_JAR];
-const RE2DRENDER_EXE = Deno.env.get("RE2DRENDER_EXE") ?? "(please set RE2DRENDER_EXE)";
-const PYTHON_EXE = Deno.env.get("PYTHON_EXE") ?? "python";
+//// Constants from the environment
+
+const RE2DRENDER_EXE_PROMISE = requireEnvAsync("RE2DRENDER_EXE");
+const PYTHON_EXE_PROMISE = requireEnvAsync("PYTHON_EXE");
 const BUILD45_PY = "../../P0015/scripts/build45.py";
-const JUKEBOX_SDK_DIR = requireEnv("JUKEBOX_SDK_DIR");
+const JUKEBOX_SDK_DIR_PROMISE = requireEnvAsync("JUKEBOX_SDK_DIR");
 
 const UNIVERSAL45_PATH = "Output/Universal45/p0020r.u45";
 const LOCAL45_PATH = "Intermediate-llvm/Testing"; // a somewhat arbitrary choice!
@@ -157,26 +161,6 @@ const REASON_RACK_DIMS : {[k:string]: RectangleSize<ComplexAmount>} = {
 
 type TextEmitter = (text:string)=>unknown;
 type PrettyXMLEmittable = (xmlEmitter:PrettyXMLEmitter) => Promise<void>;
-
-//// SVG emission stuff
-
-function emitXml(xml:XMLElement, emitter:TextEmitter) : Promise<void> {
-	const xmlEmitter = new PrettyXMLEmitter(emitter, {pretty: true});
-	xmlEmitter.emit(xml);
-	return Promise.resolve();
-}
-
-//// SVG Element Generation
-
-function svgIdentified(id:string, elements:XMLElement[]) : XMLElement {
-	return {
-		name: "g",
-		attributes: {
-			"id": id,
-		},
-		children: elements
-	}
-}
 
 function centeredBounds(size:RectangleSize<number>) : Rectangle<number> {
 	return {
@@ -655,27 +639,6 @@ interface TextWriter {
 	write(text:string):Promise<unknown>;
 }
 
-function deleteBeforeBuild(bf:BuildFunction) : BuildFunction {
-	return async (ctx:BuildContext) => {
-		await fsutil.makeRemoved(ctx.targetName);
-		return bf(ctx);
-	}
-}
-
-function svgToPngCmd(svgFile:string, pngFile:string, targetSize:RectangleSize<number>) {
-	return [...BATIK_RASTERIZER_CMD,svgFile,"-w",""+targetSize.width,"-h",""+targetSize.height,"-d",pngFile];
-}
-
-function svgRasterizationBuildRule(name:string, targetSize:RectangleSize<number>) : BuildRule {
-	const inputSvgFile = `src/gen/svg/${name}.svg`;
-	return {
-		prereqs: [inputSvgFile, "src/images", "../panel-designs/front-panel-with-svg-filters.svg"],
-		cmd: svgToPngCmd("tdb:prereq","tdb:target", targetSize),
-		buildFunctionTransformer: deleteBeforeBuild,
-		targetType: "file",
-	}
-}
-
 class Mutex {
 	public logger : Logger = NULL_LOGGER;
 
@@ -786,12 +749,18 @@ const knobGraphic : WidgetFilmstripInfo = {
 	}
 }
 
-function linkFrom(source:string) : BuildRule {
+async function* promiseListToAsyncIterable<V>(promises:Promise<V>[]) : AsyncIterable<V> {
+	for( const p of promises ) {
+		yield p;
+	}
+}
+
+function linkRule(sourcePathPromise:Promise<FilePath>) : BuildRule {
 	return {
-		prereqs: [source],
+		prereqs: promiseListToAsyncIterable([sourcePathPromise]),
 		invoke: async (ctx:BuildContext) => {
 			await fsutil.makeRemoved(ctx.targetName);
-			return Deno.link(source, ctx.targetName)
+			return Deno.link(await sourcePathPromise, ctx.targetName)
 		}
 	}
 }
@@ -804,10 +773,11 @@ const gui2dFilesToCopyFromExample = [
 	"GUI2D/Placeholder.png",
 ];
 
-function linkRules(toBecopied:string[]) : {[name:string]: BuildRule} {
+function linkRules(toBecopied:string[], fromDirPromise:Promise<FilePath>) : {[name:string]: BuildRule} {
 	const rules : {[name:string]: BuildRule} = {};
 	for(const name of toBecopied) {
-		rules[name] = linkFrom(`${JUKEBOX_SDK_DIR}/Examples/SimpleInstrument/${name}`);
+		//rules[name] = linkFrom(`${JUKEBOX_SDK_DIR}/Examples/SimpleInstrument/${name}`);
+		rules[name] = linkRule(muffledThen(fromDirPromise, fromDir => `${fromDir}/${name}`));
 	}
 	return rules;
 }
@@ -851,13 +821,13 @@ brb.addSvgTarget("src/gen/svg/knob.svg"        , xmlFileGenerationRule(() => fil
 brb.addSvgTarget("src/gen/svg/small-knob.svg"  , xmlFileGenerationRule(() => filmstripSvg(smallKnobGraphic, knobSvgGenerator(inches(0.5)), INCH))),
 
 brb.addRules({
-	"GUI2D/front.png": svgRasterizationBuildRule("front", decodeRectangleSize(REASON_RACK_DIMS.PANEL_1U, REASON_HD_PIXEL)),
-	"GUI2D/front-folded.png": svgRasterizationBuildRule("front-folded", decodeRectangleSize(REASON_RACK_DIMS.PANEL_FOLDED, REASON_HD_PIXEL)),
-	"GUI2D/back.png": svgRasterizationBuildRule("back", decodeRectangleSize(REASON_RACK_DIMS.PANEL_1U, REASON_HD_PIXEL)),
-	"GUI2D/back-folded.png": svgRasterizationBuildRule("back-folded", decodeRectangleSize(REASON_RACK_DIMS.PANEL_FOLDED, REASON_HD_PIXEL)),
-	"GUI2D/knob.png": svgRasterizationBuildRule("knob", decodeRectangleSize(filmstripSize(knobGraphic), REASON_HD_PIXEL)),
-	"GUI2D/small-knob.png": svgRasterizationBuildRule("small-knob", decodeRectangleSize(filmstripSize(smallKnobGraphic), REASON_HD_PIXEL)),
-	...linkRules(gui2dFilesToCopyFromExample),
+	"GUI2D/front.png": sgP20RsvgRasterizationBuildRule("front", decodeRectangleSize(REASON_RACK_DIMS.PANEL_1U, REASON_HD_PIXEL)),
+	"GUI2D/front-folded.png": sgP20RsvgRasterizationBuildRule("front-folded", decodeRectangleSize(REASON_RACK_DIMS.PANEL_FOLDED, REASON_HD_PIXEL)),
+	"GUI2D/back.png": sgP20RsvgRasterizationBuildRule("back", decodeRectangleSize(REASON_RACK_DIMS.PANEL_1U, REASON_HD_PIXEL)),
+	"GUI2D/back-folded.png": sgP20RsvgRasterizationBuildRule("back-folded", decodeRectangleSize(REASON_RACK_DIMS.PANEL_FOLDED, REASON_HD_PIXEL)),
+	"GUI2D/knob.png": sgP20RsvgRasterizationBuildRule("knob", decodeRectangleSize(filmstripSize(knobGraphic), REASON_HD_PIXEL)),
+	"GUI2D/small-knob.png": sgP20RsvgRasterizationBuildRule("small-knob", decodeRectangleSize(filmstripSize(smallKnobGraphic), REASON_HD_PIXEL)),
+	...linkRules(gui2dFilesToCopyFromExample, JUKEBOX_SDK_DIR_PROMISE.then(jukeboxSdkDir => `${jukeboxSdkDir}/Examples/SimpleInstrument`)),
 	"info.lua": {
 		targetType: "file",
 	},
@@ -870,12 +840,7 @@ brb.addRules({
 	"GUI2D": {
 		targetType: "directory",
 		prereqs: [
-			"GUI2D/front.png",
-			"GUI2D/front-folded.png",
-			"GUI2D/back.png",
-			"GUI2D/back-folded.png",
-			"GUI2D/knob.png",
-			"GUI2D/small-knob.png",
+			"generated-pngs",
 			...gui2dFilesToCopyFromExample
 		],
 	},
@@ -889,22 +854,34 @@ brb.addRules({
 	[LOCAL45_PATH]: {
 		prereqs: join(["GUI/Output", "info.lua", "motherboard_def.lua", "realtime_controller.lua", "Resources"], rackPluginPrereqs),
 		isDirectory: true,
-		cmd: [PYTHON_EXE, BUILD45_PY, "local45", "Testing"],
+		invoke: cmdFunc([PYTHON_EXE_PROMISE, BUILD45_PY, "local45", "Testing"]),
 		buildFunctionTransformer: buildMutexer,
 	},
 	[UNIVERSAL45_PATH]: {
 		prereqs: join(["GUI2D", "info.lua", "motherboard_def.lua", "realtime_controller.lua", "Resources"], rackPluginPrereqs),
-		cmd: [PYTHON_EXE, BUILD45_PY, "universal45"],
+		invoke: cmdFunc([PYTHON_EXE_PROMISE, BUILD45_PY, "universal45"]),
 		buildFunctionTransformer: buildMutexer,
 	},
 
 	// Phony targets for convenience
 	"run-re2drender": {
 		// Note lack of prereqs!
-		cmd: [RE2DRENDER_EXE, "GUI2D", "GUI"],
+		invoke: cmdFunc([RE2DRENDER_EXE_PROMISE, "GUI2D", "GUI"]),
 		buildFunctionTransformer: buildMutexer,
 	},
-	"generate-svgs": {
+	"generated-pngs": {
+		targetType: "phony",
+		prereqs: [
+			"GUI2D/front.png",
+			"GUI2D/front-folded.png",
+			"GUI2D/back.png",
+			"GUI2D/back-folded.png",
+			"GUI2D/knob.png",
+			"GUI2D/small-knob.png",
+		]
+	},
+	"generated-svgs": {
+		targetType: "phony",
 		prereqs: brb.svgTargetNames
 	},
 	"local45": {
@@ -915,11 +892,15 @@ brb.addRules({
 	}
 });
 
-const builder = new Builder({
-	logger: new PrefixLogger("SG-P20-R builder:", console),
-	rules: brb.rules,
-	globalPrerequisiteNames: ["make.ts"],
-	defaultTargetNames: ["local45", "universal45"],
-});
+export const buildRules = brb.rules;
 
-Deno.exit(await builder.processCommandLine(Deno.args));
+if( import.meta.main ) {
+	const builder = new Builder({
+		logger: new PrefixLogger("SG-P20-R builder:", console),
+		rules: buildRules,
+		globalPrerequisiteNames: ["make.ts"],
+		defaultTargetNames: ["local45", "universal45"],
+	});
+
+	Deno.exit(await builder.processCommandLine(Deno.args));
+}

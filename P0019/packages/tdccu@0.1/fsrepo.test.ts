@@ -3,6 +3,8 @@ import { exists } from "https://deno.land/std@0.119.0/fs/mod.ts"
 import { SHA1_ALGORITHM } from './hash.ts';
 import { store } from './fsrepo.ts';
 import { from as blobLikeFrom } from 'SGP0019PACKAGES/tdtypes@0.1/BlobLike1.ts';
+// Naughty importing of _module from another project!
+import { removeFile } from 'SGP0019PACKAGES/fsaction@0.1/_util/readonlify.ts';
 
 const testRepoPath = `${Deno.env.get("TEMP") ?? ".temp"}/test-repo`;
 
@@ -29,7 +31,7 @@ Deno.test({ name: "hello world gets stored", ignore: ignoreRepoTest, fn: async (
 
 	await Promise.all(
 		[expectedFile1, expectedFile2].map(fn => {
-			return Deno.remove(fn).catch( (err : Error) => {
+			return removeFile(fn).catch( (err : Error) => {
 				return err instanceof Deno.errors.NotFound ? undefined : Promise.reject(err);
 			});
 		})

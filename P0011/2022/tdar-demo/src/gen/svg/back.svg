@@ -1,0 +1,28 @@
+<svg height="1.75in" viewBox="-9.56159420289855 -0.875 19.1231884057971 1.75" width="19.1231884057971in" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+	<image height="1.75" width="19.1231884057971" x="-9.56159420289855" xlink:href="../../../src/images/back-edging.png" y="-0.875"/>
+	<image height="1.75" width="19.1231884057971" x="-9.56159420289855" xlink:href="../../../src/images/back-rails+blackness.png" y="-0.875"/>
+	<image height="1.75" width="19.1231884057971" x="-9.56159420289855" xlink:href="../../../src/images/back-shadows.png" y="-0.875"/>
+	<rect fill="#646E64" fill-opacity="1" height="1.75" rx="0.125" stroke="black" stroke-width="0.01" width="17.44927536231884" x="-8.72463768115942" y="-0.875"/>
+	<g transform="translate(-9.56159420289855, -0.875)">
+		<g transform="translate(7, 0.5)">
+			<circle fill="black" r="0.1"/>
+			<text style="font-family:Arial; font-size:0.25; font-weight:600; fill:white; opacity:0.75; stroke:none; alignment-baseline: middle" x="0.5" y="0">
+				Note</text>
+		</g>
+		<g transform="translate(7, 1.25)">
+			<circle fill="black" r="0.1"/>
+			<text style="font-family:Arial; font-size:0.25; font-weight:600; fill:white; opacity:0.75; stroke:none; alignment-baseline: middle" x="0.5" y="0">
+				Gate</text>
+		</g>
+		<g transform="translate(10, 0.5)">
+			<circle fill="black" r="0.1"/>
+			<text style="font-family:Arial; font-size:0.25; font-weight:600; fill:white; opacity:0.75; stroke:none; alignment-baseline: middle" x="0.5" y="0">
+				L</text>
+		</g>
+		<g transform="translate(10, 1.25)">
+			<circle fill="black" r="0.1"/>
+			<text style="font-family:Arial; font-size:0.25; font-weight:600; fill:white; opacity:0.75; stroke:none; alignment-baseline: middle" x="0.5" y="0">
+				R</text>
+		</g>
+	</g>
+</svg>

@@ -63,6 +63,10 @@ export interface MakeDirectory {
 	targetPath: FilePath,
 }
 export interface RemoveFile {
+	classRef: "http://ns.nuke24.net/SynthGen2100/FSAction/RemoveFile",
+	targetPath: FilePath,
+}
+export interface RemoveFileOrDirectory {
 	classRef: "http://ns.nuke24.net/SynthGen2100/FSAction/RemoveFileOrDirectory",
 	targetPath: FilePath,
 }
@@ -96,9 +100,16 @@ export interface RunCommand {
 	argv: string[],
 }
 
+export interface MakeFileReadOnly {
+	classRef: "http://ns.nuke24.net/SynthGen2100/FSAction/MakeFileReadOnly",
+	targetPath: FilePath,
+}
+
 export type FSAction =
 	AppendFile|AssertFileInfo|
 	FallbackFSAction|
 	LinkFile|MakeDirectory|
 	RemoveFile|RenameFile|RunCommand|
+	RemoveFileOrDirectory|
+	MakeFileReadOnly|
 	SerialFSAction|WriteFile;

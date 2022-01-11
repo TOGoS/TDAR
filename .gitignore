@@ -1,5 +1,7 @@
 .env.bat
 .env.sh
 .vscode
+.temp
+/.ccouch
 *~
 \#*

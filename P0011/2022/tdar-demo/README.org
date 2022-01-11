@@ -1,0 +1,8 @@
+#+TITLE: 2022-01-10 TDAR Demo
+
+Scripts used to demo TDAR as shown in [[https://youtu.be/sty29o8sUKI][SynthGen Update #3]]
+
+- ~.env.example.bat~ :: Copy this to ~.env.bat~ and make whatever changes you need.
+- ~tdar-utils.ts~ :: Utilities to help do the demo
+- ~run-demo.ts~ :: includes all the things I intended to show off in the REPL for the demo.
+- ~repl.bat~ :: Runs Deno repl with some options.

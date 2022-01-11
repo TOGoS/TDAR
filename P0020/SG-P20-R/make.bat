@@ -5,9 +5,9 @@ setlocal
 set self_name=%~nx0
 set any_usage_errors=
 
-if not defined PYTHON_EXE      (echo %self_name%: Error: PYTHON_EXE not set >&2      && set any_usage_errors=1)
-if not defined JUKEBOX_SDK_DIR (echo %self_name%: Error: JUKEBOX_SDK_DIR not set >&2 && set any_usage_errors=1)
-if not defined RE2DRENDER_EXE  (echo %self_name%: Error: RE2DRENDER_EXE not set >&2  && set any_usage_errors=1)
+:if not defined PYTHON_EXE      (echo %self_name%: Error: PYTHON_EXE not set >&2      && set any_usage_errors=1)
+:if not defined JUKEBOX_SDK_DIR (echo %self_name%: Error: JUKEBOX_SDK_DIR not set >&2 && set any_usage_errors=1)
+:if not defined RE2DRENDER_EXE  (echo %self_name%: Error: RE2DRENDER_EXE not set >&2  && set any_usage_errors=1)
 
 if not defined CCOLLECT_CMD set CCOLLECT_CMD=deno run --allow-read --allow-write ..\..\P0019\src\sgutil\deno\ccollect.ts
 

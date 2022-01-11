@@ -1,11 +1,14 @@
-import Builder, { BuildContext, BuildError, BuildRule } from '../src/sgp20-utils/deno/Builder.ts';
+import Builder, {
+	BuildContext, BuildRule,
+	muffledThen, cmdFunc, requireEnvAsync
+ } from '../src/sgp20-utils/deno/Builder.ts';
 import * as fsutil from '../src/sgp20-utils/deno/FSUtil.ts';
 import ComplexAmount, * as camt from 'SGP0019PACKAGES/tddims@0.1/ComplexAmount.ts';
 import { PrefixLogger } from '../src/sgp20-utils/deno/Logger.ts';
 import {
 	SGVST_PIXEL,
 
-	Rectangle, RectangleSize, Vector2D,
+	RectangleSize, Vector2D,
 	WidgetFilmstripInfo, PanelShape,
 
 	SurfaceColor, surfaceColorToSvgFillAttrs,
@@ -18,16 +21,14 @@ import {
 
 	loadSvgDefsFrom,
 
-	xmlBlob, mkdirAndWriteFile, mkdirAndWriteXmlFile,
+	mkdirAndWriteXmlFile,
 
-	P0020_SHADOW_COLOR,
-	P0020_BACK_COLOR,
 	P0020_FRONT_COLOR,
-	P0020_FRONT_SUBPANEL_COLOR,
 } from '../src/sgp20-utils/deno/panels.ts';
 import Unit, { UnitTable } from 'SGP0019PACKAGES/tddims@0.1/Unit.ts';
-import { INCH, distanceUnits, inches } from 'SGP0019PACKAGES/tddims@0.1/units.ts';
-import PrettyXMLEmitter, { XMLElement } from '../../P0019/src/sgutils/deno/prettyxmlemitter.ts';
+import { INCH, inches } from 'SGP0019PACKAGES/tddims@0.1/units.ts';
+import { XMLElement } from '../../P0019/src/sgutils/deno/prettyxmlemitter.ts';
+import { svgRasterizationBuildRule as batrazSvgRasterizationBuildRule } from '../src/sgp20-utils/deno/batraz.ts';
 
 // TODO: The RDF schema already defines panels and screws.
 // Use those!
@@ -78,28 +79,10 @@ const ROTATION_UNITS : UnitTable = {
 
 //// Load environment, set some consts
 
-function requireEnv(name:string, example?:string) : string {
-	const v = Deno.env.get(name);
-	if( v === undefined) throw new Error(`Please set ${name}${example ? `, e.g. to "${example}"` : ''}`);
-	return v;
-}
-
-const logger = new PrefixLogger("SG-P20-S builder:", console);
-
-const VST3_SDK_DIR = requireEnv("VST3_SDK_DIR");
-const VST3_CMAKE_COMPILER = requireEnv("VST3_CMAKE_COMPILER", "Visual Studio 16 2019");
-
-// Copied from SG-P20-R/make.ts.  TODO: Consolidate
-const BATIK_RASTERIZER_EXE = Deno.env.get("BATIK_EXE");
-const BATIK_RASTERIZER_JAR = Deno.env.get("BATIK_RASTERIZER_JAR") ?? "(please set BATIK_RASTERIZER_JAR)";
-const JAVA_EXE = Deno.env.get("JAVA_EXE") ?? "java";
-const BATIK_RASTERIZER_CMD : string[] = BATIK_RASTERIZER_EXE ? [BATIK_RASTERIZER_EXE] : [JAVA_EXE, "-jar", BATIK_RASTERIZER_JAR];
+const VST3_SDK_DIR_PROMISE = requireEnvAsync("VST3_SDK_DIR");
+const VST3_CMAKE_COMPILER_PROMISE = requireEnvAsync("VST3_CMAKE_COMPILER", "Visual Studio 16 2019");
 
 const FILTERS_SVG_FILE = "../panel-designs/front-panel-with-svg-filters.svg";
-
-function svgToPngCmd(svgFile:string, pngFile:string, targetSize:RectangleSize<number>) {
-	return [...BATIK_RASTERIZER_CMD,svgFile,"-w",""+targetSize.width,"-h",""+targetSize.height,"-d",pngFile];
-}
 
 function xmlFileGenerationRule(xmlGenerator:() => XMLElement|Promise<XMLElement>) : BuildRule {
 	return {
@@ -112,11 +95,11 @@ function xmlFileGenerationRule(xmlGenerator:() => XMLElement|Promise<XMLElement>
 }
 function svgFileGenerationRule(xmlGenerator:() => XMLElement|Promise<XMLElement>) : BuildRule {
 	return {
+		targetType: "file",
 		...xmlFileGenerationRule(xmlGenerator),
 		prereqs: ["make.ts", FILTERS_SVG_FILE]
 	}
 }
-
 
 const STANDARD_SVG_DEFS = [
 	...await loadSvgDefsFrom(FILTERS_SVG_FILE)
@@ -246,7 +229,7 @@ function *widgetLayer(widgets:PlacedWidget[], unit:Unit) : Generator<XMLElement>
 function *togPanelScrewHolePositions(panelSize:RectangleSize<ComplexAmount>) : Generator<Vector2D<ComplexAmount>> {
 	const widthIn = decodeDistance(panelSize.width, INCH);
 	const heightIn = decodeDistance(panelSize.height, INCH);
-	for( let y of [0.25, heightIn-0.25]) {
+	for( const y of [0.25, heightIn-0.25]) {
 		for( let x=0.25; x<widthIn; x += 0.5) {
 			yield({x: inches(x), y: inches(y)});
 		}
@@ -375,6 +358,7 @@ function sgp20PanelFullSvg(unit:Unit) : XMLElement {
 class BuildRuleBuilder {
 	rules: {[targetName:string]: BuildRule} = {};
 	svgTargetNames: string[] = [];
+	pngTargetNames: string[] = [];
 
 	addSvgTarget(targetName:string, buildRule:BuildRule) {
 		this.rules[targetName] = buildRule;
@@ -385,10 +369,8 @@ class BuildRuleBuilder {
 		pngTargetName:string, pngSize:RectangleSize<ComplexAmount>
 	) {
 		this.addSvgTarget(svgTargetName, svgBuildRule);
-		this.rules[pngTargetName] = {
-			prereqs: [svgTargetName],
-			cmd: svgToPngCmd("tdb:prereq", "tdb:target", decodeRectangleSize(pngSize, SGVST_PIXEL))
-		}
+		this.rules[pngTargetName] = batrazSvgRasterizationBuildRule(svgTargetName, decodeRectangleSize(pngSize, SGVST_PIXEL));
+		this.pngTargetNames.push(pngTargetName);
 	}
 
 	addRules(rules: {[targetName:string]: BuildRule}) {
@@ -433,7 +415,7 @@ for( const variantSlug in ALL_BUILD_VARIANTS ) {
 	brb.addRules({
 		[cmakeGenerateResult]: {
 			prereqs: ["CMakeLists.txt", "src/plugin/cpp"],
-			cmd: ["cmake","-G",VST3_CMAKE_COMPILER,"-A",variant.cmakeArch,"-D",`VST3_SDK_DIR=${VST3_SDK_DIR}`,"-D","SMTG_CREATE_PLUGIN_LINK=0","-S",".","-B",buildDir]
+			invoke: cmdFunc(["cmake","-G",VST3_CMAKE_COMPILER_PROMISE,"-A",variant.cmakeArch,"-D",muffledThen(VST3_SDK_DIR_PROMISE, dir => `VST3_SDK_DIR=${dir}`),"-D","SMTG_CREATE_PLUGIN_LINK=0","-S",".","-B",buildDir])
 		},
 		[vst3TargetDir]: {
 			targetType: "phony", // Let CMake figure it out!
@@ -504,11 +486,19 @@ brb.addRules({
 	"generated-svgs": {
 		prereqs: brb.svgTargetNames,
 	},
+	"generated-pngs": {
+		prereqs: brb.pngTargetNames,
+	}
 });
 
-const builder = new Builder({
-	logger,
-	rules: brb.rules,
-	defaultTargetNames: [universalVstTargetDir]
-});
-builder.processCommandLine(Deno.args).then(Deno.exit);
+export const buildRules = brb.rules;
+
+if( import.meta.main ) {
+	const builder = new Builder({
+		logger: new PrefixLogger("SG-P20-S builder:", console),
+		rules: buildRules,
+		globalPrerequisiteNames: ["make.ts"],
+		defaultTargetNames: [universalVstTargetDir]
+	});
+	builder.processCommandLine(Deno.args).then(Deno.exit);
+}

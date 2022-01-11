@@ -94,7 +94,7 @@ export async function store(blob:BlobLike1, opts:StoreOptions) : Promise<StoreIn
 					}
 				},
 				{
-					classRef: "http://ns.nuke24.net/SynthGen2100/FSAction/RemoveFileOrDirectory",
+					classRef: "http://ns.nuke24.net/SynthGen2100/FSAction/RemoveFile",
 					targetPath: tempPath,
 				},
 			]
@@ -109,6 +109,10 @@ export async function store(blob:BlobLike1, opts:StoreOptions) : Promise<StoreIn
 				{
 					classRef: "http://ns.nuke24.net/SynthGen2100/FSAction/RenameFile",
 					sourcePath: tempPath,
+					targetPath: destPath,
+				},
+				{
+					classRef: "http://ns.nuke24.net/SynthGen2100/FSAction/MakeFileReadOnly",
 					targetPath: destPath,
 				}
 			]

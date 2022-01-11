@@ -4,7 +4,7 @@ import {
 	expressionToFilePath,
 	FilePath,
 } from './actions.ts';
-
+import { readonlify } from './_util/readonlify.ts';
 
 interface Logger {
 	log(message:string, ...stuff:unknown[]) : void;
@@ -170,6 +170,8 @@ export default class Runner {
 			return runCmdAndRequireSuccess({
 				cmd: act.argv
 			});
+		case "http://ns.nuke24.net/SynthGen2100/FSAction/MakeFileReadOnly":
+			return readonlify(act.targetPath);
 		case "http://ns.nuke24.net/SynthGen2100/FSAction/AssertFileInfo":
 			{
 				const info = await stattish(act.targetPath);

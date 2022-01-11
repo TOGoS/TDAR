@@ -100,10 +100,16 @@ export interface RunCommand {
 	argv: string[],
 }
 
+export interface MakeFileReadOnly {
+	classRef: "http://ns.nuke24.net/SynthGen2100/FSAction/MakeFileReadOnly",
+	targetPath: FilePath,
+}
+
 export type FSAction =
 	AppendFile|AssertFileInfo|
 	FallbackFSAction|
 	LinkFile|MakeDirectory|
 	RemoveFile|RenameFile|RunCommand|
 	RemoveFileOrDirectory|
+	MakeFileReadOnly|
 	SerialFSAction|WriteFile;

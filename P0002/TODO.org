@@ -1,4 +1,4 @@
-*** TODO Replace makeplugin.bat/sh with make.ts
+*** DONE Replace makeplugin.bat/sh with make.ts
 
 *** TODO Update to work with Rack v2 SDK
 

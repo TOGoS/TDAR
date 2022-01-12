@@ -21,14 +21,24 @@ export class PrefixLogger implements Logger {
 	}
 }
 
+type FilePath = string;
+
 //// MinGW functions
 
-function mingwCmd(cmd:string[]) {
+interface MinGWCmdOpts {
+	env?: {[k:string]: string};
+}
+
+function mingwCmd(cmd:string[], opts:MinGWCmdOpts={} ) {
 	if( MINGW_DIR == undefined ) {
 		throw new Error("MINGW_DIR not set");
 	}
+	const envArgs : string[] = [];
+	for( const k in opts.env ) {
+		envArgs.push(`${k}=${opts.env[k]}`);
+	}
 
-	return [`${MINGW_DIR}/usr/bin/env.exe`, `RACK_DIR=${VCV_RACK_SDK_DIR}`, "MSYSTEM=MINGW64", "./docmd.sh", ...cmd];
+	return [`${MINGW_DIR}/usr/bin/env.exe`, ...envArgs, "MSYSTEM=MINGW64", "./docmd.sh", ...cmd];
 }
 
 function toMingwPath(path:string) {
@@ -75,9 +85,13 @@ export function doCmdAndRequireSuccess(opts:Deno.RunOptions & RunOutputSpec) : P
 }
 
 
-async function buildPlugin(pluginDir:string) : Promise<void> {
+async function buildVcvRackPlugin(pluginDir:FilePath, vcvSdkDir:FilePath) : Promise<void> {
 	const pluginMingwDir = await toMingwAbolutePath(pluginDir);
-	const cmd = mingwCmd(['make','-C',pluginMingwDir,'install']);
+	const cmd = mingwCmd(['make','-C',pluginMingwDir,'install'], {
+		env: {
+			RACK_DIR: vcvSdkDir
+		}
+	});
 	return doCmdAndRequireSuccess({cmd, ...inheritOutputs});
 }
 
@@ -169,7 +183,10 @@ const buildRules : {[name:string]: BuildRule} = {
 		targetType: "phony",
 		prereqs: [pluginDir],
 		invoke() : Promise<void> {
-			return buildPlugin(pluginDir);
+			if( VCV_RACK_SDK_DIR == undefined ) {
+				throw new Error(`VCV_RACK_SDK_DIR not defined`);
+			}
+			return buildVcvRackPlugin(pluginDir, VCV_RACK_SDK_DIR);
 		}
 	},
 	["dump-mingw-info"]: {

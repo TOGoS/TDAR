@@ -1,6 +1,8 @@
+import { copy } from "https://deno.land/std@0.119.0/streams/conversion.ts";
 import Builder, { BuildContext, BuildRule } from 'https://deno.land/x/tdbuilder@0.5.10/Builder.ts';
-import Logger, { NULL_LOGGER } from 'https://deno.land/x/tdbuilder@0.5.10/Logger.ts';
+import Logger from 'https://deno.land/x/tdbuilder@0.5.10/Logger.ts';
 import { cpR } from 'https://deno.land/x/tdbuilder@0.5.10/FSUtil.ts';
+import { uriToFilePath } from 'SGP0019PACKAGES/tdar@0.1/expressions.ts';
 
 export class PrefixLogger implements Logger {
 	public constructor(protected prefix: string, protected parent:Logger) {}
@@ -19,65 +21,76 @@ export class PrefixLogger implements Logger {
 	}
 }
 
-const selfDir = uriToFilePath(new URL('.', import.meta.url).toString());
-
-const JAVA_EXE = Deno.env.get("JAVA_EXE") ?? "java";
-const MINGW_DIR = Deno.env.get("MINGW_DIR");
-const VCV_RACK_SDK_DIR = Deno.env.get("VCV_RACK_SDK_DIR");
-const AM_DECODER_JAR = selfDir+"/ext-lib/AlmostMultipartDecoder.jar";
-
-function mingwCmd_v1(cmd:string) {
-	if( MINGW_DIR == undefined ) {
-		throw new Error("MINGW_DIR not set");
-	}
-
-	return [`${MINGW_DIR}/usr/bin/env.exe`, `RACK_DIR=${VCV_RACK_SDK_DIR}`, "MSYSTEM=MINGW64", "/usr/bin/bash", "-l", "-c", cmd];
-}
+//// MinGW functions
 
 function mingwCmd(cmd:string[]) {
 	if( MINGW_DIR == undefined ) {
 		throw new Error("MINGW_DIR not set");
 	}
 
-	return [`${MINGW_DIR}/usr/bin/env.exe`, `RACK_DIR=${VCV_RACK_SDK_DIR}`, "MSYSTEM=MINGW64", ...cmd];
+	return [`${MINGW_DIR}/usr/bin/env.exe`, `RACK_DIR=${VCV_RACK_SDK_DIR}`, "MSYSTEM=MINGW64", "./docmd.sh", ...cmd];
 }
 
-async function buildPlugin(pluginMingwDir:string) : Promise<void> {
+function toMingwPath(path:string) {
+	return path.replaceAll("\\","/");
+}
+function toMingwAbolutePath(path:string) : Promise<string> {
+	return Deno.realPath(path).then(toMingwPath);
+}
+
+//// Configuration
+
+const selfDir = uriToFilePath(new URL('.', import.meta.url).toString());
+
+const JAVA_EXE = Deno.env.get("JAVA_EXE") ?? "java";
+const MINGW_DIR = Deno.env.get("MINGW_DIR");
+const VCV_RACK_SDK_DIR = Deno.env.get("VCV_RACK_SDK_DIR");
+const AM_DECODER_JAR = selfDir+"/ext-lib/AlmostMultipartDecoder.jar";
+const VCV_PLUGIN_TEMPLATE_DIR = selfDir + "/VCVPluginTemplate";
+const SYNTHGENERATE_EXE = Deno.env.get("SYNTHGENERATE_EXE") ?? selfDir+"/Generator/target/debug/synthgenerate.exe";
+
+export function doCmd(opts:Deno.RunOptions & RunOutputSpec) : Promise<Deno.ProcessStatus> {
+	const proc = Deno.run(opts);
+   return proc.status().finally( () => { proc.close(); } )
+}
+
+// RunOutputSpec is here because I like to force the choice
+// of where outputs should go to be explicit.
+// Probably should do the same for input, or at least default to "null"
+
+interface RunOutputSpec {
+	stdout: "inherit" | "piped" | "null" | number;
+	stderr: "inherit" | "piped" | "null" | number;
+}
+
+const inheritOutputs : RunOutputSpec = {
+	stderr: "inherit",
+	stdout: "inherit",
+}
+
+export function doCmdAndRequireSuccess(opts:Deno.RunOptions & RunOutputSpec) : Promise<void> {
+	return doCmd(opts).then( status => {
+		return status.code == 0 ? Promise.resolve() : Promise.reject(new Error(`Command exited with status code ${status.code}`));
+	});
+}
+
+
+async function buildPlugin(pluginDir:string) : Promise<void> {
+	const pluginMingwDir = await toMingwAbolutePath(pluginDir);
 	const cmd = mingwCmd(['make','-C',pluginMingwDir,'install']);
-
-	const proc = Deno.run({cmd});
-	await proc.status();
-	proc.close();
+	return doCmdAndRequireSuccess({cmd, ...inheritOutputs});
 }
-
-/*
-vcv_plugin_slugs=(SG2100-P0002-SimpleOsc-Plugin)
-
-for vcv_plugin_slug in "${vcv_plugin_slugs[@]}" ; do
-	 vcv_plugin_dir="$vcv_plugins_dir/$vcv_plugin_slug"
-	 safer_rmrf "$vcv_plugin_dir"
-	 cp -R "$template_plugin_dir" "$vcv_plugin_dir"
-done
-
-"$java_exe" -jar "$p0002_dir/ext-lib/AlmostMultipartDecoder.jar" --extract:"$vcv_plugins_dir"="vcv-plugins" <"$sg_out"
-
-for vcv_plugin_slug in "${vcv_plugin_slugs[@]}" ; do
-	 vcv_plugin_dir="$vcv_plugins_dir/$vcv_plugin_slug"
-	 make -C "$vcv_plugin_dir" install
-done\
-*/
-
-import { uriToFilePath } from 'SGP0019PACKAGES/tdar@0.1/expressions.ts';
 
 async function generatePluginDir(pluginDir:string) : Promise<void> {
-	const pluginTemplateDir = selfDir + "/VCVPluginTemplate";
-	
-	await cpR(pluginTemplateDir, pluginDir);
+	const dirCheckRegex = /^.*\/vcv-plugins\/([^\/]+)$/;
+	if( dirCheckRegex.exec(pluginDir) == null ) {
+		throw new Error(`Refusing to rm -rf '${pluginDir}' because that path does not look quite as I expect`);
+	}
+	await Deno.remove(pluginDir, {recursive:true});
+	await cpR(VCV_PLUGIN_TEMPLATE_DIR, pluginDir);
 }
 
 const vcvPluginsDir = "target/vcv-plugins";
-
-import { copy } from "https://deno.land/std@0.119.0/streams/conversion.ts";
 
 async function extractAm(amFile:string, mapping:Record<string,string>) : Promise<void> {
 	const extractArgs : string[] = [];
@@ -103,14 +116,19 @@ async function extractAm(amFile:string, mapping:Record<string,string>) : Promise
 	}
 }
 
-const SYNTHGENERATE_EXE = selfDir+"/Generator/target/debug/synthgenerate.exe";
+const vcvPluginTemplateDir = `${selfDir}/VCVPluginTemplate`;
+const pluginName = "SG2100-P0002-SimpleOsc-Plugin"; // TODO: Derive from package am file
+const pluginPackageName = "SimpleOsc";
+const pluginDir = `${vcvPluginsDir}/${pluginName}`;
+const pluginPackageAmFile = `${vcvPluginsDir}/${pluginPackageName}.am`;
+const pluginDefinitionFile = `${selfDir}/Devices/${pluginPackageName}.xml`;
 
 const buildRules : {[name:string]: BuildRule} = {
-	"target/vcv-plugins/SimpleOsc.am": {
+	[pluginPackageAmFile]: {
 		targetType: "file",
 		async invoke(ctx:BuildContext) {
 			const proc = Deno.run({
-				cmd: [SYNTHGENERATE_EXE, selfDir+'/Devices/SimpleOsc.xml'],
+				cmd: [SYNTHGENERATE_EXE, pluginDefinitionFile],
 				stdin: "null",
 				stdout: "piped",
 			});
@@ -130,19 +148,36 @@ const buildRules : {[name:string]: BuildRule} = {
 			}
 		}
 	},
-	"target/vcv-plugins/SimpleOsc": {
+	[pluginDir]: {
 		targetType: "directory",
-		prereqs: ["target/vcv-plugins/SimpleOsc.am"],
+		prereqs: [vcvPluginTemplateDir, pluginPackageAmFile],
 		async invoke() : Promise<void> {
-			await generatePluginDir(`${vcvPluginsDir}/SimpleOsc`);
-			await extractAm(`${vcvPluginsDir}/SimpleOsc.am`, {[vcvPluginsDir]: "vcv-plugins"});
+			// TODO: Delete old plugin dir
+			await generatePluginDir(pluginDir);
+			await extractAm(pluginPackageAmFile, {[vcvPluginsDir]: "vcv-plugins"});
 		}
 	},
-	"target/vcv-plugins/SimpleOsc/install": {
+	"run-mingw-bash": {
+		invoke() : Promise<void> {
+			return doCmdAndRequireSuccess({
+				cmd: mingwCmd(["/usr/bin/bash", "-l"]),
+				...inheritOutputs
+			});
+		}
+	},
+	[`${pluginDir}/install`]: {
 		targetType: "phony",
-		prereqs: [`${vcvPluginsDir}/SimpleOsc`],
-		invoke() {
-			throw new Error("hurr durr something mingw");
+		prereqs: [pluginDir],
+		invoke() : Promise<void> {
+			return buildPlugin(pluginDir);
+		}
+	},
+	["dump-mingw-info"]: {
+		targetType: "phony",
+		prereqs: [pluginDir],
+		async invoke() : Promise<void> {
+			await doCmdAndRequireSuccess({cmd: mingwCmd(["bash","-c",'echo pwd="$(pwd)"; echo PATH="$PATH"']), ...inheritOutputs});
+			await doCmdAndRequireSuccess({cmd: mingwCmd(["env"]), ...inheritOutputs});
 		}
 	}
 }
@@ -153,7 +188,7 @@ if( import.meta.main ) {
 		logger: new PrefixLogger("SG-P2 builder:", console),
 		rules: buildRules,
 		globalPrerequisiteNames: ["make.ts"],
-		defaultTargetNames: ["target/vcv-plugins/SimpleOsc/install"],
+		defaultTargetNames: [`${pluginDir}/install`],
 	});
 
 	Deno.exit(await builder.processCommandLine(Deno.args));

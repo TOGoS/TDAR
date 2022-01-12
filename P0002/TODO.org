@@ -1,0 +1,13 @@
+*** TODO Replace makeplugin.bat/sh with make.ts
+
+*** TODO Update to work with Rack v2 SDK
+
+*** TODO Use source from ~P0019/packages/sgcpplib~
+
+*** TODO Change how plugin source directories are generated
+
+Currently, synthgenerate dumps files for everything found in the device definition.
+Would be good to first extract metadata on what plugins it defines,
+then intentionally generate source for any of those plugins.
+
+Otherwise the build process is pretty brittle and based on guessing or knowledge of what plugins e.g. SimpleOsc.xml defines.

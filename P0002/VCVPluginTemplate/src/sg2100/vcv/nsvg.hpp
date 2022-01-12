@@ -3,6 +3,7 @@
 
 #include <memory>
 #include <rack.hpp>
+#include <limits>
 
 namespace sg2100 { namespace vcv { namespace nsvg {
 

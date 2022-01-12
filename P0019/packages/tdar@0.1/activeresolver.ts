@@ -8,7 +8,7 @@ import {
 	SHA1URNExpression,
 	LiteralNumberExpression,
 	LiteralStringExpression,
-	RDFSubjectExpression,
+	SubjectExpression,
 
 	expressionToFilePath,
 	expressionToUri,
@@ -110,7 +110,7 @@ function parseNumber(numStr:number|string) : number {
 /** Either a literal value, a hash URI reference, or an RDFSubject thing */
 export type SimplifiedExpression =
 	LiteralNumberExpression|LiteralStringExpression|
-	SHA1URNExpression|RDFSubjectExpression<SHA1URN>;
+	SHA1URNExpression|SubjectExpression<SHA1URNExpression>;
 
 type NonCanonicalizedExpression = SimplifiedExpression & {
 	isCanonical?: false

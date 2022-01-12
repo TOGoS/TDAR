@@ -56,8 +56,25 @@ export interface FileExpression extends VariableExpression {
 export interface SHA1URNExpression extends VariableExpression {
 	variableName: SHA1URN
 }
-export interface RDFSubjectExpression<U extends string> extends VariableExpression {
-	variableName: `x-rdf-subject:${U}`
+
+export interface SubjectExpression<D extends Expression> extends VariableExpression {
+	/** Expression that provides a blob (a 'serialization' of the subject) that encodes the value */
+	serializationExpression: D,
+	/**
+	 * What serialization scheme was used?
+	 * Maybe a mime-type?  e.g.
+	 *   'application/rdf+xml'
+	 *   'application/ld+json' (subject is an RDF resource)
+	 *   'application/json'    (subject is a JavaScript object, i.e. a number,string,object,list,null,undefined)
+	 */
+	serializationFormatName: string,
+	/**
+	 * A name whose meaning depends on the serialization format, indicating which
+	 * object from the serialization we are referring to.
+	 * In an RDF document, this might be the node ID.
+	 * May be empty string to mean the 'root' object in cases where that is unambiguous.
+	 */
+	fragmentId: string,
 }
 
 //// Utilities for recognition and manipulation

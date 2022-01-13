@@ -143,6 +143,23 @@ async function extractAm(amFile:string, mapping:Record<string,string>) : Promise
 	}
 }
 
+function generateSubProjectTargets(subDir:FilePath, targetNames:string[]) : {[targetName:string]: BuildRule} {
+	const results : {[targetName:string]: BuildRule} = {}
+	for( const targetName of targetNames ) {
+		results[subDir+'/'+targetName] = {
+			targetType: "phony",
+			invoke() {
+				return doCmdAndRequireSuccess({
+					cwd: subDir,
+					cmd: [Deno.execPath(),"run","-A","make.ts",targetName],
+					...inheritOutputs
+				})
+			}
+		};
+	}
+	return results;
+}
+
 const vcvPluginTemplateDir = `${selfDir}/VCVPluginTemplate`;
 const pluginName = "SG2100-P0002-SimpleOsc-Plugin"; // TODO: Derive from package am file
 const pluginPackageName = "SimpleOsc";
@@ -226,16 +243,7 @@ const buildRules : {[name:string]: BuildRule} = {
 			await doCmdAndRequireSuccess({cmd: mingwCmd(["env"]), ...inheritOutputs});
 		}
 	},
-	"Generator/rustfmt+build": {
-		targetType: "phony",
-		invoke() {
-			return doCmdAndRequireSuccess({
-				cwd: "Generator",
-				cmd: ["deno","run","-A","make.ts","rustfmt+build"],
-				...inheritOutputs
-			})
-		}
-	}
+	...generateSubProjectTargets("Generator", ["build", "rustfmt+build"]),
 }
 
 

@@ -33,6 +33,13 @@ This seemed to fix it:
 
 *** TODO Generate tooltips for I/O ports based on...name, or dc:description?
 
+#+BEGIN_SRC
+configOutput(OUT_OUT, "Audio output");
+#+END_SRC
+
+Results in 'Audio output output'.
+
+
 *** TODO Change how plugin source directories are generated
 
 Currently, synthgenerate dumps files for everything found in the device definition.

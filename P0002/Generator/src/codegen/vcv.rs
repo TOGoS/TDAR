@@ -501,7 +501,7 @@ impl VcvPluginCppifier {
         let vcv_inputs_expr = cpp::identifier("inputs");
         let vcv_params_expr = cpp::identifier("params");
 
-        let mut param_config_statements: Vec<TRef<dyn cpp::Statement>> = vec![];
+        let mut port_config_statements: Vec<TRef<dyn cpp::Statement>> = vec![];
 
         for component in &vcvmod.components {
             match &**component {
@@ -530,7 +530,7 @@ impl VcvPluginCppifier {
                         ValueNode::Input {},
                     );
                     // https://vcvrack.com/docs/structrack_1_1engine_1_1Module#ae69440d47db74c56384c48bad32127ed
-                    param_config_statements.push(cpp::funcall_stmt(
+                    port_config_statements.push(cpp::funcall_stmt(
                         "configParam",
                         vec![
                             // param id, min, max, default, label, unit
@@ -565,6 +565,13 @@ impl VcvPluginCppifier {
                         },
                     );
                     value_nodes.insert(value_node_name.clone(), ValueNode::Input {});
+                    port_config_statements.push(cpp::funcall_stmt(
+                        "configInput",
+                        vec![
+                            cpp::identifier(&number_name),
+                            cpp::literal_string(name), // TODO: Or title
+                        ],
+                    ));
                 }
                 DeviceComponent::Buffer {
                     name,
@@ -587,7 +594,7 @@ impl VcvPluginCppifier {
                 } => {
                     let number_name = self.new_const_name("OUT", &name);
                     component_number_names.insert(name.clone(), number_name.clone());
-                    output_enum_names.push(number_name);
+                    output_enum_names.push(number_name.clone());
 
                     let value_node_name = component_attribute_node_name(name, "value");
                     output_value_node_names.insert(name.clone(), value_node_name.clone());
@@ -600,6 +607,13 @@ impl VcvPluginCppifier {
                             value_expression: value_expression.clone(),
                         },
                     );
+                    port_config_statements.push(cpp::funcall_stmt(
+                        "configOutput",
+                        vec![
+                            cpp::identifier(&number_name),
+                            cpp::literal_string(name), // TODO: Or title
+                        ],
+                    ));
                 }
                 DeviceComponent::Indicator {
                     name,
@@ -607,7 +621,7 @@ impl VcvPluginCppifier {
                 } => {
                     let number_name = self.new_const_name("LIGHT", &name);
                     component_number_names.insert(name.clone(), number_name.clone());
-                    light_enum_names.push(number_name);
+                    light_enum_names.push(number_name.clone());
 
                     let value_node_name = component_attribute_node_name(name, "value");
                     indicator_value_node_names.insert(name.clone(), value_node_name.clone());
@@ -622,6 +636,13 @@ impl VcvPluginCppifier {
                             value_expression: value_expression.clone(),
                         },
                     );
+                    port_config_statements.push(cpp::funcall_stmt(
+                        "configLight",
+                        vec![
+                            cpp::identifier(&number_name),
+                            cpp::literal_string(name), // TODO: Or title
+                        ],
+                    ));
                 }
             }
         }
@@ -1116,7 +1137,7 @@ impl VcvPluginCppifier {
                             ],
                             ..Default::default()
                         }),
-                        cpp::stmt_group(param_config_statements, 0),
+                        cpp::stmt_group(port_config_statements, 0),
                     ],
                 }),
                 TRef::new(process_function_def),

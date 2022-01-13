@@ -1370,13 +1370,13 @@ impl VcvPluginCppifier {
         let includes: Vec<TRef<dyn cpp::Statement>> = vec![
             // cpp::angled_include("algorithm"), // C++17 has clamp, but VCV uses C++11
             cpp::angled_include("rack.hpp"),
-            cpp::quoted_include("sg2100/constants.hpp"),
-            cpp::quoted_include("sg2100/math.hpp"),
-            cpp::quoted_include("sg2100/ValueNode.hpp"),
-            cpp::quoted_include("sg2100/vcv/createvcvmodel.hpp"),
-            cpp::quoted_include("sg2100/vcv/PortFrame.hpp"),
-            cpp::quoted_include("sg2100/vcv/helpers.hpp"),
-            cpp::quoted_include("sg2100/vcv/nsvg.hpp"),
+            cpp::angled_include("sg2100/constants.hpp"),
+            cpp::angled_include("sg2100/math.hpp"),
+            cpp::angled_include("sg2100/ValueNode.hpp"),
+            cpp::angled_include("sg2100/vcv/createvcvmodel.hpp"),
+            cpp::angled_include("sg2100/vcv/PortFrame.hpp"),
+            cpp::angled_include("sg2100/vcv/helpers.hpp"),
+            cpp::angled_include("sg2100/vcv/nsvg.hpp"),
         ];
 
         let mut plugin_init_statements: Vec<TRef<dyn cpp::Statement>> =

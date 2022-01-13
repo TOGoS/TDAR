@@ -266,7 +266,7 @@
 		</sgwv:RoundBlackKnob>
 		
 		<sgw2:OutputFrame>
-			<sgw:text>OUT</sgw:text>
+			<sgw:text>OUI</sgw:text>
 			<sgw:position>22.5vcvpx, 287vcvpx</sgw:position>
 		</sgw2:OutputFrame>
 		<sgwv:PJ301MPort>

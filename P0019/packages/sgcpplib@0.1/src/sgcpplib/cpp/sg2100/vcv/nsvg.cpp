@@ -1,4 +1,4 @@
-#include "nsvg.hpp"
+#include <sg2100/vcv/nsvg.hpp>
 #include <rack.hpp>
 
 uint8_t sg2100::vcv::nsvg::encodeColorComponent(float value) {

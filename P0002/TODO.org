@@ -29,7 +29,9 @@ This seemed to fix it:
                 }
 #+END_SRC
 
-*** TODO Use source from ~P0019/packages/sgcpplib~
+*** DONE Use source from ~P0019/packages/sgcpplib~
+
+*** TODO Generate tooltips for I/O ports based on...name, or dc:description?
 
 *** TODO Change how plugin source directories are generated
 

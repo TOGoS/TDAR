@@ -2,7 +2,7 @@
 RACK_DIR ?= ../..
 
 # FLAGS will be passed to both the C and C++ compiler
-FLAGS +=
+FLAGS += -Ilib-include
 CFLAGS +=
 CXXFLAGS +=
 
@@ -11,12 +11,12 @@ CXXFLAGS +=
 LDFLAGS +=
 
 # Add .cpp files to the build
-SOURCES += $(wildcard src/*.cpp) src/ext-libs.cpp
+SOURCES += $(wildcard src/*.cpp lib-src/*.cpp)
 
 # A bit of a hack for until I come with a more systematic way
 # to bundle depended-on C++ files:
-src/ext-libs.cpp: $(shell find src/sg2100)
-	find src/sg2100 -name '*.cpp' -printf "#include \"../%p\"" >"$@"
+#src/ext-libs.cpp: $(shell find src/sg2100)
+#	find src/sg2100 -name '*.cpp' -printf "#include \"../%p\"" >"$@"
 
 # Add files to the ZIP package when running `make dist`
 # The compiled plugin and "plugin.json" are automatically added.

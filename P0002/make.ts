@@ -1,7 +1,7 @@
 import { copy } from "https://deno.land/std@0.119.0/streams/conversion.ts";
 import Builder, { BuildContext, BuildRule } from 'https://deno.land/x/tdbuilder@0.5.10/Builder.ts';
 import Logger from 'https://deno.land/x/tdbuilder@0.5.10/Logger.ts';
-import { cpR } from 'https://deno.land/x/tdbuilder@0.5.10/FSUtil.ts';
+import { cpR, makeRemoved, mkParentDirs } from 'https://deno.land/x/tdbuilder@0.5.10/FSUtil.ts';
 import { uriToFilePath } from 'SGP0019PACKAGES/tdar@0.1/expressions.ts';
 
 import { prettyCmd } from 'SGP0019PACKAGES/sgutils@0.1/cmdutil.ts';
@@ -67,6 +67,7 @@ const VCV_RACK_SDK_DIR = Deno.env.get("VCV_RACK_SDK_DIR");
 const AM_DECODER_JAR = selfDir+"/ext-lib/AlmostMultipartDecoder.jar";
 const VCV_PLUGIN_TEMPLATE_DIR = selfDir + "/VCVPluginTemplate";
 const SYNTHGENERATE_EXE = Deno.env.get("SYNTHGENERATE_EXE") ?? selfDir+"/Generator/target/debug/synthgenerate.exe";
+const ADDITIONAL_SOURCE_DIRS = ["../P0019/packages/sgcpplib@0.1/src/sgcpplib/cpp"];
 
 export function doCmd(opts:Deno.RunOptions & RunOutputSpec) : Promise<Deno.ProcessStatus> {
 	const proc = Deno.run(opts);
@@ -113,7 +114,7 @@ async function generatePluginDir(pluginDir:string) : Promise<void> {
 	if( dirCheckRegex.exec(pluginDir) == null ) {
 		throw new Error(`Refusing to rm -rf '${pluginDir}' because that path does not look quite as I expect`);
 	}
-	await Deno.remove(pluginDir, {recursive:true});
+	await makeRemoved(pluginDir, {recursive:true});
 	await cpR(VCV_PLUGIN_TEMPLATE_DIR, pluginDir);
 }
 
@@ -153,7 +154,7 @@ function generateSubProjectTargets(subDir:FilePath, targetNames:string[]) : {[ta
 					cwd: subDir,
 					cmd: [Deno.execPath(),"run","-A","make.ts",targetName],
 					...inheritOutputs
-				})
+				});
 			}
 		};
 	}
@@ -167,6 +168,49 @@ const pluginDir = `${vcvPluginsDir}/${pluginName}`;
 const pluginPackageAmFile = `${vcvPluginsDir}/${pluginPackageName}.am`;
 const pluginDefinitionFile = `${selfDir}/Devices/${pluginPackageName}.xml`;
 
+import { CCollector, Collected } from '../P0019/src/sgutils/deno/ccollect.ts';
+
+function ccollect(rootFiles:FilePath[], sourceDirs:FilePath[]) : Promise<Collected[]> {
+	const cc = new CCollector();
+	for( const sd of sourceDirs ) cc.addIncludeDir({
+		collectAssociatedCpps: true,
+		dir: sd,
+	})
+	const rootPathSet : Set<string> = new Set();
+	for( const rf of rootFiles ) {
+		rootPathSet.add(rf);
+		cc.addRoot(rf);
+	}
+	cc.blacklist.push(/^rack\.hpp$/);
+	cc.blacklist.push(/^[^\.]+$/); // std includes
+	return cc.collect().then( collected => {
+		return collected.filter(c => !rootPathSet.has(c.targetFile.fullPath))
+	});
+}
+
+async function writeCcollected(collected:Collected[], headerDestDir:FilePath, sourceDestFile:FilePath) : Promise<void> {
+	await mkParentDirs(sourceDestFile);
+	const extLibCpp = await Deno.open(sourceDestFile, {createNew: true, write: true});
+	try {
+		for( const col of collected ) {
+			if( col.disposition == "source" ) {
+				const source = await Deno.open(col.targetFile.fullPath, {read:true});
+				try {
+					await copy(source, extLibCpp);
+				} finally {
+					source.close();
+				}
+			} else {
+				const headerDestFile = headerDestDir + '/' + col.targetFile.relativePath;
+				await mkParentDirs(headerDestFile);
+				await Deno.copyFile(col.targetFile.fullPath, headerDestFile);
+			}
+		}
+	} finally {
+		extLibCpp.close();
+	}
+}
+
 const buildRules : {[name:string]: BuildRule} = {
 	[pluginPackageAmFile]: {
 		targetType: "file",
@@ -179,7 +223,7 @@ const buildRules : {[name:string]: BuildRule} = {
 				stdin: "null",
 				stdout: "piped",
 			});
-			await Deno.remove(ctx.targetName).catch( err => err.name == "NotFound" ? undefined : Promise.reject(err));
+			await makeRemoved(ctx.targetName);
 			try {
 				const amDestStream = await Deno.open(ctx.targetName, {
 					write: true,
@@ -202,11 +246,13 @@ const buildRules : {[name:string]: BuildRule} = {
 	[pluginDir]: {
 		targetType: "directory",
 		keepOnFailure: false,
-		prereqs: [vcvPluginTemplateDir, pluginPackageAmFile],
+		prereqs: [vcvPluginTemplateDir, pluginPackageAmFile, ...ADDITIONAL_SOURCE_DIRS],
 		async invoke() : Promise<void> {
 			// TODO: Delete old plugin dir
 			await generatePluginDir(pluginDir);
 			await extractAm(pluginPackageAmFile, {[vcvPluginsDir]: "vcv-plugins"});
+			const collected = await ccollect([`${pluginDir}/src/plugin.cpp`], ADDITIONAL_SOURCE_DIRS);
+			writeCcollected(collected, `${pluginDir}/lib-include`, `${pluginDir}/lib-src/libs.cpp`);
 		}
 	},
 	"run-mingw-bash": {

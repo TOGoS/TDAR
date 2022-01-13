@@ -23,9 +23,14 @@ rack::plugin::Model* createVcvModel(const std::string &slug, const typename TMod
 			return m;
 		}
 		app::ModuleWidget* createModuleWidget(rack::engine::Module* m) override {
-			m->engine::Module::model = this;
-			app::ModuleWidget* mw = new TModuleWidget(m, widgetParams);
-			mw->model = this;
+			TModule* tm = NULL;
+			if (m) {
+				assert(m->model == this);
+				tm = dynamic_cast<TModule*>(m);
+			}
+			app::ModuleWidget* mw = new TModuleWidget(tm, widgetParams);
+			assert(mw->module == m);
+			mw->setModel(this);
 			return mw;
 		}
 	};

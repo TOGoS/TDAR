@@ -1,6 +1,33 @@
 *** DONE Replace makeplugin.bat/sh with make.ts
 
-*** TODO Update to work with Rack v2 SDK
+*** DONE Update to work with Rack v2 SDK
+
+*** DONE Update to not crash with Rack v2 SDK
+
+**** DONE Make a crappy plugin following the old fashioned guidelines
+
+~C:/Users/TOGoS/stuff/junk/Rack2PluginAA~.  Manually enter Msys2, horse with .env, etc.  Build it.
+
+**** DONE Replace ~createModuleWidget~ implementation
+
+This seemed to fix it:
+
+#+BEGIN_SRC diff
+                app::ModuleWidget* createModuleWidget(rack::engine::Module* m) override {
+-                       m->engine::Module::model = this;
+-                       app::ModuleWidget* mw = new TModuleWidget(m, widgetParams);
+-                       mw->model = this;
++                       TModule* tm = NULL;
++                       if (m) {
++                               assert(m->model == this);
++                               tm = dynamic_cast<TModule*>(m);
++                       }
++                       app::ModuleWidget* mw = new TModuleWidget(tm, widgetParams);
++                       assert(mw->module == m);
++                       mw->setModel(this);
+                        return mw;
+                }
+#+END_SRC
 
 *** TODO Use source from ~P0019/packages/sgcpplib~
 

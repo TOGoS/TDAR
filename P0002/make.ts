@@ -243,17 +243,29 @@ const buildRules : {[name:string]: BuildRule} = {
 			}
 		}
 	},
-	[pluginDir]: {
+	[`${pluginDir}/src`]: {
 		targetType: "directory",
 		keepOnFailure: false,
-		prereqs: [vcvPluginTemplateDir, pluginPackageAmFile, ...ADDITIONAL_SOURCE_DIRS],
+		prereqs: [vcvPluginTemplateDir, pluginPackageAmFile],
 		async invoke() : Promise<void> {
 			// TODO: Delete old plugin dir
 			await generatePluginDir(pluginDir);
-			await extractAm(pluginPackageAmFile, {[vcvPluginsDir]: "vcv-plugins"});
+			await extractAm(pluginPackageAmFile, {[pluginDir]: `vcv-plugins/${pluginName}`});
+		}
+	},
+	[`${pluginDir}/lib-include`]: { // Actually also `${pluginDir}/lib-src/libs.cpp`
+		prereqs: [`${pluginDir}/src`, ...ADDITIONAL_SOURCE_DIRS],
+		async invoke() : Promise<void> {
+			await makeRemoved(`${pluginDir}/lib-include`, {recursive:true});
+			await makeRemoved(`${pluginDir}/lib-src/libs.cpp`);
 			const collected = await ccollect([`${pluginDir}/src/plugin.cpp`], ADDITIONAL_SOURCE_DIRS);
 			writeCcollected(collected, `${pluginDir}/lib-include`, `${pluginDir}/lib-src/libs.cpp`);
 		}
+	},
+	[pluginDir]: {
+		targetType: "directory",
+		keepOnFailure: false,
+		prereqs: [`${pluginDir}/src`, `${pluginDir}/lib-include`],
 	},
 	"run-mingw-bash": {
 		invoke() : Promise<void> {

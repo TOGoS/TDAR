@@ -40,3 +40,30 @@ Would be good to first extract metadata on what plugins it defines,
 then intentionally generate source for any of those plugins.
 
 Otherwise the build process is pretty brittle and based on guessing or knowledge of what plugins e.g. SimpleOsc.xml defines.
+
+**** TODO Fix supersaw so that it doesn't crash if inputs attached in 'wrong' order
+
+**** TODO Figure out how to TDARify plugin generation
+
+XML -[Generator]-> plugin.am -[compile]-> what goes here?
+
+Maybe the ~.vcvplugin~ file, e.g. ~SG2100-P0002-SimpleOsc-Plugin-2.0.3-win.vcvplugin~, could go in 'what goes here'.
+The last step, to install it, is just copying to ~C:\Users\TOGoS\Documents\Rack2\plugins~
+
+I want to find the code in ~$(RACK_DIR)/plugin.mk~ that describes this process so I don't have to guess about it.
+
+Here it is:
+
+#+BEGIN_QUOTE makefile
+install: dist
+	mkdir -p "$(RACK_USER_DIR)"/plugins/
+	cp dist/*.vcvplugin "$(RACK_USER_DIR)"/plugins/
+#+END_QUOTE
+
+And here's the part that makes the ~.vcvplugin~, as the last step of ~dist~ (which is ~.PHONY~):
+
+#+BEGIN_SRC makefile
+	cd dist && tar -c $(SLUG) | zstd -$(ZSTD_COMPRESSION_LEVEL) -o "$(SLUG)"-"$(VERSION)"-$(ARCH_OS_NAME).vcvplugin
+#+END_SRC
+
+The Makefile isn't actually too terrible.

@@ -8,7 +8,9 @@ use crate::codegen::cpp::{
 use crate::model::device::{DeviceComponent, DevicePrototype, SignalType};
 use crate::model::widget::{Widget, WidgetBounds, WidgetPosition};
 use crate::util::TRef;
+use regex::Regex;
 use std::collections::{HashMap, HashSet};
+use std::fmt::Display;
 
 #[derive(Debug)]
 pub struct Model {
@@ -18,9 +20,56 @@ pub struct Model {
     pub panel_key: String,
 }
 
+#[derive(Debug, Clone, Copy)]
+pub struct PartialVcvPluginVersion {
+    // Major version is determined by the generator!
+    pub minor: u32,
+    pub revision: u32,
+}
+impl PartialVcvPluginVersion {
+    pub fn for_vcv_major_version(&self, major: u32) -> VcvPluginVersion {
+        return VcvPluginVersion {
+            major: major,
+            minor: self.minor,
+            revision: self.revision,
+        };
+    }
+    pub fn parse(vstr: &str) -> Option<PartialVcvPluginVersion> {
+        VCV_PLUGIN_VERSION_REGEX.captures(vstr).and_then(|cap| {
+            Some(PartialVcvPluginVersion {
+                minor: cap.get(1).unwrap().as_str().parse::<u32>().unwrap(),
+                revision: cap.get(2).unwrap().as_str().parse::<u32>().unwrap(),
+            })
+        })
+    }
+}
+impl Display for PartialVcvPluginVersion {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "x.{}.{}", self.minor, self.revision)
+    }
+}
+
+#[derive(Debug)]
+pub struct VcvPluginVersion {
+    pub major: u32,
+    pub minor: u32,
+    pub revision: u32,
+}
+impl Display for VcvPluginVersion {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}.{}.{}", self.major, self.minor, self.revision)
+    }
+}
+
+lazy_static! {
+    static ref VCV_PLUGIN_VERSION_REGEX: Regex =
+        Regex::new(r"(?x) (?i) x \. ([0-9]+) \. ([0-9]+) $").unwrap();
+}
+
 #[derive(Debug)]
 pub struct Plugin {
     pub slug: String,
+    pub version: Option<PartialVcvPluginVersion>,
     pub title: Option<String>, // 'name', not to be confused with slug
     pub brand_name: Option<String>,
     pub description: Option<String>,
@@ -1269,12 +1318,7 @@ impl VcvPluginCppifier {
 
         let shift = bounds.top_left().scale(-1f64);
 
-        self.collect_widget_init_statements(
-            &shift,
-            widget,
-            &component_ids,
-            &mut init_statements,
-        )?;
+        self.collect_widget_init_statements(&shift, widget, &component_ids, &mut init_statements)?;
 
         let class_name = self
             .new_identifier(&upper_camel_case(class_name_suggestion))
@@ -1445,14 +1489,32 @@ pub fn generate_plugin_cpp(plugin: &Plugin) -> io::Result<TRef<dyn cpp::Statemen
 
 use crate::codegen::json::{JsonWritable, JsonWriter};
 
+#[derive(Clone, Copy)]
+pub struct PluginGenerationOptions {
+    pub vcv_major_version: u32,
+}
 struct PluginMetadata {
     plugin: TRef<Plugin>,
+    options: PluginGenerationOptions,
 }
 impl JsonWritable for PluginMetadata {
     fn emit(&self, writer: &mut dyn JsonWriter) -> io::Result<()> {
+        let version: PartialVcvPluginVersion = self.plugin.version.ok_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::Other,
+                "plugin must, but does not, specify version",
+            )
+        })?;
+
         writer.open_object()?;
         writer.emit_kv_str("slug", &self.plugin.slug)?;
-        writer.emit_kv_str("version", "1.0.0")?; // Version of VCV to work with
+        writer.emit_kv_str(
+            "version",
+            version
+                .for_vcv_major_version(self.options.vcv_major_version)
+                .to_string()
+                .as_str(),
+        )?;
         writer.emit_kv_str(
             "name",
             match &self.plugin.title {
@@ -1495,6 +1557,12 @@ impl JsonWritable for PluginMetadata {
     }
 }
 
-pub fn generate_plugin_json(plugin: TRef<Plugin>) -> io::Result<Box<dyn JsonWritable>> {
-    Ok(Box::new(PluginMetadata { plugin: plugin }))
+pub fn generate_plugin_json(
+    plugin: TRef<Plugin>,
+    opts: &PluginGenerationOptions,
+) -> io::Result<Box<dyn JsonWritable>> {
+    Ok(Box::new(PluginMetadata {
+        plugin: plugin,
+        options: *opts,
+    }))
 }

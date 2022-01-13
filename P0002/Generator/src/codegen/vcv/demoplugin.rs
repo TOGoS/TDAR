@@ -362,6 +362,10 @@ pub fn make_test_plugin() -> vcv::Plugin {
 
     vcv::Plugin {
         slug: "SG2100-P0002-DemoPlugin".to_string(),
+        version: Some(vcv::PartialVcvPluginVersion {
+            minor: 1,
+            revision: 0,
+        }),
         brand_name: Some("SynthGen2100".to_string()),
         title: Some("SynthGen2100 Built-in VCV Plugin".to_string()),
         description: Some("Very simple, crappy, proof-of-concept plugin".to_string()),

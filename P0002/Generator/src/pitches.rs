@@ -11,7 +11,7 @@ fn pitch_offset(note_name: &str) -> Option<i32> {
         "f" => Some(8),
         "f\u{266f}" | "g\u{266d}" => Some(9),
         "g" => Some(10),
-        "g\u{266f}"|"a\u{266d}" => Some(11),
+        "g\u{266f}" | "a\u{266d}" => Some(11),
         "a" => Some(12),
         "a\u{266f}" | "b\u{266d}" => Some(13),
         "b" => Some(14),
@@ -97,14 +97,14 @@ mod test {
         assert!(pitch.is_some());
         assert_eq!(21, pitch.unwrap().number);
     }
-    
+
     #[test]
     fn test_parse_gminus1() {
         let pitch = parse_pitch("g-1");
         assert!(pitch.is_some());
         assert_eq!(7, pitch.unwrap().number);
     }
-    
+
     #[test]
     fn test_relative_frequency() {
         assert!(numbered_pitch(24).relative_frequency(&numbered_pitch(12)) == 2.0);

@@ -35,7 +35,7 @@ macro_rules! unsupported_predicate_error {
 }
 fn unhandled_predicate(predicate_iri: &str, class_name: &str) -> GenericResult<()> {
     match predicate_iri {
-        names::DC_TITLE|names::DC_DESCRIPTION => Ok(()),
+        names::DC_TITLE | names::DC_DESCRIPTION => Ok(()),
         names::RDF_TYPE => Ok(()),
         _ => return unsupported_predicate_error!(predicate_iri, class_name),
     }
@@ -567,6 +567,7 @@ impl VcvPluginBuilder {
                 slug: "".to_string(),
                 title: None,
                 brand_name: None,
+                version: None,
                 description: None,
                 devices: HashMap::new(),
                 panels: HashMap::new(),
@@ -591,6 +592,13 @@ impl FromRdfBuilder for VcvPluginBuilder {
             }
             names::VCV_BRAND_NAME => {
                 self.plugin.brand_name = Some(object.to_string()?);
+            }
+            names::VCV_VERSION => {
+                let ver_string = object.to_string()?;
+                self.plugin.version = vcv::PartialVcvPluginVersion::parse(&ver_string);
+                if self.plugin.version.is_none() {
+                    return error!("VCV version string should be of form 'x.<MINOR>.<REVISION>'; failed to parse '{}'", &ver_string);
+                }
             }
             names::VCV_PLUGIN_MODELS => {
                 for modbuild in object.to_building_vec()? {

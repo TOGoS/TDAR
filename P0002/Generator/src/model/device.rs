@@ -20,7 +20,7 @@ pub enum SignalType {
     /// 0 = C4 = 261.6256 Hz, -1 = C3, +1 = C5, etc
     UnitPerOctave,
     /// Do no conversion; number is set directly by the user
-    Unitless
+    Unitless,
 }
 
 #[derive(Debug)]

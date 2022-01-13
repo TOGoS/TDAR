@@ -65,6 +65,7 @@ pub const ST_UNIT_BRIGHTNESS: &str =
 pub const VCV_PLUGIN: &str = "http://ns.nuke24.net/SynthGen2100/VCVRack/Plugin";
 pub const VCV_SLUG: &str = "http://ns.nuke24.net/SynthGen2100/VCVRack/slug";
 pub const VCV_BRAND_NAME: &str = "http://ns.nuke24.net/SynthGen2100/VCVRack/brandName";
+pub const VCV_VERSION: &str = "http://ns.nuke24.net/SynthGen2100/VCVRack/version";
 pub const VCV_PLUGIN_MODELS: &str = "http://ns.nuke24.net/SynthGen2100/VCVRack/Plugin/models";
 pub const VCV_MODEL: &str = "http://ns.nuke24.net/SynthGen2100/VCVRack/Model";
 pub const VCV_MODEL_DEVICE: &str = "http://ns.nuke24.net/SynthGen2100/VCVRack/Model/device";

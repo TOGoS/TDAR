@@ -64,6 +64,9 @@ impl Display for VcvPluginVersion {
 lazy_static! {
     static ref VCV_PLUGIN_VERSION_REGEX: Regex =
         Regex::new(r"(?x) (?i) x \. ([0-9]+) \. ([0-9]+) $").unwrap();
+    static ref OUTPUT_SUFFIX_REGEX: Regex = Regex::new(r"(?x) (?i) \s+ out(?:put)? $").unwrap();
+    static ref INPUT_SUFFIX_REGEX: Regex = Regex::new(r"(?x) (?i) \s+ in(?:put)? $").unwrap();
+    static ref LIGHT_SUFFIX_REGEX: Regex = Regex::new(r"(?x) (?i) \s+ light $").unwrap();
 }
 
 #[derive(Debug)]
@@ -444,6 +447,15 @@ fn get_in_map_or_error<'a, T>(
     }
 }
 
+fn component_title(title: &Option<String>, name: &str, remove_postfix: &Regex) -> String {
+    let mut tval: &str = title.as_ref().map(|s| s.as_str()).unwrap_or(name);
+    let postfix_pos = remove_postfix.find(tval);
+    if postfix_pos.is_some() {
+        tval = &tval[..postfix_pos.unwrap().start()];
+    }
+    return tval.to_string();
+}
+
 struct VcvPluginCppifier {
     used_identifiers: HashSet<String>,
 }
@@ -549,7 +561,11 @@ impl VcvPluginCppifier {
                         ],
                     ));
                 }
-                DeviceComponent::Input { name, signal_type } => {
+                DeviceComponent::Input {
+                    name,
+                    title,
+                    signal_type,
+                } => {
                     let number_name = self.new_const_name("IN", &name);
                     let value_node_name = component_attribute_node_name(name, "value");
                     component_number_names.insert(name.clone(), number_name.clone());
@@ -569,12 +585,17 @@ impl VcvPluginCppifier {
                         "configInput",
                         vec![
                             cpp::identifier(&number_name),
-                            cpp::literal_string(name), // TODO: Or title
+                            cpp::literal_string(&component_title(
+                                &title,
+                                &name,
+                                &INPUT_SUFFIX_REGEX,
+                            )),
                         ],
                     ));
                 }
                 DeviceComponent::Buffer {
                     name,
+                    title: _,
                     channel_count_expression,
                     value_expression,
                 } => {
@@ -588,6 +609,7 @@ impl VcvPluginCppifier {
                 }
                 DeviceComponent::Output {
                     name,
+                    title,
                     signal_type: _, // We'll check it later!
                     channel_count_expression,
                     value_expression,
@@ -611,12 +633,17 @@ impl VcvPluginCppifier {
                         "configOutput",
                         vec![
                             cpp::identifier(&number_name),
-                            cpp::literal_string(name), // TODO: Or title
+                            cpp::literal_string(&component_title(
+                                &title,
+                                &name,
+                                &OUTPUT_SUFFIX_REGEX,
+                            )),
                         ],
                     ));
                 }
                 DeviceComponent::Indicator {
                     name,
+                    title,
                     value_expression,
                 } => {
                     let number_name = self.new_const_name("LIGHT", &name);
@@ -640,7 +667,11 @@ impl VcvPluginCppifier {
                         "configLight",
                         vec![
                             cpp::identifier(&number_name),
-                            cpp::literal_string(name), // TODO: Or title
+                            cpp::literal_string(&component_title(
+                                &title,
+                                &name,
+                                &LIGHT_SUFFIX_REGEX,
+                            )),
                         ],
                     ));
                 }

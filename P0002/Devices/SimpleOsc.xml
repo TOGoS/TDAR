@@ -23,15 +23,18 @@
 		<sgc:Input>
 			<sgc:signalType rdf:resource="http://ns.nuke24.net/SynthGen2100/Signal/Analog/UnitPerOctave"/>
 			<sgc:name>voct</sgc:name>
+			<dc:title>V/Oct</dc:title>
 			<sgc:isPolyphonic rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</sgc:isPolyphonic>
 		</sgc:Input>
 		<sgc:Input>
 			<sgc:signalType rdf:resource="http://ns.nuke24.net/SynthGen2100/Signal/Analog/UnitUnipolarCV"/>
 			<sgc:name>gate</sgc:name>
+			<dc:title>Gate</dc:title>
 			<sgc:isPolyphonic rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</sgc:isPolyphonic>
 		</sgc:Input>
 		<sgc:Buffer>
 			<sgc:name>ampmult</sgc:name>
+			<dc:title>Amplitude Multiplier</dc:title>
 			<sgc:channelCountExpression>component:gate.value.count</sgc:channelCountExpression>
 			<sgc:valueExpression>
 				(sg:max (sg:clamp component:gate.value 0 1) (* component:ampmult.value.previous 0.999))
@@ -39,6 +42,7 @@
 		</sgc:Buffer>
 		<sgc:Buffer>
 			<sgc:name>trigger</sgc:name>
+			<dc:title>Trigger</dc:title>
 			<sgc:channelCountExpression>component:gate.value.count</sgc:channelCountExpression>
 			<!-- 1 for a single sample when gate has gone from <=0.3 to >0.3 -->
 			<sgc:valueExpression>
@@ -52,6 +56,7 @@
 		</sgc:Buffer>
 		<sgc:Buffer>
 			<sgc:name>noteclock</sgc:name>
+			<dc:title>Note Clock</dc:title>
 			<sgc:channelCountExpression>component:gate.value.count</sgc:channelCountExpression>
 			<sgc:valueExpression>
 				(cond
@@ -61,10 +66,12 @@
 		</sgc:Buffer>
 		<sgc:Indicator>
 			<sgc:name>gate-light</sgc:name>
+			<dc:title>Gate</dc:title>
 			<sgc:valueExpression>component:gate.value.max</sgc:valueExpression>
 		</sgc:Indicator>
 		<sgc:Indicator>
 			<sgc:name>trigger-light</sgc:name>
+			<dc:title>Trigger</dc:title>
 			<sgc:valueExpression>
 				(cond
 					((sg:gt component:trigger.value.max 0.3) 1)
@@ -73,6 +80,7 @@
 		</sgc:Indicator>
 		<sgc:Output>
 			<sgc:name>sinout</sgc:name>
+			<dc:title>Sine</dc:title>
 			<sgc:signalType rdf:resource="http://ns.nuke24.net/SynthGen2100/Signal/Analog/AudioOrBipolarCV"/>
 			<sgc:channelCountExpression>component:gate.value.count</sgc:channelCountExpression>
 			<sgc:valueExpression>
@@ -94,6 +102,7 @@
 		</sgc:Output>
 		<sgc:Output>
 			<sgc:name>sawout</sgc:name>
+			<dc:title>Saw</dc:title>
 			<sgc:signalType rdf:resource="http://ns.nuke24.net/SynthGen2100/Signal/Analog/AudioOrBipolarCV"/>
 			<sgc:channelCountExpression>component:gate.value.count</sgc:channelCountExpression>
 			<sgc:valueExpression>
@@ -131,6 +140,7 @@
 		</sgc:Parameter>
 		<sgc:Buffer>
 			<sgc:name>phase</sgc:name>
+			<dc:title>Phase</dc:title>
 			<sgc:channelCountExpression>1</sgc:channelCountExpression>
 			<sgc:valueExpression>
 				(sg:fdmod (+ component:phase.value.previous (/ component:freq.value sg:sample-rate)) 1)
@@ -138,6 +148,7 @@
 		</sgc:Buffer>
 		<sgc:Output>
 			<sgc:name>out</sgc:name>
+			<dc:title>Sine</dc:title>
 			<sgc:signalType rdf:resource="http://ns.nuke24.net/SynthGen2100/Signal/Analog/AudioOrBipolarCV"/>
 			<sgc:channelCountExpression>1</sgc:channelCountExpression>
 			<sgc:valueExpression>
@@ -158,6 +169,7 @@
 		</sgc:Parameter>
 		<sgc:Buffer>
 			<sgc:name>phase</sgc:name>
+			<dc:title>Phase</dc:title>
 			<sgc:channelCountExpression>1</sgc:channelCountExpression>
 			<sgc:valueExpression>
 				(sg:fdmod (+ component:phase.value.previous (/ component:freq.value sg:sample-rate)) 1)
@@ -165,6 +177,7 @@
 		</sgc:Buffer>
 		<sgc:Output>
 			<sgc:name>out</sgc:name>
+			<dc:title>Saw</dc:title>
 			<sgc:signalType rdf:resource="http://ns.nuke24.net/SynthGen2100/Signal/Analog/AudioOrBipolarCV"/>
 			<sgc:channelCountExpression>1</sgc:channelCountExpression>
 			<sgc:valueExpression>
@@ -289,6 +302,7 @@
 		</sgc:Parameter>
 		<sgc:Output>
 			<sgc:name>out</sgc:name>
+			<dc:title>Value</dc:title>
 			<sgc:signalType rdf:resource="http://ns.nuke24.net/SynthGen2100/Signal/Analog/Unitless"/>
 			<sgc:channelCountExpression>1</sgc:channelCountExpression>
 			<sgc:valueExpression>component:value.value</sgc:valueExpression>
@@ -333,22 +347,26 @@
 	<sgd:components rdf:parseType="Collection">
 		<sgc:Input>
 			<sgc:name>gate</sgc:name>
+			<dc:title>Gate Input</dc:title>
 			<dc:description>Currently does nothing lol</dc:description>
 			<sgc:signalType rdf:resource="http://ns.nuke24.net/SynthGen2100/Signal/Analog/UnitUnipolarCV"/>
 			<sgc:isPolyphonic>true</sgc:isPolyphonic>
 		</sgc:Input>
 		<sgc:Input>
 			<sgc:name>voct</sgc:name>
+			<dc:title>Base Pitch (V/Oct) Input</dc:title>
 			<sgc:signalType rdf:resource="http://ns.nuke24.net/SynthGen2100/Signal/Analog/UnitPerOctave"/>
 			<sgc:isPolyphonic>true</sgc:isPolyphonic>
 		</sgc:Input>
 		<sgc:Input>
 			<sgc:name>detunevoct</sgc:name>
+			<dc:title>Per-Voice Detune (V/Oct)</dc:title>
 			<sgc:signalType rdf:resource="http://ns.nuke24.net/SynthGen2100/Signal/Analog/UnitPerOctave"/>
 			<sgc:isPolyphonic>false</sgc:isPolyphonic>
 		</sgc:Input>
 		<sgc:Input>
 			<sgc:name>voiceamplitudefactor</sgc:name>
+			<dc:title>Per-Voice Amplitude Factor</dc:title>
 			<sgc:signalType rdf:resource="http://ns.nuke24.net/SynthGen2100/Signal/Analog/UnitUnipolarCV"/>
 			<dc:description>Multiplier for amplitude of secondary voices</dc:description>
 			<sgc:isPolyphonic>false</sgc:isPolyphonic>
@@ -356,6 +374,7 @@
 		
 		<sgc:Buffer>
 			<sgc:name>smoothed-gate</sgc:name>
+			<dc:title>Smoothed Gate</dc:title>
 			<sgc:channelCountExpression>component:gate.value.count</sgc:channelCountExpression>
 			<sgc:valueExpression>(sg:max component:gate.value (* 0.99 component:smoothed-gate.value.previous))</sgc:valueExpression>
 		</sgc:Buffer>
@@ -395,6 +414,7 @@
 		</sgc:Buffer>
 		<sgc:Output>
 			<sgc:name>out</sgc:name>
+			<dc:title>Wave Out</dc:title>
 			<sgc:signalType rdf:resource="http://ns.nuke24.net/SynthGen2100/Signal/Analog/AudioOrBipolarCV"/>
 			<sgc:channelCountExpression>component:voct.value.count</sgc:channelCountExpression>
 			<sgc:valueExpression>

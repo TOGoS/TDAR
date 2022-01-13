@@ -6,12 +6,21 @@ template <typename Value, size_t CHANNELS, size_t BUFSIZE>
 struct ValueNode {
 	Value buffer[CHANNELS][BUFSIZE];
 	size_t currentSample = BUFSIZE-1;
+	size_t channelCount;
+	size_t channelMod = CHANNELS;
 	ValueNode() {
 		for( size_t c=0; c<CHANNELS; ++c ) {
 			for( size_t i=0; i<BUFSIZE; ++i ) {
 				buffer[c][i] = 0;
 			}
 		}
+	}
+	inline void setChannelCount(size_t channelCount) {
+		this->channelCount = channelCount;
+		this->channelMod = channelCount < 1 ? CHANNELS : channelCount;
+	}
+	inline size_t getChannelCount() {
+		return this->channelCount;
 	}
 	inline void step() {
 		if( --currentSample > BUFSIZE ) currentSample = BUFSIZE-1;
@@ -20,19 +29,19 @@ struct ValueNode {
 		buffer[channel][currentSample] = val;
 	}
 	inline float getCurrentValue(size_t channel) {
-		return buffer[channel][currentSample];
+		return buffer[channel % this->channelMod][currentSample];
 	}
 	/** Offset = how many samples back into the past? */
 	inline Value getValue(size_t channel, size_t offset) const {
-		return buffer[channel][(currentSample + offset) % BUFSIZE];
+		return buffer[channel % this->channelMod][(currentSample + offset) % BUFSIZE];
 	}
 	inline Value getInterpolatedValue(size_t channel, float offset) const {
 		if( offset < 0 ) offset = 0;
 		float off0 = std::floor(offset);
 		float off1 = std::ceil(offset);
 		float dist = offset - off0;
-		float v0 = buffer[channel][(currentSample + (size_t)off0) % BUFSIZE];
-		float v1 = buffer[channel][(currentSample + (size_t)off1) % BUFSIZE];
+		float v0 = buffer[channel % this->channelMod][(currentSample + (size_t)off0) % BUFSIZE];
+		float v1 = buffer[channel % this->channelMod][(currentSample + (size_t)off1) % BUFSIZE];
 		return v0 * (1-dist) + v1 * dist;
 	}
 	inline Value getInterpolatedSum(size_t channelCount, float offset) const {

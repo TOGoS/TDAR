@@ -31,7 +31,7 @@ This seemed to fix it:
 
 *** DONE Use source from ~P0019/packages/sgcpplib~
 
-*** TODO Generate tooltips for I/O ports based on...name, or dc:description?
+*** DONE Generate tooltips for I/O ports based on...name, or dc:description?
 
 #+BEGIN_SRC
 configOutput(OUT_OUT, "Audio output");
@@ -39,6 +39,12 @@ configOutput(OUT_OUT, "Audio output");
 
 Results in 'Audio output output'.
 
+Done.  Use dc:title, or component name as fallback.
+Strip off redundant 'input', 'output', 'light', since VCV adds those itself.
+
+*** DONE Fix supersaw so that it doesn't crash if inputs attached in 'wrong' order
+
+I think changing the corresponding channel logic maybe fixed this.
 
 *** TODO Change how plugin source directories are generated
 
@@ -47,8 +53,6 @@ Would be good to first extract metadata on what plugins it defines,
 then intentionally generate source for any of those plugins.
 
 Otherwise the build process is pretty brittle and based on guessing or knowledge of what plugins e.g. SimpleOsc.xml defines.
-
-**** TODO Fix supersaw so that it doesn't crash if inputs attached in 'wrong' order
 
 **** TODO Figure out how to TDARify plugin generation
 

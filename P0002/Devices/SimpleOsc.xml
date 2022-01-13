@@ -375,18 +375,18 @@
 		<sgc:Buffer>
 			<sgc:name>smoothed-gate</sgc:name>
 			<dc:title>Smoothed Gate</dc:title>
-			<sgc:channelCountExpression>component:gate.value.count</sgc:channelCountExpression>
+			<sgc:channelCountExpression>(sg:max component:gate.value.count component:voct.value.count component:detunevoct.value.count component:voiceamplitudefactor.value.count)</sgc:channelCountExpression>
 			<sgc:valueExpression>(sg:max component:gate.value (* 0.99 component:smoothed-gate.value.previous))</sgc:valueExpression>
 		</sgc:Buffer>
 		<sgc:Buffer>
 			<sgc:name>basefreq</sgc:name>
-			<sgc:channelCountExpression>component:voct.value.count</sgc:channelCountExpression>
+			<sgc:channelCountExpression>component:smoothed-gate.value.count</sgc:channelCountExpression>
 			<sgc:valueExpression>(* sg:pitch:c4 (sg:exponentiate 2 component:voct.value))</sgc:valueExpression>
 		</sgc:Buffer>
 		<sgc:Buffer>
 			<sgc:name>detunefreq</sgc:name>
 			<dc:description>Frequency multiplier for secondary voices</dc:description>
-			<sgc:channelCountExpression>component:detunevoct.value.count</sgc:channelCountExpression>
+			<sgc:channelCountExpression>component:smoothed-gate.value.count</sgc:channelCountExpression>
 			<sgc:valueExpression>(sg:exponentiate 2 component:detunevoct.value)</sgc:valueExpression>
 		</sgc:Buffer>
 		<sgc:Buffer>
@@ -399,7 +399,7 @@
 		<sgc:Buffer>
 			<sgc:name>phase1</sgc:name>
 			<dc:description>A little higher</dc:description>
-			<sgc:channelCountExpression>component:basefreq.value.count</sgc:channelCountExpression>
+			<sgc:channelCountExpression>(sg:max component:basefreq.value.count component:detunefreq.value.count)</sgc:channelCountExpression>
 			<sgc:valueExpression>
 				(sg:fdmod (+ component:phase1.value.previous (/ (* component:basefreq.value component:detunefreq.value.first) sg:sample-rate)) 1)
 			</sgc:valueExpression>
@@ -407,7 +407,7 @@
 		<sgc:Buffer>
 			<sgc:name>phase2</sgc:name>
 			<dc:description>A little lower</dc:description>
-			<sgc:channelCountExpression>component:basefreq.value.count</sgc:channelCountExpression>
+			<sgc:channelCountExpression>(sg:max component:basefreq.value.count component:detunefreq.value.count)</sgc:channelCountExpression>
 			<sgc:valueExpression>
 				(sg:fdmod (+ component:phase2.value.previous (/ (/ component:basefreq.value component:detunefreq.value.first) sg:sample-rate)) 1)
 			</sgc:valueExpression>
@@ -416,7 +416,7 @@
 			<sgc:name>out</sgc:name>
 			<dc:title>Wave Out</dc:title>
 			<sgc:signalType rdf:resource="http://ns.nuke24.net/SynthGen2100/Signal/Analog/AudioOrBipolarCV"/>
-			<sgc:channelCountExpression>component:voct.value.count</sgc:channelCountExpression>
+			<sgc:channelCountExpression>component:smoothed-gate.value.count</sgc:channelCountExpression>
 			<sgc:valueExpression>
 				(* component:smoothed-gate.value
 					(/

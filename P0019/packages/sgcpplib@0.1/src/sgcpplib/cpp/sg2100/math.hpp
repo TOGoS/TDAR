@@ -27,13 +27,26 @@ flooredDivisionModulo(Intlike dividend, Intlike divisor) {
 	return dividend - floor;
 }
 
-constexpr inline float min(float a, float b) {
+template<class T>
+constexpr inline T min(T a, T b) {
 	return a < b ? a : b;
 }
 
-constexpr inline float max(float a, float b) {
+// Max with more arguments, to put off having to generate max(max(a,b),c), etc.
+
+template<class T>
+constexpr inline T max(T a, T b) {
 	return a > b ? a : b;
 }
+template<class T>
+constexpr inline T max(T a, T b, T c) {
+	return max(max(a,b),c);
+}
+template<class T>
+constexpr inline T max(T a, T b, T c, T d) {
+	return max(max(a,b),max(c,d));
+}
+
 
 constexpr inline float clamp(float a, float floor, float ceiling) {
 	return min(ceiling, max(a, floor));

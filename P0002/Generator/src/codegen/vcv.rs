@@ -996,6 +996,11 @@ impl VcvPluginCppifier {
                     },
                 },
             }));
+            node_calculation_statements.push(cpp::methcall_stmt(
+                node_expr.clone(),
+                "setChannelCount",
+                vec![cpp::identifier(channel_count_varname)],
+            ));
 
             let value_expr: TRef<dyn cpp::Expression> = match onode.value_node {
                 ValueNode::Input {} => match inputishes.get(node_name) {

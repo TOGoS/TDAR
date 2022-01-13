@@ -298,7 +298,8 @@ fn format_float(v: f64) -> String {
 
 impl Expression for FloatLiteral {
     fn emit_cpp_expr(&self, stream: &mut dyn CppWriter) -> io::Result<()> {
-        stream.write(format_float(self.literal_value).as_bytes())
+        stream.write(format_float(self.literal_value).as_bytes())?;
+        stream.write(b"f")
     }
 }
 

@@ -480,6 +480,7 @@
 <!-- Define a VCV Rack plugin, which bundles together a device and a widget into a 'model' (VCV's term) -->
 <sgvcv:Plugin>
 	<sgvcv:slug>SG2100-P0002-SimpleOsc-Plugin</sgvcv:slug>
+	<sgvcv:version>x.0.3</sgvcv:version>
 	<sgvcv:brandName>SynthGen2100</sgvcv:brandName>
 	<dc:title>SG2100 SimpleOsc</dc:title>
 	<dc:description>SynthGen2100's 'SimpleOsc' demonstration plugin</dc:description>

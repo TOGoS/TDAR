@@ -4,6 +4,8 @@ import Logger from 'https://deno.land/x/tdbuilder@0.5.10/Logger.ts';
 import { cpR } from 'https://deno.land/x/tdbuilder@0.5.10/FSUtil.ts';
 import { uriToFilePath } from 'SGP0019PACKAGES/tdar@0.1/expressions.ts';
 
+import { prettyCmd } from 'SGP0019PACKAGES/sgutils@0.1/cmdutil.ts';
+
 export class PrefixLogger implements Logger {
 	public constructor(protected prefix: string, protected parent:Logger) {}
 
@@ -78,9 +80,13 @@ const inheritOutputs : RunOutputSpec = {
 	stdout: "inherit",
 }
 
+function cmdExitError(cmd:(string|URL)[], status:Deno.ProcessStatus) {
+	return new Error(`\`${prettyCmd(cmd)}\` exited with status code ${status.code}`)
+}
+
 export function doCmdAndRequireSuccess(opts:Deno.RunOptions & RunOutputSpec) : Promise<void> {
 	return doCmd(opts).then( status => {
-		return status.code == 0 ? Promise.resolve() : Promise.reject(new Error(`Command exited with status code ${status.code}`));
+		return status.code == 0 ? Promise.resolve() : Promise.reject(cmdExitError(opts.cmd, status));
 	});
 }
 
@@ -140,9 +146,12 @@ const pluginDefinitionFile = `${selfDir}/Devices/${pluginPackageName}.xml`;
 const buildRules : {[name:string]: BuildRule} = {
 	[pluginPackageAmFile]: {
 		targetType: "file",
+		prereqs: [pluginDefinitionFile, SYNTHGENERATE_EXE],
+		keepOnFailure: false,
 		async invoke(ctx:BuildContext) {
+			const cmd = [SYNTHGENERATE_EXE, pluginDefinitionFile];
 			const proc = Deno.run({
-				cmd: [SYNTHGENERATE_EXE, pluginDefinitionFile],
+				cmd,
 				stdin: "null",
 				stdout: "piped",
 			});
@@ -157,6 +166,10 @@ const buildRules : {[name:string]: BuildRule} = {
 				} finally {
 					amDestStream.close();
 				}
+				const status = await proc.status();
+				if( !status.success ) {
+					throw cmdExitError(cmd, status);
+				}
 			} finally {
 				proc.close();
 			}
@@ -164,6 +177,7 @@ const buildRules : {[name:string]: BuildRule} = {
 	},
 	[pluginDir]: {
 		targetType: "directory",
+		keepOnFailure: false,
 		prereqs: [vcvPluginTemplateDir, pluginPackageAmFile],
 		async invoke() : Promise<void> {
 			// TODO: Delete old plugin dir
@@ -195,6 +209,16 @@ const buildRules : {[name:string]: BuildRule} = {
 		async invoke() : Promise<void> {
 			await doCmdAndRequireSuccess({cmd: mingwCmd(["bash","-c",'echo pwd="$(pwd)"; echo PATH="$PATH"']), ...inheritOutputs});
 			await doCmdAndRequireSuccess({cmd: mingwCmd(["env"]), ...inheritOutputs});
+		}
+	},
+	"Generator/rustfmt+build": {
+		targetType: "phony",
+		invoke() {
+			return doCmdAndRequireSuccess({
+				cwd: "Generator",
+				cmd: ["deno","run","-A","make.ts","rustfmt+build"],
+				...inheritOutputs
+			})
 		}
 	}
 }

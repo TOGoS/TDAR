@@ -207,7 +207,6 @@ export class CCollector {
 		}
 		const result : Collected = {
 			targetFile: file,
-			//includeStyle: includeStyle ?? "root",
 			disposition: disposition,
 		};
 		this.filesAnalyzed[file.fullPath] = result;
@@ -263,9 +262,9 @@ export class CCollector {
 		}
 		switch( this.onNotFound ) {
 		case "error":
-			throw new Error(`Couldn't find '${formatInclude(inc)}', which is referenced from ${inc.sourceFile}`);
+			throw new Error(`Couldn't find '${formatInclude(inc)}', which is referenced from ${inc.sourceFile.fullPath}`);
 		case "warn":
-			console.warn(`Couldn't find '${formatInclude(inc)}', which is referenced from ${inc.sourceFile}`);
+			console.warn(`Couldn't find '${formatInclude(inc)}', which is referenced from ${inc.sourceFile.fullPath}`);
 			break;
 		case "ignore":
 			// Do nothing!

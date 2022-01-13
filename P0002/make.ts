@@ -50,6 +50,13 @@ function toMingwAbolutePath(path:string) : Promise<string> {
 	return Deno.realPath(path).then(toMingwPath);
 }
 
+////
+
+const mingwPackages = [
+	"git", "wget", "make", "tar", "unzip", "zip", "mingw-w64-x86_64-gcc", "mingw-w64-x86_64-gdb", "mingw-w64-x86_64-cmake",
+	"autoconf", "automake","mingw-w64-x86_64-libtool", "mingw-w64-x86_64-jq", "python"
+];
+
 //// Configuration
 
 const selfDir = uriToFilePath(new URL('.', import.meta.url).toString());
@@ -201,6 +208,14 @@ const buildRules : {[name:string]: BuildRule} = {
 				throw new Error(`VCV_RACK_SDK_DIR not defined`);
 			}
 			return buildVcvRackPlugin(pluginDir, VCV_RACK_SDK_DIR);
+		}
+	},
+	"install-mingw-packages": {
+		invoke() : Promise<void> {
+			return doCmdAndRequireSuccess({
+				cmd: mingwCmd(["pacman","-Su",...mingwPackages]),
+				...inheritOutputs
+			});
 		}
 	},
 	["dump-mingw-info"]: {

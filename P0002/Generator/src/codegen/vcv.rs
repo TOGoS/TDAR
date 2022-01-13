@@ -1370,10 +1370,10 @@ impl VcvPluginCppifier {
         let includes: Vec<TRef<dyn cpp::Statement>> = vec![
             // cpp::angled_include("algorithm"), // C++17 has clamp, but VCV uses C++11
             cpp::angled_include("rack.hpp"),
-            cpp::quoted_include("sg2100/createvcvmodel.hpp"),
             cpp::quoted_include("sg2100/constants.hpp"),
             cpp::quoted_include("sg2100/math.hpp"),
             cpp::quoted_include("sg2100/ValueNode.hpp"),
+            cpp::quoted_include("sg2100/vcv/createvcvmodel.hpp"),
             cpp::quoted_include("sg2100/vcv/PortFrame.hpp"),
             cpp::quoted_include("sg2100/vcv/helpers.hpp"),
             cpp::quoted_include("sg2100/vcv/nsvg.hpp"),
@@ -1419,7 +1419,7 @@ impl VcvPluginCppifier {
             plugin_init_statements.push(TRef::new(cpp::FunctionCall {
                 function_expression: cpp::expression("p->addModel"),
                 argument_expressions: vec![TRef::new(cpp::FunctionCall {
-                    function_expression: cpp::expression("sg2100::createVcvModel"),
+                    function_expression: cpp::expression("sg2100::vcv::createVcvModel"),
                     template_argument_expressions: vec![
                         cpp::identifier(&module_class_name),
                         cpp::identifier(&widget_compiled.class_name),

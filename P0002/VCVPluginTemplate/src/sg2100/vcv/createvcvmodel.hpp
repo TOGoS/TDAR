@@ -3,7 +3,7 @@
 
 using namespace rack;
 
-namespace sg2100 {
+namespace sg2100 { namespace vcv {
 
 template <typename TModule, typename TModuleWidget>
 rack::plugin::Model* createVcvModel(const std::string &slug, const typename TModule::ConstructionParams &moduleParams, const typename TModuleWidget::ConstructionParams &widgetParams) {
@@ -40,4 +40,4 @@ rack::plugin::Model* createVcvModel(const std::string &slug, const typename TMod
 	return o;
 }
 
-}
+}}

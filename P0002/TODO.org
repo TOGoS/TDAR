@@ -1,0 +1,246 @@
+*** DONE Replace makeplugin.bat/sh with make.ts
+
+*** DONE Update to work with Rack v2 SDK
+
+*** DONE Update to not crash with Rack v2 SDK
+
+**** DONE Make a crappy plugin following the old fashioned guidelines
+
+~C:/Users/TOGoS/stuff/junk/Rack2PluginAA~.  Manually enter Msys2, horse with .env, etc.  Build it.
+
+**** DONE Replace ~createModuleWidget~ implementation
+
+This seemed to fix it:
+
+#+BEGIN_SRC diff
+                app::ModuleWidget* createModuleWidget(rack::engine::Module* m) override {
+-                       m->engine::Module::model = this;
+-                       app::ModuleWidget* mw = new TModuleWidget(m, widgetParams);
+-                       mw->model = this;
++                       TModule* tm = NULL;
++                       if (m) {
++                               assert(m->model == this);
++                               tm = dynamic_cast<TModule*>(m);
++                       }
++                       app::ModuleWidget* mw = new TModuleWidget(tm, widgetParams);
++                       assert(mw->module == m);
++                       mw->setModel(this);
+                        return mw;
+                }
+#+END_SRC
+
+*** DONE Use source from ~P0019/packages/sgcpplib~
+
+*** DONE Generate tooltips for I/O ports based on...name, or dc:description?
+
+#+BEGIN_SRC
+configOutput(OUT_OUT, "Audio output");
+#+END_SRC
+
+Results in 'Audio output output'.
+
+Done.  Use dc:title, or component name as fallback.
+Strip off redundant 'input', 'output', 'light', since VCV adds those itself.
+
+*** DONE Fix supersaw so that it doesn't crash if inputs attached in 'wrong' order
+
+I think changing the corresponding channel logic maybe fixed this.
+
+*** DONE Fix SuperSaw so it doesn't crash Live
+
+VCV Rack stabalkibe doesn't crash.  But Ableton Live does upon loading a set with VCV Rack as a plugin if my SuperSaw is in it.
+
+**** DONE Do other SG plugins crash it?
+
+Constant value does, yeah!
+Maybe it's that my plugin is used at all?
+
+**** DONE Does Rack2PluginAA crash?
+
+Nope!
+
+**** DONE what if I comment-out all the addModules?
+
+"Could not find moulde"..."SuperSaw"
+
+Okay that's good and sensible.
+
+**** DONE What if comment out all but ConstantValue?  Does ConstantValue load, then?
+
+"Could not find moulde"..."ConstantValue"
+
+It might be that the DAW versio nwasn't updating the plugin (note from later: it looks like it does).
+And it might also be that if your manifest lists any non-existent modules, it won't load your plugin.
+I'll first load it in the standalone version from now on and make sure plugin.json and the module list match.
+
+Anyway, after I got it to load it crashed.
+
+**** DONE Okay what if only ConstantValue module, and ConstantValue#process just returns?
+
+Loading up 'usingacv' crashes!
+
+**** DONE Okay what if I rebuild that rack?  as ~usingacv2.als~, let's say.
+
+Crashes upon reloading!
+
+**** DONE Maybe they don't like my model.  What id I use the cvc::createModel function instead?
+
+This requires removing the construction parameters from the device and widget classes.
+
+Crashed when loading ~usingacv2.als~.
+Crashed when loading ~usingacv3.als~, which I had freshly created.
+
+**** DONE Same as last time, but no ValueNodes in the device class.
+
+~Device8#process~ is now empty.
+
+- ~usingacv3.als~ :: crashes
+- ~usingacv4.als~ :: crashes!
+
+**** DONE Remove all other device classes from plugin.cpp
+
+- ~usingacv4.als~ :: crashes
+- ~usingacv5.als~ :: crashes
+
+**** DONE Simplify widget
+
+Copy Module1.svg, use that:
+
+#+BEGIN_SRC c++
+	SomeWidget_6(Module * module) {		
+		setModule(module);
+		setPanel(createPanel(asset::plugin(pluginInstance, "res/Module1.svg")));
+		/*
+		setPanel(sg2100::vcv::makeBlankPanelSvg(45.0f, 380.0f, sg2100::vcv::nsvg::encodeArgb(1.0f, 0.6f, 0.8f, 0.7f)));
+		addChild(createWidgetCentered<ScrewSilver>(Vec(22.5f, 7.5f)));
+		addChild(createWidgetCentered<ScrewSilver>(Vec(22.5f, 372.5f)));
+		addChild(sg2100::vcv::createLabelCentered<sg2100::vcv::InputFrame>(Vec(22.5f, 88.0f), "VAL"));
+		addParam(createParamCentered<RoundBlackKnob>(Vec(22.5f, 88.0f), module, Device8::PARAM_VALUE));
+		addChild(sg2100::vcv::createLabelCentered<sg2100::vcv::OutputFrame>(Vec(22.5f, 287.0f), "OUT"));
+		addOutput(createOutputCentered<PJ301MPort>(Vec(22.5f, 287.0f), module, Device8::OUT_OUT_4));
+		*/
+	}
+#+END_SRC
+
+- ~usingacv5.als~ :: did NOT crash!
+
+**** DONE Go back to the custom panel, but leave the other widgets out
+
+- ~usingacv5.als~ :: did NOT crash!
+
+**** DONE Add screw widgets back in
+
+#+BEGIN_SRC c++
+	SomeWidget_6(Module * module) {		
+		setModule(module);
+		//setPanel(createPanel(asset::plugin(pluginInstance, "res/Module1.svg")));
+		setPanel(sg2100::vcv::makeBlankPanelSvg(45.0f, 380.0f, sg2100::vcv::nsvg::encodeArgb(1.0f, 0.6f, 0.8f, 0.7f)));
+		addChild(createWidgetCentered<ScrewSilver>(Vec(22.5f, 7.5f)));
+		addChild(createWidgetCentered<ScrewSilver>(Vec(22.5f, 372.5f)));
+		/*
+		addChild(sg2100::vcv::createLabelCentered<sg2100::vcv::InputFrame>(Vec(22.5f, 88.0f), "VAL"));
+		addParam(createParamCentered<RoundBlackKnob>(Vec(22.5f, 88.0f), module, Device8::PARAM_VALUE));
+		addChild(sg2100::vcv::createLabelCentered<sg2100::vcv::OutputFrame>(Vec(22.5f, 287.0f), "OUT"));
+		addOutput(createOutputCentered<PJ301MPort>(Vec(22.5f, 287.0f), module, Device8::OUT_OUT_4));
+		*/
+	}
+#+END_SRC
+
+- ~usingacv5.als~ :: did NOT crash
+
+**** DONE Add InputFrame widget back in
+
+#+BEGIN_SRC c++
+	SomeWidget_6(Module * module) {		
+		setModule(module);
+		//setPanel(createPanel(asset::plugin(pluginInstance, "res/Module1.svg")));
+		setPanel(sg2100::vcv::makeBlankPanelSvg(45.0f, 380.0f, sg2100::vcv::nsvg::encodeArgb(1.0f, 0.6f, 0.8f, 0.7f)));
+		addChild(createWidgetCentered<ScrewSilver>(Vec(22.5f, 7.5f)));
+		addChild(createWidgetCentered<ScrewSilver>(Vec(22.5f, 372.5f)));
+		addChild(sg2100::vcv::createLabelCentered<sg2100::vcv::InputFrame>(Vec(22.5f, 88.0f), "VAL"));
+		/*
+		addParam(createParamCentered<RoundBlackKnob>(Vec(22.5f, 88.0f), module, Device8::PARAM_VALUE));
+		addChild(sg2100::vcv::createLabelCentered<sg2100::vcv::OutputFrame>(Vec(22.5f, 287.0f), "OUT"));
+		addOutput(createOutputCentered<PJ301MPort>(Vec(22.5f, 287.0f), module, Device8::OUT_OUT_4));
+		*/
+	}
+#+END_SRC
+
+- ~usingacv5.als~ :: Crashes!
+
+Something about the frame widget or ~createLabelCentered~ that it doesn't like!
+
+**** DONE What about it?
+
+***** Anything about createLabelCentered?
+
+#+BEGIN_SRC c++
+template <class TWidget>
+TWidget *createLabelCentered(const rack::Vec &pos, const std::string &text) {
+	TWidget* o = new TWidget(text);
+	o->box.pos = pos;
+	o->box.pos = pos.minus(o->box.size.div(2));
+	return o;
+}
+#+END_SRC
+
+Closest thing in VCV ~helpers.hpp~:
+
+#+BEGIN_SRC c++
+/** Creates a Widget subclass with its center at a position. */
+template <class TWidget>
+TWidget* createWidgetCentered(math::Vec pos) {
+	TWidget* o = createWidget<TWidget>(pos);
+	o->box.pos = o->box.pos.minus(o->box.size.div(2));
+	return o;
+}
+#+END_SRC
+
+math::vec instead of rack::vec, but it compiles so I suspect they're aliases.
+
+***** UGH IT'S THE FUCKING FONT THING THEY [[https://vcvrack.com/manual/Migrate2][FUCKING WARNED ABOUT]] ISN'T IT
+
+#+BEGIN_SRC
+2.1) Don’t store Font and Image references across multiple frames ¶
+#+END_SRC
+
+**** DONE Try not storing that font in there
+
+- ~usingacv5.als~ :: Does NOT crash!
+
+**** DONE Regenerate plugin.cpp etc and try again
+
+Fixed.  Should have taken that font-caching warning more seriously the first time I read it!!!!
+
+*** TODO Change how plugin source directories are generated
+
+Currently, synthgenerate dumps files for everything found in the device definition.
+Would be good to first extract metadata on what plugins it defines,
+then intentionally generate source for any of those plugins.
+
+Otherwise the build process is pretty brittle and based on guessing or knowledge of what plugins e.g. SimpleOsc.xml defines.
+
+**** TODO Figure out how to TDARify plugin generation
+
+XML -[Generator]-> plugin.am -[compile]-> what goes here?
+
+Maybe the ~.vcvplugin~ file, e.g. ~SG2100-P0002-SimpleOsc-Plugin-2.0.3-win.vcvplugin~, could go in 'what goes here'.
+The last step, to install it, is just copying to ~C:\Users\TOGoS\Documents\Rack2\plugins~
+
+I want to find the code in ~$(RACK_DIR)/plugin.mk~ that describes this process so I don't have to guess about it.
+
+Here it is:
+
+#+BEGIN_QUOTE makefile
+install: dist
+	mkdir -p "$(RACK_USER_DIR)"/plugins/
+	cp dist/*.vcvplugin "$(RACK_USER_DIR)"/plugins/
+#+END_QUOTE
+
+And here's the part that makes the ~.vcvplugin~, as the last step of ~dist~ (which is ~.PHONY~):
+
+#+BEGIN_SRC makefile
+	cd dist && tar -c $(SLUG) | zstd -$(ZSTD_COMPRESSION_LEVEL) -o "$(SLUG)"-"$(VERSION)"-$(ARCH_OS_NAME).vcvplugin
+#+END_SRC
+
+The Makefile isn't actually too terrible.

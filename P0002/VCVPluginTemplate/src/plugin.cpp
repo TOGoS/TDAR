@@ -1,8 +1,8 @@
 #include <cmath>
 #include <rack.hpp>
-#include "sg2100/createvcvmodel.hpp"
-#include "sg2100/Oversampler.hpp"
-#include "sg2100/ValueNode.hpp"
+#include <sg2100/createvcvmodel.hpp>
+#include <sg2100/Oversampler.hpp>
+#include <sg2100/ValueNode.hpp>
 
 using namespace rack;
 

@@ -20,7 +20,7 @@ pub enum SignalType {
     /// 0 = C4 = 261.6256 Hz, -1 = C3, +1 = C5, etc
     UnitPerOctave,
     /// Do no conversion; number is set directly by the user
-    Unitless
+    Unitless,
 }
 
 #[derive(Debug)]
@@ -39,6 +39,7 @@ pub enum DeviceComponent {
     /// Multichannel audio-rate input
     Input {
         name: String,
+        title: Option<String>,
         signal_type: SignalType,
     },
     /// Multichannel internal buffer,
@@ -46,12 +47,14 @@ pub enum DeviceComponent {
     /// outside the device
     Buffer {
         name: String,
+        title: Option<String>,
         channel_count_expression: TRef<Expression>,
         value_expression: TRef<Expression>,
     },
     /// Multichannel audio-rate output
     Output {
         name: String,
+        title: Option<String>,
         channel_count_expression: TRef<Expression>,
         value_expression: TRef<Expression>,
         signal_type: SignalType,
@@ -59,6 +62,7 @@ pub enum DeviceComponent {
     /// Single-channel user-facing output
     Indicator {
         name: String,
+        title: Option<String>,
         value_expression: TRef<Expression>,
     },
 }

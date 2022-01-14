@@ -35,7 +35,7 @@ macro_rules! unsupported_predicate_error {
 }
 fn unhandled_predicate(predicate_iri: &str, class_name: &str) -> GenericResult<()> {
     match predicate_iri {
-        names::DC_TITLE|names::DC_DESCRIPTION => Ok(()),
+        names::DC_TITLE | names::DC_DESCRIPTION => Ok(()),
         names::RDF_TYPE => Ok(()),
         _ => return unsupported_predicate_error!(predicate_iri, class_name),
     }
@@ -305,6 +305,7 @@ impl FromRdfBuilder for DeviceBuilder {
 
 struct InputBuilder {
     name: Option<String>,
+    title: Option<String>,
     signal_type: Option<SignalType>,
     is_polyphonic: bool,
 }
@@ -312,6 +313,7 @@ impl InputBuilder {
     fn new() -> Self {
         Self {
             name: None,
+            title: None,
             signal_type: None,
             is_polyphonic: false,
         }
@@ -321,6 +323,7 @@ impl FromRdfBuilder for InputBuilder {
     fn set_attr(&mut self, predicate_iri: &str, object: &Rc<SgBuilding>) -> GenericResult<()> {
         match predicate_iri {
             names::COMPONENT_NAME => self.name = Some(object.to_string()?),
+            names::DC_TITLE => self.title = Some(object.to_string()?),
             names::COMPONENT_IS_POLYPHONIC => self.is_polyphonic = object.to_bool()?,
             names::COMPONENT_SIGNAL_TYPE => self.signal_type = Some(object.to_signal_type()?),
             _ => return unhandled_predicate!(predicate_iri),
@@ -335,6 +338,7 @@ impl FromRdfBuilder for InputBuilder {
                     None => "",
                 }
                 .to_string(),
+                title: self.title,
                 signal_type: self.signal_type.unwrap_or(SignalType::Unitless),
             },
         ))))
@@ -395,6 +399,7 @@ impl FromRdfBuilder for ParamBuilder {
 struct OutputBuilder {
     component_type: OutputType,
     name: String,
+    title: Option<String>,
     signal_type: Option<SignalType>,
     channel_count_expression: Option<TRef<Expression>>,
     value_expression: Option<TRef<Expression>>,
@@ -404,6 +409,7 @@ impl OutputBuilder {
         Self {
             component_type: component_type,
             name: "".to_string(),
+            title: None,
             signal_type: None,
             channel_count_expression: None,
             value_expression: None,
@@ -414,6 +420,7 @@ impl FromRdfBuilder for OutputBuilder {
     fn set_attr(&mut self, predicate_iri: &str, object: &Rc<SgBuilding>) -> GenericResult<()> {
         match predicate_iri {
             names::COMPONENT_NAME => self.name = object.to_string()?,
+            names::DC_TITLE => self.title = Some(object.to_string()?),
             names::COMPONENT_IS_POLYPHONIC => error(format!("isPolyphonic does not make sense for a {:?} component; set channelCountExpression, instead", self.component_type))?,
             names::COMPONENT_SIGNAL_TYPE => self.signal_type = Some(object.to_signal_type()?),
             names::COMPONENT_CHANNEL_COUNT_EXPRESSION => {
@@ -436,6 +443,7 @@ impl FromRdfBuilder for OutputBuilder {
             match self.component_type {
                 OutputType::Output => DeviceComponent::Output {
                     name: self.name,
+                    title: self.title,
                     signal_type: self.signal_type.unwrap_or(SignalType::Unitless),
                     channel_count_expression: self.channel_count_expression.unwrap(),
                     value_expression: require_consume(
@@ -445,6 +453,7 @@ impl FromRdfBuilder for OutputBuilder {
                 },
                 OutputType::Buffer => DeviceComponent::Buffer {
                     name: self.name,
+                    title: self.title,
                     channel_count_expression: self.channel_count_expression.unwrap(),
                     value_expression: require_consume(
                         self.value_expression,
@@ -453,6 +462,7 @@ impl FromRdfBuilder for OutputBuilder {
                 },
                 OutputType::Indicator => DeviceComponent::Indicator {
                     name: self.name,
+                    title: self.title,
                     value_expression: require_consume(
                         self.value_expression,
                         "Indicator component requires a brightnessExpression",
@@ -567,6 +577,7 @@ impl VcvPluginBuilder {
                 slug: "".to_string(),
                 title: None,
                 brand_name: None,
+                version: None,
                 description: None,
                 devices: HashMap::new(),
                 panels: HashMap::new(),
@@ -591,6 +602,13 @@ impl FromRdfBuilder for VcvPluginBuilder {
             }
             names::VCV_BRAND_NAME => {
                 self.plugin.brand_name = Some(object.to_string()?);
+            }
+            names::VCV_VERSION => {
+                let ver_string = object.to_string()?;
+                self.plugin.version = vcv::PartialVcvPluginVersion::parse(&ver_string);
+                if self.plugin.version.is_none() {
+                    return error!("VCV version string should be of form 'x.<MINOR>.<REVISION>'; failed to parse '{}'", &ver_string);
+                }
             }
             names::VCV_PLUGIN_MODELS => {
                 for modbuild in object.to_building_vec()? {

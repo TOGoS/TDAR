@@ -8,7 +8,9 @@ use crate::codegen::cpp::{
 use crate::model::device::{DeviceComponent, DevicePrototype, SignalType};
 use crate::model::widget::{Widget, WidgetBounds, WidgetPosition};
 use crate::util::TRef;
+use regex::Regex;
 use std::collections::{HashMap, HashSet};
+use std::fmt::Display;
 
 #[derive(Debug)]
 pub struct Model {
@@ -18,9 +20,59 @@ pub struct Model {
     pub panel_key: String,
 }
 
+#[derive(Debug, Clone, Copy)]
+pub struct PartialVcvPluginVersion {
+    // Major version is determined by the generator!
+    pub minor: u32,
+    pub revision: u32,
+}
+impl PartialVcvPluginVersion {
+    pub fn for_vcv_major_version(&self, major: u32) -> VcvPluginVersion {
+        return VcvPluginVersion {
+            major: major,
+            minor: self.minor,
+            revision: self.revision,
+        };
+    }
+    pub fn parse(vstr: &str) -> Option<PartialVcvPluginVersion> {
+        VCV_PLUGIN_VERSION_REGEX.captures(vstr).and_then(|cap| {
+            Some(PartialVcvPluginVersion {
+                minor: cap.get(1).unwrap().as_str().parse::<u32>().unwrap(),
+                revision: cap.get(2).unwrap().as_str().parse::<u32>().unwrap(),
+            })
+        })
+    }
+}
+impl Display for PartialVcvPluginVersion {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "x.{}.{}", self.minor, self.revision)
+    }
+}
+
+#[derive(Debug)]
+pub struct VcvPluginVersion {
+    pub major: u32,
+    pub minor: u32,
+    pub revision: u32,
+}
+impl Display for VcvPluginVersion {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}.{}.{}", self.major, self.minor, self.revision)
+    }
+}
+
+lazy_static! {
+    static ref VCV_PLUGIN_VERSION_REGEX: Regex =
+        Regex::new(r"(?x) (?i) x \. ([0-9]+) \. ([0-9]+) $").unwrap();
+    static ref OUTPUT_SUFFIX_REGEX: Regex = Regex::new(r"(?x) (?i) \s+ out(?:put)? $").unwrap();
+    static ref INPUT_SUFFIX_REGEX: Regex = Regex::new(r"(?x) (?i) \s+ in(?:put)? $").unwrap();
+    static ref LIGHT_SUFFIX_REGEX: Regex = Regex::new(r"(?x) (?i) \s+ light $").unwrap();
+}
+
 #[derive(Debug)]
 pub struct Plugin {
     pub slug: String,
+    pub version: Option<PartialVcvPluginVersion>,
     pub title: Option<String>, // 'name', not to be confused with slug
     pub brand_name: Option<String>,
     pub description: Option<String>,
@@ -395,6 +447,15 @@ fn get_in_map_or_error<'a, T>(
     }
 }
 
+fn component_title(title: &Option<String>, name: &str, remove_postfix: &Regex) -> String {
+    let mut tval: &str = title.as_ref().map(|s| s.as_str()).unwrap_or(name);
+    let postfix_pos = remove_postfix.find(tval);
+    if postfix_pos.is_some() {
+        tval = &tval[..postfix_pos.unwrap().start()];
+    }
+    return tval.to_string();
+}
+
 struct VcvPluginCppifier {
     used_identifiers: HashSet<String>,
 }
@@ -452,7 +513,7 @@ impl VcvPluginCppifier {
         let vcv_inputs_expr = cpp::identifier("inputs");
         let vcv_params_expr = cpp::identifier("params");
 
-        let mut param_config_statements: Vec<TRef<dyn cpp::Statement>> = vec![];
+        let mut port_config_statements: Vec<TRef<dyn cpp::Statement>> = vec![];
 
         for component in &vcvmod.components {
             match &**component {
@@ -481,7 +542,7 @@ impl VcvPluginCppifier {
                         ValueNode::Input {},
                     );
                     // https://vcvrack.com/docs/structrack_1_1engine_1_1Module#ae69440d47db74c56384c48bad32127ed
-                    param_config_statements.push(cpp::funcall_stmt(
+                    port_config_statements.push(cpp::funcall_stmt(
                         "configParam",
                         vec![
                             // param id, min, max, default, label, unit
@@ -500,7 +561,11 @@ impl VcvPluginCppifier {
                         ],
                     ));
                 }
-                DeviceComponent::Input { name, signal_type } => {
+                DeviceComponent::Input {
+                    name,
+                    title,
+                    signal_type,
+                } => {
                     let number_name = self.new_const_name("IN", &name);
                     let value_node_name = component_attribute_node_name(name, "value");
                     component_number_names.insert(name.clone(), number_name.clone());
@@ -516,9 +581,21 @@ impl VcvPluginCppifier {
                         },
                     );
                     value_nodes.insert(value_node_name.clone(), ValueNode::Input {});
+                    port_config_statements.push(cpp::funcall_stmt(
+                        "configInput",
+                        vec![
+                            cpp::identifier(&number_name),
+                            cpp::literal_string(&component_title(
+                                &title,
+                                &name,
+                                &INPUT_SUFFIX_REGEX,
+                            )),
+                        ],
+                    ));
                 }
                 DeviceComponent::Buffer {
                     name,
+                    title: _,
                     channel_count_expression,
                     value_expression,
                 } => {
@@ -532,13 +609,14 @@ impl VcvPluginCppifier {
                 }
                 DeviceComponent::Output {
                     name,
+                    title,
                     signal_type: _, // We'll check it later!
                     channel_count_expression,
                     value_expression,
                 } => {
                     let number_name = self.new_const_name("OUT", &name);
                     component_number_names.insert(name.clone(), number_name.clone());
-                    output_enum_names.push(number_name);
+                    output_enum_names.push(number_name.clone());
 
                     let value_node_name = component_attribute_node_name(name, "value");
                     output_value_node_names.insert(name.clone(), value_node_name.clone());
@@ -551,14 +629,26 @@ impl VcvPluginCppifier {
                             value_expression: value_expression.clone(),
                         },
                     );
+                    port_config_statements.push(cpp::funcall_stmt(
+                        "configOutput",
+                        vec![
+                            cpp::identifier(&number_name),
+                            cpp::literal_string(&component_title(
+                                &title,
+                                &name,
+                                &OUTPUT_SUFFIX_REGEX,
+                            )),
+                        ],
+                    ));
                 }
                 DeviceComponent::Indicator {
                     name,
+                    title,
                     value_expression,
                 } => {
                     let number_name = self.new_const_name("LIGHT", &name);
                     component_number_names.insert(name.clone(), number_name.clone());
-                    light_enum_names.push(number_name);
+                    light_enum_names.push(number_name.clone());
 
                     let value_node_name = component_attribute_node_name(name, "value");
                     indicator_value_node_names.insert(name.clone(), value_node_name.clone());
@@ -573,6 +663,17 @@ impl VcvPluginCppifier {
                             value_expression: value_expression.clone(),
                         },
                     );
+                    port_config_statements.push(cpp::funcall_stmt(
+                        "configLight",
+                        vec![
+                            cpp::identifier(&number_name),
+                            cpp::literal_string(&component_title(
+                                &title,
+                                &name,
+                                &LIGHT_SUFFIX_REGEX,
+                            )),
+                        ],
+                    ));
                 }
             }
         }
@@ -895,6 +996,11 @@ impl VcvPluginCppifier {
                     },
                 },
             }));
+            node_calculation_statements.push(cpp::methcall_stmt(
+                node_expr.clone(),
+                "setChannelCount",
+                vec![cpp::identifier(channel_count_varname)],
+            ));
 
             let value_expr: TRef<dyn cpp::Expression> = match onode.value_node {
                 ValueNode::Input {} => match inputishes.get(node_name) {
@@ -1067,7 +1173,7 @@ impl VcvPluginCppifier {
                             ],
                             ..Default::default()
                         }),
-                        cpp::stmt_group(param_config_statements, 0),
+                        cpp::stmt_group(port_config_statements, 0),
                     ],
                 }),
                 TRef::new(process_function_def),
@@ -1269,12 +1375,7 @@ impl VcvPluginCppifier {
 
         let shift = bounds.top_left().scale(-1f64);
 
-        self.collect_widget_init_statements(
-            &shift,
-            widget,
-            &component_ids,
-            &mut init_statements,
-        )?;
+        self.collect_widget_init_statements(&shift, widget, &component_ids, &mut init_statements)?;
 
         let class_name = self
             .new_identifier(&upper_camel_case(class_name_suggestion))
@@ -1326,13 +1427,13 @@ impl VcvPluginCppifier {
         let includes: Vec<TRef<dyn cpp::Statement>> = vec![
             // cpp::angled_include("algorithm"), // C++17 has clamp, but VCV uses C++11
             cpp::angled_include("rack.hpp"),
-            cpp::quoted_include("sg2100/createvcvmodel.hpp"),
-            cpp::quoted_include("sg2100/constants.hpp"),
-            cpp::quoted_include("sg2100/math.hpp"),
-            cpp::quoted_include("sg2100/ValueNode.hpp"),
-            cpp::quoted_include("sg2100/vcv/PortFrame.hpp"),
-            cpp::quoted_include("sg2100/vcv/helpers.hpp"),
-            cpp::quoted_include("sg2100/vcv/nsvg.hpp"),
+            cpp::angled_include("sg2100/constants.hpp"),
+            cpp::angled_include("sg2100/math.hpp"),
+            cpp::angled_include("sg2100/ValueNode.hpp"),
+            cpp::angled_include("sg2100/vcv/createvcvmodel.hpp"),
+            cpp::angled_include("sg2100/vcv/PortFrame.hpp"),
+            cpp::angled_include("sg2100/vcv/helpers.hpp"),
+            cpp::angled_include("sg2100/vcv/nsvg.hpp"),
         ];
 
         let mut plugin_init_statements: Vec<TRef<dyn cpp::Statement>> =
@@ -1375,7 +1476,7 @@ impl VcvPluginCppifier {
             plugin_init_statements.push(TRef::new(cpp::FunctionCall {
                 function_expression: cpp::expression("p->addModel"),
                 argument_expressions: vec![TRef::new(cpp::FunctionCall {
-                    function_expression: cpp::expression("sg2100::createVcvModel"),
+                    function_expression: cpp::expression("sg2100::vcv::createVcvModel"),
                     template_argument_expressions: vec![
                         cpp::identifier(&module_class_name),
                         cpp::identifier(&widget_compiled.class_name),
@@ -1445,14 +1546,32 @@ pub fn generate_plugin_cpp(plugin: &Plugin) -> io::Result<TRef<dyn cpp::Statemen
 
 use crate::codegen::json::{JsonWritable, JsonWriter};
 
+#[derive(Clone, Copy)]
+pub struct PluginGenerationOptions {
+    pub vcv_major_version: u32,
+}
 struct PluginMetadata {
     plugin: TRef<Plugin>,
+    options: PluginGenerationOptions,
 }
 impl JsonWritable for PluginMetadata {
     fn emit(&self, writer: &mut dyn JsonWriter) -> io::Result<()> {
+        let version: PartialVcvPluginVersion = self.plugin.version.ok_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::Other,
+                "plugin must, but does not, specify version",
+            )
+        })?;
+
         writer.open_object()?;
         writer.emit_kv_str("slug", &self.plugin.slug)?;
-        writer.emit_kv_str("version", "1.0.0")?; // Version of VCV to work with
+        writer.emit_kv_str(
+            "version",
+            version
+                .for_vcv_major_version(self.options.vcv_major_version)
+                .to_string()
+                .as_str(),
+        )?;
         writer.emit_kv_str(
             "name",
             match &self.plugin.title {
@@ -1495,6 +1614,12 @@ impl JsonWritable for PluginMetadata {
     }
 }
 
-pub fn generate_plugin_json(plugin: TRef<Plugin>) -> io::Result<Box<dyn JsonWritable>> {
-    Ok(Box::new(PluginMetadata { plugin: plugin }))
+pub fn generate_plugin_json(
+    plugin: TRef<Plugin>,
+    opts: &PluginGenerationOptions,
+) -> io::Result<Box<dyn JsonWritable>> {
+    Ok(Box::new(PluginMetadata {
+        plugin: plugin,
+        options: *opts,
+    }))
 }

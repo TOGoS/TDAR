@@ -13,7 +13,7 @@ interface RelativePath {
 	fullPath: string,
 }
 
-interface Collected {
+export interface Collected {
 	targetFile: RelativePath,
 	disposition : SourceDisposition,
 }
@@ -207,7 +207,6 @@ export class CCollector {
 		}
 		const result : Collected = {
 			targetFile: file,
-			//includeStyle: includeStyle ?? "root",
 			disposition: disposition,
 		};
 		this.filesAnalyzed[file.fullPath] = result;
@@ -263,9 +262,9 @@ export class CCollector {
 		}
 		switch( this.onNotFound ) {
 		case "error":
-			throw new Error(`Couldn't find '${formatInclude(inc)}', which is referenced from ${inc.sourceFile}`);
+			throw new Error(`Couldn't find '${formatInclude(inc)}', which is referenced from ${inc.sourceFile.fullPath}`);
 		case "warn":
-			console.warn(`Couldn't find '${formatInclude(inc)}', which is referenced from ${inc.sourceFile}`);
+			console.warn(`Couldn't find '${formatInclude(inc)}', which is referenced from ${inc.sourceFile.fullPath}`);
 			break;
 		case "ignore":
 			// Do nothing!
@@ -292,29 +291,17 @@ export interface OutputTarget {
 	type : "file"|"directory"|"flat-directory",
 }
 
-interface WriteFile {
-	classRef: "x:WriteFile",
-	sourcePath: string,
-	targetPath: string,
+import {
+	FSAction,
+	SourceExpression,
+} from 'SGP0019PACKAGES/fsaction@0.1/actions.ts';
+import { expressionToFilePath, filePathToExpression } from 'SGP0019PACKAGES/tdar@0.1/expressions.ts';
+
+function sourcePath(sourceExpression: SourceExpression) : string {
+	const path = expressionToFilePath(sourceExpression);
+	if( path == undefined ) throw new Error("Can't get source path from "+JSON.stringify(sourceExpression));
+	return path;
 }
-interface AppendFile {
-	classRef: "x:AppendFile",
-	sourcePath: string,
-	targetPath: string,
-}
-interface MakeDirectory {
-	classRef: "x:MakeDirectory",
-	targetPath: string,
-}
-interface RemoveFile {
-	classRef: "x:RemoveFileOrDirectory",
-	targetPath: string,
-}
-interface SerialFSAction {
-	classRef: "x:SerialFSAction",
-	components: FSAction[],
-}
-type FSAction = WriteFile|AppendFile|MakeDirectory|RemoveFile|SerialFSAction;
 
 import { multipleArguments as shellEscape } from 'https://deno.land/x/shell_escape@1.0.0/index.ts';
 
@@ -345,23 +332,25 @@ interface Danducer19B<I,O> {
 
 function shellify(act:FSAction, into:string[]=[]) : string[] {
 	switch( act.classRef ) {
-	case "x:SerialFSAction":
+	case "http://ns.nuke24.net/SynthGen2100/FSAction/SerialFSAction":
 		for( const subAct of act.components ) {
 			shellify(subAct, into);
 		}
 		return into;
-	case "x:MakeDirectory":
+	case "http://ns.nuke24.net/SynthGen2100/FSAction/MakeDirectory":
 		into.push(shellEscape(['mkdir', '-p', act.targetPath]));
 		return into;
-	case "x:RemoveFileOrDirectory":
+	case "http://ns.nuke24.net/SynthGen2100/FSAction/RemoveFileOrDirectory":
 		into.push(shellEscape(['rm', '-rf', act.targetPath]));
 		return into;
-	case "x:WriteFile":
-		into.push(shellEscape(['cp', act.sourcePath, act.targetPath]));
+	case "http://ns.nuke24.net/SynthGen2100/FSAction/WriteFile":
+		into.push(shellEscape(['cp', sourcePath(act.sourceExpression), act.targetPath]));
 		return into;
-	case "x:AppendFile":
-		into.push(shellEscape(['cat', act.sourcePath])+" >> "+shellEscape([act.targetPath]));
+	case "http://ns.nuke24.net/SynthGen2100/FSAction/AppendFile":
+		into.push(shellEscape(['cat', sourcePath(act.sourceExpression)])+" >> "+shellEscape([act.targetPath]));
 		return into;
+	default:
+		throw new Error(`Don't know how to shellify ${act.classRef}`);
 	}
 }
 
@@ -381,23 +370,25 @@ function cmdEncode(...args:string[]) : string {
 
 function cmdify(act:FSAction, into:string[]=[]) : string[] {
 	switch( act.classRef ) {
-	case "x:SerialFSAction":
+	case "http://ns.nuke24.net/SynthGen2100/FSAction/SerialFSAction":
 		for( const subAct of act.components ) {
 			cmdify(subAct, into);
 		}
 		return into;
-	case "x:MakeDirectory":
+	case "http://ns.nuke24.net/SynthGen2100/FSAction/MakeDirectory":
 		into.push(cmdEncode('md', act.targetPath.replaceAll('/','\\')));
 		return into;
-	case "x:RemoveFileOrDirectory":
+	case "http://ns.nuke24.net/SynthGen2100/FSAction/RemoveFileOrDirectory":
 		into.push(cmdEncode('rmdir','/Q','/S',act.targetPath.replaceAll('/','\\')));
 		return into;
-	case "x:WriteFile":
-		into.push(cmdEncode("copy", act.sourcePath.replaceAll('/','\\'), act.targetPath.replaceAll('/','\\')));
+	case "http://ns.nuke24.net/SynthGen2100/FSAction/WriteFile":
+		into.push(cmdEncode("copy", sourcePath(act.sourceExpression).replaceAll('/','\\'), act.targetPath.replaceAll('/','\\')));
 		return into;
-	case "x:AppendFile":
-		into.push(cmdEncode('type', act.sourcePath.replaceAll('/','\\'))+" >> "+cmdEncode(act.targetPath.replaceAll('/','\\')));
+	case "http://ns.nuke24.net/SynthGen2100/FSAction/AppendFile":
+		into.push(cmdEncode('type', sourcePath(act.sourceExpression).replaceAll('/','\\'))+" >> "+cmdEncode(act.targetPath.replaceAll('/','\\')));
 		return into;
+	default:
+		throw new Error(`Don't know how to shellify ${act.classRef}`);
 	}
 }
 
@@ -441,7 +432,7 @@ class FSActionMassager implements Danducer19B<FSAction,FSAction> {
 
 	mkdir(dir:string, into:FSAction[]) {
 		into.push({
-			classRef: "x:MakeDirectory",
+			classRef: "http://ns.nuke24.net/SynthGen2100/FSAction/MakeDirectory",
 			targetPath: dir
 		});
 		this.dirsMade[dir] = dir;
@@ -449,14 +440,14 @@ class FSActionMassager implements Danducer19B<FSAction,FSAction> {
 
 	massage(act:FSAction, into:FSAction[]) : FSAction[] {
 		switch(act.classRef) {
-		case "x:SerialFSAction":
+		case "http://ns.nuke24.net/SynthGen2100/FSAction/SerialFSAction":
 			for( const component of act.components ) {
 				this.massage(component, into);
 			}
 			return into;
-		case "x:AppendFile":
+		case "http://ns.nuke24.net/SynthGen2100/FSAction/AppendFile":
 		// deno-lint-ignore no-fallthrough
-		case "x:WriteFile":
+		case "http://ns.nuke24.net/SynthGen2100/FSAction/WriteFile":
 			this.maybeMkdir(dirname(act.targetPath), into);
 		default:
 			into.push(act);
@@ -492,18 +483,18 @@ class ForRealFSActionHandler implements Danducer19B<FSAction,void> {
 		console.info("Doing "+cmdify(act));
 
 		switch(act.classRef) {
-		case "x:SerialFSAction":
+		case "http://ns.nuke24.net/SynthGen2100/FSAction/SerialFSAction":
 			for( const component of act.components ) {
 				await this._handle(component);
 			}
 			return;
-		case "x:MakeDirectory":
+		case "http://ns.nuke24.net/SynthGen2100/FSAction/MakeDirectory":
 			return Deno.mkdir(act.targetPath, {recursive:true});
-		case "x:WriteFile":
-			return Deno.copyFile(act.sourcePath, act.targetPath);
-		case "x:AppendFile":
+		case "http://ns.nuke24.net/SynthGen2100/FSAction/WriteFile":
+			return Deno.copyFile(sourcePath(act.sourceExpression), act.targetPath);
+		case "http://ns.nuke24.net/SynthGen2100/FSAction/AppendFile":
 			return Deno.open(act.targetPath, {append: true, create: true}).then(
-				w => readFileInto(act.sourcePath, w).then(
+				w => readFileInto(sourcePath(act.sourceExpression), w).then(
 					() => w.close(),
 					(e:Error) => {
 						w.close()
@@ -513,7 +504,7 @@ class ForRealFSActionHandler implements Danducer19B<FSAction,void> {
 					}
 				)
 			);
-		case "x:RemoveFileOrDirectory":
+		case "http://ns.nuke24.net/SynthGen2100/FSAction/RemoveFileOrDirectory":
 			if( act.targetPath == '.' || act.targetPath == '' || act.targetPath == '/' ) {
 				throw new Error(`Refusing to rm -rf '${act.targetPath}`);
 			}
@@ -545,8 +536,8 @@ export class DirOutputter implements Danducer19B<Collected,FSAction> {
 		for( const item of items ) {
 			const targetFile = appendPath(this.dir, this.flattening ? basename(item.targetFile.relativePath) : item.targetFile.relativePath);
 			output.push({
-				classRef: "x:WriteFile",
-				sourcePath: item.targetFile.fullPath,
+				classRef: "http://ns.nuke24.net/SynthGen2100/FSAction/WriteFile",
+				sourceExpression: filePathToExpression(item.targetFile.fullPath),
 				targetPath: targetFile
 			});
 		}
@@ -560,8 +551,8 @@ export class FileOutputter implements Danducer19B<Collected,FSAction> {
 	handle(items:Collected[], isLast:boolean, output:FSAction[]) : Promise<boolean> {
 		for( const item of items ) {
 			output.push({
-				classRef: "x:AppendFile",
-				sourcePath: item.targetFile.fullPath,
+				classRef: "http://ns.nuke24.net/SynthGen2100/FSAction/AppendFile",
+				sourceExpression: filePathToExpression(item.targetFile.fullPath),
 				targetPath: this.file
 			});
 		}
@@ -721,7 +712,7 @@ if( import.meta.main ) {
 
 	if( clearOutput ) {
 		for( const targ of outputTargets ) {
-			actions.push({classRef:"x:RemoveFileOrDirectory", targetPath:targ.path});
+			actions.push({classRef:"http://ns.nuke24.net/SynthGen2100/FSAction/RemoveFileOrDirectory", targetPath:targ.path});
 		}
 	}
 

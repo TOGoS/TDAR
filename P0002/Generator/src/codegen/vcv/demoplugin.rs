@@ -15,14 +15,17 @@ pub fn make_test_device() -> TRef<DevicePrototype> {
     device.components.push(TRef::new(DeviceComponent::Input {
         signal_type: SignalType::UnitUnipolarCv,
         name: "gate".to_string(),
+        title: Some("Gate".to_string()),
     }));
     device.components.push(TRef::new(DeviceComponent::Input {
         signal_type: SignalType::UnitPerOctave,
         name: "voct".to_string(),
+        title: Some("V/Oct".to_string()),
     }));
 
     device.components.push(TRef::new(DeviceComponent::Output {
         name: "sinout".to_string(),
+        title: Some("Sine".to_string()),
         channel_count_expression: ex::parse("component:gate.value.count"),
         signal_type: SignalType::AudioOrBipolarCv,
         value_expression: ex::multiply(
@@ -40,6 +43,7 @@ pub fn make_test_device() -> TRef<DevicePrototype> {
     }));
     device.components.push(TRef::new(DeviceComponent::Output {
         name: "sawout".to_string(),
+        title: Some("Saw".to_string()),
         signal_type: SignalType::AudioOrBipolarCv,
         channel_count_expression: ex::parse("component:gate.value.count"),
         value_expression: ex::multiply(
@@ -70,6 +74,7 @@ pub fn make_test_device() -> TRef<DevicePrototype> {
     }));
     device.components.push(TRef::new(DeviceComponent::Output {
         name: "trigger".to_string(),
+        title: Some("Trigger".to_string()),
         signal_type: SignalType::AudioOrBipolarCv,
         channel_count_expression: ex::parse("component:gate.value.count"),
         value_expression: ex::and(
@@ -85,6 +90,7 @@ pub fn make_test_device() -> TRef<DevicePrototype> {
         .components
         .push(TRef::new(DeviceComponent::Indicator {
             name: "gate-light".to_string(),
+            title: Some("Gate".to_string()),
             // TODO: max(trigger.value, trigger-light.value.previous * 0.95 or so)
             // And really, that 0.95 or so should be based on time since previous update,
             // so I'll need an exponential operator and a sample length variable
@@ -94,6 +100,7 @@ pub fn make_test_device() -> TRef<DevicePrototype> {
         .components
         .push(TRef::new(DeviceComponent::Indicator {
             name: "trigger-light".to_string(),
+            title: Some("Trigger".to_string()),
             // TODO: max(trigger.value, trigger-light.value.previous * 0.95 or so)
             // And really, that 0.95 or so should be based on time since previous update,
             // so I'll need an exponential operator and a sample length variable
@@ -111,6 +118,7 @@ pub fn make_test_device() -> TRef<DevicePrototype> {
 
     device.components.push(TRef::new(DeviceComponent::Buffer {
         name: "noteclock".to_string(),
+        title: Some("Note Clock".to_string()),
         channel_count_expression: ex::parse("component:gate.value.count"),
         value_expression: ex::if_else_chain(vec![
             ex::parse("component:trigger.value"),
@@ -362,6 +370,10 @@ pub fn make_test_plugin() -> vcv::Plugin {
 
     vcv::Plugin {
         slug: "SG2100-P0002-DemoPlugin".to_string(),
+        version: Some(vcv::PartialVcvPluginVersion {
+            minor: 1,
+            revision: 0,
+        }),
         brand_name: Some("SynthGen2100".to_string()),
         title: Some("SynthGen2100 Built-in VCV Plugin".to_string()),
         description: Some("Very simple, crappy, proof-of-concept plugin".to_string()),

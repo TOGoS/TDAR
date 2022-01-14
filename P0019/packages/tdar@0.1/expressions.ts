@@ -156,7 +156,7 @@ export function isSha1UrnExpression(expr:Expression) : expr is SHA1URNExpression
 		isSha1Urn(expr.variableName);
 }
 
-export function filePathToUri(path:FilePath) : string {
+export function filePathToUri(path:FilePath) : FileURI {
 	path = path.replaceAll('\\','/');
 	if( path.startsWith("//") ) {
 		// Oooh a network path
@@ -166,9 +166,9 @@ export function filePathToUri(path:FilePath) : string {
 		// Presumably a Windows path like "C:/something or other";
 		path = "///" + path;
 	}
-	return "file:" + encodeURIComponent(path).replaceAll('%3A',':').replaceAll('%2F','/');
+	return `file:${encodeURIComponent(path).replaceAll('%3A',':').replaceAll('%2F','/')}`;
 }
-export function filePathToExpression(path:FilePath) : Expression {
+export function filePathToExpression(path:FilePath) : FileExpression {
 	return {
 		classRef: "http://ns.nuke24.net/TOGVM/Expression/Variable",
 		variableName: filePathToUri(path),

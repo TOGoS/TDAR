@@ -145,6 +145,10 @@ fn main() -> Result<(), io::Error> {
     let mut amwriter = AmWriter::new(&mut stdout_handle, random_boundary());
     amwriter.write_header()?;
 
+    let vcv_plugin_generation_opts = vcv::PluginGenerationOptions {
+        vcv_major_version: 2,
+    };
+
     for (_k, building) in *buildings {
         if let SgBuilding::VcvPlugin(plugin) = &*building {
             let plugin_cpp = vcv::generate_plugin_cpp(&plugin)?;
@@ -152,7 +156,8 @@ fn main() -> Result<(), io::Error> {
             let mut cpp_writer = BasicCppWriter::new(&mut amwriter);
             cpp_writer.write_stmt(&*plugin_cpp)?;
 
-            let plugin_json = vcv::generate_plugin_json(plugin.clone())?;
+            let plugin_json =
+                vcv::generate_plugin_json(plugin.clone(), &vcv_plugin_generation_opts)?;
             amwriter.new_file(&format!("vcv-plugins/{}/plugin.json", plugin.slug))?;
             let mut json_writer = BasicJsonWriter::new(&mut amwriter);
             plugin_json.emit(&mut json_writer)?;

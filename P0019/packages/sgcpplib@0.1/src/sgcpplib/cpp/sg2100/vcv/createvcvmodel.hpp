@@ -3,11 +3,11 @@
 
 using namespace rack;
 
-namespace sg2100 {
+namespace sg2100 { namespace vcv {
 
 template <typename TModule, typename TModuleWidget>
-plugin::Model* createVcvModel(const std::string &slug, const typename TModule::ConstructionParams &moduleParams, const typename TModuleWidget::ConstructionParams &widgetParams) {
-	struct TModel : plugin::Model {
+rack::plugin::Model* createVcvModel(const std::string &slug, const typename TModule::ConstructionParams &moduleParams, const typename TModuleWidget::ConstructionParams &widgetParams) {
+	struct TModel : rack::plugin::Model {
 		const typename TModule::ConstructionParams moduleParams;
 		const typename TModuleWidget::ConstructionParams widgetParams;
 		TModel(
@@ -22,16 +22,15 @@ plugin::Model* createVcvModel(const std::string &slug, const typename TModule::C
 			m->model = this;
 			return m;
 		}
-		app::ModuleWidget* createModuleWidget() override {
-			TModule* m = new TModule(moduleParams);
-			m->engine::Module::model = this;
-			app::ModuleWidget* mw = new TModuleWidget(m, widgetParams);
-			mw->model = this;
-			return mw;
-		}
-		app::ModuleWidget* createModuleWidgetNull() override {
-			app::ModuleWidget* mw = new TModuleWidget(nullptr, widgetParams);
-			mw->model = this;
+		app::ModuleWidget* createModuleWidget(rack::engine::Module* m) override {
+			TModule* tm = NULL;
+			if (m) {
+				assert(m->model == this);
+				tm = dynamic_cast<TModule*>(m);
+			}
+			app::ModuleWidget* mw = new TModuleWidget(tm, widgetParams);
+			assert(mw->module == m);
+			mw->setModel(this);
 			return mw;
 		}
 	};
@@ -41,4 +40,4 @@ plugin::Model* createVcvModel(const std::string &slug, const typename TModule::C
 	return o;
 }
 
-}
+}}

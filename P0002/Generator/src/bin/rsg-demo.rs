@@ -1,5 +1,5 @@
-use synthgen2100_p0002_generator::codegen::{vcv, cpp, cpp::CppWriter};
 use std::io;
+use synthgen2100_p0002_generator::codegen::{cpp, cpp::CppWriter, vcv};
 
 fn main() -> io::Result<()> {
     let stdout = io::stdout();

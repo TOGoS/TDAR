@@ -6,7 +6,6 @@ struct PortFrame : rack::TransparentWidget {
 	NVGcolor bgColor;
 	std::string labelText;
 	NVGcolor labelTextColor;
-	std::shared_ptr<rack::Font> font;
 
 	static NVGcolor defaultInBgColor() {
 		return nvgRGBA(0x00, 0x00, 0x00, 0x00);
@@ -24,7 +23,6 @@ struct PortFrame : rack::TransparentWidget {
 	PortFrame(NVGcolor bgColor, const std::string &labelText, const NVGcolor labelTextColor)
 		: bgColor(bgColor)
 		, labelText(labelText), labelTextColor(labelTextColor)
-		, font(APP->window->loadFont(rack::asset::system("res/fonts/DejaVuSans.ttf")))
 	{
 		this->box.size = rack::math::Vec(30, 50);
 	}
@@ -38,15 +36,18 @@ struct PortFrame : rack::TransparentWidget {
 		}
 
 		if( !labelText.empty() ) {
-			nvgFontSize(args.vg, 8);
-			nvgFontFaceId(args.vg, font->handle);
-			nvgTextLetterSpacing(args.vg, 1);
-			
-			nvgBeginPath(args.vg);
-			nvgTextAlign(args.vg, NVG_ALIGN_CENTER|NVG_ALIGN_MIDDLE);
-			nvgFillColor(args.vg, labelTextColor);
-			
-			nvgText(args.vg, 15, 7, labelText.c_str(), nullptr);
+			std::shared_ptr<rack::Font> font = APP->window->loadFont(rack::asset::system("res/fonts/DejaVuSans.ttf"));
+			if( font ) {
+				nvgFontSize(args.vg, 8);
+				nvgFontFaceId(args.vg, font->handle);
+				nvgTextLetterSpacing(args.vg, 1);
+				
+				nvgBeginPath(args.vg);
+				nvgTextAlign(args.vg, NVG_ALIGN_CENTER|NVG_ALIGN_MIDDLE);
+				nvgFillColor(args.vg, labelTextColor);
+				
+				nvgText(args.vg, 15, 7, labelText.c_str(), nullptr);
+			}
 		}
 	}
 };

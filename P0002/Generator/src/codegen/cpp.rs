@@ -7,8 +7,8 @@ use std::io::{Error, ErrorKind};
 
 pub type CppExprRef = TRef<dyn Expression>;
 
-pub struct FloatLiteral {
-    pub literal_value: f64,
+pub struct Float32Literal {
+    pub literal_value: f32,
 }
 pub struct IntLiteral {
     pub literal_value: i64,
@@ -292,14 +292,17 @@ impl<'a> CppWriter for BasicCppWriter<'a> {
     }
 }
 
-fn format_float(v: f64) -> String {
+fn format_float32(v: f32) -> String {
+    format!("{:.?}f", v)
+}
+
+fn format_float64(v: f64) -> String {
     format!("{:.?}", v)
 }
 
-impl Expression for FloatLiteral {
+impl Expression for Float32Literal {
     fn emit_cpp_expr(&self, stream: &mut dyn CppWriter) -> io::Result<()> {
-        stream.write(format_float(self.literal_value).as_bytes())?;
-        stream.write(b"f")
+        stream.write(format_float32(self.literal_value).as_bytes())
     }
 }
 
@@ -756,8 +759,8 @@ impl Expression for IfElseExpression {
 
 //// Helper functions
 
-pub fn literal_float(value: f64) -> CppExprRef {
-    TRef::new(FloatLiteral {
+pub fn literal_float32(value: f32) -> CppExprRef {
+    TRef::new(Float32Literal {
         literal_value: value,
     })
 }
@@ -927,7 +930,11 @@ impl TogvmCppExpressionContext<'_> {
 
     pub fn togvm_expression_to_cpp(&self, expr: &TvmExpression) -> io::Result<CppExprRef> {
         match expr {
-            TvmExpression::LiteralFloat { literal_value } => Ok(literal_float(*literal_value)),
+            // Hmm, LiteralFloat is supposed to be more generic; should work on f32s and f64s.
+            // Everything as f32 for now for sake of the VCV code generator.
+            TvmExpression::LiteralFloat { literal_value } => {
+                Ok(literal_float32(*literal_value as f32))
+            }
             TvmExpression::Variable { variable_name } => match self.variables.get(&**variable_name)
             {
                 Some(var_value_expr) => Ok(var_value_expr.clone()),
@@ -982,8 +989,8 @@ mod expression_to_string_tests {
     #[test]
     fn test_literal_float() {
         assert_eq!(
-            "42.0",
-            FloatLiteral {
+            "42.0f",
+            Float32Literal {
                 literal_value: 42.0
             }
             .to_string()

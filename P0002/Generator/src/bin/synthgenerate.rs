@@ -157,6 +157,59 @@ impl io::Write for TefWriter<'_> {
     }
 }
 
+#[cfg(test)]
+mod test {
+    use super::TefWriter;
+    use std::io::Write;
+    use std::io;
+    use std::str::from_utf8;
+
+    #[test]
+    fn test_tef_encode_nothing() -> io::Result<()> {
+        let mut buffer: Vec<u8> = Vec::new();
+        {
+            TefWriter::new(&mut buffer);
+        }
+        assert_eq!(b"", &buffer[..]);
+        Ok(())
+    }
+
+    #[test]
+    fn test_tef_encode_data_with_equal_signs() -> io::Result<()> {
+        let mut buffer: Vec<u8> = Vec::new();
+        {
+            let mut tef_writer = TefWriter::new(&mut buffer);
+            tef_writer.write(b"=foo=bar=")?;
+        }
+        assert_eq!(b"==foo=bar=", &buffer[..]);
+        Ok(())
+    }
+
+    #[test]
+    fn test_tef_encode_more_data_with_equal_signs() -> io::Result<()> {
+        let mut buffer: Vec<u8> = Vec::new();
+        {
+            let mut tef_writer = TefWriter::new(&mut buffer);
+            tef_writer.write(b"=foo=bar=\nno equal signs on this line\n=== but several on this one!\n")?;
+        }
+        let buffer_as_str = from_utf8(&buffer[..]).unwrap();
+        assert_eq!("==foo=bar=\nno equal signs on this line\n==== but several on this one!\n", buffer_as_str);
+        Ok(())
+    }
+
+    #[test]
+    fn test_tef_encode_one_more_thing() -> io::Result<()> {
+        let mut buffer: Vec<u8> = Vec::new();
+        {
+            let mut tef_writer = TefWriter::new(&mut buffer);
+            tef_writer.write(b"\n\nline 3\n\n=foo=bar=\n\n")?;
+        }
+        let buffer_as_str = from_utf8(&buffer[..]).unwrap();
+        assert_eq!("\n\nline 3\n\n==foo=bar=\n\n", buffer_as_str);
+        Ok(())
+    }
+}
+
 enum Format {
     Tef,
     Am,

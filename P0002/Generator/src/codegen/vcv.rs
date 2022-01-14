@@ -90,7 +90,7 @@ struct CppVcvModuleClass {
 }
 
 /// How many volts represents the internal value 1 for the given signal type?
-fn vcv_voltage_multiplier(signal_type: &SignalType) -> f64 {
+fn vcv_voltage_multiplier(signal_type: &SignalType) -> f32 {
     match signal_type {
         SignalType::Unitless => 1.0,
         SignalType::UnitPerOctave => 1.0,
@@ -478,14 +478,14 @@ impl VcvPluginCppifier {
     fn convert_from_input(&self, expr: CppExprRef, signal_type: &SignalType) -> CppExprRef {
         match vcv_voltage_multiplier(signal_type) {
             multiplier if multiplier == 1.0 => expr,
-            multiplier => cpp::infix(expr, "/", cpp::literal_float(multiplier)),
+            multiplier => cpp::infix(expr, "/", cpp::literal_float32(multiplier)),
         }
     }
 
     fn convert_to_output(&self, expr: CppExprRef, signal_type: &SignalType) -> CppExprRef {
         match vcv_voltage_multiplier(signal_type) {
             multiplier if multiplier == 1.0 => expr,
-            multiplier => cpp::infix(expr, "*", cpp::literal_float(multiplier)),
+            multiplier => cpp::infix(expr, "*", cpp::literal_float32(multiplier)),
         }
     }
 
@@ -547,9 +547,9 @@ impl VcvPluginCppifier {
                         vec![
                             // param id, min, max, default, label, unit
                             cpp::identifier(&number_name),
-                            cpp::literal_float(*min_value),
-                            cpp::literal_float(*max_value),
-                            cpp::literal_float(*default_value),
+                            cpp::literal_float32(*min_value as f32),
+                            cpp::literal_float32(*max_value as f32),
+                            cpp::literal_float32(*default_value as f32),
                             cpp::literal_string(match title {
                                 Some(text) => text.as_str(),
                                 None => "",
@@ -1204,8 +1204,8 @@ impl VcvPluginCppifier {
                     vec![cpp::funcall(
                         "Vec",
                         vec![
-                            cpp::literal_float(pos.x as f64),
-                            cpp::literal_float(pos.y as f64),
+                            cpp::literal_float32(pos.x),
+                            cpp::literal_float32(pos.y),
                         ],
                     )],
                 )],
@@ -1221,8 +1221,8 @@ impl VcvPluginCppifier {
                         cpp::funcall(
                             "Vec",
                             vec![
-                                cpp::literal_float(pos.x as f64),
-                                cpp::literal_float(pos.y as f64),
+                                cpp::literal_float32(pos.x),
+                                cpp::literal_float32(pos.y),
                             ],
                         ),
                         cpp::literal_string(&text),
@@ -1240,8 +1240,8 @@ impl VcvPluginCppifier {
                         cpp::funcall(
                             "Vec",
                             vec![
-                                cpp::literal_float(pos.x as f64),
-                                cpp::literal_float(pos.y as f64),
+                                cpp::literal_float32(pos.x),
+                                cpp::literal_float32(pos.y),
                             ],
                         ),
                         cpp::identifier("module"),
@@ -1260,8 +1260,8 @@ impl VcvPluginCppifier {
                         cpp::funcall(
                             "Vec",
                             vec![
-                                cpp::literal_float(pos.x as f64),
-                                cpp::literal_float(pos.y as f64),
+                                cpp::literal_float32(pos.x),
+                                cpp::literal_float32(pos.y),
                             ],
                         ),
                         cpp::identifier("module"),
@@ -1280,8 +1280,8 @@ impl VcvPluginCppifier {
                         cpp::funcall(
                             "Vec",
                             vec![
-                                cpp::literal_float(pos.x as f64),
-                                cpp::literal_float(pos.y as f64),
+                                cpp::literal_float32(pos.x),
+                                cpp::literal_float32(pos.y),
                             ],
                         ),
                         cpp::identifier("module"),
@@ -1300,8 +1300,8 @@ impl VcvPluginCppifier {
                         cpp::funcall(
                             "Vec",
                             vec![
-                                cpp::literal_float(pos.x as f64),
-                                cpp::literal_float(pos.y as f64),
+                                cpp::literal_float32(pos.x),
+                                cpp::literal_float32(pos.y),
                             ],
                         ),
                         cpp::identifier("module"),
@@ -1352,16 +1352,16 @@ impl VcvPluginCppifier {
                 cpp::funcall(
                     "sg2100::vcv::makeBlankPanelSvg",
                     vec![
-                        cpp::literal_float(bounds.size().x as f64),
-                        cpp::literal_float(bounds.size().y as f64),
+                        cpp::literal_float32(bounds.size().x),
+                        cpp::literal_float32(bounds.size().y),
                         cpp::funcall(
                             "sg2100::vcv::nsvg::encodeArgb",
                             vec![
                                 // TODO: Configurable panel color, or use class or something
-                                cpp::literal_float(1.0),
-                                cpp::literal_float(0.6),
-                                cpp::literal_float(0.8),
-                                cpp::literal_float(0.7),
+                                cpp::literal_float32(1.0),
+                                cpp::literal_float32(0.6),
+                                cpp::literal_float32(0.8),
+                                cpp::literal_float32(0.7),
                             ],
                         ),
                     ],

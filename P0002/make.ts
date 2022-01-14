@@ -301,7 +301,7 @@ const buildRules : {[name:string]: BuildRule} = {
 			await doCmdAndRequireSuccess({cmd: mingwCmd(["env"]), ...inheritOutputs});
 		}
 	},
-	...generateSubProjectTargets("Generator", ["build", "rustfmt+build"]),
+	...generateSubProjectTargets("Generator", ["build", "rustfmt+build", "test"]),
 }
 
 

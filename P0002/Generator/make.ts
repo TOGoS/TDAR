@@ -67,6 +67,10 @@ const buildRules : {[name:string]: BuildRule} = {
 		prereqs: ["rustfmt-check"],
 		cmd: ["cargo","build"]
 	},
+	"test": {
+		targetType: "phony",
+		cmd: ["cargo","test"],
+	},
 }
 
 if( import.meta.main ) {

@@ -26,6 +26,12 @@ macro_rules! invalid_data_error {
                                                              format!($format, $($y),+))));
 }
 
+trait ArchiveWriter: Write {
+    fn start_header(&mut self) -> io::Result<()>;
+    fn start_file(&mut self, filename: &str) -> io::Result<()>;
+    fn start_footer(&mut self) -> io::Result<()>;
+}
+
 use rand::distributions::Alphanumeric;
 use rand::{thread_rng, Rng};
 
@@ -48,14 +54,16 @@ impl<'a> AmWriter<'a> {
             boundary: boundary,
         }
     }
-    fn write_header(&mut self) -> io::Result<()> {
+}
+impl ArchiveWriter for AmWriter<'_> {
+    fn start_header(&mut self) -> io::Result<()> {
         self.output
             .write(b"content-type: x-almost-multipart/mixed; boundary=")?;
         self.output.write(self.boundary.as_bytes())?;
         self.output.write(b"\n\n")?;
         Ok(())
     }
-    fn new_file(&mut self, filename: &str) -> io::Result<()> {
+    fn start_file(&mut self, filename: &str) -> io::Result<()> {
         self.output.write(b"\n--")?;
         self.output.write(self.boundary.as_bytes())?;
         self.output.write(b"\n")?;
@@ -64,10 +72,10 @@ impl<'a> AmWriter<'a> {
         self.output.write(b"\n\n")?;
         Ok(())
     }
-    fn write_footer(&mut self) -> io::Result<()> {
+    fn start_footer(&mut self) -> io::Result<()> {
         self.output.write(b"\n--")?;
         self.output.write(self.boundary.as_bytes())?;
-        self.output.write(b"--\n")?;
+        self.output.write(b"--\n\n")?;
         Ok(())
     }
 }
@@ -80,11 +88,87 @@ impl io::Write for AmWriter<'_> {
     }
 }
 
+enum TefWriterState {
+    Content,
+    ContentBeginningOfLine,
+}
+
+struct TefWriter<'a> {
+    output: &'a mut dyn io::Write,
+    state: TefWriterState,
+}
+impl<'a> TefWriter<'a> {
+    fn new(output: &'a mut dyn io::Write) -> Self {
+        Self {
+            output: output,
+            state: TefWriterState::ContentBeginningOfLine,
+        }
+    }
+}
+impl ArchiveWriter for TefWriter<'_> {
+    fn start_header(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+    fn start_footer(&mut self) -> io::Result<()> {
+        self.output.write(b"\n=\n\n")?;
+        Ok(())
+    }
+    fn start_file(&mut self, filename: &str) -> io::Result<()> {
+        self.output.write(b"\n=file ")?;
+        self.output.write(filename.as_bytes())?;
+        self.output.write(b"\n\n")?;
+        Ok(())
+    }
+}
+impl io::Write for TefWriter<'_> {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        // Need to escape "\n=" as "\n==".
+        // Everything else passes through normally.
+
+        // Beginning of block to be straight copied
+        let mut source_start = 0;
+
+        for i in 0..buf.len() {
+            match self.state {
+                TefWriterState::ContentBeginningOfLine => {
+                    if buf[i] == b'=' {
+                        self.output.write(&buf[source_start..i])?;
+                        self.output.write(b"==")?;
+                        source_start = i + 1;
+                        self.state = TefWriterState::Content;
+                    } else if buf[i] == b'\n' {
+                        //self.state = TefWriterState::BeginningOfLine;
+                    } else {
+                        self.state = TefWriterState::Content;
+                    }
+                }
+                TefWriterState::Content => {
+                    if buf[i] == b'\n' {
+                        self.state = TefWriterState::ContentBeginningOfLine;
+                    }
+                }
+            }
+        }
+        self.output.write(&buf[source_start..buf.len()])?;
+        Ok(buf.len())
+    }
+    fn flush(&mut self) -> io::Result<()> {
+        self.output.flush()
+    }
+}
+
+enum Format {
+    Tef,
+    Am,
+}
+
 fn main() -> Result<(), io::Error> {
     let mut processor = Box::new(SgRdfProcessor::new());
 
     let mut input_files: Vec<String> = vec![];
     let mut debug_triples = false;
+    let mut show_help = false;
+    let mut format = Format::Am;
 
     let mut exe_path = None;
     for arg in env::args() {
@@ -93,12 +177,30 @@ fn main() -> Result<(), io::Error> {
         } else {
             if arg == "--debug-triples" {
                 debug_triples = true;
+            } else if arg == "--output-format=tef" {
+                format = Format::Tef;
+            } else if arg == "--output-format=am" {
+                format = Format::Am;
+            } else if arg == "--help" {
+                show_help = true;
             } else if !arg.starts_with("-") {
                 input_files.push(arg.clone());
             } else {
                 return invalid_data_error!("Unrecognized argument: {}", arg);
             }
         }
+    }
+
+    if show_help {
+        println!("Usage:\n");
+        println!("  synthgenerate --help");
+        println!("    ; show this help text");
+        println!("  synthgenerate [--output-format={{am|tef}}] <path-to-device-spec>");
+        println!("    ; parse a device spec (RDF+XML) and output generated code");
+        println!("    ; formats are:");
+        println!("    ; - tef :: TOGoS's Entry Format");
+        println!("    ; - am :: Almost Multipart (multipart but LF instead of CRLF)");
+        return Ok(());
     }
 
     for file in &input_files {
@@ -142,8 +244,18 @@ fn main() -> Result<(), io::Error> {
     let mut stdout_handle = stdout.lock();
     // TODO: Would be nice if the boundary was a hash of the input
     // so that it's the same every time!
-    let mut amwriter = AmWriter::new(&mut stdout_handle, random_boundary());
-    amwriter.write_header()?;
+
+    let mut writer: Box<dyn ArchiveWriter>;
+    match format {
+        Format::Tef => {
+            writer = Box::new(TefWriter::new(&mut stdout_handle));
+        }
+        Format::Am => {
+            writer = Box::new(AmWriter::new(&mut stdout_handle, random_boundary()));
+        }
+    }
+
+    writer.start_header()?;
 
     let vcv_plugin_generation_opts = vcv::PluginGenerationOptions {
         vcv_major_version: 2,
@@ -152,23 +264,22 @@ fn main() -> Result<(), io::Error> {
     for (_k, building) in *buildings {
         if let SgBuilding::VcvPlugin(plugin) = &*building {
             let plugin_cpp = vcv::generate_plugin_cpp(&plugin)?;
-            amwriter.new_file(&format!("vcv-plugins/{}/src/plugin.cpp", plugin.slug))?;
-            let mut cpp_writer = BasicCppWriter::new(&mut amwriter);
+            writer.start_file(&format!("vcv-plugins/{}/src/plugin.cpp", plugin.slug))?;
+            let mut cpp_writer = BasicCppWriter::new(&mut writer);
             cpp_writer.write_stmt(&*plugin_cpp)?;
 
             let plugin_json =
                 vcv::generate_plugin_json(plugin.clone(), &vcv_plugin_generation_opts)?;
-            amwriter.new_file(&format!("vcv-plugins/{}/plugin.json", plugin.slug))?;
-            let mut json_writer = BasicJsonWriter::new(&mut amwriter);
+            writer.start_file(&format!("vcv-plugins/{}/plugin.json", plugin.slug))?;
+            let mut json_writer = BasicJsonWriter::new(&mut writer);
             plugin_json.emit(&mut json_writer)?;
             json_writer.close_root()?;
         }
     }
 
-    amwriter.write_footer()?;
-    amwriter.write(b"\n")?;
-    amwriter.write(b"That was the source code for a VCV plugin.\n")?;
-    amwriter.write(b"Extract the above using http://wherever-files.nuke24.net/uri-res/raw/urn:bitprint:4GQT5UKANGMUZCTW364Z6DHL4FY3NDMT.5U4KGAE4QKNQ7ZLFPYIJIY5HMOSHWK5LGURHPXY/AlmostMultipartDecoder.jar\n")?;
+    writer.start_footer()?;
+    writer.write(b"That was the source code for a VCV plugin.\n")?;
+    writer.write(b"Extract the above using http://wherever-files.nuke24.net/uri-res/raw/urn:bitprint:4GQT5UKANGMUZCTW364Z6DHL4FY3NDMT.5U4KGAE4QKNQ7ZLFPYIJIY5HMOSHWK5LGURHPXY/AlmostMultipartDecoder.jar\n")?;
 
     Ok(())
 }

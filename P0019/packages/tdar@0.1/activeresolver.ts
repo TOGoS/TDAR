@@ -60,18 +60,25 @@ interface ResolveOpts {
 export interface CheckoutOptions {
 }
 
+type Resolveable = URI|Expression;
+
 export interface ActiveResolver {
-	resolve(expr:string|Expression, opts?:ResolveOpts) : Promise<SimplifiedExpression>;
-	getString(expr:SimplifiedExpression) : Promise<string>;
-	getNumber(expr:SimplifiedExpression) : Promise<number>;
-	getBlob(expr:SimplifiedExpression) : Promise<BlobLike1>;
-	getFile(expr:SimplifiedExpression) : Promise<FilePath>;
+	/**
+	 * Figure out the 'hard parts' of resolving an expression
+	 * without doing anything specific with it.
+	 * The result may be passed to getString, getNumber, etc.
+	 */
+	resolve(expr:Resolveable, opts?:ResolveOpts) : Promise<SimplifiedExpression>;
+	getString(expr:Resolveable) : Promise<string>;
+	getNumber(expr:Resolveable) : Promise<number>;
+	getBlob(expr:Resolveable) : Promise<BlobLike1>;
+	getFile(expr:Resolveable) : Promise<FilePath>;
 	/**
 	 * Put the result of the given expression at the specified location
 	 * Files may be hardlinks into a repository so should not be changed!
 	 * Checked out files should always be read-only.
 	 */
-	checkOutFile(expr:string|Expression, dest:FilePath, opts?:CheckoutOptions) : Promise<void>;
+	checkOutFile(expr:Resolveable, dest:FilePath, opts?:CheckoutOptions) : Promise<void>;
 	makeTempFile() : Promise<FilePath>;
 	/** Wait for any background tasks to finish */
 	join() : Promise<void>;
@@ -428,14 +435,16 @@ export class AnActiveResolver implements ActiveResolver {
 		}
 	}
 
-	public getNumber(expr:SimplifiedExpression) : Promise<number> {
+	public async getNumber(expr:Resolveable) : Promise<number> {
+		expr = await this.resolve(expr);
 		if( expr.classRef == "http://ns.nuke24.net/TOGVM/Expression/LiteralNumber" ) {
 			return Promise.resolve(parseNumber(expr.literalValue));
 		}
 		return this.getString(expr).then( str => parseNumber(str) );
 	}
 
-	public getString(expr:SimplifiedExpression) : Promise<string> {
+	public async getString(expr:Resolveable) : Promise<string> {
+		expr = await this.resolve(expr);
 		if( expr.classRef == "http://ns.nuke24.net/TOGVM/Expression/LiteralString" && typeof(expr.literalValue) == 'string' ) {
 			return Promise.resolve(expr.literalValue);
 		}
@@ -449,7 +458,8 @@ export class AnActiveResolver implements ActiveResolver {
 		});
 	}
 
-	public getBlob(expr:SimplifiedExpression) : Promise<BlobLike1> {
+	public async getBlob(expr:Resolveable) : Promise<BlobLike1> {
+		expr = await this.resolve(expr);
 		if( expr.classRef == "http://ns.nuke24.net/TOGVM/Expression/LiteralString" ) {
 			return Promise.resolve(blobLikeFrom(expr.literalValue));
 		} else if( isSha1UrnExpression(expr) ) {
@@ -464,7 +474,8 @@ export class AnActiveResolver implements ActiveResolver {
 		throw new Error(`Don't know how to get blob from expression: ${JSON.stringify(expr)}`);
 	}
 
-	public async getFile(expr:SimplifiedExpression) : Promise<FilePath> {
+	public async getFile(expr:Resolveable) : Promise<FilePath> {
+		expr = await this.resolve(expr);
 		let filePath : FilePath|undefined;
 		if( (filePath = expressionToFilePath(expr)) !== undefined ) {
 			return filePath;
@@ -485,13 +496,13 @@ export class AnActiveResolver implements ActiveResolver {
 		return filePath;
 	}
 
-	public resolve(expr:string|Expression, _opts:ResolveOpts={}) : Promise<SimplifiedExpression> {
+	public resolve(expr:Resolveable, _opts:ResolveOpts={}) : Promise<SimplifiedExpression> {
 		if( typeof(expr) == "string" ) expr = uriToExpression(expr);
 		//this.logger.log("Resolving", expr);
 		return this.eval(expr);
 	}
 	
-	public async checkOutFile(expr:URI|Expression, dest:FilePath, _opts:CheckoutOptions={}) : Promise<void> {
+	public async checkOutFile(expr:Resolveable, dest:FilePath, _opts:CheckoutOptions={}) : Promise<void> {
 		const resultPath = await this.getFile(await this.resolve(expr));
 		if( resultPath == dest ) return Promise.resolve();
 

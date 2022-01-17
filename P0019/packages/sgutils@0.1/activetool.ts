@@ -2,6 +2,7 @@ import {
 	filePathToUri,
 	literalValueExpression,
 	uriToExpression,
+	uriToFilePath,
 	URI,
 } from 'SGP0019PACKAGES/tdar@0.1/expressions.ts';
 import Datastore1 from "SGP0019PACKAGES/tdtypes@0.1/Datastore1.ts";
@@ -21,76 +22,99 @@ const BLACK_CIRCLE_SVG =
 	'\t<circle style="fill: black" cx="32" cy="32" r="24"/>\n'+
 	'</svg>\n';
 
+export interface PrintHelp {
+   classRef: "http://ns.nuke24.net/SGUtils/Action/PrintHelp"
+}
+export interface CopyAction {
+	classRef: "http://ns.nuke24.net/SGUtils/Action/Copy",
+	sourceRef: string,
+	destRef: string,
+}
+export interface IdentificationAction {
+	classRef: "http://ns.nuke24.net/SGUtils/Action/Identify",
+	sourceRefs: string[],
+}
+export interface NoAction {
+	classRef: "http://ns.nuke24.net/SGUtils/Action/None",
+}
+export interface RunWebServer {
+	classRef?: "http://ns.nuke24.net/SGUtils/Action/RunWebServer",
+	serviceName?: string,
+	port: number
+}
+export type SGUAction = PrintHelp|IdentificationAction|CopyAction|NoAction|RunWebServer; // TODO: Or FSActions, or whatever.
 
-/*
-const uri = "active:http://ns.nuke24.net/SynthGen2100/Functions/RasterizeUsingBatik"+
-"+input@"+encodeURIComponent("data:,"+encodeURI(someSvg))+
-"+width@data:,128"+
-"+height@data:,96";
-console.log("SVG rasterization URI", uri);
-*/
+const URIREGEX = /^[a-z][a-z0-9\+\.\-]+:/;
 
-// deno-lint-ignore no-namespace
-namespace SARG {
-	export interface CopyAction {
-		classRef: "SARG:Copy",
-		sourceRef: string,
-		destRef: string,
-	}
-	export interface NoAction {
-		classRef: "SARG:NoOp",
-	}
-	export interface RunWebServer {
-		classRef?: "SARG:RunWebServer",
-		serviceName?: string,
-		port: number
-	}
-	export type Action = CopyAction|NoAction|RunWebServer;
+/**
+ * If arg appears to be a URI, return it.
+ * Otherwise assume that it is a file path, and return the URI form of that.
+ */
+export function figureUri(arg:string) : URI {
+	if( URIREGEX.exec(arg) ) return arg;
+	return filePathToUri(arg.replaceAll('\\','/'));
+}
 
-	const URIREGEX = /^[a-z][a-z0-9\+\.\-]+:/;
-
-	/**
-	 * If arg appears to be a URI, return it.
-	 * Otherwise assume that it is a file path, and return the URI form of that.
-	 */
-	export function figureUri(arg:string) : URI {
-		if( URIREGEX.exec(arg) ) return arg;
-		return "file:"+filePathToUri(arg.replaceAll('\\','/'));
-	}
-
-	export function parseCommand(args:string[]) : SARG.Action {
-		if( args.length == 0 ) return {
-			classRef: "SARG:NoOp",
-		};
-	
-		if( args[0] == "copy" ) {
-			if( args.length != 3 ) {
-				throw new Error(`Copy takes exactly 2 arguments but was given ${JSON.stringify(args.slice(1))}`);
-			}
-			return {
-				classRef: "SARG:Copy",
-				sourceRef: figureUri(args[1]),
-				destRef: args[2]
-			}
-		} else if( args[0] == 'run-web-server' ) {
-			let port = 80;
-			for( const arg of args.slice(1) ) {
-				let m : RegExpExecArray|null;
-				if( (m = /^--port=(\d+)/.exec(arg)) !== null ) {
-					port = +m[1];
-				} else {
-					throw new Error(`Unrecognized argument to run-web-server: '${arg}'`);
-				}
-			}
-			return {
-				classRef: "SARG:RunWebServer",
-				port,
-			}
+export function parseCommand(args:string[]) : Promise<SGUAction> {
+	let commandName : string | undefined = undefined;
+	let opts : {
+		port?: number,
+	} = {};
+	let inputArguments : string[] = [];
+	let slurpInputs = false;
+	let m;
+	for( let i=0; i<args.length; ++i ) {
+		const arg = args[i];
+		if( slurpInputs || !arg.startsWith("-") ) {
+			if( commandName == undefined ) commandName = arg;
+			else inputArguments.push(arg);
+		} else if( (m = /^--port=(\d+)/.exec(arg)) != null ) {
+			opts.port = +m[1]
+		} else if( arg == "--" ) {
+			slurpInputs = true;
+		} else if( arg == "--help" ) {
+			commandName = "help";
+			break;
 		}
-	
-		throw new Error(`Unrecognized action: '${args[0]}'`);
+	}
+
+	if( commandName == undefined ) {
+		return Promise.reject(new Error(
+			`Error: tdccu: No subcommand specified\n` +
+			`  Try \`tdccu --help\` for help\n`
+		));
+	}
+	switch( commandName ) {
+	case "copy":
+		if( inputArguments.length != 2 ) {
+			throw new Error(`Copy takes exactly 2 arguments but was given ${JSON.stringify(inputArguments)}`);
+		}
+		return Promise.resolve({
+			classRef: "http://ns.nuke24.net/SGUtils/Action/Copy",
+			sourceRef: figureUri(args[1]),
+			destRef: args[2]
+		});
+	case "help":
+		return Promise.resolve({
+			classRef: "http://ns.nuke24.net/SGUtils/Action/PrintHelp",
+		});
+	case "id":
+		return Promise.resolve({
+			classRef: "http://ns.nuke24.net/SGUtils/Action/Identify",
+			sourceRefs: inputArguments,
+		});
+	case 'run-web-server':
+		return Promise.resolve({
+			classRef: "http://ns.nuke24.net/SGUtils/Action/RunWebServer",
+			port: opts.port ?? 80
+		});
+	default:
+		return Promise.reject(new Error(
+			`Error: tdccu: Unrecognized sub-command '${commandName}'\n`
+		));
 	}
 }
+
 
 import { Server as WebServer, ConnInfo } from 'https://deno.land/std@0.119.0/http/server.ts';
 
@@ -131,9 +155,9 @@ function parseUriResParams(url:URL) : URIResParams|null {
 	return null;
 }
 
-import { toReadableStream } from 'SGP0019PACKAGES/tdtypes@0.1/BlobLike1.ts';
+import BlobLike1, { toReadableStream, ALLOW_BUFFER_REUSE, from as blobLikeFrom } from 'SGP0019PACKAGES/tdtypes@0.1/BlobLike1.ts';
 
-export function runWebServer(opts:SARG.RunWebServer, ctx:ActiveContext) : Promise<void> {
+export function runWebServer(opts:RunWebServer, ctx:ActiveContext) : Promise<void> {
 	const serv = new WebServer({
 		handler: async (request:Request, _connInfo:ConnInfo) : Promise<Response> => {
 			const url = new URL(request.url);
@@ -173,16 +197,44 @@ export function runWebServer(opts:SARG.RunWebServer, ctx:ActiveContext) : Promis
 	return serv.serve(Deno.listen({port: opts.port, transport: "tcp"}));
 }
 
-function doSargAction(act:SARG.Action, ctx:ActiveContext) : Promise<void> {
+import FileBlobLike from 'SGP0019PACKAGES/tdccu@0.1/FileBlobLike.ts';
+
+function getBlob(uri:URI, ctx:ActiveContext) : Promise<BlobLike1> {
+	const filePath = uriToFilePath(uri);
+	if( filePath ) {
+		return Promise.resolve(new FileBlobLike(filePath));
+	}
+	return fetch(uri).then(
+		res => res.blob().then(blob => blobLikeFrom(blob)),
+		_ => ctx.resolver.getBlob(uri) // Only use resolver last, since it stores stuff!
+	);
+}
+
+async function doSargAction(act:SGUAction, ctx:ActiveContext) : Promise<void> {
 	switch( act.classRef ) {
-	case "SARG:NoOp":
+	case "http://ns.nuke24.net/SGUtils/Action/None":
 		return Promise.resolve();
-	case "SARG:Copy":
+	case "http://ns.nuke24.net/SGUtils/Action/Copy":
 		return ctx.resolver.checkOutFile(act.sourceRef, act.destRef);
-	case "SARG:RunWebServer":
+	case "http://ns.nuke24.net/SGUtils/Action/RunWebServer":
 		return runWebServer(act, ctx);
+	case "http://ns.nuke24.net/SGUtils/Action/Identify":
+		{
+			const algo = BITPRINT_ALGORITHM;
+			const idFormat = (path:string, urn:string) => (path + " " + urn); // TODO: Should be configurable
+			for( const sourceRef of act.sourceRefs ) {
+				const blob = await getBlob(figureUri(sourceRef), ctx);
+				const hasher = algo.createHasher();
+				for await(const chunk of blob.getChunkIterable(ALLOW_BUFFER_REUSE) ) {
+					hasher.update(chunk);
+				}
+				const digest = hasher.digest();
+				console.log(idFormat(sourceRef, BITPRINT_ALGORITHM.getUrn(new Uint8Array(digest))));
+			}
+		}
+		return Promise.resolve();
 	default:
-		return Promise.reject(new Error((act as SARG.Action).classRef + " action not implemented"));
+		return Promise.reject(new Error((act as SGUAction).classRef + " action not implemented"));
 	}
 }
 
@@ -195,16 +247,15 @@ import Logger from 'https://deno.land/x/tdbuilder@0.5.10/Logger.ts';
 
 /** Mirrors resolver constructor parameters, but more optional */
 interface DemoResolverOptions {
-	datastore? : Datastore1;
+	datastorePromise? : Promise<Datastore1>;
 	functionResultCache?: FunctionResultCacheInit;
 	logger?: Logger;
 }
 
 export async function createDemoResolverFromEnv(env:EnvLike, opts:DemoResolverOptions={}) : Promise<AnActiveResolver> {
-	const problems : string[] = [];
-
-	let datastore = opts.datastore;
-	if( datastore == undefined ) {
+	let datastorePromise = opts.datastorePromise;
+	if( datastorePromise == undefined ) {
+		const problems : string[] = [];
 		const repoDir = env.get("ccouch_repo_dir");
 		const storeSector = env.get("ccouch_store_sector");
 		if( repoDir == undefined ) {
@@ -214,12 +265,15 @@ export async function createDemoResolverFromEnv(env:EnvLike, opts:DemoResolverOp
 			problems.push("ccouch_store_sector not defined");
 		}
 		if( repoDir != undefined && storeSector != undefined ) {
-			datastore = new FSDatastore({
+			datastorePromise = Promise.resolve(new FSDatastore({
 				repoDir: repoDir,
 				sector: storeSector,
 				repoName: env.get("ccouch_repo_name"),
 				hashAlgorithm: BITPRINT_ALGORITHM,
-			})
+			}));
+		} else {
+			datastorePromise = Promise.reject(new Error(`Can't create datastore: ${problems.join(', ')}`));
+			datastorePromise.catch(_ => {}); // Don't crash the whole process
 		}
 	}
 
@@ -234,13 +288,9 @@ export async function createDemoResolverFromEnv(env:EnvLike, opts:DemoResolverOp
 			frc = new Map<string,string>();
 		}
 	}
-	
-	if( datastore == undefined || problems.length > 0 ) {
-		throw new Error(`Can't create resolver: ${problems.join(', ')}`);
-	}
-	
+		
 	const resolver = new AnActiveResolver({
-		datastore,
+		datastorePromise,
 		functionResultCache: frc,
 		logger: opts.logger,
 	});
@@ -258,12 +308,6 @@ export async function createDemoResolverFromEnv(env:EnvLike, opts:DemoResolverOp
 	return resolver;
 }
 
-if( import.meta.main ) {
-	const resolver = await createDemoResolverFromEnv(Deno.env);
-	const action = SARG.parseCommand(Deno.args);
-	doSargAction(action, resolver.makeContext());
-}
-
 export const buildRules = {
 	"run-web-server": {
 		async invoke(ctx:BuildContext) : Promise<void> {
@@ -273,11 +317,8 @@ export const buildRules = {
 	}
 };
 
-/*
-
-So uh, to generate SVGs, I suppose I need a way to
-check out a bunch of files to a directory, specified as the result of various expressions
-run some process using that directory
-collect the output of the process somehow
-
-*/
+if( import.meta.main ) {
+	const resolver = await createDemoResolverFromEnv(Deno.env);
+	const action = await parseCommand(Deno.args);
+	doSargAction(action, resolver.makeContext());
+}

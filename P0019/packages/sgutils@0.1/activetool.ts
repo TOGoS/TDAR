@@ -55,12 +55,19 @@ export function figureUri(arg:string) : URI {
 	return filePathToUri(arg.replaceAll('\\','/'));
 }
 
+class ActiveToolUsageError extends Error {
+	constructor(message:string) {
+		super(message);
+		this.name = "ActiveToolUsageError";
+	}
+}
+
 export function parseCommand(args:string[]) : Promise<SGUAction> {
 	let commandName : string | undefined = undefined;
-	let opts : {
+	const opts : {
 		port?: number,
 	} = {};
-	let inputArguments : string[] = [];
+	const inputArguments : string[] = [];
 	let slurpInputs = false;
 	let m;
 	for( let i=0; i<args.length; ++i ) {
@@ -75,11 +82,13 @@ export function parseCommand(args:string[]) : Promise<SGUAction> {
 		} else if( arg == "--help" ) {
 			commandName = "help";
 			break;
+		} else {
+			return Promise.reject(new ActiveToolUsageError(`Unrecognized argument: '${arg}'`));
 		}
 	}
 
 	if( commandName == undefined ) {
-		return Promise.reject(new Error(
+		return Promise.reject(new ActiveToolUsageError(
 			`Error: tdccu: No subcommand specified\n` +
 			`  Try \`tdccu --help\` for help\n`
 		));
@@ -87,7 +96,7 @@ export function parseCommand(args:string[]) : Promise<SGUAction> {
 	switch( commandName ) {
 	case "copy":
 		if( inputArguments.length != 2 ) {
-			throw new Error(`Copy takes exactly 2 arguments but was given ${JSON.stringify(inputArguments)}`);
+			throw new ActiveToolUsageError(`Copy takes exactly 2 arguments but was given ${JSON.stringify(inputArguments)}`);
 		}
 		return Promise.resolve({
 			classRef: "http://ns.nuke24.net/SGUtils/Action/Copy",
@@ -109,7 +118,7 @@ export function parseCommand(args:string[]) : Promise<SGUAction> {
 			port: opts.port ?? 80
 		});
 	default:
-		return Promise.reject(new Error(
+		return Promise.reject(new ActiveToolUsageError(
 			`Error: tdccu: Unrecognized sub-command '${commandName}'\n`
 		));
 	}
@@ -319,6 +328,15 @@ export const buildRules = {
 
 if( import.meta.main ) {
 	const resolver = await createDemoResolverFromEnv(Deno.env);
-	const action = await parseCommand(Deno.args);
-	doSargAction(action, resolver.makeContext());
+	try {
+		const action = await parseCommand(Deno.args);
+		await doSargAction(action, resolver.makeContext());
+	} catch( e ) {
+		if( e.name == "ActiveToolUsageError" ) {
+			console.error("activetool: Error: " + e.message);
+			Deno.exit(1);
+		} else {
+			throw e;
+		}
+	}
 }

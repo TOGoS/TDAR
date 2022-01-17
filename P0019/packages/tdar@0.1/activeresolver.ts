@@ -67,6 +67,9 @@ export interface ActiveResolver {
 	 * Figure out the 'hard parts' of resolving an expression
 	 * without doing anything specific with it.
 	 * The result may be passed to getString, getNumber, etc.
+	 * 
+	 * Resolve may cache external resources and calculated results.
+	 * Going straight to getX might skip steps to avoid using the datastore.
 	 */
 	resolve(expr:Resolveable, opts?:ResolveOpts) : Promise<SimplifiedExpression>;
 	getString(expr:Resolveable) : Promise<string>;
@@ -147,7 +150,8 @@ export interface ActiveFunctionWithImplementation {
 export type FunctionResultCacheInit = KeyValueStore<string,string>|AsyncKeyValueStore<string,string>|Storage;
 
 export interface AnActiveResolverParameters {
-	datastore : Datastore1;
+	datastore? : Datastore1,
+	datastorePromise? : Promise<Datastore1>;
 	functionResultCache : FunctionResultCacheInit;
 	logger? : Logger;
 	functions? : ActiveFunctionWithImplementation[];
@@ -182,7 +186,7 @@ const CANONICAL_ENOUGH_REGEX = /^(?:[A-Za-z0-9_+\.-]{3}|[\u00-\u7f]){0,10}$/;
 
 export class AnActiveResolver implements ActiveResolver {
 	public logger : Logger = NULL_LOGGER;
-	protected datastore : Datastore1;
+	protected datastorePromise : Promise<Datastore1>;
 	protected functionResultCache : AsyncKeyValueStore<string,string>;
 	/**
 	 * List of implementations for each function name.
@@ -193,7 +197,10 @@ export class AnActiveResolver implements ActiveResolver {
 	protected functionApplicationCache : Map<string,Promise<CanonicalizedExpression>> = new Map();
 
 	constructor(params:AnActiveResolverParameters) {
-		this.datastore = params.datastore;
+		this.datastorePromise =
+			params.datastore ? Promise.resolve(params.datastore) :
+			params.datastorePromise ? params.datastorePromise :
+			Promise.reject("No datastore configured on resolver"); // TODO: Lazy rejection.  Also the resolver should have a name.
 		if( params.logger != undefined ) this.logger = params.logger;
 		if( params.functions != undefined ) this.prependFunctions(params.functions);
 		this.functionResultCache = asyncKeyValueStoreFrom(params.functionResultCache);
@@ -228,7 +235,7 @@ export class AnActiveResolver implements ActiveResolver {
 	////
 
 	protected store(blob:BlobLike1) : Promise<SHA1URNExpression> {
-		return this.datastore.store(blob).then( uri => {
+		return this.datastorePromise.then(ds => ds.store(blob)).then( uri => {
 			if( !isSha1Urn(uri) ) {
 				throw new Error("datastore#store returned non-SHA1 URI: "+uri);
 			}
@@ -306,7 +313,7 @@ export class AnActiveResolver implements ActiveResolver {
 	protected validateCached(uri:URI|undefined, inputRef:URI) : Promise<URI|undefined> {
 		// TODO: If uri is a RDF subject (or similar), recurse.
 		return uri != undefined && isSha1Urn(uri) ?
-			this.datastore.fetch(uri).then( _ => uri, _ => {
+			this.datastorePromise.then(ds => ds.fetch(uri)).then( _ => uri, _ => {
 				this.logEvent({
 					classRef: "anactiveresolver:Event/CalculationResultMissing",
 					inputRef
@@ -459,11 +466,11 @@ export class AnActiveResolver implements ActiveResolver {
 	}
 
 	public async getBlob(expr:Resolveable) : Promise<BlobLike1> {
-		expr = await this.resolve(expr);
-		if( expr.classRef == "http://ns.nuke24.net/TOGVM/Expression/LiteralString" ) {
-			return Promise.resolve(blobLikeFrom(expr.literalValue));
-		} else if( isSha1UrnExpression(expr) ) {
-			return this.datastore.fetch(expr.variableName);
+		const resolved = await this.resolve(expr);
+		if( resolved.classRef == "http://ns.nuke24.net/TOGVM/Expression/LiteralString" ) {
+			return Promise.resolve(blobLikeFrom(resolved.literalValue));
+		} else if( isSha1UrnExpression(resolved) ) {
+			return this.datastorePromise.then(ds => ds.fetch(resolved.variableName));
 		} /* else if( isFileExpression(expr) ) {
 			let filePath : FilePath|undefined;
 			if( (filePath = expressionToFilePath(expr)) !== undefined ) {

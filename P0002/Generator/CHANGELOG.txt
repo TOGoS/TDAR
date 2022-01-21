@@ -1,0 +1,13 @@
+=version synthgenerate-0.5.4
+features:
+	- Supports TEF output as an alternative to 'almost-multipart', which can be indicated with --output-format=tef
+changes:
+	- Internal representations of float32 variables are more explicitly 32-bit
+
+=version synthgenerate-0.5.5
+created: 2022-01-21
+features:
+	- Add `--version` option to print the version
+changes:
+	- Use "=narration footer" for TEF footer
+	- Don't say to use AlmostMultipartDecoder.jar unless output format is AM.

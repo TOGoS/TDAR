@@ -11,6 +11,8 @@ use synthgen2100_p0002_generator::codegen::json::{BasicJsonWriter, JsonWriter};
 use synthgen2100_p0002_generator::codegen::vcv;
 use synthgen2100_p0002_generator::rdf::loader::{RdfProcessor, SgBuilding, SgRdfProcessor};
 
+const VERSION_STR: &str = "synthgenerate-0.5.5";
+
 fn io_result<V>(r: Result<V, Box<dyn Error>>) -> io::Result<V> {
     match r {
         Ok(v) => Ok(v),
@@ -110,7 +112,7 @@ impl ArchiveWriter for TefWriter<'_> {
         Ok(())
     }
     fn start_footer(&mut self) -> io::Result<()> {
-        self.output.write(b"\n=\n\n")?;
+        self.output.write(b"\n=narration footer\n\n")?;
         Ok(())
     }
     fn start_file(&mut self, filename: &str) -> io::Result<()> {
@@ -215,12 +217,18 @@ enum Format {
     Am,
 }
 
+enum Mode {
+    PrintHelp,
+    PrintVersion,
+    Generate,
+}
+
 fn main() -> Result<(), io::Error> {
     let mut processor = Box::new(SgRdfProcessor::new());
 
     let mut input_files: Vec<String> = vec![];
     let mut debug_triples = false;
-    let mut show_help = false;
+    let mut mode = Mode::Generate;
     let mut format = Format::Am;
 
     let mut exe_path = None;
@@ -235,7 +243,9 @@ fn main() -> Result<(), io::Error> {
             } else if arg == "--output-format=am" {
                 format = Format::Am;
             } else if arg == "--help" {
-                show_help = true;
+                mode = Mode::PrintHelp;
+            } else if arg == "--version" {
+                mode = Mode::PrintVersion;
             } else if !arg.starts_with("-") {
                 input_files.push(arg.clone());
             } else {
@@ -244,16 +254,25 @@ fn main() -> Result<(), io::Error> {
         }
     }
 
-    if show_help {
-        println!("Usage:\n");
-        println!("  synthgenerate --help");
-        println!("    ; show this help text");
-        println!("  synthgenerate [--output-format={{am|tef}}] <path-to-device-spec>");
-        println!("    ; parse a device spec (RDF+XML) and output generated code");
-        println!("    ; formats are:");
-        println!("    ; - tef :: TOGoS's Entry Format");
-        println!("    ; - am :: Almost Multipart (multipart but LF instead of CRLF)");
-        return Ok(());
+    match mode {
+        Mode::PrintHelp => {
+            println!("{} usage:", VERSION_STR);
+            println!("  synthgenerate --help");
+            println!("    ; show this help text");
+            println!("  synthgenerate --version");
+            println!("    ; show version number");
+            println!("  synthgenerate [--output-format={{am|tef}}] <path-to-device-spec>");
+            println!("    ; parse a device spec (RDF+XML) and output generated code");
+            println!("    ; formats are:");
+            println!("    ; - tef :: TOGoS's Entry Format");
+            println!("    ; - am :: Almost Multipart (multipart but LF instead of CRLF)");
+            return Ok(());
+        }
+        Mode::PrintVersion => {
+            println!("{}", VERSION_STR);
+            return Ok(());
+        }
+        _ => {}
     }
 
     for file in &input_files {
@@ -331,8 +350,13 @@ fn main() -> Result<(), io::Error> {
     }
 
     writer.start_footer()?;
-    writer.write(b"That was the source code for a VCV plugin.\n")?;
-    writer.write(b"Extract the above using http://wherever-files.nuke24.net/uri-res/raw/urn:bitprint:4GQT5UKANGMUZCTW364Z6DHL4FY3NDMT.5U4KGAE4QKNQ7ZLFPYIJIY5HMOSHWK5LGURHPXY/AlmostMultipartDecoder.jar\n")?;
+    writer.write(b"That was the source code for a VCV Rack 2 plugin.\n")?;
+    match format {
+        Format::Am => {
+            writer.write(b"Extract the above using http://wherever-files.nuke24.net/uri-res/raw/urn:bitprint:4GQT5UKANGMUZCTW364Z6DHL4FY3NDMT.5U4KGAE4QKNQ7ZLFPYIJIY5HMOSHWK5LGURHPXY/AlmostMultipartDecoder.jar\n")?;
+        }
+        _ => {}
+    }
 
     Ok(())
 }

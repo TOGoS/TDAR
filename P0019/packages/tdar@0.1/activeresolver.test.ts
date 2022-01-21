@@ -50,6 +50,7 @@ function concatExpression(...terms:(string|Expression)[]) : FunctionApplication 
 }
 
 const concatModule : TDARModule = {
+	name: "concat",
 	functions: [CONCAT]
 }
 
@@ -64,6 +65,7 @@ Deno.test("resolve concat string", async () => {
 });
 
 const goodAliasModule : TDARModule = {
+	name: "good-aliases",
 	functionAliases: {
 		"concat": CONCAT.functionRef,
 		"konkat": "concat"
@@ -71,6 +73,7 @@ const goodAliasModule : TDARModule = {
 }
 
 const badAliasModule : TDARModule = {
+	name: "bad-aliases",
 	functionAliases: {
 		"foo": "bar",
 		"bar": "baz",
@@ -80,6 +83,7 @@ const badAliasModule : TDARModule = {
 
 // Bad when applied over goodModule!
 const conditionallyBadAliasModule : TDARModule = {
+	name: "conditionally-bad-aliases",
 	functionAliases: {
 		"concat": "konkat",
 	}
@@ -106,7 +110,24 @@ Deno.test("load module with function alias loop dependent on previous module fai
 	const resolver = new AnActiveResolver({
 		datastore: new MemoryDatastore(),
 		functionResultCache: new Map<string,string>(),
-		modules: [goodAliasModule],
+		modules: [concatModule, goodAliasModule],
 	});
-	assertThrows(() => resolver.loadModule(conditionallyBadAliasModule), undefined, "Found loop(s) in function aliases");
+	assertThrows(() => resolver.loadModule(conditionallyBadAliasModule), undefined, "concat = konkat = concat");
+});
+
+Deno.test("load module with missing terminals fails", () => {
+	const resolver = new AnActiveResolver({
+		datastore: new MemoryDatastore(),
+		functionResultCache: new Map<string,string>(),
+		modules: [],
+	});
+	assertThrows(() => resolver.loadModule(goodAliasModule), undefined, `${CONCAT.functionRef} = undefined`);
+});
+
+Deno.test("load module with missing terminals during construction fails", () => {
+	assertThrows(() => new AnActiveResolver({
+		datastore: new MemoryDatastore(),
+		functionResultCache: new Map<string,string>(),
+		modules: [goodAliasModule],
+	}), undefined, `${CONCAT.functionRef} = undefined`);
 });

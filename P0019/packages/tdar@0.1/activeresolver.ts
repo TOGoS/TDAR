@@ -146,6 +146,7 @@ export interface ActiveFunctionWithImplementation {
 }
 
 export interface TDARModule {
+	name?: string,
 	functions?: ActiveFunctionWithImplementation[];
 	functionAliases?: {[alias:string]: string};
 	expressionAlises?: {[alias:string]: Expression};
@@ -252,12 +253,33 @@ function findAliasLoops(aliases:Record<string,string>) : string[][] {
 	return [...loops.values()];
 }
 
-function validateAliases(aliases:Record<string,string>, what:string) {
+function validateAliases(aliases:Record<string,string>, terminals:ReadonlySet<string>, what:string) {
 	const loops = findAliasLoops(aliases);
-	if( loops.length > 0 ) {
-		throw new Error(`Found loop(s) in ${what}:\n${loops.map( loop => "- " + loop.join(' = ') ).join("\n")}`);
+	const errors = [];
+	for( const loop of loops ) {
+		errors.push(loop.join(' = ')+' (loop)');
+	}
+	for( const k in aliases ) {
+		if( aliases[aliases[k]] == undefined && !terminals.has(aliases[k]) ) {
+			errors.push(`${k} = ${aliases[k]} = undefined`);
+		}
+	}
+	if( errors.length > 0 ) {
+		throw new Error(`Failed to validate ${what}:\n${errors.map(e => `- ${e}`).join("\n")}`);
 	}
 	return aliases;
+}
+
+function union<X>( ...sets:ReadonlySet<X>[] ) : ReadonlySet<X> {
+	if( sets.length == 0 ) return new Set<X>();
+	if( sets.length == 1 ) return sets[0];
+	const res = new Set<X>();
+	for( const set of sets ) {
+		for( const item of set ) {
+			res.add(item);
+		}
+	}
+	return res;
 }
 
 export class AnActiveResolver implements ActiveResolver {
@@ -313,7 +335,14 @@ export class AnActiveResolver implements ActiveResolver {
 
 	public loadModule(mod:TDARModule) : void {
 		const newFunctionAliases = mod.functionAliases ?
-			validateAliases(mergeRecords(this.functionAliases, mod.functionAliases), `function aliases after loading module`) :
+			validateAliases(
+				mergeRecords(this.functionAliases, mod.functionAliases),
+				union(
+					new Set<string>(Object.keys(this.functionImplementations)),
+					new Set((mod.functions ?? []).map(i => i.functionRef)),
+				),
+				`function aliases after loading ${mod.name ? `module '${mod.name}'` : 'module'}`
+			) :
 			this.functionAliases;
 
 		if( mod.functions ) this.prependFunctions(mod.functions);

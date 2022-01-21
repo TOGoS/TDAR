@@ -244,3 +244,8 @@ And here's the part that makes the ~.vcvplugin~, as the last step of ~dist~ (whi
 #+END_SRC
 
 The Makefile isn't actually too terrible.
+
+*** TODO Make plugin generation deterministic
+
+Currently order of generated components seems to be random,
+probably because Generator iterates over an unordered hash table somewhere.

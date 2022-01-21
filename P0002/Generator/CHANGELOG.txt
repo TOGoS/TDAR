@@ -11,3 +11,8 @@ features:
 changes:
 	- Use "=narration footer" for TEF footer
 	- Don't say to use AlmostMultipartDecoder.jar unless output format is AM.
+
+=version synthgenerate-0.5.6
+created: 2022-01-21
+features:
+	- `-o PATH` to indicate output file other than stdout

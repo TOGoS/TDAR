@@ -64,7 +64,7 @@ const buildRules : {[name:string]: BuildRule} = {
 	},
 	"build": {
 		targetType: "phony",
-		prereqs: ["rustfmt-check"],
+		prereqs: [],
 		cmd: ["cargo","build"]
 	},
 	"test": {

@@ -4,6 +4,7 @@ use rio_api::parser::TriplesParser;
 use rio_xml::{RdfXmlError, RdfXmlParser};
 use std::env;
 use std::error::Error;
+use std::fmt;
 use std::fs::File;
 use std::io::{self, BufRead, BufReader, Write};
 use synthgen2100_p0002_generator::codegen::cpp::{BasicCppWriter, CppWriter};
@@ -11,7 +12,7 @@ use synthgen2100_p0002_generator::codegen::json::{BasicJsonWriter, JsonWriter};
 use synthgen2100_p0002_generator::codegen::vcv;
 use synthgen2100_p0002_generator::rdf::loader::{RdfProcessor, SgBuilding, SgRdfProcessor};
 
-const VERSION_STR: &str = "synthgenerate-0.5.5";
+const VERSION_STR: &str = "synthgenerate-0.5.6";
 
 fn io_result<V>(r: Result<V, Box<dyn Error>>) -> io::Result<V> {
     match r {
@@ -223,6 +224,37 @@ enum Mode {
     Generate,
 }
 
+enum ArgParseState {
+    ExePath,
+    Option,
+    OutFile,
+}
+
+#[derive(PartialEq)]
+enum OutFileSpec {
+    Undefined,
+    Stdout,
+    File(String)
+}
+impl OutFileSpec {
+    fn parse(spec:&str) -> Self {
+        if spec == "-" {
+            OutFileSpec::Stdout
+        } else {
+            OutFileSpec::File(spec.to_string())
+        }
+    }
+}
+impl fmt::Display for OutFileSpec {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
+        formatter.write_str(match self {
+            OutFileSpec::Undefined => "(undefined)",
+            OutFileSpec::Stdout => "-",
+            OutFileSpec::File(path) => path,
+        })
+    }
+}
+
 fn main() -> Result<(), io::Error> {
     let mut processor = Box::new(SgRdfProcessor::new());
 
@@ -230,28 +262,49 @@ fn main() -> Result<(), io::Error> {
     let mut debug_triples = false;
     let mut mode = Mode::Generate;
     let mut format = Format::Am;
+    let mut output_file : OutFileSpec = OutFileSpec::Undefined;
+    let mut arg_parse_state = ArgParseState::ExePath;
 
-    let mut exe_path = None;
+    let mut _exe_path = None;
     for arg in env::args() {
-        if exe_path.is_none() {
-            exe_path = Some(arg)
-        } else {
-            if arg == "--debug-triples" {
-                debug_triples = true;
-            } else if arg == "--output-format=tef" {
-                format = Format::Tef;
-            } else if arg == "--output-format=am" {
-                format = Format::Am;
-            } else if arg == "--help" {
-                mode = Mode::PrintHelp;
-            } else if arg == "--version" {
-                mode = Mode::PrintVersion;
-            } else if !arg.starts_with("-") {
-                input_files.push(arg.clone());
-            } else {
-                return invalid_data_error!("Unrecognized argument: {}", arg);
+        match arg_parse_state {
+            ArgParseState::ExePath => {
+                _exe_path = Some(arg);
+                arg_parse_state = ArgParseState::Option;
+            }
+            ArgParseState::OutFile => {
+                if output_file != OutFileSpec::Undefined {
+                    return invalid_data_error!("More than one output file specified: {}, {}", output_file, arg);
+                }
+                output_file = OutFileSpec::parse(&arg);
+                arg_parse_state = ArgParseState::Option;
+            }
+            ArgParseState::Option => {
+                if arg == "--debug-triples" {
+                    debug_triples = true;
+                } else if arg == "--output-format=tef" {
+                    format = Format::Tef;
+                } else if arg == "--output-format=am" {
+                    format = Format::Am;
+                } else if arg == "-o" {
+                    arg_parse_state = ArgParseState::OutFile;
+                } else if arg == "--help" {
+                    mode = Mode::PrintHelp;
+                } else if arg == "--version" {
+                    mode = Mode::PrintVersion;
+                } else if !arg.starts_with("-") {
+                    input_files.push(arg.clone());
+                } else {
+                    return invalid_data_error!("Unrecognized argument: {}", arg);
+                }
             }
         }
+    }
+    match arg_parse_state {
+        ArgParseState::OutFile => {
+            return invalid_data_error!("-o expects another argument");
+        }
+        _ => {}
     }
 
     match mode {
@@ -311,19 +364,23 @@ fn main() -> Result<(), io::Error> {
     }
 
     let buildings = io_result(processor.done())?;
-
     let stdout = io::stdout();
-    let mut stdout_handle = stdout.lock();
-    // TODO: Would be nice if the boundary was a hash of the input
-    // so that it's the same every time!
 
+    let mut out_writer : Box<dyn Write> = match output_file {
+        OutFileSpec::Undefined|OutFileSpec::Stdout => Box::new(stdout.lock()),
+        OutFileSpec::File(path) => {
+            Box::new(File::create(path)?)
+        }
+    };
     let mut writer: Box<dyn ArchiveWriter>;
     match format {
         Format::Tef => {
-            writer = Box::new(TefWriter::new(&mut stdout_handle));
+            writer = Box::new(TefWriter::new(&mut out_writer));
         }
         Format::Am => {
-            writer = Box::new(AmWriter::new(&mut stdout_handle, random_boundary()));
+            // TODO: Would be nice if the boundary was a hash of the input
+            // so that it's the same every time!
+            writer = Box::new(AmWriter::new(&mut out_writer, random_boundary()));
         }
     }
 

@@ -179,6 +179,7 @@ export interface AnActiveResolverParameters {
 	functionResultCache : FunctionResultCacheInit;
 	logger? : Logger;
 	functions? : ActiveFunctionWithImplementation[];
+	modules? : TDARModule[];
 }
 
 type ResolutionEvent = {
@@ -208,6 +209,57 @@ type ResolutionEvent = {
 /** A string is 'canonical enough' if its data URI form is <30 chars. */
 const CANONICAL_ENOUGH_REGEX = /^(?:[A-Za-z0-9_+\.-]{3}|[\u00-\u7f]){0,10}$/;
 
+function mergeRecords<V>(a:Record<string,V>, b:Record<string,V>) {
+	const c : Record<string,V> = {};
+	for( const i in a ) c[i] = a[i];
+	for( const i in b ) c[i] = b[i];
+	return c;
+}
+
+function findAliasLoops(aliases:Record<string,string>) : string[][] {
+	const verifiedOkay = new Set<string>();
+	const loops = new Map<string,string[]>();
+	roots: for( const k in aliases ) {
+		let alias = k;
+		const chain = [];
+		while( alias != undefined ) {
+			if( verifiedOkay.has(k) ) continue roots;
+
+			/*
+			const loop = loops.get(alias);
+			if( loop != undefined ) {
+				chain.push(...loop);
+				loops.set(k, chain);
+				continue roots;
+			}
+			*/
+
+			chain.push(alias);
+			for( let i=0; i<chain.length-1; ++i ) {
+				if( chain[i] == alias ) {
+					loops.set(k, chain);
+					//for( let j=i; j>=0; --j ) {
+					//	loops.set(chain[j], chain.slice(j));
+					//}
+					continue roots;
+				}
+			}
+
+			alias = aliases[alias];
+		}
+		for( const a of chain ) verifiedOkay.add(a);
+	}
+	return [...loops.values()];
+}
+
+function validateAliases(aliases:Record<string,string>, what:string) {
+	const loops = findAliasLoops(aliases);
+	if( loops.length > 0 ) {
+		throw new Error(`Found loop(s) in ${what}:\n${loops.map( loop => "- " + loop.join(' = ') ).join("\n")}`);
+	}
+	return aliases;
+}
+
 export class AnActiveResolver implements ActiveResolver {
 	public logger : Logger = NULL_LOGGER;
 	protected datastorePromise : Promise<Datastore1>;
@@ -228,6 +280,7 @@ export class AnActiveResolver implements ActiveResolver {
 		if( params.logger != undefined ) this.logger = params.logger;
 		if( params.functions != undefined ) this.prependFunctions(params.functions);
 		this.functionResultCache = asyncKeyValueStoreFrom(params.functionResultCache);
+		if( params.modules ) for( const mod of params.modules ) this.loadModule(mod);
 	}
 
 	protected logEvent(e:ResolutionEvent) {
@@ -258,10 +311,14 @@ export class AnActiveResolver implements ActiveResolver {
 		this.expressionAliases[name] = expression;
 	}
 
-	public loadModule(mod:TDARModule) {
+	public loadModule(mod:TDARModule) : void {
+		const newFunctionAliases = mod.functionAliases ?
+			validateAliases(mergeRecords(this.functionAliases, mod.functionAliases), `function aliases after loading module`) :
+			this.functionAliases;
+
 		if( mod.functions ) this.prependFunctions(mod.functions);
 		if( mod.expressionAlises ) for( const k in mod.expressionAlises ) this.expressionAliases[k] = mod.expressionAlises[k];
-		if( mod.functionAliases ) for( const k in mod.functionAliases ) this.functionAliases[k] = mod.functionAliases[k];
+		this.functionAliases = newFunctionAliases;
 	}
 
 	////

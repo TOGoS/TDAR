@@ -1,3 +1,6 @@
+import { Action, ActionRunner } from './tdarx/types.ts';
+import { FSAction } from 'SGP0019PACKAGES/fsaction@0.1/actions.ts';
+import FSActionRunner from 'SGP0019PACKAGES/fsaction@0.1/Runner.ts';
 import {
 	filePathToUri,
 	literalValueExpression,
@@ -248,7 +251,8 @@ async function doSargAction(act:SGUAction, ctx:ActiveContext) : Promise<void> {
 }
 
 import { BASIC_FUNCTIONS } from 'SGP0019PACKAGES/tdar@0.1/basicfunctions.ts';
-import { getFunctionsFromEnvironment, EnvLike } from './tdarx/functions.ts';
+import { EnvLike } from './tdarx/types.ts';
+import { makeTdarModuleFromEnvironment } from './tdarx/mod.ts';
 
 import { makeRasterizationExpression } from './tdarx/batik.ts';
 import { BuildContext } from 'https://deno.land/x/tdbuilder@0.5.10/Builder.ts';
@@ -258,10 +262,20 @@ import Logger from 'https://deno.land/x/tdbuilder@0.5.10/Logger.ts';
 interface DemoResolverOptions {
 	datastorePromise? : Promise<Datastore1>;
 	functionResultCache?: FunctionResultCacheInit;
+	actionRunner?: ActionRunner;
 	logger?: Logger;
 }
 
+function makeActionRunner(_env:EnvLike) {
+	const fsActionRunner = new FSActionRunner();
+	return (act:Action) => fsActionRunner.handle(act as FSAction);
+}
+
 export async function createDemoResolverFromEnv(env:EnvLike, opts:DemoResolverOptions={}) : Promise<AnActiveResolver> {
+	const modOpts = {
+		actionRunner: opts.actionRunner ?? makeActionRunner(env)
+	}
+
 	let datastorePromise = opts.datastorePromise;
 	if( datastorePromise == undefined ) {
 		const problems : string[] = [];
@@ -312,8 +326,9 @@ export async function createDemoResolverFromEnv(env:EnvLike, opts:DemoResolverOp
 		)
 	);
 	resolver.prependFunctions(BASIC_FUNCTIONS);
-	resolver.prependFunctions(await getFunctionsFromEnvironment(env));
-
+	
+	resolver.loadModule(await makeTdarModuleFromEnvironment(env, modOpts));
+	
 	return resolver;
 }
 

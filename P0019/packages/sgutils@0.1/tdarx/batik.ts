@@ -1,3 +1,4 @@
+import { EnvLike, FilePath } from './types.ts';
 import BatikCommand from './BatikCommand.ts';
 import {
 	FSAction
@@ -5,12 +6,19 @@ import {
 import {
 	ActiveContext, ActiveFunctionImplementation,
 	NamedSimplifiedValueExpression,
+	TDARModule, mergeModules,
+	UnhandleableByThisImplementation,
 } from 'SGP0019PACKAGES/tdar@0.1/activeresolver.ts';
 import {
 	URI, Expression,
 	filePathToExpression, uriToExpression,
 	literalValueExpression,
 } from 'SGP0019PACKAGES/tdar@0.1/expressions.ts';
+
+type FSActionHandler = (act:FSAction) => Promise<void>;
+
+const JAVA_EXE_ENVKEY = "JAVA_EXE";
+const BATIK_RASTERIZER_JAR_ENVKEY = "BATIK_RASTERIZER_JAR";
 
 export const BATIK_RASTERIZE_FUNCREF = "http://ns.nuke24.net/SynthGen2100/Functions/RasterizeUsingBatik";
 
@@ -94,4 +102,47 @@ export function makeRasterizationExpression(svgExpression:Expression|URI, width:
 			},
 		]
 	}
+}
+
+function getBatikRasterizationImplementation(
+	javaExePath:FilePath|undefined,
+	batikRasterizerJarPath:FilePath|undefined,
+	fsActionHandler:FSActionHandler
+) : ActiveFunctionImplementation {
+	const reasonsForNotBeingAvailable:string[] = [];
+
+	if( javaExePath == undefined ) reasonsForNotBeingAvailable.push(`${JAVA_EXE_ENVKEY} not set`);
+	if( batikRasterizerJarPath == undefined ) reasonsForNotBeingAvailable.push(`${BATIK_RASTERIZER_JAR_ENVKEY} not set`);
+
+	if( javaExePath != undefined && batikRasterizerJarPath != undefined ) {
+		const batikCommand = new BatikCommand({
+			batikCmd: [javaExePath, "-jar", batikRasterizerJarPath]
+		});
+		return makeRasterizationFunction(
+			batikCommand,
+			fsActionHandler,
+		);
+	} else {
+		return () => {
+			return Promise.reject(
+				new UnhandleableByThisImplementation(
+					reasonsForNotBeingAvailable.join(", ")
+				)
+			);
+		}
+	}
+}
+
+export function makeTdarModuleFromEnvironment(env:EnvLike, opts:{actionRunner:(act:FSAction)=>Promise<void>}) : Promise<TDARModule> {
+	const javaExePath = env.get(JAVA_EXE_ENVKEY);
+	const batikRasterizerJarPath = env.get(BATIK_RASTERIZER_JAR_ENVKEY);
+
+	return Promise.resolve({
+		functions: [
+			{
+				functionRef: BATIK_RASTERIZE_FUNCREF,
+				implementation: getBatikRasterizationImplementation(javaExePath, batikRasterizerJarPath, opts.actionRunner)
+			}
+		]
+	});
 }

@@ -1,7 +1,5 @@
 // deno-lint-ignore-file no-explicit-any
 import {
-	SHA1URN,
-
 	Expression,
 	FunctionApplication,
 	NamedValueExpression,
@@ -147,6 +145,32 @@ export interface ActiveFunctionWithImplementation {
 	implementation: ActiveFunctionImplementation,
 }
 
+export interface TDARModule {
+	functions?: ActiveFunctionWithImplementation[];
+	functionAliases?: {[alias:string]: string};
+	expressionAlises?: {[alias:string]: Expression};
+}
+
+export function mergeModules(modules:TDARModule[]) {
+	const result = {
+		functions: [] as ActiveFunctionWithImplementation[],
+		functionAliases: {} as {[alias:string]: string},
+		expressionAlises: {} as {[alias:string]: Expression},
+	};
+	for( const mod of modules ) {
+		if( mod.functions ) for( const func of mod.functions ) {
+			result.functions?.push(func);
+		}
+		if( mod.functionAliases ) for( const k in mod.functionAliases ) {
+			result.functionAliases[k] = mod.functionAliases[k];
+		}
+		if( mod.expressionAlises ) for( const k in mod.expressionAlises ) {
+			result.expressionAlises[k] = mod.expressionAlises[k];
+		}
+	}
+	return result;
+}
+
 export type FunctionResultCacheInit = KeyValueStore<string,string>|AsyncKeyValueStore<string,string>|Storage;
 
 export interface AnActiveResolverParameters {
@@ -226,10 +250,18 @@ export class AnActiveResolver implements ActiveResolver {
 		}
 	}
 
-	protected aliases : {[name:string]: Expression} = {};
+	protected expressionAliases : {[name:string]: Expression} = {};
+	protected functionAliases : {[name:string]: string} = {}; // Might eventually allow lambdas or someth
 
+	/** @deprecated - use loadModule */
 	public defineAlias(name:string, expression:Expression) {
-		this.aliases[name] = expression;
+		this.expressionAliases[name] = expression;
+	}
+
+	public loadModule(mod:TDARModule) {
+		if( mod.functions ) this.prependFunctions(mod.functions);
+		if( mod.expressionAlises ) for( const k in mod.expressionAlises ) this.expressionAliases[k] = mod.expressionAlises[k];
+		if( mod.functionAliases ) for( const k in mod.functionAliases ) this.functionAliases[k] = mod.functionAliases[k];
 	}
 
 	////
@@ -323,6 +355,20 @@ export class AnActiveResolver implements ActiveResolver {
 			Promise.resolve(undefined);
 	}
 
+	protected resolveFunctionRef(functionRef:string) : string {
+		const usedAliases : string[] = [];
+		let resolved;
+		while( (resolved = this.functionAliases[functionRef]) != null ) {
+			usedAliases.push(functionRef);
+			functionRef = resolved;
+			if( usedAliases.includes(functionRef) ) {
+				usedAliases.push(functionRef);
+				throw new Error(`Oh no, there's a function alias loop: `+usedAliases.join(' = '));
+			}
+		}
+		return functionRef;
+	}
+
 	/** Evaluates any functions and resolves URIs other than hash ones */
 	protected async _eval(expression:Expression, usedAliases:string[]=[]) : Promise<SimplifiedExpression> {
 		switch( expression.classRef ) {
@@ -332,14 +378,14 @@ export class AnActiveResolver implements ActiveResolver {
 			return expression;
 		case "http://ns.nuke24.net/TOGVM/Expression/Variable":
 			{
-				if( this.aliases[expression.variableName] ) {
+				if( this.expressionAliases[expression.variableName] ) {
 					for( const alias of usedAliases ) {
 						if( alias == expression.variableName ) {
-							throw new Error(`Self-referrential alias: `+usedAliases.join(' = '));
+							throw new Error(`Self-referrential expression alias: `+usedAliases.join(' = '));
 						}
 					}
 					usedAliases.push(expression.variableName);
-					return this.eval(this.aliases[expression.variableName], usedAliases);
+					return this.eval(this.expressionAliases[expression.variableName], usedAliases);
 				}
 				if( isSha1UrnExpression(expression) ) {
 					return expression;
@@ -369,9 +415,10 @@ export class AnActiveResolver implements ActiveResolver {
 					} as NamedSimplifiedValueExpression;
 				}));
 				const canonicalizedArguments2 = this.canonicalizeArgumentList(canonicalizedArguments1);
+				const canonicalFunctionRef = this.resolveFunctionRef(expression.functionRef);
 				const canonicalizedExpression : FunctionApplication = {
 					classRef: "http://ns.nuke24.net/TOGVM/Expression/FunctionApplication",
-					functionRef: expression.functionRef,
+					functionRef: canonicalFunctionRef,
 					argumentExpressions: canonicalizedArguments2,
 				}
 
@@ -381,7 +428,7 @@ export class AnActiveResolver implements ActiveResolver {
 				if( resultPromise == undefined ) {
 					resultPromise = this.functionResultCache.getAsync(activeUri).then(uri => this.validateCached(uri, activeUri)).then( cachedResultUri => {
 						if( cachedResultUri == undefined ) {
-							return this.applyFunction(expression.functionRef, canonicalizedArguments2).then(res =>
+							return this.applyFunction(canonicalFunctionRef, canonicalizedArguments2).then(res =>
 								this.eval(res)
 							).then( simp => this.canonicalize(simp) ).then( canon => {
 								const resultUri = expressionToUri(canon);

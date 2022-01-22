@@ -1,6 +1,5 @@
 import { EnvLike, FilePath, ModuleOptions } from './types.ts';
-import { prettyCmd } from '../cmdutil.ts';
-import { readAll } from 'https://deno.land/std@0.119.0/streams/conversion.ts';
+import { getProgramVersion } from '../cmdutil.ts';
 import { FSAction } from 'SGP0019PACKAGES/fsaction@0.1/actions.ts';
 
 type SynthGenerateOutputFormatName = "am"|"tef";
@@ -16,25 +15,8 @@ export class SynthGenerateCommand {
 		this.#synthgenerateCmd = opts.cmd;
 	}
 
-	async getVersionString() : Promise<string> {
-		const versionCmd = [...this.#synthgenerateCmd, "--version"];
-		const proc = Deno.run({
-			cmd: versionCmd,
-			stdin: "null",
-			stdout: "piped",
-		});
-		try {
-			const verStr = new TextDecoder().decode(await readAll(proc.stdout!)).trim();
-			const status = await proc.status();
-			if( status.code != 0 ) {
-				throw new Error(`Failed to get synthgenerate version; \`${prettyCmd(versionCmd)}\` exited with status ${status.code}`);
-			}
-			if( /^synthgenerate-[^\s]+$/.exec(verStr) ) return verStr;
-			throw new Error(`Failed to get synthgenerate version; \`${prettyCmd(versionCmd)}\` exited with status ${status.code}`);
-		} finally {
-			proc.stdout?.close();
-			proc.close();
-		}
+	getVersionString() : Promise<string> {
+		return getProgramVersion([...this.#synthgenerateCmd, "--version"], /^(synthgenerate-[^\s]+)$/, "synthgenerate");
 	}
 
 	getConversionAction(xmlPath:FilePath, outputFormat:string, tefPath:FilePath) : FSAction {

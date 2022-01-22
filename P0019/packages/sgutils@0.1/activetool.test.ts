@@ -13,6 +13,7 @@ import { assertEquals, assert, assertStringIncludes, assertRejects } from "https
 
 const BATIK_RASTERIZER_JAR = Deno.env.get("BATIK_RASTERIZER_JAR");
 const SYNTHGENERATE_EXE = Deno.env.get("SYNTHGENERATE_EXE");
+const OPENSCAD_CLI_EXE = Deno.env.get("OPENSCAD_CLI_EXE");
 const JAVA_EXE = Deno.env.get("JAVA_EXE");
 const TEMP_DIR = Deno.env.get("TEMP") ?? ".temp";
 
@@ -23,11 +24,11 @@ const ccouchEnv = new Map<string,string|undefined>();
 ccouchEnv.set("ccouch_repo_name", "demo_repo");
 ccouchEnv.set("ccouch_repo_dir", TEMP_DIR+"/.ccouch");
 ccouchEnv.set("ccouch_store_sector", "tdar-test");
-const batikEnv = new Map<string,string|undefined>(ccouchEnv);
-batikEnv.set("BATIK_RASTERIZER_JAR", BATIK_RASTERIZER_JAR);
-batikEnv.set("JAVA_EXE", JAVA_EXE);
-const synthGenerateEnv = new Map<string,string|undefined>(ccouchEnv);
-synthGenerateEnv.set("SYNTHGENERATE_EXE", SYNTHGENERATE_EXE);
+const appsEnv = new Map<string,string|undefined>(ccouchEnv);
+appsEnv.set("BATIK_RASTERIZER_JAR", BATIK_RASTERIZER_JAR);
+appsEnv.set("JAVA_EXE", JAVA_EXE);
+appsEnv.set("SYNTHGENERATE_EXE", SYNTHGENERATE_EXE);
+appsEnv.set("OPENSCAD_CLI_EXE", OPENSCAD_CLI_EXE);
 
 
 function makeResolverOpts() {
@@ -42,7 +43,7 @@ Deno.test({
 	ignore: JAVA_EXE == undefined && BATIK_RASTERIZER_JAR == undefined,
 	name: "Batik rasterization of builtin circle.svg",
 	fn: async () => {
-		const resolver = await createDemoResolverFromEnv(batikEnv, makeResolverOpts());
+		const resolver = await createDemoResolverFromEnv(appsEnv, makeResolverOpts());
 		const rasterizedCircle = await resolver.resolve("builtin:rasterized-circle");
 		assert(isSha1UrnExpression(rasterizedCircle));
 		await resolver.join();
@@ -89,7 +90,7 @@ Deno.test({
 	ignore: SYNTHGENERATE_EXE == undefined,
 	fn: async() => {
 		const resolverOpts = makeResolverOpts();
-		const resolver = await createDemoResolverFromEnv(synthGenerateEnv, resolverOpts);
+		const resolver = await createDemoResolverFromEnv(appsEnv, resolverOpts);
 		const resolved = await resolver.resolve({
 			classRef: "http://ns.nuke24.net/TOGVM/Expression/FunctionApplication",
 			functionRef: "http://ns.nuke24.net/SynthGen2100/Functions/SynthGenerate",
@@ -114,5 +115,74 @@ Deno.test({
 			await Deno.stdout.write(chunk);
 		}
 		*/
+	}
+});
+
+Deno.test({
+	name: "OpenSCADExport OFF ($fn=20)",
+	ignore: OPENSCAD_CLI_EXE == undefined,
+	fn: async() => {
+		const resolverOpts = makeResolverOpts();
+		const resolver = await createDemoResolverFromEnv(appsEnv, resolverOpts);
+		const resolved = await resolver.resolve({
+			classRef: "http://ns.nuke24.net/TOGVM/Expression/FunctionApplication",
+			functionRef: "http://ns.nuke24.net/SynthGen2100/Functions/OpenSCADExport",
+			argumentExpressions: [
+				{
+					classRef: "http://ns.nuke24.net/TOGVM/Expression/NamedValue",
+					name: "input",
+					valueExpression: literalValueExpression("the_diam = 10;\nsphere(r=the_diam);\n"),
+				},
+				{
+					classRef: "http://ns.nuke24.net/TOGVM/Expression/NamedValue",
+					name: "defines/$fn;type=number",
+					valueExpression: literalValueExpression("20"), // TDAR doesn't yet know how to store numbers lmao
+				},
+				{
+					classRef: "http://ns.nuke24.net/TOGVM/Expression/NamedValue",
+					name: "defines/the_diam;type=number",
+					valueExpression: literalValueExpression("7"), // TDAR doesn't yet know how to store numbers lmao
+				},
+				{
+					classRef: "http://ns.nuke24.net/TOGVM/Expression/NamedValue",
+					name: "output-format",
+					valueExpression: literalValueExpression("off"),
+				}
+			]
+		});
+		assert(isSha1UrnExpression(resolved));
+		//await resolver.checkOutFile(resolved, "openscad-output.off");
+	}
+});
+
+Deno.test({
+	name: "OpenSCADExport ASCII STL ($fn=default)",
+	ignore: OPENSCAD_CLI_EXE == undefined,
+	fn: async() => {
+		const resolverOpts = makeResolverOpts();
+		const resolver = await createDemoResolverFromEnv(appsEnv, resolverOpts);
+		const resolved = await resolver.resolve({
+			classRef: "http://ns.nuke24.net/TOGVM/Expression/FunctionApplication",
+			functionRef: "http://ns.nuke24.net/SynthGen2100/Functions/OpenSCADExport",
+			argumentExpressions: [
+				{
+					classRef: "http://ns.nuke24.net/TOGVM/Expression/NamedValue",
+					name: "input",
+					valueExpression: literalValueExpression("the_diam = 10;\nsphere(r=the_diam);\n"),
+				},
+				{
+					classRef: "http://ns.nuke24.net/TOGVM/Expression/NamedValue",
+					name: "defines/the_diam;type=number",
+					valueExpression: literalValueExpression("7"), // TDAR doesn't yet know how to store numbers lmao
+				},
+				{
+					classRef: "http://ns.nuke24.net/TOGVM/Expression/NamedValue",
+					name: "output-format",
+					valueExpression: literalValueExpression("asciistl"),
+				}
+			]
+		});
+		assert(isSha1UrnExpression(resolved));
+		//await resolver.checkOutFile(resolved, "openscad-output.stl");
 	}
 });

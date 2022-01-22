@@ -1,5 +1,7 @@
 // deno-lint-ignore-file no-explicit-any
 
+import { readAll } from 'https://deno.land/std@0.119.0/streams/conversion.ts';
+
 interface Logger {
 	log(message:string, ...stuff:any[]) : void;
 }
@@ -35,4 +37,28 @@ export async function runCmdAndRequireSuccess(opts:Deno.RunOptions, otherOpts:{l
 	if( !status.success ) {
 		throw new Error(`${cmdInfoStr} exited with status ${status.code}`);
 	}	
+}
+
+export async function getProgramVersion(argv:string[], regex:RegExp, programName:string) : Promise<string> {
+	const proc = Deno.run({
+		cmd: argv,
+		stdin: "null",
+		stdout: "piped",
+		stderr: "null",
+	});
+	try {
+		const verStr = new TextDecoder().decode(await readAll(proc.stdout!)).trim();
+		const status = await proc.status();
+		if( status.code != 0 ) {
+			throw new Error(`Failed to get ${programName} version; \`${prettyCmd(argv)}\` exited with status ${status.code}`);
+		}
+		const m = regex.exec(verStr);
+		if( !m || !m[1] ) {
+			throw new Error(`Failed to parse ${programName} version from output of \`${prettyCmd(argv)}\`: ${verStr.length > 80 ? verStr.substring(0,77)+"..." : verStr}`);
+		}
+		return m[1];
+	} finally {
+		proc.stdout?.close();
+		proc.close();
+	}
 }

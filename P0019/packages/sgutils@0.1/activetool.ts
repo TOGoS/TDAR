@@ -15,10 +15,10 @@ import {
 import {
 	BITPRINT_ALGORITHM
 } from 'SGP0019PACKAGES/tdccu@0.1/hash.ts';
-
 import {
 	ActiveContext, AnActiveResolver, FunctionResultCacheInit
 } from 'SGP0019PACKAGES/tdar@0.1/activeresolver.ts';
+import LazyPromise from './LazyPromise.ts';
 
 const BLACK_CIRCLE_SVG =
 	'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="64" height="64">\n'+
@@ -271,7 +271,7 @@ function makeActionRunner(_env:EnvLike) {
 	return (act:Action) => fsActionRunner.handle(act as FSAction);
 }
 
-export async function createDemoResolverFromEnv(env:EnvLike, opts:DemoResolverOptions={}) : Promise<AnActiveResolver> {
+async function _createDemoResolverFromEnv(env:EnvLike, opts:DemoResolverOptions={}) : Promise<AnActiveResolver> {
 	const modOpts = {
 		actionRunner: opts.actionRunner ?? makeActionRunner(env)
 	}
@@ -330,6 +330,10 @@ export async function createDemoResolverFromEnv(env:EnvLike, opts:DemoResolverOp
 	resolver.loadModule(await makeTdarModuleFromEnvironment(env, modOpts));
 	
 	return resolver;
+}
+
+export function createDemoResolverFromEnv(env:EnvLike, opts:DemoResolverOptions={}) : LazyPromise<AnActiveResolver> {
+	return new LazyPromise((resolve) => { resolve(_createDemoResolverFromEnv(env, opts)) });
 }
 
 export const buildRules = {

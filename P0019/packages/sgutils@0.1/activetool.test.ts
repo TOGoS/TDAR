@@ -3,12 +3,16 @@ import {
 	createDemoResolverFromEnv
 } from './activetool.ts';
 import {
-	isSha1UrnExpression
+	isSha1UrnExpression,
+	literalValueExpression,
+	filePathToExpression,
+	uriToFilePath,
 } from 'SGP0019PACKAGES/tdar@0.1/expressions.ts';
 
 import { assertEquals, assert, assertStringIncludes, assertRejects } from "https://deno.land/std@0.119.0/testing/asserts.ts";
 
 const BATIK_RASTERIZER_JAR = Deno.env.get("BATIK_RASTERIZER_JAR");
+const SYNTHGENERATE_EXE = Deno.env.get("SYNTHGENERATE_EXE");
 const JAVA_EXE = Deno.env.get("JAVA_EXE");
 const TEMP_DIR = Deno.env.get("TEMP") ?? ".temp";
 
@@ -22,6 +26,9 @@ ccouchEnv.set("ccouch_store_sector", "tdar-test");
 const batikEnv = new Map<string,string|undefined>(ccouchEnv);
 batikEnv.set("BATIK_RASTERIZER_JAR", BATIK_RASTERIZER_JAR);
 batikEnv.set("JAVA_EXE", JAVA_EXE);
+const synthGenerateEnv = new Map<string,string|undefined>(ccouchEnv);
+synthGenerateEnv.set("SYNTHGENERATE_EXE", SYNTHGENERATE_EXE);
+
 
 function makeResolverOpts() {
 	return {
@@ -57,5 +64,55 @@ Deno.test({
 			}
 		);
 		await resolver.join();
+	}
+});
+
+function splitPath(path:string, defaultDir=".") : {dir:string, name:string} {
+	const li = path.lastIndexOf('/');
+	if( li == -1 ) {
+		return {dir: defaultDir, name: path};
+	} else {
+		return {dir: path.substr(0,li), name: path.substr(li+1)};
+	}
+}
+
+function sgPath(rel:string) {
+	const selfPath = uriToFilePath(import.meta.url);
+	if( selfPath == undefined ) throw new Error("Can't determine self path");
+	return splitPath(selfPath).dir+"/../../../"+rel;
+}
+
+const SIMPLEOSC_XML_PATH = sgPath("P0002/Devices/SimpleOsc.xml");
+
+Deno.test({
+	name: "SynthGenerate",
+	ignore: SYNTHGENERATE_EXE == undefined,
+	fn: async() => {
+		const resolverOpts = makeResolverOpts();
+		const resolver = await createDemoResolverFromEnv(synthGenerateEnv, resolverOpts);
+		const resolved = await resolver.resolve({
+			classRef: "http://ns.nuke24.net/TOGVM/Expression/FunctionApplication",
+			functionRef: "http://ns.nuke24.net/SynthGen2100/Functions/SynthGenerate",
+			argumentExpressions: [
+				{
+					classRef: "http://ns.nuke24.net/TOGVM/Expression/NamedValue",
+					name: "input",
+					//valueExpression: uriToExpression("urn:bitprint:IUO5IRYE5W6X6D4FY3XN33MMCP2A5ULR.S6TICGMSVGOTAG77M6E6LRXNX4VAQ2F7QIWIJNI"),
+					valueExpression: filePathToExpression(SIMPLEOSC_XML_PATH),
+				},
+				{
+					classRef: "http://ns.nuke24.net/TOGVM/Expression/NamedValue",
+					name: "output-format",
+					valueExpression: literalValueExpression("tef"),
+				}
+			]
+		});
+		assert(isSha1UrnExpression(resolved));
+		/*
+		const blob = await resolver.getBlob(resolved);
+		for await( const chunk of blob.getChunkIterable() ) {
+			await Deno.stdout.write(chunk);
+		}
+		*/
 	}
 });

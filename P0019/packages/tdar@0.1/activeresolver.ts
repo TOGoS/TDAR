@@ -1,7 +1,5 @@
 // deno-lint-ignore-file no-explicit-any
 import {
-	SHA1URN,
-
 	Expression,
 	FunctionApplication,
 	NamedValueExpression,
@@ -147,6 +145,33 @@ export interface ActiveFunctionWithImplementation {
 	implementation: ActiveFunctionImplementation,
 }
 
+export interface TDARModule {
+	name?: string,
+	functions?: ActiveFunctionWithImplementation[];
+	functionAliases?: {[alias:string]: string};
+	expressionAlises?: {[alias:string]: Expression};
+}
+
+export function mergeModules(modules:TDARModule[]) {
+	const result = {
+		functions: [] as ActiveFunctionWithImplementation[],
+		functionAliases: {} as {[alias:string]: string},
+		expressionAlises: {} as {[alias:string]: Expression},
+	};
+	for( const mod of modules ) {
+		if( mod.functions ) for( const func of mod.functions ) {
+			result.functions?.push(func);
+		}
+		if( mod.functionAliases ) for( const k in mod.functionAliases ) {
+			result.functionAliases[k] = mod.functionAliases[k];
+		}
+		if( mod.expressionAlises ) for( const k in mod.expressionAlises ) {
+			result.expressionAlises[k] = mod.expressionAlises[k];
+		}
+	}
+	return result;
+}
+
 export type FunctionResultCacheInit = KeyValueStore<string,string>|AsyncKeyValueStore<string,string>|Storage;
 
 export interface AnActiveResolverParameters {
@@ -155,6 +180,7 @@ export interface AnActiveResolverParameters {
 	functionResultCache : FunctionResultCacheInit;
 	logger? : Logger;
 	functions? : ActiveFunctionWithImplementation[];
+	modules? : TDARModule[];
 }
 
 type ResolutionEvent = {
@@ -184,6 +210,78 @@ type ResolutionEvent = {
 /** A string is 'canonical enough' if its data URI form is <30 chars. */
 const CANONICAL_ENOUGH_REGEX = /^(?:[A-Za-z0-9_+\.-]{3}|[\u00-\u7f]){0,10}$/;
 
+function mergeRecords<V>(a:Record<string,V>, b:Record<string,V>) {
+	const c : Record<string,V> = {};
+	for( const i in a ) c[i] = a[i];
+	for( const i in b ) c[i] = b[i];
+	return c;
+}
+
+function findAliasLoops(aliases:Record<string,string>) : string[][] {
+	const verifiedOkay = new Set<string>();
+	const loops = new Map<string,string[]>();
+	roots: for( const k in aliases ) {
+		let alias = k;
+		const chain = [];
+		while( alias != undefined ) {
+			if( verifiedOkay.has(k) ) continue roots;
+
+			/*
+			const loop = loops.get(alias);
+			if( loop != undefined ) {
+				chain.push(...loop);
+				loops.set(k, chain);
+				continue roots;
+			}
+			*/
+
+			chain.push(alias);
+			for( let i=0; i<chain.length-1; ++i ) {
+				if( chain[i] == alias ) {
+					loops.set(k, chain);
+					//for( let j=i; j>=0; --j ) {
+					//	loops.set(chain[j], chain.slice(j));
+					//}
+					continue roots;
+				}
+			}
+
+			alias = aliases[alias];
+		}
+		for( const a of chain ) verifiedOkay.add(a);
+	}
+	return [...loops.values()];
+}
+
+function validateAliases(aliases:Record<string,string>, terminals:ReadonlySet<string>, what:string) {
+	const loops = findAliasLoops(aliases);
+	const errors = [];
+	for( const loop of loops ) {
+		errors.push(loop.join(' = ')+' (loop)');
+	}
+	for( const k in aliases ) {
+		if( aliases[aliases[k]] == undefined && !terminals.has(aliases[k]) ) {
+			errors.push(`${k} = ${aliases[k]} = undefined`);
+		}
+	}
+	if( errors.length > 0 ) {
+		throw new Error(`Failed to validate ${what}:\n${errors.map(e => `- ${e}`).join("\n")}`);
+	}
+	return aliases;
+}
+
+function union<X>( ...sets:ReadonlySet<X>[] ) : ReadonlySet<X> {
+	if( sets.length == 0 ) return new Set<X>();
+	if( sets.length == 1 ) return sets[0];
+	const res = new Set<X>();
+	for( const set of sets ) {
+		for( const item of set ) {
+			res.add(item);
+		}
+	}
+	return res;
+}
+
 export class AnActiveResolver implements ActiveResolver {
 	public logger : Logger = NULL_LOGGER;
 	protected datastorePromise : Promise<Datastore1>;
@@ -204,6 +302,7 @@ export class AnActiveResolver implements ActiveResolver {
 		if( params.logger != undefined ) this.logger = params.logger;
 		if( params.functions != undefined ) this.prependFunctions(params.functions);
 		this.functionResultCache = asyncKeyValueStoreFrom(params.functionResultCache);
+		if( params.modules ) for( const mod of params.modules ) this.loadModule(mod);
 	}
 
 	protected logEvent(e:ResolutionEvent) {
@@ -226,10 +325,29 @@ export class AnActiveResolver implements ActiveResolver {
 		}
 	}
 
-	protected aliases : {[name:string]: Expression} = {};
+	protected expressionAliases : {[name:string]: Expression} = {};
+	protected functionAliases : {[name:string]: string} = {}; // Might eventually allow lambdas or someth
 
+	/** @deprecated - use loadModule */
 	public defineAlias(name:string, expression:Expression) {
-		this.aliases[name] = expression;
+		this.expressionAliases[name] = expression;
+	}
+
+	public loadModule(mod:TDARModule) : void {
+		const newFunctionAliases = mod.functionAliases ?
+			validateAliases(
+				mergeRecords(this.functionAliases, mod.functionAliases),
+				union(
+					new Set<string>(Object.keys(this.functionImplementations)),
+					new Set((mod.functions ?? []).map(i => i.functionRef)),
+				),
+				`function aliases after loading ${mod.name ? `module '${mod.name}'` : 'module'}`
+			) :
+			this.functionAliases;
+
+		if( mod.functions ) this.prependFunctions(mod.functions);
+		if( mod.expressionAlises ) for( const k in mod.expressionAlises ) this.expressionAliases[k] = mod.expressionAlises[k];
+		this.functionAliases = newFunctionAliases;
 	}
 
 	////
@@ -323,6 +441,20 @@ export class AnActiveResolver implements ActiveResolver {
 			Promise.resolve(undefined);
 	}
 
+	protected resolveFunctionRef(functionRef:string) : string {
+		const usedAliases : string[] = [];
+		let resolved;
+		while( (resolved = this.functionAliases[functionRef]) != null ) {
+			usedAliases.push(functionRef);
+			functionRef = resolved;
+			if( usedAliases.includes(functionRef) ) {
+				usedAliases.push(functionRef);
+				throw new Error(`Oh no, there's a function alias loop: `+usedAliases.join(' = '));
+			}
+		}
+		return functionRef;
+	}
+
 	/** Evaluates any functions and resolves URIs other than hash ones */
 	protected async _eval(expression:Expression, usedAliases:string[]=[]) : Promise<SimplifiedExpression> {
 		switch( expression.classRef ) {
@@ -332,14 +464,14 @@ export class AnActiveResolver implements ActiveResolver {
 			return expression;
 		case "http://ns.nuke24.net/TOGVM/Expression/Variable":
 			{
-				if( this.aliases[expression.variableName] ) {
+				if( this.expressionAliases[expression.variableName] ) {
 					for( const alias of usedAliases ) {
 						if( alias == expression.variableName ) {
-							throw new Error(`Self-referrential alias: `+usedAliases.join(' = '));
+							throw new Error(`Self-referrential expression alias: `+usedAliases.join(' = '));
 						}
 					}
 					usedAliases.push(expression.variableName);
-					return this.eval(this.aliases[expression.variableName], usedAliases);
+					return this.eval(this.expressionAliases[expression.variableName], usedAliases);
 				}
 				if( isSha1UrnExpression(expression) ) {
 					return expression;
@@ -369,9 +501,10 @@ export class AnActiveResolver implements ActiveResolver {
 					} as NamedSimplifiedValueExpression;
 				}));
 				const canonicalizedArguments2 = this.canonicalizeArgumentList(canonicalizedArguments1);
+				const canonicalFunctionRef = this.resolveFunctionRef(expression.functionRef);
 				const canonicalizedExpression : FunctionApplication = {
 					classRef: "http://ns.nuke24.net/TOGVM/Expression/FunctionApplication",
-					functionRef: expression.functionRef,
+					functionRef: canonicalFunctionRef,
 					argumentExpressions: canonicalizedArguments2,
 				}
 
@@ -381,7 +514,7 @@ export class AnActiveResolver implements ActiveResolver {
 				if( resultPromise == undefined ) {
 					resultPromise = this.functionResultCache.getAsync(activeUri).then(uri => this.validateCached(uri, activeUri)).then( cachedResultUri => {
 						if( cachedResultUri == undefined ) {
-							return this.applyFunction(expression.functionRef, canonicalizedArguments2).then(res =>
+							return this.applyFunction(canonicalFunctionRef, canonicalizedArguments2).then(res =>
 								this.eval(res)
 							).then( simp => this.canonicalize(simp) ).then( canon => {
 								const resultUri = expressionToUri(canon);

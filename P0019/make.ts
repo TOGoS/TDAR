@@ -34,4 +34,7 @@ const builder = new Builder({
 	logger: console,
 	defaultTargetNames: ["test"]
 });
-Deno.exit(await builder.processCommandLine(Deno.args));
+
+if( import.meta.main ) {
+	Deno.exit(await builder.processCommandLine(Deno.args));
+}

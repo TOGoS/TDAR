@@ -31,11 +31,11 @@ interface RemoveFileOptions {
 	allowAttrChange?: boolean;
 }
 
-export async function removeFile(path:string, opts:RemoveFileOptions={}) : Promise<void> {
+export async function removeFile(path:string, opts:RemoveFileOptions&Deno.RemoveOptions={}) : Promise<void> {
 	const failures : Error[] = [];
 
 	try {
-		await Deno.remove(path);
+		await Deno.remove(path, opts);
 		return;
 	} catch( err ) {
 		if( err.name == "NotFound" ) return;

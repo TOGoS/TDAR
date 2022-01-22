@@ -1,11 +1,3 @@
-function ignoreAAndReturnB<T,V,U extends Promise<V>>(value:T|Promise<T>, u:U) : Promise<V> {
-	if( typeof value == 'object' && typeof (value as PromiseLike<T>).then == 'function' ) {
-		return (value as Promise<T>).then(() => u);
-	} else {
-		return u;
-	}
-}
-
 export default class LazyPromise<T> implements Promise<T> {
 	constructor(protected generator:(resolve:(value:T|PromiseLike<T>)=>void, reject:(error:unknown)=>void)=>void) {}
 
@@ -17,7 +9,7 @@ export default class LazyPromise<T> implements Promise<T> {
 
 	protected get prom() : Promise<T> {
 		if( this.#prom == undefined ) {
-			this.#prom = new Promise(this.generator);
+			this.#prom = new Promise<T>(this.generator);
 		}
 		return this.#prom;
 	}

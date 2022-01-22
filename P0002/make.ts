@@ -1,10 +1,13 @@
 import { copy } from "https://deno.land/std@0.119.0/streams/conversion.ts";
 import Builder, { BuildContext, BuildRule } from 'https://deno.land/x/tdbuilder@0.5.10/Builder.ts';
 import Logger from 'https://deno.land/x/tdbuilder@0.5.10/Logger.ts';
-import { cpR, makeRemoved, mkParentDirs } from 'https://deno.land/x/tdbuilder@0.5.10/FSUtil.ts';
-import { uriToFilePath } from 'SGP0019PACKAGES/tdar@0.1/expressions.ts';
-
+import { cpR, mkParentDirs } from 'https://deno.land/x/tdbuilder@0.5.10/FSUtil.ts';
+import { removeFile as makeRemoved } from 'SGP0019PACKAGES/fsaction@0.1/removefile.ts';
+import { uriToFilePath, filePathToExpression, functionCallExpression } from 'SGP0019PACKAGES/tdar@0.1/expressions.ts';
 import { prettyCmd } from 'SGP0019PACKAGES/sgutils@0.1/cmdutil.ts';
+import { createDemoResolverFromEnv } from 'SGP0019PACKAGES/sgutils@0.1/activetool.ts';
+
+const RESOLVER = createDemoResolverFromEnv(Deno.env);
 
 export class PrefixLogger implements Logger {
 	public constructor(protected prefix: string, protected parent:Logger) {}
@@ -217,30 +220,15 @@ const buildRules : {[name:string]: BuildRule} = {
 		prereqs: [pluginDefinitionFile, SYNTHGENERATE_EXE],
 		keepOnFailure: false,
 		async invoke(ctx:BuildContext) {
-			const cmd = [SYNTHGENERATE_EXE, pluginDefinitionFile];
-			const proc = Deno.run({
-				cmd,
-				stdin: "null",
-				stdout: "piped",
-			});
 			await makeRemoved(ctx.targetName);
-			try {
-				const amDestStream = await Deno.open(ctx.targetName, {
-					write: true,
-					createNew: true,
-				});
-				try {
-					await copy(proc.stdout, amDestStream);
-				} finally {
-					amDestStream.close();
-				}
-				const status = await proc.status();
-				if( !status.success ) {
-					throw cmdExitError(cmd, status);
-				}
-			} finally {
-				proc.close();
-			}
+			await (await RESOLVER).checkOutFile(
+				functionCallExpression(
+					"http://ns.nuke24.net/SynthGen2100/Functions/SynthGenerate",
+					{
+						"input": filePathToExpression(ctx.prereqNames[0]),
+						"output-format": "am",
+					}
+				), ctx.targetName);
 		}
 	},
 	[`${pluginDir}/src`]: {

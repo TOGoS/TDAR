@@ -79,7 +79,7 @@ export async function makeSynthGenerateTdarModule(
 	fsActionRunner:(act:FSAction) => Promise<void>,
 ) : Promise<TDARModule> {
 	const versionString = await synthGenerate.getVersionString();
-	const versionedFuncName = "http://ns.nuke24.net/SynthGen2100/Functions/SynthGenerate/"+versionString;
+	const versionedFuncName = SYNTHGENERATE_FUNCREF+";"+versionString;
 	return {
 		functionAliases: {
 			[SYNTHGENERATE_FUNCREF]: versionedFuncName,

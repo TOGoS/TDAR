@@ -40,6 +40,10 @@ export interface FunctionApplication {
 	argumentExpressions: NamedValueExpression[]
 }
 
+/**
+ * Represents a value that cannot be directly represented,]
+ * but is encoded by another, 'source', value.
+ */
 export interface SubjectExpression<D extends Expression> {
 	classRef: "http://ns.nuke24.net/TOGVM/Expression/Subject";
 	/**
@@ -48,11 +52,13 @@ export interface SubjectExpression<D extends Expression> {
 	 */
 	sourceExpression: D;
 	/**
-	 * http://ns.nuke24.net/TOGVM/SubjectInterpreters/RDFSubject
-	 * http://ns.nuke24.net/TOGVM/SubjectInterpreters/JSONDecode
-	 * http://ns.nuke24.net/SynthGen2100/SubjectInterpreters/TEFDirectory
+	 * How is the subject encoded in the source?
+	 * e.g.
+	 * http://ns.nuke24.net/TOGVM/Encodings/RDFXML - encodes anything
+	 * http://ns.nuke24.net/TOGVM/Encodings/JSON - encodes a JavaScript object
+	 * http://ns.nuke24.net/TOGVM/Encodings/TEFArchive - encodes a directory
 	 */
-	interpreterRef?: string;
+	encodingRef: string;
 	/**
 	 * A name whose meaning depends on the source format, indicating which
 	 * object from the source we are referring to.

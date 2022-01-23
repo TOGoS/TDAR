@@ -40,7 +40,29 @@ export interface FunctionApplication {
 	argumentExpressions: NamedValueExpression[]
 }
 
-export type Expression = VariableExpression|FunctionApplication|LiteralNumberExpression|LiteralStringExpression;
+export interface SubjectExpression<D extends Expression> {
+	classRef: "http://ns.nuke24.net/TOGVM/Expression/Subject";
+	/**
+	 * Expression that provides the thing which can be
+	 * interpreted to determine the subject
+	 */
+	sourceExpression: D;
+	/**
+	 * http://ns.nuke24.net/TOGVM/SubjectInterpreters/RDFSubject
+	 * http://ns.nuke24.net/TOGVM/SubjectInterpreters/JSONDecode
+	 * http://ns.nuke24.net/SynthGen2100/SubjectInterpreters/TEFDirectory
+	 */
+	interpreterRef?: string;
+	/**
+	 * A name whose meaning depends on the source format, indicating which
+	 * object from the source we are referring to.
+	 * In an RDF document, this might be the node ID.
+	 * May be empty string to mean the 'root' object in cases where that is unambiguous.
+	 */
+	fragmentId: string;
+}
+
+export type Expression = VariableExpression|FunctionApplication|LiteralNumberExpression|LiteralStringExpression|SubjectExpression<Expression>;
 
 export type FileURI = `file:${string}`;
 
@@ -55,26 +77,6 @@ export interface FileExpression extends VariableExpression {
 }
 export interface SHA1URNExpression extends VariableExpression {
 	variableName: SHA1URN
-}
-
-export interface SubjectExpression<D extends Expression> extends VariableExpression {
-	/** Expression that provides a blob (a 'serialization' of the subject) that encodes the value */
-	serializationExpression: D,
-	/**
-	 * What serialization scheme was used?
-	 * Maybe a mime-type?  e.g.
-	 *   'application/rdf+xml'
-	 *   'application/ld+json' (subject is an RDF resource)
-	 *   'application/json'    (subject is a JavaScript object, i.e. a number,string,object,list,null,undefined)
-	 */
-	serializationFormatName: string,
-	/**
-	 * A name whose meaning depends on the serialization format, indicating which
-	 * object from the serialization we are referring to.
-	 * In an RDF document, this might be the node ID.
-	 * May be empty string to mean the 'root' object in cases where that is unambiguous.
-	 */
-	fragmentId: string,
 }
 
 //// Utilities for recognition and manipulation

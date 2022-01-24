@@ -2,12 +2,19 @@ import { FilePath } from 'SGP0019PACKAGES/tdtypes@0.1/synx.ts';
 import BlobLike1 from 'SGP0019PACKAGES/tdtypes@0.1/BlobLike1.ts';
 
 export class FileBlobLike implements BlobLike1 {
-	constructor(protected _filePath:FilePath) {}
+	#filePath : FilePath;
+	#fileSystemId : string|undefined;
 
-	public get filePath() { return this._filePath; }
+	constructor(filePath:FilePath, fsId?:string) {
+		this.#filePath = filePath;
+		this.#fileSystemId = fsId;
+	}
+
+	public get filePath() { return this.#filePath; }
+	public get fileSystemId() { return this.#fileSystemId; }
 
 	public getChunkIterable(buffer?:Uint8Array) : AsyncIterable<Uint8Array> {
-		const filePath = this._filePath;
+		const filePath = this.#filePath;
 		return {
 			[Symbol.asyncIterator]: async function*() {
 				const bufferReuseAllowed = buffer != undefined;

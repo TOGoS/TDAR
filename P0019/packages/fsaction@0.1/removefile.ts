@@ -1,1 +1,1 @@
-export { removeFile } from './_util/readonlify.ts';
+export { removeFile, makeFileRemovalFunction, getDefaultFileRemovalFunction } from './_util/readonlify.ts';

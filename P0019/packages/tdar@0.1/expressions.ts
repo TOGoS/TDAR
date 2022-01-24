@@ -1,3 +1,5 @@
+// TODO: All expression types (and trivial functions) should be moved to their own library
+
 import BlobLike1, { from as blobLikeFrom, isBlobLike1 } from 'SGP0019PACKAGES/tdtypes@0.1/BlobLike1.ts';
 
 //// TOGVM[-like] expression classes
@@ -43,6 +45,11 @@ export interface FunctionApplication {
 /**
  * Represents a value that cannot be directly represented,]
  * but is encoded by another, 'source', value.
+ * 
+ * Note that 'x-rdf-subject:X' and '[x-]parse-rdf:X' URIs are equivalent to a subject expression
+ * with encodingRef=http://ns.nuke24.net/TOGVM/Encodings/RDFXML and sourceExpression=X
+ * 
+ * TODO: Once the shape seems settled, document it in TOGVM-Spec
  */
 export interface SubjectExpression<D extends Expression> {
 	classRef: "http://ns.nuke24.net/TOGVM/Expression/Subject";

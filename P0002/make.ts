@@ -5,9 +5,20 @@ import { cpR, mkParentDirs } from 'https://deno.land/x/tdbuilder@0.5.10/FSUtil.t
 import { removeFile as makeRemoved } from 'SGP0019PACKAGES/fsaction@0.1/removefile.ts';
 import { uriToFilePath, filePathToExpression, functionCallExpression } from 'SGP0019PACKAGES/tdar@0.1/expressions.ts';
 import { prettyCmd } from 'SGP0019PACKAGES/sgutils@0.1/cmdutil.ts';
-import { createDemoResolverFromEnv } from 'SGP0019PACKAGES/sgutils@0.1/activetool.ts';
+import { createDatastoreFromEnv, createDemoResolverFromEnv } from 'SGP0019PACKAGES/sgutils@0.1/activetool.ts';
+import { Checkouter, getHostFileSystem } from 'SGP0019PACKAGES/tdccu@0.1/checkout.ts';
+import LazyPromise from 'SGP0019PACKAGES/sgutils@0.1/LazyPromise.ts';
 
-const RESOLVER = createDemoResolverFromEnv(Deno.env);
+const DATASTORE_PROMISE = createDatastoreFromEnv(Deno.env); 
+const RESOLVER_PROMISE = createDemoResolverFromEnv(Deno.env, {
+	datastorePromise: DATASTORE_PROMISE
+});
+const CHECKOUTER = new Checkouter({
+	datastorePromise: DATASTORE_PROMISE,
+	name: "P0002 Checkouter",
+});
+// Where would this be defined goodly?
+const HOST_FILESYSTEM = getHostFileSystem(Deno.env);
 
 export class PrefixLogger implements Logger {
 	public constructor(protected prefix: string, protected parent:Logger) {}
@@ -169,6 +180,7 @@ const pluginName = "SG2100-P0002-SimpleOsc-Plugin"; // TODO: Derive from package
 const pluginPackageName = "SimpleOsc";
 const pluginDir = `${vcvPluginsDir}/${pluginName}`;
 const pluginPackageAmFile = `${vcvPluginsDir}/${pluginPackageName}.am`;
+const pluginPackageTefFile = `${vcvPluginsDir}/${pluginPackageName}.tef`;
 const pluginDefinitionFile = `${selfDir}/Devices/${pluginPackageName}.xml`;
 
 import { CCollector, Collected } from '../P0019/src/sgutils/deno/ccollect.ts';
@@ -214,31 +226,68 @@ async function writeCcollected(collected:Collected[], headerDestDir:FilePath, so
 	}
 }
 
-const buildRules : {[name:string]: BuildRule} = {
-	[pluginPackageAmFile]: {
+function makeGeneratedVcvSourceArchiveBuildRule(opts:{
+	archiveFormat:"tef"|"am",
+	pluginDefinitionFile: FilePath,
+	synthgenerateExe: FilePath,
+}) : BuildRule {
+	return {
 		targetType: "file",
-		prereqs: [pluginDefinitionFile, SYNTHGENERATE_EXE],
+		prereqs: [opts.pluginDefinitionFile, opts.synthgenerateExe],
 		keepOnFailure: false,
 		async invoke(ctx:BuildContext) {
 			await makeRemoved(ctx.targetName);
-			await (await RESOLVER).checkOutFile(
+			await (await RESOLVER_PROMISE).checkOutFile(
 				functionCallExpression(
 					"http://ns.nuke24.net/SynthGen2100/Functions/SynthGenerate",
 					{
 						"input": filePathToExpression(ctx.prereqNames[0]),
-						"output-format": "am",
+						"output-format": opts.archiveFormat,
 					}
-				), ctx.targetName);
+				), ctx.targetName
+			);
 		}
-	},
-	[`${pluginDir}/src`]: {
-		targetType: "directory",
+	}
+}
+
+const buildRules : {[name:string]: BuildRule} = {
+	[pluginPackageAmFile]: makeGeneratedVcvSourceArchiveBuildRule({
+		pluginDefinitionFile,
+		synthgenerateExe: SYNTHGENERATE_EXE,
+		archiveFormat: "am",
+	}),
+	[pluginPackageTefFile]: makeGeneratedVcvSourceArchiveBuildRule({
+		pluginDefinitionFile,
+		synthgenerateExe: SYNTHGENERATE_EXE,
+		archiveFormat: "tef",
+	}),
+	[`${pluginDir}/.synthgenerated-via-am`]: {
+		targetType: "file",
 		keepOnFailure: false,
-		prereqs: [vcvPluginTemplateDir, pluginPackageAmFile],
-		async invoke() : Promise<void> {
-			// TODO: Delete old plugin dir
+		prereqs: [vcvPluginTemplateDir, pluginPackageTefFile],
+		async invoke(ctx:BuildContext) : Promise<void> {
+			await Deno.remove(pluginDir, {recursive: true});
 			await generatePluginDir(pluginDir);
 			await extractAm(pluginPackageAmFile, {[pluginDir]: `vcv-plugins/${pluginName}`});
+			await Deno.writeTextFile(ctx.targetName, "ok");
+		}
+	},
+	[`${pluginDir}/.synthgenerated-via-tef`]: {
+		targetType: "file",
+		keepOnFailure: false,
+		prereqs: [vcvPluginTemplateDir, pluginPackageTefFile],
+		async invoke(ctx:BuildContext) : Promise<void> {
+			await Deno.remove(pluginDir, {recursive: true});
+			await generatePluginDir(pluginDir);
+			await CHECKOUTER.checkoutFsObject({
+				classRef: "http://ns.nuke24.net/TOGVM/Expression/Subject",
+				encodingRef: "http://ns.nuke24.net/TOGVM/Encodings/TEFArchive",
+				fragmentId: `vcv-plugins/${pluginName}`,
+				sourceExpression: filePathToExpression(pluginPackageTefFile),
+			}, HOST_FILESYSTEM, pluginDir, '/', {
+				copyishMethodAlternatives: ["copy"] // 'link' is problematic!
+			} )
+			await Deno.writeTextFile(ctx.targetName, "ok");
 		}
 	},
 	[`${pluginDir}/lib-include`]: { // Actually also `${pluginDir}/lib-src/libs.cpp`
@@ -250,10 +299,13 @@ const buildRules : {[name:string]: BuildRule} = {
 			writeCcollected(collected, `${pluginDir}/lib-include`, `${pluginDir}/lib-src/libs.cpp`);
 		}
 	},
-	[pluginDir]: {
-		targetType: "directory",
+	[`${pluginDir}/.ready-to-compile`]: {
+		targetType: "file",
 		keepOnFailure: false,
-		prereqs: [`${pluginDir}/src`, `${pluginDir}/lib-include`],
+		prereqs: [`${pluginDir}/.synthgenerated-via-tef`, `${pluginDir}/lib-include`],
+		invoke(ctx:BuildContext) {
+			return Deno.writeTextFile(ctx.targetName, "ok");
+		}
 	},
 	"run-mingw-bash": {
 		invoke() : Promise<void> {
@@ -265,7 +317,7 @@ const buildRules : {[name:string]: BuildRule} = {
 	},
 	[`${pluginDir}/install`]: {
 		targetType: "phony",
-		prereqs: [pluginDir],
+		prereqs: [`${pluginDir}/.ready-to-compile`],
 		invoke() : Promise<void> {
 			if( VCV_RACK_SDK_DIR == undefined ) {
 				throw new Error(`VCV_RACK_SDK_DIR not defined`);

@@ -271,34 +271,40 @@ function makeActionRunner(_env:EnvLike) {
 	return (act:Action) => fsActionRunner.handle(act as FSAction);
 }
 
+function _createDatastoreFromEnv(env:EnvLike) : Promise<Datastore1> {
+	const problems : string[] = [];
+	const repoDir = env.get("ccouch_repo_dir");
+	const storeSector = env.get("ccouch_store_sector");
+	if( repoDir == undefined ) {
+		problems.push("ccouch_repo_dir not defined");
+	}
+	if( storeSector == undefined ) {
+		problems.push("ccouch_store_sector not defined");
+	}
+	if( repoDir != undefined && storeSector != undefined ) {
+		return Promise.resolve(new FSDatastore({
+			repoDir: repoDir,
+			sector: storeSector,
+			repoName: env.get("ccouch_repo_name"),
+			hashAlgorithm: BITPRINT_ALGORITHM,
+		}));
+	} else {
+		const datastorePromise = Promise.reject(new Error(`Can't create datastore: ${problems.join(', ')}`));
+		datastorePromise.catch(_ => {}); // Don't crash the whole process
+		return datastorePromise;
+	}
+}
+
+export function createDatastoreFromEnv(env:EnvLike) : Promise<Datastore1> {
+	return new LazyPromise((resolve) => { resolve(_createDatastoreFromEnv(env)) });
+}
+
 async function _createDemoResolverFromEnv(env:EnvLike, opts:DemoResolverOptions={}) : Promise<AnActiveResolver> {
 	const modOpts = {
 		actionRunner: opts.actionRunner ?? makeActionRunner(env)
 	}
 
-	let datastorePromise = opts.datastorePromise;
-	if( datastorePromise == undefined ) {
-		const problems : string[] = [];
-		const repoDir = env.get("ccouch_repo_dir");
-		const storeSector = env.get("ccouch_store_sector");
-		if( repoDir == undefined ) {
-			problems.push("ccouch_repo_dir not defined");
-		}
-		if( storeSector == undefined ) {
-			problems.push("ccouch_store_sector not defined");
-		}
-		if( repoDir != undefined && storeSector != undefined ) {
-			datastorePromise = Promise.resolve(new FSDatastore({
-				repoDir: repoDir,
-				sector: storeSector,
-				repoName: env.get("ccouch_repo_name"),
-				hashAlgorithm: BITPRINT_ALGORITHM,
-			}));
-		} else {
-			datastorePromise = Promise.reject(new Error(`Can't create datastore: ${problems.join(', ')}`));
-			datastorePromise.catch(_ => {}); // Don't crash the whole process
-		}
-	}
+	const datastorePromise = opts.datastorePromise ?? _createDatastoreFromEnv(env);
 
 	let frc = opts.functionResultCache;
 	if( frc == undefined ) {

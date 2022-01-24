@@ -7,6 +7,11 @@ export interface BlobLike1 {
 	/** If this blob is backed by a file, filePath is the path to it */
 	filePath? : FilePath;
 	/**
+	 * If this blob is backed by a file,
+	 * fileSystemId may contain some unique identifier of the filesystem.
+	 */
+	fileSystemId?: string;
+	/**
 	 * Return an [async] iteratable that wil provide the blob's chunks.
 	 * 
 	 * 3 modes of operation regarding re-use of buffers:

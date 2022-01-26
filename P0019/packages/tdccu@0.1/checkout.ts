@@ -178,7 +178,7 @@ export class Checkouter {
 	public async checkoutFsObject(expr:CheckoutableExpression, destFs:FileSystem, destPath:FilePath, destPathDelimiter='/', putOptions:PutOptions) {
 		if( expr.classRef == "http://ns.nuke24.net/TOGVM/Expression/Subject" ) {
 			const obj = await this.decodeFsObject(expr);
-			extractArchive(obj, destFs, destPath, destPathDelimiter);
+			await extractArchive(obj, destFs, destPath, destPathDelimiter);
 			return;
 		}
 

@@ -110,8 +110,11 @@ interface CheckouterInit {
 	datastorePromise?: Promise<Datastore1>;
 }
 
+const DEBUGGING = false;
+
 async function extractArchive(archive:Archive, destFs:FileSystem, destPath:string, destDelimiter='/') {
 	let currentWriter : Writer&Closer|undefined;
+	if(DEBUGGING) console.log("checkout.ts#extractArchive(): Starting...")
 	function closeWriter() {
 		if( currentWriter ) {
 			currentWriter.close();
@@ -123,9 +126,9 @@ async function extractArchive(archive:Archive, destFs:FileSystem, destPath:strin
 		for await( const archiveChunk of archive.stream(ALLOW_BUFFER_REUSE) ) {
 			if( archiveChunk.type == "OpenEntry" ) {
 				closeWriter();
-				currentWriter = await destFs.openWrite(
-					archiveChunk.name == '' ? destPath : destPath+destDelimiter+archiveChunk.name
-				);
+				const destFilename = archiveChunk.name == '' ? destPath : destPath+destDelimiter+archiveChunk.name;
+				currentWriter = await destFs.openWrite(destFilename);
+				if(DEBUGGING) console.log(`checkout.ts#extractArchive(): opened ${destFilename}`);
 			} else if( archiveChunk.type == "EntryData" ) {
 				if( currentWriter == undefined ) {
 					throw new Error(`Bug: Got an EntryData chunk from archive, but no current writer`);
@@ -136,6 +139,7 @@ async function extractArchive(archive:Archive, destFs:FileSystem, destPath:strin
 	} finally {
 		closeWriter();
 	}
+	if(DEBUGGING) console.log("checkout.ts#extractArchive(): Done")
 }
 
 export class Checkouter {

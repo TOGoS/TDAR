@@ -250,6 +250,7 @@ export class CCollector {
 		//console.info("Analyzing include", inc);
 
 		const incDisposition:SourceDisposition|undefined = inc.sourceDisposition == "header" ? "header" : undefined;
+		let searched : string[]|undefined;
 		if( inc.includeStyle == "quoted" ) {
 			const incFile : RelativePath = makeRelativePathFromFile(inc.sourceFile, inc.targetName);
 			if( await fileExists(incFile.fullPath) ) {
@@ -259,10 +260,14 @@ export class CCollector {
 			for await( const file of this.find(inc.targetName, this.includeDirs)) {
 				return this.analyzeFile(file, incDisposition);
 			}
+			searched = Object.values(this.includeDirs).map(id => id.dir);
 		}
 		switch( this.onNotFound ) {
 		case "error":
-			throw new Error(`Couldn't find '${formatInclude(inc)}', which is referenced from ${inc.sourceFile.fullPath}`);
+			throw new Error(
+				`Couldn't find '${formatInclude(inc)}', which is referenced from ${inc.sourceFile.fullPath}`+
+				(searched ? `; searched ${searched.join(', ')}` : '')
+			);
 		case "warn":
 			console.warn(`Couldn't find '${formatInclude(inc)}', which is referenced from ${inc.sourceFile.fullPath}`);
 			break;

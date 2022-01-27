@@ -7,6 +7,7 @@ import { uriToFilePath, filePathToExpression, functionCallExpression } from 'SGP
 import { ActiveResolver } from 'SGP0019PACKAGES/tdar@0.1/activeresolver.ts';
 import { prettyCmd } from 'SGP0019PACKAGES/sgutils@0.1/cmdutil.ts';
 import { createDatastoreFromEnv, createDemoResolverFromEnv } from 'SGP0019PACKAGES/sgutils@0.1/activetool.ts';
+import { mingwCmd as _mingwCmd, toMingwAbolutePath } from 'SGP0019PACKAGES/sgutils@0.1/mingw/mod.ts';
 import { Checkouter, getHostFileSystem } from 'SGP0019PACKAGES/tdccu@0.1/checkout.ts';
 
 // Steps:
@@ -46,31 +47,6 @@ export class PrefixLogger implements Logger {
 }
 
 type FilePath = string;
-
-//// MinGW functions
-
-interface MinGWCmdOpts {
-	env?: {[k:string]: string};
-}
-
-function mingwCmd(cmd:string[], opts:MinGWCmdOpts={} ) {
-	if( MINGW_DIR == undefined ) {
-		throw new Error("MINGW_DIR not set");
-	}
-	const envArgs : string[] = [];
-	for( const k in opts.env ) {
-		envArgs.push(`${k}=${opts.env[k]}`);
-	}
-
-	return [`${MINGW_DIR}/usr/bin/env.exe`, ...envArgs, "MSYSTEM=MINGW64", "./docmd.sh", ...cmd];
-}
-
-function toMingwPath(path:string) {
-	return path.replaceAll("\\","/");
-}
-function toMingwAbolutePath(path:string) : Promise<string> {
-	return Deno.realPath(path).then(toMingwPath);
-}
 
 const mingwPackages = [
 	"git", "wget", "make", "tar", "unzip", "zip", "mingw-w64-x86_64-gcc", "mingw-w64-x86_64-gdb", "mingw-w64-x86_64-cmake",
@@ -132,14 +108,15 @@ export function doCmdAndRequireSuccess(opts:Deno.RunOptions & RunOutputSpec) : P
 	});
 }
 
-async function buildVcvRackPlugin(pluginDir:FilePath, vcvSdkDir:FilePath) : Promise<void> {
-	const pluginMingwDir = await toMingwAbolutePath(pluginDir);
-	const cmd = mingwCmd(['make','-C',pluginMingwDir,'install'], {
-		env: {
-			RACK_DIR: vcvSdkDir
-		}
+function mingwCmd(cmd:string[], opts:{env?: Record<string,string>}={}) {
+	const mingwDir = MINGW_DIR;
+	if( mingwDir == undefined ) {
+		throw new Error("MINGW_DIR not set");
+	}
+	return _mingwCmd(cmd, {
+		mingwDir,
+		...opts
 	});
-	return doCmdAndRequireSuccess({cmd, ...inheritOutputs});
 }
 
 function mingwMaker(opts:Omit<Deno.RunOptions,"cmd">&RunOutputSpec) : Maker {

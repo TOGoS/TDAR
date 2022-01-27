@@ -204,7 +204,7 @@ function generateSubProjectTargets(subDir:FilePath, targetNames:string[]) : {[ta
 	return results;
 }
 
-import { CCollector, Collected } from '../P0019/src/sgutils/deno/ccollect.ts';
+import { CCollector, Collected } from 'SGP0019PACKAGES/ccollect@0.1/CCollector.ts';
 
 function ccollect(rootFiles:FilePath[], sourceDirs:FilePath[]) : Promise<Collected[]> {
 	const cc = new CCollector();

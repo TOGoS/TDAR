@@ -13,7 +13,7 @@ const builder = new Builder({
 				"--import-map=./import-map.json",
 				"--allow-env",
 				"--allow-run",
-				`--allow-read=src,${TEMP_DIR},../P0002/Devices`, // TODO: Reference by x-git-object: instead
+				`--allow-read=src,packages,${TEMP_DIR},../P0002/Devices`, // TODO: Reference by x-git-object: instead
 				`--allow-write=${TEMP_DIR}`,
 				"src", "packages"
 			],

@@ -11,6 +11,7 @@ import { createHandlerFromEnv } from 'SGP0019PACKAGES/fsaction@0.1/Runner.ts';
 import { CopyishMethod, copyishActionForBlob } from 'SGP0019PACKAGES/fsaction@0.1/copyish.ts';
 import Archive from './_util/Archive.ts';
 import TEFArchive from './_util/TEFArchive.ts';
+import { splitPath } from './_util/pathutil.ts';
 import FileBlobLike from './FileBlobLike.ts';
 
 type Writer = Deno.Writer;
@@ -92,9 +93,21 @@ export class AFileSystem implements FileSystem {
 		return this.#readOpener(path);
 	}
 	openWrite(path:string) : Promise<Writer&Closer> {
-		return this.#fsActionRunner({
+		const {dir, name: _name} = splitPath(path, undefined);
+		const fsax : FSAction[] = [];
+		if(dir != undefined) {
+			fsax.push({
+				classRef: "http://ns.nuke24.net/SynthGen2100/FSAction/MakeDirectory",
+				targetPath: dir
+			});
+		}
+		fsax.push({
 			classRef: "http://ns.nuke24.net/SynthGen2100/FSAction/RemoveFile",
 			targetPath: path
+		});
+		return this.#fsActionRunner({
+			classRef: "http://ns.nuke24.net/SynthGen2100/FSAction/SerialFSAction",
+			components: fsax
 		}).then( () => {
 			return this.#writeOpener(path);
 		});

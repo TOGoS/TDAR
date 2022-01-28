@@ -65,6 +65,7 @@ export interface CopyishOptions {
  */
 export function copyishActionForBlob(blob:BlobLike1, targetPath:FilePath, opts:CopyishOptions) : FSAction {
 	const actions : FSAction[] = [];
+	// TODO: Might need to mkParentDirs lol
 	if( opts.removeExisting ) {
 		actions.push({
 			classRef: "http://ns.nuke24.net/SynthGen2100/FSAction/RemoveFile",

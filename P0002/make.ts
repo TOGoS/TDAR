@@ -9,6 +9,7 @@ import { prettyCmd } from 'SGP0019PACKAGES/sgutils@0.1/cmdutil.ts';
 import { createDatastoreFromEnv, createDemoResolverFromEnv } from 'SGP0019PACKAGES/sgutils@0.1/activetool.ts';
 import { mingwCmd as _mingwCmd, toMingwAbolutePath } from 'SGP0019PACKAGES/sgutils@0.1/mingw/mod.ts';
 import { Checkouter, getHostFileSystem } from 'SGP0019PACKAGES/tdccu@0.1/checkout.ts';
+import { Maker, vcvPluginBuildRules } from 'SGP0019PACKAGES/sgutils@0.1/build/vcvpluginbuild.ts';
 
 // Steps:
 // - create directory  -> source0
@@ -22,12 +23,10 @@ const DATASTORE_PROMISE = createDatastoreFromEnv(Deno.env);
 const RESOLVER_PROMISE = createDemoResolverFromEnv(Deno.env, {
 	datastorePromise: DATASTORE_PROMISE
 });
-const CHECKOUTER = new Checkouter({
+const CHECKOUTER_PROMISE = Promise.resolve(new Checkouter({
 	datastorePromise: DATASTORE_PROMISE,
 	name: "P0002 Checkouter",
-});
-// Maybe this should be defined in a central place
-const HOST_FILESYSTEM = getHostFileSystem(Deno.env);
+}));
 
 export class PrefixLogger implements Logger {
 	public constructor(protected prefix: string, protected parent:Logger) {}
@@ -131,39 +130,6 @@ function mingwMaker(opts:Omit<Deno.RunOptions,"cmd">&RunOutputSpec) : Maker {
 	}
 }
 
-async function generatePluginDir(pluginDir:FilePath, templateDir:FilePath) : Promise<void> {
-	const dirCheckRegex = /^.*\/vcv-plugins\/([^\/]+)$/;
-	if( dirCheckRegex.exec(pluginDir) == null ) {
-		throw new Error(`Refusing to rm -rf '${pluginDir}' because that path does not look quite as I expect ('something/vcv-plugins/something')`);
-	}
-	await makeRemoved(pluginDir, {recursive:true});
-	await cpR(templateDir, pluginDir);
-}
-
-async function extractAm(amFile:string, mapping:Record<string,string>) : Promise<void> {
-	const extractArgs : string[] = [];
-	for( const outPath in mapping ) {
-		extractArgs.push(`--extract:${outPath}=${mapping[outPath]}`);
-	}
-
-	const amStream = await Deno.open(amFile, { read: true });
-	try {
-		const proc = Deno.run({
-			cmd: [JAVA_EXE, "-jar", AM_DECODER_JAR, ...extractArgs],
-			stdin: "piped"
-		});
-		try {
-			await copy(amStream, proc.stdin);
-			proc.stdin.close();
-			await proc.status();
-		} finally {
-			proc.close();
-		}
-	} finally {
-		amStream.close();
-	}
-}
-
 function generateSubProjectTargets(subDir:FilePath, targetNames:string[]) : {[targetName:string]: BuildRule} {
 	const results : {[targetName:string]: BuildRule} = {}
 	for( const targetName of targetNames ) {
@@ -181,174 +147,6 @@ function generateSubProjectTargets(subDir:FilePath, targetNames:string[]) : {[ta
 	return results;
 }
 
-import { CCollector, Collected } from 'SGP0019PACKAGES/ccollect@0.1/CCollector.ts';
-
-function ccollect(rootFiles:FilePath[], sourceDirs:FilePath[]) : Promise<Collected[]> {
-	const cc = new CCollector();
-	for( const sd of sourceDirs ) cc.addIncludeDir({
-		collectAssociatedCpps: true,
-		dir: sd,
-	})
-	const rootPathSet : Set<string> = new Set();
-	for( const rf of rootFiles ) {
-		rootPathSet.add(rf);
-		cc.addRoot(rf);
-	}
-	cc.blacklist.push(/^rack\.hpp$/);
-	cc.blacklist.push(/^[^\.]+$/); // std includes
-	return cc.collect().then( collected => {
-		return collected.filter(c => !rootPathSet.has(c.targetFile.fullPath))
-	});
-}
-
-async function writeCcollected(collected:Collected[], headerDestDir:FilePath, sourceDestFile:FilePath) : Promise<void> {
-	await mkParentDirs(sourceDestFile);
-	const extLibCpp = await Deno.open(sourceDestFile, {createNew: true, write: true});
-	try {
-		for( const col of collected ) {
-			if( col.disposition == "source" ) {
-				const source = await Deno.open(col.targetFile.fullPath, {read:true});
-				try {
-					await copy(source, extLibCpp);
-				} finally {
-					source.close();
-				}
-			} else {
-				const headerDestFile = headerDestDir + '/' + col.targetFile.relativePath;
-				await mkParentDirs(headerDestFile);
-				await Deno.copyFile(col.targetFile.fullPath, headerDestFile);
-			}
-		}
-	} finally {
-		extLibCpp.close();
-	}
-}
-
-/**
- * Create build rule to generate VCV plugin source1 archive
- * from SynthGen plugin definition RDF file
- */
-function sgDefToSource1ArchiveBuildRule(opts:{
-	resolverPromise: Promise<ActiveResolver>,
-	archiveFormat:"tef"|"am",
-	pluginDefinitionFile: FilePath,
-}) : BuildRule {
-	return {
-		targetType: "file",
-		prereqs: [opts.pluginDefinitionFile],
-		keepOnFailure: false,
-		async invoke(ctx:BuildContext) {
-			await makeRemoved(ctx.targetName);
-			await (await RESOLVER_PROMISE).checkOutFile(
-				functionCallExpression(
-					"http://ns.nuke24.net/SynthGen2100/Functions/SynthGenerate",
-					{
-						"input": filePathToExpression(ctx.prereqNames[0]),
-						"output-format": opts.archiveFormat,
-					}
-				), ctx.targetName
-			);
-		}
-	}
-}
-
-function writeMarkerFile(ctx:BuildContext) : Promise<void> {
-	return Deno.writeTextFile(ctx.targetName, "ok");
-}
-
-function markerBuildRule(prereqs:string[]) : BuildRule {
-	return {
-		targetType: "file",
-		prereqs,
-		keepOnFailure: false,
-		invoke: writeMarkerFile,
-	}
-}
-
-type Maker = (dir:FilePath, targetNames:string[]) => Promise<void>;
-
-interface VCVPluginBuilderParams {
-	collectableSourceDirs: FilePath[];
-	pluginDefinitionFile: FilePath;
-	vcvPluginSourcesDir: FilePath; // Archives and plugin source directories will be created under here
-	pluginSlug: string;
-	pluginPackageSlug: string; // Used to name archive files.  Kind of arbitrary.
-	resolverPromise: Promise<ActiveResolver>;
-	vcvPluginMaker: Maker; // 'install' or 'dist' will be passed to the maker
-}
-
-function vcvPluginBuildRules(params:VCVPluginBuilderParams) : {[k:string]: BuildRule} {
-	const pluginPackageAmFile = `${params.vcvPluginSourcesDir}/${params.pluginPackageSlug}.am`;
-	const pluginPackageTefFile = `${params.vcvPluginSourcesDir}/${params.pluginPackageSlug}.tef`;
-	const pluginDir = `${params.vcvPluginSourcesDir}/${params.pluginSlug}`;
-	const pluginTemplateDir = VCV_PLUGIN_SOURCE_TEMPLATE_DIR;
-
-	return {
-		[`${pluginDir}/.source0-generated`]: {
-			async invoke(ctx:BuildContext) {
-				await generatePluginDir(pluginDir, pluginTemplateDir);
-				await writeMarkerFile(ctx);
-			}
-		},
-		[pluginPackageAmFile]: sgDefToSource1ArchiveBuildRule({
-			resolverPromise: params.resolverPromise,
-			pluginDefinitionFile: params.pluginDefinitionFile,
-			archiveFormat: "am",
-		}),
-		[pluginPackageTefFile]: sgDefToSource1ArchiveBuildRule({
-			resolverPromise: params.resolverPromise,
-			pluginDefinitionFile: params.pluginDefinitionFile,
-			archiveFormat: "tef",
-		}),
-		[`${pluginDir}/.synthgenerated-via-am`]: {
-			targetType: "file",
-			keepOnFailure: false,
-			prereqs: [`${pluginDir}/.source0-generated`, pluginPackageTefFile],
-			async invoke(ctx:BuildContext) : Promise<void> {
-				await extractAm(pluginPackageAmFile, {[pluginDir]: `vcv-plugins/${PLUGIN_SLUG}`});
-				await writeMarkerFile(ctx);
-			}
-		},
-		[`${pluginDir}/.synthgenerated-via-tef`]: {
-			targetType: "file",
-			keepOnFailure: false,
-			prereqs: [`${pluginDir}/.source0-generated`, pluginPackageTefFile],
-			async invoke(ctx:BuildContext) : Promise<void> {
-				await CHECKOUTER.checkoutFsObject({
-					classRef: "http://ns.nuke24.net/TOGVM/Expression/Subject",
-					encodingRef: "http://ns.nuke24.net/TOGVM/Encodings/TEFArchive",
-					fragmentId: `vcv-plugins/${params.pluginSlug}`,
-					sourceExpression: filePathToExpression(pluginPackageTefFile),
-				}, HOST_FILESYSTEM, pluginDir, '/', {
-					copyishMethodAlternatives: ["copy"] // 'link' is problematic!
-				});
-				ctx.logger.log(`${pluginPackageTefFile} extracted, supposedly`);
-				await Deno.stat(`${pluginDir}/plugin.json`);
-				await writeMarkerFile(ctx);
-			}
-		},
-		[`${pluginDir}/.source1-generated`]: markerBuildRule([`${pluginDir}/.synthgenerated-via-tef`]),
-		[`${pluginDir}/lib-include`]: { // Actually also `${pluginDir}/lib-src/libs.cpp`
-			prereqs: [`${pluginDir}/.source1-generated`, ...params.collectableSourceDirs],
-			async invoke() : Promise<void> {
-				await makeRemoved(`${pluginDir}/lib-include`, {recursive:true});
-				await makeRemoved(`${pluginDir}/lib-src/libs.cpp`);
-				const collected = await ccollect([`${pluginDir}/src/plugin.cpp`], params.collectableSourceDirs);
-				await writeCcollected(collected, `${pluginDir}/lib-include`, `${pluginDir}/lib-src/libs.cpp`);
-			}
-		},
-		[`${pluginDir}/.source3-generated`]: markerBuildRule([`${pluginDir}/lib-include`]),
-		[`${pluginDir}/install`]: {
-			targetType: "phony",
-			prereqs: [`${pluginDir}/.source3-generated`],
-			invoke() : Promise<void> {
-				return params.vcvPluginMaker(pluginDir, ["install"]);
-			}
-		},
-	}
-}
-
-
 const buildRules : {[name:string]: BuildRule} = {
 	...vcvPluginBuildRules({
 		collectableSourceDirs: ADDITIONAL_SOURCE_DIRS,
@@ -357,6 +155,8 @@ const buildRules : {[name:string]: BuildRule} = {
 		pluginSlug: PLUGIN_SLUG,
 		vcvPluginSourcesDir: VCV_PLUGIN_SOURCES_DIR,
 		resolverPromise: RESOLVER_PROMISE,
+		checkouterPromise: CHECKOUTER_PROMISE,
+		amDecoderCmd: JAVA_EXE && AM_DECODER_JAR ? [JAVA_EXE, "-jar", AM_DECODER_JAR] : undefined,
 		vcvPluginMaker: mingwMaker({
 			env: {
 				"RACK_DIR": VCV_RACK_SDK_DIR ?? "please set VCV_RACK_SDK_DIR lol",

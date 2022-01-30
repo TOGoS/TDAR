@@ -1431,6 +1431,7 @@ impl VcvPluginCppifier {
             cpp::angled_include("sg2100/math.hpp"),
             cpp::angled_include("sg2100/ValueNode.hpp"),
             cpp::angled_include("sg2100/vcv/createvcvmodel.hpp"),
+            cpp::angled_include("sg2100/vcv/decor.hpp"),
             cpp::angled_include("sg2100/vcv/PortFrame.hpp"),
             cpp::angled_include("sg2100/vcv/helpers.hpp"),
             cpp::angled_include("sg2100/vcv/nsvg.hpp"),

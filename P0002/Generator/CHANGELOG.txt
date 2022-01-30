@@ -16,3 +16,8 @@ changes:
 created: 2022-01-21
 features:
 	- `-o PATH` to indicate output file other than stdout
+
+=version synthgenerate-0.5.7
+created: 2022-01-30
+features:
+	- #include <sg2100/vcv/decor.hpp> for more widget options

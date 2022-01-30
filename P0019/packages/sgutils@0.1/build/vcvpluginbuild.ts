@@ -37,15 +37,14 @@ endif
 // and then use Builder to do all the steps to set it up
 // and run the compiler......
 
-
-// TODO: If this library is loaded via non-file:... path,
-// won't have access to the directory!
-// But all we really need is the Makefile, which can be generated from Deno code.
-const VCV_PLUGIN_SOURCE_TEMPLATE_DIR = moduleRelativePath(import.meta.url, "VCVPluginTemplate");
-
 // Maybe this should be defined in a central place
 const HOST_FILESYSTEM = getHostFileSystem(Deno.env);
 
+// Probably common enough to stick in FSAction somewhere
+async function prepareToWriteNewFile(file:FilePath) : Promise<void> {
+	await makeRemoved(file);
+	await mkParentDirs(file);
+}
 
 function ccollect(rootFiles:FilePath[], sourceDirs:FilePath[]) : Promise<Collected[]> {
 	const cc = new CCollector();
@@ -102,7 +101,7 @@ function sgDefToSource1ArchiveBuildRule(opts:{
 		prereqs: [opts.pluginDefinitionFile],
 		keepOnFailure: false,
 		async invoke(ctx:BuildContext) {
-			await makeRemoved(ctx.targetName);
+			await prepareToWriteNewFile(ctx.targetName);
 			await (await opts.resolverPromise).checkOutFile(
 				functionCallExpression(
 					"http://ns.nuke24.net/SynthGen2100/Functions/SynthGenerate",
@@ -127,6 +126,12 @@ function markerBuildRule(prereqs:string[]) : BuildRule {
 		keepOnFailure: false,
 		invoke: writeMarkerFile,
 	}
+}
+
+// Probably common enough to stick in FSAction somewhere
+async function prepareToWriteFile(file:FilePath) : Promise<void> {
+	await makeRemoved(file);
+	await mkParentDirs(file);
 }
 
 async function generatePluginDir(pluginDir:FilePath, templateDir:FilePath) : Promise<void> {

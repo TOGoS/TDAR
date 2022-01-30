@@ -146,12 +146,18 @@
 	<!-- Bounds are relative to the component's own origin -->
 	<sgw:bounds>-45vcvpx, 0, 45vcvpx, 380vcvpx</sgw:bounds>
 	<sgw:components rdf:parseType="Collection">
+		<sgw2:EuroRackPanelMountingHole>
+			<sgw:position>-22.5vcvpx, 7.5vcvpx</sgw:position>
+		</sgw2:EuroRackPanelMountingHole>
 		<sgwv:ScrewSilver>
 			<sgw:position>22.5vcvpx, 7.5vcvpx</sgw:position>
 		</sgwv:ScrewSilver>
 		<sgwv:ScrewSilver>
-			<sgw:position>22.5vcvpx, 372.5vcvpx</sgw:position>
+			<sgw:position>-22.5vcvpx, 372.5vcvpx</sgw:position>
 		</sgwv:ScrewSilver>
+		<sgw2:EuroRackPanelMountingHole>
+			<sgw:position>22.5vcvpx, 372.5vcvpx</sgw:position>
+		</sgw2:EuroRackPanelMountingHole>
 		
 		<sgw2:InputFrame>
 			<sgw:text>GATE</sgw:text>
@@ -162,6 +168,12 @@
 			<sgw:name>gate</sgw:name>
 			<sgw:position>-22.5vcvpx, 43vcvpx</sgw:position>
 		</sgwv:PJ301MPort>
+		
+		<sgw2:InputFrame>
+			<!-- Closest thing to a generic label I have at the moment -->
+			<sgw:text>SG-P20-C</sgw:text>
+			<sgw:position>22.5vcvpx, 43vcvpx</sgw:position>
+		</sgw2:InputFrame>
 		
 		<sgw2:InputFrame>
 			<sgw:text>VOCT</sgw:text>
@@ -221,7 +233,7 @@
 <!-- Define a VCV Rack plugin, which bundles together a device and a widget into a 'model' (VCV's term) -->
 <sgvcv:Plugin>
 	<sgvcv:slug>SG2100-P0020-C</sgvcv:slug>
-	<sgvcv:version>x.0.2</sgvcv:version>
+	<sgvcv:version>x.0.3</sgvcv:version>
 	<sgvcv:brandName>SynthGen2100</sgvcv:brandName>
 	<dc:title>SG-P20-C</dc:title>
 	<dc:description>Simple Sine Generator</dc:description>

@@ -7,9 +7,9 @@ import { uriToFilePath, filePathToExpression, functionCallExpression } from 'SGP
 import { ActiveResolver } from 'SGP0019PACKAGES/tdar@0.1/activeresolver.ts';
 import { prettyCmd } from 'SGP0019PACKAGES/sgutils@0.1/cmdutil.ts';
 import { createDatastoreFromEnv, createDemoResolverFromEnv } from 'SGP0019PACKAGES/sgutils@0.1/activetool.ts';
-import { mingwCmd as _mingwCmd, toMingwAbolutePath } from 'SGP0019PACKAGES/sgutils@0.1/mingw/mod.ts';
+import { mingwCmd, mingwMaker, mingwOptsFromEnv, DOCMD_SH_TEXT } from 'SGP0019PACKAGES/sgutils@0.1/mingw/mod.ts';
 import { Checkouter, getHostFileSystem } from 'SGP0019PACKAGES/tdccu@0.1/checkout.ts';
-import { Maker, vcvPluginBuildRules } from 'SGP0019PACKAGES/sgutils@0.1/build/vcvpluginbuild.ts';
+import { vcvPluginBuildRules, VCV_MINGW_PACKAGE_LIST } from 'SGP0019PACKAGES/sgutils@0.1/build/vcvpluginbuild.ts';
 
 // Steps:
 // - create directory  -> source0
@@ -47,12 +47,6 @@ export class PrefixLogger implements Logger {
 
 type FilePath = string;
 
-const mingwPackages = [
-	"git", "wget", "make", "tar", "unzip", "zip", "mingw-w64-x86_64-gcc", "mingw-w64-x86_64-gdb", "mingw-w64-x86_64-cmake",
-	"autoconf", "automake","mingw-w64-x86_64-libtool", "mingw-w64-x86_64-jq", "python"
-];
-
-
 //// Configuration
 
 const selfDir = uriToFilePath(new URL('.', import.meta.url).toString());
@@ -60,10 +54,8 @@ const selfDir = uriToFilePath(new URL('.', import.meta.url).toString());
 // Configuration of tools, libraries
 
 const JAVA_EXE = Deno.env.get("JAVA_EXE") ?? "java";
-const MINGW_DIR = Deno.env.get("MINGW_DIR");
 const VCV_RACK_SDK_DIR = Deno.env.get("VCV_RACK_SDK_DIR");
 const AM_DECODER_JAR = selfDir+"/ext-lib/AlmostMultipartDecoder.jar";
-const VCV_PLUGIN_SOURCE_TEMPLATE_DIR = selfDir + "/VCVPluginTemplate";
 // Currently not used because the SynthGenerate active function does its own env-based configuration
 const SYNTHGENERATE_EXE = Deno.env.get("SYNTHGENERATE_EXE") ?? selfDir+"/Generator/target/debug/synthgenerate.exe";
 const ADDITIONAL_SOURCE_DIRS = ["../P0019/packages/sgcpplib@0.1/src/sgcpplib/cpp"];
@@ -107,29 +99,6 @@ export function doCmdAndRequireSuccess(opts:Deno.RunOptions & RunOutputSpec) : P
 	});
 }
 
-function mingwCmd(cmd:string[], opts:{env?: Record<string,string>}={}) {
-	const mingwDir = MINGW_DIR;
-	if( mingwDir == undefined ) {
-		throw new Error("MINGW_DIR not set");
-	}
-	return _mingwCmd(cmd, {
-		mingwDir,
-		...opts
-	});
-}
-
-function mingwMaker(opts:Omit<Deno.RunOptions,"cmd">&RunOutputSpec) : Maker {
-	return async (dir:FilePath, targetNames:string[]) => {
-		const mingwizedDir = await toMingwAbolutePath(dir);
-		const cmd = mingwCmd(["make","-C",mingwizedDir,...targetNames]);
-		console.log("mingwMaker: About to run "+prettyCmd(cmd));
-		return doCmdAndRequireSuccess({
-			cmd,
-			...opts
-		})
-	}
-}
-
 function generateSubProjectTargets(subDir:FilePath, targetNames:string[]) : {[targetName:string]: BuildRule} {
 	const results : {[targetName:string]: BuildRule} = {}
 	for( const targetName of targetNames ) {
@@ -147,6 +116,18 @@ function generateSubProjectTargets(subDir:FilePath, targetNames:string[]) : {[ta
 	return results;
 }
 
+const mingwOpts = mingwOptsFromEnv(Deno.env, {doCmdSh: "./docmd.sh"});
+const rawMingwMaker = mingwMaker({
+	env: {
+		"RACK_DIR": VCV_RACK_SDK_DIR ?? "please set VCV_RACK_SDK_DIR lol",
+	},
+	...mingwOpts,
+	...inheritOutputs,
+});
+function mingwMake(dir:string, targetNames:string[], ctx:BuildContext) {
+	return ctx.builder.build("docmd.sh", ctx).then(() => rawMingwMaker(dir, targetNames, ctx) );
+}
+
 const buildRules : {[name:string]: BuildRule} = {
 	...vcvPluginBuildRules({
 		collectableSourceDirs: ADDITIONAL_SOURCE_DIRS,
@@ -157,18 +138,21 @@ const buildRules : {[name:string]: BuildRule} = {
 		resolverPromise: RESOLVER_PROMISE,
 		checkouterPromise: CHECKOUTER_PROMISE,
 		amDecoderCmd: JAVA_EXE && AM_DECODER_JAR ? [JAVA_EXE, "-jar", AM_DECODER_JAR] : undefined,
-		vcvPluginMaker: mingwMaker({
-			env: {
-				"RACK_DIR": VCV_RACK_SDK_DIR ?? "please set VCV_RACK_SDK_DIR lol",
-			},
-			...inheritOutputs,
-		})
+		vcvPluginMaker: mingwMake
 	}),
+	"docmd.sh": {
+		targetType: "file",
+		async invoke(ctx:BuildContext) : Promise<void> {
+			console.log("Attempting to generate "+ctx.targetName+"...");
+			await Deno.writeTextFile(ctx.targetName, DOCMD_SH_TEXT);
+			console.log(ctx.targetName+" built");
+		}
+	},
 	"run-mingw-bash": {
 		targetType: "phony",
 		invoke() : Promise<void> {
 			return doCmdAndRequireSuccess({
-				cmd: mingwCmd(["/usr/bin/bash", "-l"]),
+				cmd: mingwCmd(["/usr/bin/bash", "-l"], mingwOpts),
 				...inheritOutputs
 			});
 		}
@@ -177,7 +161,7 @@ const buildRules : {[name:string]: BuildRule} = {
 		targetType: "phony",
 		invoke() : Promise<void> {
 			return doCmdAndRequireSuccess({
-				cmd: mingwCmd(["pacman","-Su",...mingwPackages]),
+				cmd: mingwCmd(["pacman","-Su",...VCV_MINGW_PACKAGE_LIST], mingwOpts),
 				...inheritOutputs
 			});
 		}
@@ -186,8 +170,8 @@ const buildRules : {[name:string]: BuildRule} = {
 		targetType: "phony",
 		prereqs: [],
 		async invoke() : Promise<void> {
-			await doCmdAndRequireSuccess({cmd: mingwCmd(["bash","-c",'echo pwd="$(pwd)"; echo PATH="$PATH"']), ...inheritOutputs});
-			await doCmdAndRequireSuccess({cmd: mingwCmd(["env"]), ...inheritOutputs});
+			await doCmdAndRequireSuccess({cmd: mingwCmd(["bash","-c",'echo pwd="$(pwd)"; echo PATH="$PATH"'], mingwOpts), ...inheritOutputs});
+			await doCmdAndRequireSuccess({cmd: mingwCmd(["env"], mingwOpts), ...inheritOutputs});
 		}
 	},
 	...generateSubProjectTargets("Generator", ["build", "rustfmt+build", "test"]),

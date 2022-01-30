@@ -167,7 +167,7 @@ async function extractAm(amFile:string, mapping:Record<string,string>, opts:{
 	}
 }
 
-export type Maker = (dir:FilePath, targetNames:string[]) => Promise<void>;
+export type Maker = (dir:FilePath, targetNames:string[], ctx:BuildContext) => Promise<void>;
 
 interface VCVPluginBuilderParams {
 	collectableSourceDirs: FilePath[];
@@ -251,9 +251,14 @@ export function vcvPluginBuildRules(params:VCVPluginBuilderParams) : {[k:string]
 		[`${pluginDir}/install`]: {
 			targetType: "phony",
 			prereqs: [`${pluginDir}/.source3-generated`],
-			invoke() : Promise<void> {
-				return params.vcvPluginMaker(pluginDir, ["install"]);
+			invoke(ctx:BuildContext) : Promise<void> {
+				return params.vcvPluginMaker(pluginDir, ["install"], ctx);
 			}
 		},
 	}
 }
+
+export const VCV_MINGW_PACKAGE_LIST = [
+	"git", "wget", "make", "tar", "unzip", "zip", "mingw-w64-x86_64-gcc", "mingw-w64-x86_64-gdb", "mingw-w64-x86_64-cmake",
+	"autoconf", "automake","mingw-w64-x86_64-libtool", "mingw-w64-x86_64-jq", "python"
+];

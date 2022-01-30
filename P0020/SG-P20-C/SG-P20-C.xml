@@ -1,0 +1,236 @@
+<rdf:RDF
+	xmlns:dc="http://purl.org/dc/terms/"
+	xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+	xmlns:sg="http://ns.nuke24.net/SynthGen2100/"
+	xmlns:sgd="http://ns.nuke24.net/SynthGen2100/Device/"
+	xmlns:sgc="http://ns.nuke24.net/SynthGen2100/Component/"
+	xmlns:sgvcv="http://ns.nuke24.net/SynthGen2100/VCVRack/"
+	xmlns:sgvcvp="http://ns.nuke24.net/SynthGen2100/VCVRack/Plugin/"
+	xmlns:sgvcvm="http://ns.nuke24.net/SynthGen2100/VCVRack/Model/"
+	xmlns:sgw="http://ns.nuke24.net/SynthGen2100/Widget/"
+	xmlns:sgw2="http://ns.nuke24.net/SynthGen2100/Widget/P0002/"
+	xmlns:sgwv="http://ns.nuke24.net/SynthGen2100/Widget/VCV/"
+	xmlns:tvme="http://ns.nuke24.net/TOGVM/Expression/"
+	xmlns:tvmf="http://ns.nuke24.net/TOGVM/Functions/">
+<sg:Device rdf:ID="SG2100-P0020-C-Sine-Device">
+	<dc:description>
+		Simple Sine generator
+	</dc:description>
+	<sgd:components rdf:parseType="Collection">
+		<!-- Parameters -->
+		<sgc:Parameter>
+			<sgc:name>freq-octaves-param</sgc:name>
+			<dc:title>Base Frequency</dc:title>
+			<sgc:unitPostfix>octaves</sgc:unitPostfix>
+			<sgc:minValue>-4</sgc:minValue>
+			<sgc:maxValue>+4</sgc:maxValue>
+		</sgc:Parameter>
+		<sgc:Parameter>
+			<sgc:name>fmamt-octaves-param</sgc:name>
+			<dc:title>FM Amount</dc:title>
+			<sgc:unitPostfix>octaves</sgc:unitPostfix>
+			<dc:description>frequency offset in octaves = this * (FM input voltage / 5V)</dc:description>
+			<sgc:minValue>0</sgc:minValue>
+			<sgc:maxValue>+4</sgc:maxValue>
+		</sgc:Parameter>
+		
+		<!-- Inputs -->
+		<sgc:Input>
+			<sgc:signalType rdf:resource="http://ns.nuke24.net/SynthGen2100/Signal/Analog/UnitPerOctave"/>
+			<sgc:name>freq-octaves-input</sgc:name>
+			<dc:title>Note (V/Oct)</dc:title>
+			<sgc:isPolyphonic rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</sgc:isPolyphonic>
+		</sgc:Input>
+		<sgc:Input>
+			<sgc:signalType rdf:resource="http://ns.nuke24.net/SynthGen2100/Signal/Analog/UnitBipolarCV"/>
+			<sgc:name>fmamt-octaves-input</sgc:name>
+			<dc:title>FM</dc:title>
+			<dc:description>Frequency modulation input; -5 to +5V corresponds to range of FM Amount parameter</dc:description>
+			<sgc:isPolyphonic rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</sgc:isPolyphonic>
+		</sgc:Input>
+		<sgc:Input>
+			<sgc:signalType rdf:resource="http://ns.nuke24.net/SynthGen2100/Signal/Analog/UnitUnipolarCV"/>
+			<sgc:name>gate</sgc:name>
+			<dc:title>Gate</dc:title>
+			<sgc:isPolyphonic rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</sgc:isPolyphonic>
+		</sgc:Input>
+		
+		<!-- Calculations -->
+		<sgc:Buffer>
+			<sgc:name>smoothed-gate</sgc:name>
+			<dc:title>Smoothed Gate</dc:title>
+			<dc:description>Comes on immediately with gate, but turns off more slowly.</dc:description>
+			<sgc:channelCountExpression>(sg:max component:gate.value.count component:freq-octaves-input.value.count component:fmamt-octaves-input.value.count)</sgc:channelCountExpression>
+			<sgc:valueExpression>(sg:max component:gate.value (* 0.99 component:smoothed-gate.value.previous))</sgc:valueExpression>
+		</sgc:Buffer>
+		<sgc:Buffer>
+			<sgc:name>trigger</sgc:name>
+			<dc:title>Trigger</dc:title>
+			<sgc:channelCountExpression>component:gate.value.count</sgc:channelCountExpression>
+			<!-- 1 for a single sample when gate has gone from <=0.3 to >0.3 -->
+			<sgc:valueExpression>
+				(cond
+					((sg:and
+						(sg:le component:gate.value.previous (/ 1.0 3))
+						(sg:gt component:gate.value.current (/ 1.0 3)))
+					 1)
+					(t 0))
+			</sgc:valueExpression>
+		</sgc:Buffer>
+		<sgc:Buffer>
+			<sgc:name>frequency</sgc:name>
+			<dc:title>Frequency</dc:title>
+			<sgc:channelCountExpression>component:smoothed-gate.value.count</sgc:channelCountExpression>
+			<sgc:valueExpression>
+				(*
+					sg:pitch:c4
+					(sg:exponentiate 2 
+						(+
+							component:freq-octaves-param.value
+							component:freq-octaves-input.value
+							(*
+								component:fmamt-octaves-input.value
+								component:fmamt-octaves-param.value
+							)
+						)
+					)
+				)
+			</sgc:valueExpression>
+		</sgc:Buffer>
+		<sgc:Buffer>
+			<sgc:name>phase</sgc:name>
+			<dc:title>Phase</dc:title>
+			<sgc:channelCountExpression>component:smoothed-gate.value.count</sgc:channelCountExpression>
+			<!-- No like reset?  No gate! -->
+			<sgc:valueExpression>
+				(cond
+					((sg:gt component:trigger.value 0.3) 0)
+					(t (sg:fdmod (+ component:phase.value.previous (/ component:frequency.value sg:sample-rate)) 1)))
+			</sgc:valueExpression>
+		</sgc:Buffer>
+		
+		<!-- Indicators -->
+		<sgc:Indicator>
+			<sgc:name>gate-light</sgc:name>
+			<dc:title>Gate</dc:title>
+			<sgc:valueExpression>component:smoothed-gate.value.max</sgc:valueExpression>
+		</sgc:Indicator>
+		<sgc:Indicator>
+			<sgc:name>trigger-light</sgc:name>
+			<dc:title>Trigger</dc:title>
+			<sgc:valueExpression>
+				(cond
+					((sg:gt component:trigger.value.max 0.3) 1)
+					(t (* component:trigger-light.value.previous 0.9998)))
+			</sgc:valueExpression>
+		</sgc:Indicator>
+		
+		<!-- Output -->
+		<sgc:Output>
+			<sgc:name>out</sgc:name>
+			<dc:title>Sine</dc:title>
+			<sgc:signalType rdf:resource="http://ns.nuke24.net/SynthGen2100/Signal/Analog/AudioOrBipolarCV"/>
+			<sgc:channelCountExpression>component:gate.value.count</sgc:channelCountExpression>
+			<sgc:valueExpression>
+				(*
+					component:smoothed-gate.value
+					(sg:sine
+						(/
+							(*
+								sg:pitch:c4
+								2 sg:pi
+								component:phase.value
+							)
+							sg:sample-rate
+						)
+					)
+				)
+			</sgc:valueExpression>
+		</sgc:Output>
+	</sgd:components>
+</sg:Device>
+
+<sgw2:Panel rdf:ID="SG2100-P0020-C-Sine-Panel">
+	<!-- Bounds are relative to the component's own origin -->
+	<sgw:bounds>-45vcvpx, 0, 45vcvpx, 380vcvpx</sgw:bounds>
+	<sgw:components rdf:parseType="Collection">
+		<sgwv:ScrewSilver>
+			<sgw:position>22.5vcvpx, 7.5vcvpx</sgw:position>
+		</sgwv:ScrewSilver>
+		<sgwv:ScrewSilver>
+			<sgw:position>22.5vcvpx, 372.5vcvpx</sgw:position>
+		</sgwv:ScrewSilver>
+		
+		<sgw2:InputFrame>
+			<sgw:text>GATE</sgw:text>
+			<sgw:position>-22.5vcvpx, 43vcvpx</sgw:position>
+		</sgw2:InputFrame>
+		<sgwv:PJ301MPort>
+			<sgw:role>input</sgw:role>
+			<sgw:name>gate</sgw:name>
+			<sgw:position>-22.5vcvpx, 43vcvpx</sgw:position>
+		</sgwv:PJ301MPort>
+		
+		<sgw2:InputFrame>
+			<sgw:text>VOCT</sgw:text>
+			<sgw:position>-22.5vcvpx, 88vcvpx</sgw:position>
+		</sgw2:InputFrame>
+		<sgwv:PJ301MPort>
+			<sgw:role>input</sgw:role>
+			<sgw:name>freq-octaves-input</sgw:name>
+			<sgw:position>-22.5vcvpx, 88vcvpx</sgw:position>
+		</sgwv:PJ301MPort>
+
+		<sgwv:RoundBlackKnob>
+			<sgw:role>parameter</sgw:role>
+			<sgw:name>freq-octaves-param</sgw:name>
+			<sgw:position>22.5vcvpx, 88vcvpx</sgw:position>
+		</sgwv:RoundBlackKnob>
+
+		<sgw2:InputFrame>
+			<sgw:text>FM</sgw:text>
+			<sgw:position>-22.5vcvpx, 133vcvpx</sgw:position>
+		</sgw2:InputFrame>
+		<sgwv:PJ301MPort>
+			<sgw:role>input</sgw:role>
+			<sgw:name>fmamt-octaves-input</sgw:name>
+			<sgw:position>-22.5vcvpx, 133vcvpx</sgw:position>
+		</sgwv:PJ301MPort>
+
+		<sgwv:RoundBlackKnob>
+			<sgw:role>parameter</sgw:role>
+			<sgw:name>fmamt-octaves-param</sgw:name>
+			<sgw:position>22.5vcvpx, 133vcvpx</sgw:position>
+		</sgwv:RoundBlackKnob>
+		
+		<sgw2:OutputFrame>
+			<sgw:text>OUT</sgw:text>
+			<sgw:position>22.5vcvpx, 332vcvpx</sgw:position>
+		</sgw2:OutputFrame>
+		<sgwv:PJ301MPort>
+			<sgw:role>output</sgw:role>
+			<sgw:name>out</sgw:name>
+			<sgw:position>22.5vcvpx, 332vcvpx</sgw:position>
+		</sgwv:PJ301MPort>		
+	</sgw:components>
+</sgw2:Panel>
+
+
+<!-- Define a VCV Rack plugin, which bundles together a device and a widget into a 'model' (VCV's term) -->
+<sgvcv:Plugin>
+	<sgvcv:slug>SG2100-P0020-C</sgvcv:slug>
+	<sgvcv:version>x.0.1</sgvcv:version>
+	<sgvcv:brandName>SynthGen2100</sgvcv:brandName>
+	<dc:title>SG-P20-C</dc:title>
+	<dc:description>Simple Sine Generator</dc:description>
+	<sgvcvp:models rdf:parseType="Collection">
+		<sgvcv:Model>
+			<sgvcv:slug>SG2100-P0020-C-Sine</sgvcv:slug>
+			<dc:title>SG-P20-C Sine Generator</dc:title>
+			<dc:description>A simple sine generator with FM options</dc:description>
+			<sgvcvm:device rdf:resource="#SG2100-P0020-C-Sine-Device"/>
+			<sgvcvm:panel rdf:resource="#SG2100-P0020-C-Sine-Panel"/>
+		</sgvcv:Model>
+	</sgvcvp:models>
+</sgvcv:Plugin>
+</rdf:RDF>

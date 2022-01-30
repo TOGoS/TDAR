@@ -21,14 +21,14 @@
 		<sgc:Parameter>
 			<sgc:name>freq-octaves-param</sgc:name>
 			<dc:title>Base Frequency</dc:title>
-			<sgc:unitPostfix>octaves</sgc:unitPostfix>
+			<sgc:unitPostfix> octaves</sgc:unitPostfix>
 			<sgc:minValue>-4</sgc:minValue>
 			<sgc:maxValue>+4</sgc:maxValue>
 		</sgc:Parameter>
 		<sgc:Parameter>
 			<sgc:name>fmamt-octaves-param</sgc:name>
 			<dc:title>FM Amount</dc:title>
-			<sgc:unitPostfix>octaves</sgc:unitPostfix>
+			<sgc:unitPostfix> octaves</sgc:unitPostfix>
 			<dc:description>frequency offset in octaves = this * (FM input voltage / 5V)</dc:description>
 			<sgc:minValue>0</sgc:minValue>
 			<sgc:maxValue>+4</sgc:maxValue>
@@ -97,17 +97,6 @@
 				)
 			</sgc:valueExpression>
 		</sgc:Buffer>
-		<sgc:Buffer>
-			<sgc:name>phase</sgc:name>
-			<dc:title>Phase</dc:title>
-			<sgc:channelCountExpression>component:smoothed-gate.value.count</sgc:channelCountExpression>
-			<!-- No like reset?  No gate! -->
-			<sgc:valueExpression>
-				(cond
-					((sg:gt component:trigger.value 0.3) 0)
-					(t (sg:fdmod (+ component:phase.value.previous (/ component:frequency.value sg:sample-rate)) 1)))
-			</sgc:valueExpression>
-		</sgc:Buffer>
 		
 		<!-- Indicators -->
 		<sgc:Indicator>
@@ -127,23 +116,26 @@
 		
 		<!-- Output -->
 		<sgc:Output>
-			<sgc:name>out</sgc:name>
+			<sgc:name>phase</sgc:name>
+			<dc:title>Phase</dc:title>
+			<sgc:signalType rdf:resource="http://ns.nuke24.net/SynthGen2100/Signal/Analog/UnitUnipolarCV"/>
+			<sgc:channelCountExpression>component:smoothed-gate.value.count</sgc:channelCountExpression>
+			<!-- No like reset?  No gate! -->
+			<sgc:valueExpression>
+				(cond
+					((sg:gt component:trigger.value 0.3) 0)
+					(t (sg:fdmod (+ component:phase.value.previous (/ component:frequency.value sg:sample-rate)) 1)))
+			</sgc:valueExpression>
+		</sgc:Output>
+		<sgc:Output>
+			<sgc:name>sine-out</sgc:name>
 			<dc:title>Sine</dc:title>
 			<sgc:signalType rdf:resource="http://ns.nuke24.net/SynthGen2100/Signal/Analog/AudioOrBipolarCV"/>
 			<sgc:channelCountExpression>component:gate.value.count</sgc:channelCountExpression>
 			<sgc:valueExpression>
 				(*
 					component:smoothed-gate.value
-					(sg:sine
-						(/
-							(*
-								sg:pitch:c4
-								2 sg:pi
-								component:phase.value
-							)
-							sg:sample-rate
-						)
-					)
+					(sg:sine (* component:phase.value 2 sg:pi))
 				)
 			</sgc:valueExpression>
 		</sgc:Output>
@@ -204,12 +196,22 @@
 		</sgwv:RoundBlackKnob>
 		
 		<sgw2:OutputFrame>
+			<sgw:text>PHAS</sgw:text>
+			<sgw:position>-22.5vcvpx, 332vcvpx</sgw:position>
+		</sgw2:OutputFrame>
+		<sgwv:PJ301MPort>
+			<sgw:role>output</sgw:role>
+			<sgw:name>phase</sgw:name>
+			<sgw:position>-22.5vcvpx, 332vcvpx</sgw:position>
+		</sgwv:PJ301MPort>		
+		
+		<sgw2:OutputFrame>
 			<sgw:text>OUT</sgw:text>
 			<sgw:position>22.5vcvpx, 332vcvpx</sgw:position>
 		</sgw2:OutputFrame>
 		<sgwv:PJ301MPort>
 			<sgw:role>output</sgw:role>
-			<sgw:name>out</sgw:name>
+			<sgw:name>sine-out</sgw:name>
 			<sgw:position>22.5vcvpx, 332vcvpx</sgw:position>
 		</sgwv:PJ301MPort>		
 	</sgw:components>
@@ -219,7 +221,7 @@
 <!-- Define a VCV Rack plugin, which bundles together a device and a widget into a 'model' (VCV's term) -->
 <sgvcv:Plugin>
 	<sgvcv:slug>SG2100-P0020-C</sgvcv:slug>
-	<sgvcv:version>x.0.1</sgvcv:version>
+	<sgvcv:version>x.0.2</sgvcv:version>
 	<sgvcv:brandName>SynthGen2100</sgvcv:brandName>
 	<dc:title>SG-P20-C</dc:title>
 	<dc:description>Simple Sine Generator</dc:description>

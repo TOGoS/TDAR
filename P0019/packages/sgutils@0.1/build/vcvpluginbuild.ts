@@ -128,19 +128,17 @@ function markerBuildRule(prereqs:string[]) : BuildRule {
 	}
 }
 
-// Probably common enough to stick in FSAction somewhere
-async function prepareToWriteFile(file:FilePath) : Promise<void> {
-	await makeRemoved(file);
-	await mkParentDirs(file);
-}
-
-async function generatePluginDir(pluginDir:FilePath, templateDir:FilePath) : Promise<void> {
+async function generatePluginDir(pluginDir:FilePath) : Promise<void> {
 	const dirCheckRegex = /^.*\/vcv-plugins\/([^\/]+)$/;
 	if( dirCheckRegex.exec(pluginDir) == null ) {
 		throw new Error(`Refusing to rm -rf '${pluginDir}' because that path does not look quite as I expect ('something/vcv-plugins/something')`);
 	}
 	await makeRemoved(pluginDir, {recursive:true});
-	await cpR(templateDir, pluginDir);
+	await Deno.mkdir(pluginDir, {recursive:true});
+	// Alternatively we could use Checkouter to fetch some urn:bitprint: or whatever
+	// but this is such a small thing that why bother.
+	const makefileText = (await import("./VCVPluginTemplate/Makefile.text.ts")).default;
+	await Deno.writeTextFile(pluginDir+"/Makefile", makefileText);
 }
 
 async function extractAm(amFile:string, mapping:Record<string,string>, opts:{
@@ -187,7 +185,6 @@ export function vcvPluginBuildRules(params:VCVPluginBuilderParams) : {[k:string]
 	const pluginPackageAmFile = `${params.vcvPluginSourcesDir}/${params.pluginPackageSlug}.am`;
 	const pluginPackageTefFile = `${params.vcvPluginSourcesDir}/${params.pluginPackageSlug}.tef`;
 	const pluginDir = `${params.vcvPluginSourcesDir}/${params.pluginSlug}`;
-	const pluginTemplateDir = VCV_PLUGIN_SOURCE_TEMPLATE_DIR;
 
 	function getAmDecodeOptions() {
 		if( params.amDecoderCmd ) return {
@@ -199,7 +196,7 @@ export function vcvPluginBuildRules(params:VCVPluginBuilderParams) : {[k:string]
 	return {
 		[`${pluginDir}/.source0-generated`]: {
 			async invoke(ctx:BuildContext) {
-				await generatePluginDir(pluginDir, pluginTemplateDir);
+				await generatePluginDir(pluginDir);
 				await writeMarkerFile(ctx);
 			}
 		},

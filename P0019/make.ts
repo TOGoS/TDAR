@@ -18,6 +18,20 @@ const builder = new Builder({
 				"src", "packages"
 			],
 		},
+		"packages/sgutils@0.1/build/VCVPluginTemplate/Makefile.text.ts": {
+			targetType: "file",
+			prereqs: ["packages/sgutils@0.1/build/VCVPluginTemplate/Makefile", "packages/sgutils@0.1/datatotsmodule.ts"],
+			async invoke(ctx:BuildContext) : Promise<void> {
+				const makefileText = await Deno.readTextFile(ctx.prereqNames[0]);
+				const dataToTsModule = await import("./packages/sgutils@0.1/datatotsmodule.ts");
+				const makefileTextTs = [...dataToTsModule.textToTsModuleSource(makefileText)].join("");
+				await Deno.writeTextFile(ctx.targetName, makefileTextTs);
+			}
+		},
+		"generated-source": {
+			targetType: "phony",
+			prereqs: ["packages/sgutils@0.1/build/VCVPluginTemplate/Makefile.text.ts"],
+		},
 		"clear-local-storage": {
 			invoke() : Promise<void> {
 				localStorage.clear();
@@ -32,7 +46,7 @@ const builder = new Builder({
 		},
 	},
 	logger: console,
-	defaultTargetNames: ["test"]
+	defaultTargetNames: ["test", "generated-source"]
 });
 
 if( import.meta.main ) {

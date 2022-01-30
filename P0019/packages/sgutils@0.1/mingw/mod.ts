@@ -30,7 +30,7 @@ export function mingwCmd(cmd:string[], opts:MinGWCmdOpts ) {
 	return [`${opts.mingwDir}/usr/bin/env.exe`, ...envArgs, "MSYSTEM=MINGW64", doCmdSh, ...cmd];
 }
 
-export function toMingwPath(path:string) {
+export function toMingwPath(path:FilePath) {
 	// Do we need to s#C:/#/c/# ? Not sure.  Seems to work without that.
 	return path.replaceAll("\\","/");
 }
@@ -41,6 +41,6 @@ export function toMingwPath(path:string) {
  * and translate it to an absolute path that should be understood
  * by programs within MinGW.
  */
-export function toMingwAbolutePath(path:string) : Promise<string> {
+export function toMingwAbolutePath(path:FilePath) : Promise<string> {
 	return Deno.realPath(path).then(toMingwPath);
 }

@@ -36,7 +36,7 @@ struct PortFrame : rack::TransparentWidget {
 		}
 
 		if( !labelText.empty() ) {
-			std::shared_ptr<rack::Font> font = APP->window->loadFont(rack::asset::system("res/fonts/DejaVuSans.ttf"));
+			std::shared_ptr<rack::Font> font = APP->window->loadFont(rack::asset::system("res/fonts/Nunito-Bold.ttf"));
 			if( font ) {
 				nvgFontSize(args.vg, 8);
 				nvgFontFaceId(args.vg, font->handle);

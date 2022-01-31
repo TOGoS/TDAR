@@ -159,52 +159,51 @@
 			<sgw:position>22.5vcvpx, 372.5vcvpx</sgw:position>
 		</sgw2:EuroRackPanelMountingHole>
 		
+		<sgw2:MediumLabel>
+			<sgw:text>SG-P20-C</sgw:text>
+			<sgw:position>0, 32vcvpx</sgw:position> <!-- 24 puts it at about the same position as VCV's builtin labels -->
+		</sgw2:MediumLabel>
+		
 		<sgw2:InputFrame>
 			<sgw:text>GATE</sgw:text>
-			<sgw:position>-22.5vcvpx, 43vcvpx</sgw:position>
+			<sgw:position>-22.5vcvpx, 88vcvpx</sgw:position>
 		</sgw2:InputFrame>
 		<sgwv:PJ301MPort>
 			<sgw:role>input</sgw:role>
 			<sgw:name>gate</sgw:name>
-			<sgw:position>-22.5vcvpx, 43vcvpx</sgw:position>
+			<sgw:position>-22.5vcvpx, 88vcvpx</sgw:position>
 		</sgwv:PJ301MPort>
 		
 		<sgw2:InputFrame>
-			<!-- Closest thing to a generic label I have at the moment -->
-			<sgw:text>SG-P20-C</sgw:text>
-			<sgw:position>22.5vcvpx, 43vcvpx</sgw:position>
-		</sgw2:InputFrame>
-		
-		<sgw2:InputFrame>
 			<sgw:text>VOCT</sgw:text>
-			<sgw:position>-22.5vcvpx, 88vcvpx</sgw:position>
+			<sgw:position>-22.5vcvpx, 133vcvpx</sgw:position>
 		</sgw2:InputFrame>
 		<sgwv:PJ301MPort>
 			<sgw:role>input</sgw:role>
 			<sgw:name>freq-octaves-input</sgw:name>
-			<sgw:position>-22.5vcvpx, 88vcvpx</sgw:position>
+			<sgw:position>-22.5vcvpx, 133vcvpx</sgw:position>
 		</sgwv:PJ301MPort>
 
 		<sgwv:RoundBlackKnob>
 			<sgw:role>parameter</sgw:role>
 			<sgw:name>freq-octaves-param</sgw:name>
-			<sgw:position>22.5vcvpx, 88vcvpx</sgw:position>
+			<sgw:position>22.5vcvpx, 133vcvpx</sgw:position>
 		</sgwv:RoundBlackKnob>
 
 		<sgw2:InputFrame>
 			<sgw:text>FM</sgw:text>
-			<sgw:position>-22.5vcvpx, 133vcvpx</sgw:position>
+			<sgw:position>-22.5vcvpx, 178vcvpx</sgw:position>
 		</sgw2:InputFrame>
 		<sgwv:PJ301MPort>
 			<sgw:role>input</sgw:role>
 			<sgw:name>fmamt-octaves-input</sgw:name>
-			<sgw:position>-22.5vcvpx, 133vcvpx</sgw:position>
+			<sgw:position>-22.5vcvpx, 178vcvpx</sgw:position>
 		</sgwv:PJ301MPort>
 
 		<sgwv:RoundBlackKnob>
 			<sgw:role>parameter</sgw:role>
 			<sgw:name>fmamt-octaves-param</sgw:name>
-			<sgw:position>22.5vcvpx, 133vcvpx</sgw:position>
+			<sgw:position>22.5vcvpx, 178vcvpx</sgw:position>
 		</sgwv:RoundBlackKnob>
 		
 		<sgw2:OutputFrame>

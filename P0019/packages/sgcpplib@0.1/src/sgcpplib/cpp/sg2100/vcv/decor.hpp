@@ -28,4 +28,44 @@ struct EuroRackPanelMountingHole : public Circle {
 	{}
 };
 
+
+
+
+struct Label : rack::TransparentWidget {
+	std::string text;
+	NVGcolor textColor;
+	std::string fontName;
+	float fontSize;
+
+	Label(const std::string &text, const NVGcolor textColor, const char *fontName, float fontSize/*, const rack::math::Vec &boxSize*/)
+		: text(text), textColor(textColor), fontName(fontName), fontSize(fontSize)
+	{
+		this->box.size = rack::math::Vec(0,0);
+		//this->box.size = boxSize; // It'll overflow its bounds; this is fine!
+	}
+
+	void draw(const DrawArgs &args) override {
+		if( !text.empty() ) {
+			std::shared_ptr<rack::Font> font = APP->window->loadFont(rack::asset::system(this->fontName.c_str()));
+			if( font ) {
+				nvgFontSize(args.vg, this->fontSize);
+				nvgFontFaceId(args.vg, font->handle);
+				nvgTextLetterSpacing(args.vg, 1);
+				
+				nvgBeginPath(args.vg);
+				nvgTextAlign(args.vg, NVG_ALIGN_CENTER|NVG_ALIGN_MIDDLE);
+				nvgFillColor(args.vg, this->textColor);
+				
+				nvgText(args.vg, 0, 0, this->text.c_str(), nullptr);
+			}
+		}
+	}
+};
+
+struct MediumLabel : public Label {
+	MediumLabel(const std::string &text)
+		: Label(text, nvgRGBA(0xFF, 0xFF, 0xFF, 0xE0), "res/fonts/Nunito-Bold.ttf", 16/*, rack::math::Vec(90,15)*/)
+	{}
+};
+
 }}

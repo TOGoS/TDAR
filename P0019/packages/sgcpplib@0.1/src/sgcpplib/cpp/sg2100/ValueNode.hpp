@@ -17,7 +17,15 @@ struct ValueNode {
 	}
 	inline void setChannelCount(size_t channelCount) {
 		this->channelCount = channelCount;
-		this->channelMod = channelCount < 1 ? CHANNELS : channelCount;
+		this->channelMod = channelCount < 1 ? 1 : channelCount;
+	}
+	/**
+	 * 'default value' as in 'what will be returned by getCurrentValue
+	 * if channelCount = 0 and setCurrentValue is never called'.
+	 */
+	inline void setChannelCountAndCurrentDefaultValue(size_t channelCount, Value defaultValue) {
+		this->setChannelCount(channelCount);
+		this->buffer[0][currentSample] = defaultValue;
 	}
 	inline size_t getChannelCount() {
 		return this->channelCount;

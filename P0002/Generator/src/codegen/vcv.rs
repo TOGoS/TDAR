@@ -996,11 +996,30 @@ impl VcvPluginCppifier {
                     },
                 },
             }));
-            node_calculation_statements.push(cpp::methcall_stmt(
-                node_expr.clone(),
-                "setChannelCount",
-                vec![cpp::identifier(channel_count_varname)],
-            ));
+
+            let is_input_node: bool = match onode.value_node {
+                ValueNode::Input {} => true,
+                _ => false,
+            };
+
+            if is_input_node {
+                // Really 'is input node that could possibly be disconnected i.e. have channelCount = 0'.
+                // Don't need to do this for parameter nodes.
+                node_calculation_statements.push(cpp::methcall_stmt(
+                    node_expr.clone(),
+                    "setChannelCountAndCurrentDefaultValue",
+                    vec![
+                        cpp::identifier(channel_count_varname),
+                        cpp::literal_float32(0.0f32), // TODO: take component's default value, if it specifies one
+                    ],
+                ));
+            } else {
+                node_calculation_statements.push(cpp::methcall_stmt(
+                    node_expr.clone(),
+                    "setChannelCount",
+                    vec![cpp::identifier(channel_count_varname)],
+                ));
+            }
 
             let value_expr: TRef<dyn cpp::Expression> = match onode.value_node {
                 ValueNode::Input {} => match inputishes.get(node_name) {
@@ -1031,8 +1050,10 @@ impl VcvPluginCppifier {
                     //cpp::expression("0.0 /* TODO */")
                 }
             };
+
+            let channel_count_for_init_expression = cpp::identifier(channel_count_varname);
             node_calculation_statements.push(cpp_foreach_channel(
-                cpp::identifier(channel_count_varname),
+                channel_count_for_init_expression,
                 TRef::new(cpp::MethodCall {
                     object_expression: node_expr,
                     method_name: "setCurrentValue".to_string(),

@@ -12,7 +12,7 @@ use synthgen2100_p0002_generator::codegen::json::{BasicJsonWriter, JsonWriter};
 use synthgen2100_p0002_generator::codegen::vcv;
 use synthgen2100_p0002_generator::rdf::loader::{RdfProcessor, SgBuilding, SgRdfProcessor};
 
-const VERSION_STR: &str = "synthgenerate-0.5.7";
+const VERSION_STR: &str = "synthgenerate-0.5.8";
 
 fn io_result<V>(r: Result<V, Box<dyn Error>>) -> io::Result<V> {
     match r {

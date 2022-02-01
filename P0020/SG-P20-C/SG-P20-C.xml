@@ -145,6 +145,7 @@
 <sgw2:Panel rdf:ID="SG2100-P0020-C-Sine-Panel">
 	<!-- Bounds are relative to the component's own origin -->
 	<sgw:bounds>-45vcvpx, 0, 45vcvpx, 380vcvpx</sgw:bounds>
+	<sgw:surfaceTexture>#507050</sgw:surfaceTexture>
 	<sgw:components rdf:parseType="Collection">
 		<sgw2:EuroRackPanelMountingHole>
 			<sgw:position>-22.5vcvpx, 7.5vcvpx</sgw:position>

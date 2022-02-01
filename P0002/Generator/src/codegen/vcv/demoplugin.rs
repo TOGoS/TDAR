@@ -1,6 +1,6 @@
 use crate::codegen::vcv;
 use crate::model::device::{DeviceComponent, DevicePrototype, SignalType};
-use crate::model::widget::{PlacedWidget, Widget, WidgetBounds, WidgetPosition};
+use crate::model::widget::{PlacedWidget, SurfaceTexture, Widget, WidgetBounds, WidgetPosition};
 use crate::util::TRef;
 use std::collections::HashMap;
 
@@ -270,6 +270,7 @@ pub fn make_test_device_panel() -> TRef<Widget> {
             x1: 45.0,
             y1: 380.0,
         },
+        surface_texture: TRef::new(SurfaceTexture::Default),
         widgets: vec![
             widgat(pixpos(center_x, TOPSCREW_Y), screw.clone()),
             widgat(pixpos(center_x, BOTTOMSCREW_Y), screw.clone()),

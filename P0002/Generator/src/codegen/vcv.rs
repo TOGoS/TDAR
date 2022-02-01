@@ -6,7 +6,7 @@ use crate::codegen::cpp::{
     self, ComponentValueCppifierPtr, CppExprRef, TogvmCppExpressionContext, TogvmCppableFunction,
 };
 use crate::model::device::{DeviceComponent, DevicePrototype, SignalType};
-use crate::model::widget::{Widget, WidgetBounds, WidgetPosition};
+use crate::model::widget::{SurfaceTexture, Widget, WidgetBounds, WidgetPosition};
 use crate::util::TRef;
 use regex::Regex;
 use std::collections::{HashMap, HashSet};
@@ -1339,6 +1339,27 @@ impl VcvPluginCppifier {
                 widget.type_name()
             ),
         }?;
+        let default_color = 0xFF99CCB2;
+        let color: u32 = match widget {
+            Widget::Panel {
+                surface_texture, ..
+            } => {
+                match &**surface_texture {
+                    SurfaceTexture::BasicColor { argb_color } => {
+                        //println!("Root widget specifies a BasicColor {{ argb_color: {} }}", *argb_color);
+                        *argb_color
+                    }
+                    _ => {
+                        //println!("Root widget specifies texture that's not a BasicColor; using default color");
+                        default_color
+                    }
+                }
+            }
+            _ => {
+                //println!("Root widget's not a panel; using default color");
+                default_color
+            }
+        };
 
         let mut init_statements: Vec<TRef<dyn cpp::Statement>> = vec![];
         init_statements.push(cpp::funcall_stmt(
@@ -1356,13 +1377,7 @@ impl VcvPluginCppifier {
                         cpp::literal_float32(bounds.size().y),
                         cpp::funcall(
                             "sg2100::vcv::nsvg::encodeArgb",
-                            vec![
-                                // TODO: Configurable panel color, or use class or something
-                                cpp::literal_float32(1.0),
-                                cpp::literal_float32(0.6),
-                                cpp::literal_float32(0.8),
-                                cpp::literal_float32(0.7),
-                            ],
+                            vec![cpp::literal_int(color.into())],
                         ),
                     ],
                 ),

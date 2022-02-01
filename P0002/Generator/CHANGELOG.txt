@@ -21,3 +21,8 @@ features:
 created: 2022-01-30
 features:
 	- #include <sg2100/vcv/decor.hpp> for more widget options
+
+=version synthgenerate-0.5.8
+created: 2022-01-31
+features:
+	- Panels can specify a surfaceTexture, which can be an RGB color like "#aabbcc"

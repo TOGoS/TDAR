@@ -6,8 +6,8 @@ uint8_t sg2100::vcv::nsvg::encodeColorComponent(float value) {
 	return (uint8_t)std::max(0, std::min(v, 255));
 }
 
-uint32_t sg2100::vcv::nsvg::encodeArgb(float a, float r, float g, float b) {
-	return argb(encodeColorComponent(a), encodeColorComponent(r), encodeColorComponent(g), encodeColorComponent(b));
+uint32_t sg2100::vcv::nsvg::encodeArgbFloats(float a, float r, float g, float b) {
+	return encodeArgbBytes(encodeColorComponent(a), encodeColorComponent(r), encodeColorComponent(g), encodeColorComponent(b));
 }
 
 
@@ -26,6 +26,9 @@ std::shared_ptr<rack::Svg> sg2100::vcv::makeBlankPanelSvg(float width, float hei
 		
 		shape = new NSVGshape();
 		//memset(shape, 0, sizeof(NSVGshape));
+		shape->stroke.type = NSVG_PAINT_COLOR;
+		shape->stroke.color = (argbColor >> 2 & 0xFF3F3F3F) | 0xFF000000;
+		shape->strokeWidth = 1;
 		shape->fill.type = NSVG_PAINT_COLOR;
 		shape->fill.color = argbColor;
 		shape->fillRule = NSVG_FILLRULE_NONZERO;

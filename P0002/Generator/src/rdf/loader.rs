@@ -2,9 +2,10 @@ use crate::codegen::vcv;
 use crate::expressionparse::parse_expression_from_string as parse_expr;
 use crate::model::device::{DeviceComponent, DevicePrototype, SignalType};
 use crate::model::expression::Expression;
-use crate::model::widget::{PlacedWidget, Widget, WidgetBounds, WidgetPosition};
+use crate::model::widget::{PlacedWidget, SurfaceTexture, Widget, WidgetBounds, WidgetPosition};
 use crate::names;
 use crate::util::{GenericResult, TRef};
+use regex::Regex;
 use rio_api::model::{Literal, NamedNode, Term};
 use std::collections::HashMap;
 use std::io;
@@ -50,6 +51,30 @@ macro_rules! soft_todo {
     ($text:expr) => {
         eprintln!("todo: {}", $text)
     };
+}
+
+lazy_static! {
+    static ref RGB_REGEX: Regex = Regex::new(r"(?x) (?i) ^ \# ([0-9a-f]{6}) $").unwrap();
+}
+
+fn parse_argb(colorstr: &str) -> GenericResult<u32> {
+    if let Some(caps) = RGB_REGEX.captures(colorstr) {
+        // asdasd
+        let cap1 = caps.get(1);
+        if let None = cap1 {
+            return error!("Somehow color string \"{}\" matched, but didn't capture by RGB regex {:?}; captures: {:?}", colorstr, RGB_REGEX.as_str(), caps);
+        }
+        let rrggbb = cap1.unwrap().as_str().chars().collect::<Vec<char>>();
+        return Ok(0xFF000000
+            | (rrggbb[0].to_digit(16).unwrap() << 20)
+            | (rrggbb[1].to_digit(16).unwrap() << 16)
+            | (rrggbb[2].to_digit(16).unwrap() << 12)
+            | (rrggbb[3].to_digit(16).unwrap() << 8)
+            | (rrggbb[4].to_digit(16).unwrap() << 4)
+            | (rrggbb[5].to_digit(16).unwrap() << 0));
+    } else {
+        return error!("Failed to parse {} as RGB string", colorstr);
+    }
 }
 
 #[derive(Debug)]
@@ -167,6 +192,17 @@ impl SgBuilding {
             },
             _ => error!(
                 "{} cannot be interpreted as a signal type",
+                self.type_name()
+            ),
+        }
+    }
+    fn to_surface_texture(&self) -> GenericResult<TRef<SurfaceTexture>> {
+        match self {
+            SgBuilding::Literal { value, .. } => Ok(TRef::new(SurfaceTexture::BasicColor {
+                argb_color: parse_argb(value)?,
+            })),
+            _ => error!(
+                "Don't know how to interpret {} as color or surface texture",
                 self.type_name()
             ),
         }
@@ -653,6 +689,7 @@ struct WidgetBuilder {
     name: Option<String>,
     role: Option<WidgetRole>,
     text: Option<String>,
+    surface_texture: TRef<SurfaceTexture>,
     position: WidgetPosition,
     bounds: Option<WidgetBounds>,
     components: Vec<PlacedWidget>,
@@ -665,6 +702,7 @@ impl WidgetBuilder {
             role: None,
             text: None,
             position: WidgetPosition { x: 0.0, y: 0.0 },
+            surface_texture: TRef::new(SurfaceTexture::Default),
             bounds: None,
             components: Vec::new(),
         }
@@ -688,6 +726,7 @@ impl FromRdfBuilder for WidgetBuilder {
         match predicate_iri {
             names::WIDGET_BOUNDS => self.bounds = Some(object.to_widget_bounds()?),
             names::WIDGET_POSITION => self.position = object.to_widget_position()?,
+            names::WIDGET_SURFACE_TEXTURE => self.surface_texture = object.to_surface_texture()?,
             names::WIDGET_COMPONENTS => {
                 self.components = object.to_vec(|b: &Rc<SgBuilding>| b.to_placed_widget())?
             }
@@ -733,6 +772,7 @@ impl FromRdfBuilder for WidgetBuilder {
                             }
                         },
                         widgets: self.components,
+                        surface_texture: self.surface_texture,
                     })
                 } else if self.text.is_some() {
                     TRef::new(Widget::Label {

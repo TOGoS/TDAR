@@ -51,9 +51,7 @@ export async function resolveList<T>(x:ResolveableList<T>) : Promise<T[]> {
 export function cmdFunc(cmdish:ResolveableList<string>) : BuildFunction {
 	const resolvedCmd = muffle(resolveList(cmdish));
 	return (ctx:BuildContext) => {
-		return resolvedCmd.then(cmd => {
-			runCmdAndRequireSuccess({cmd}, {logger: ctx.logger});
-		});
+		return resolvedCmd.then(cmd => runCmdAndRequireSuccess({cmd}, {logger: ctx.logger}));
 	};
 }
 

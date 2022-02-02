@@ -1,3 +1,4 @@
+#include <cmath>
 #include "version.h"
 #include "OctfreqParameter.hpp"
 #include "public.sdk/source/vst/vstparameters.h"

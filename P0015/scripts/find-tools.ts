@@ -1,12 +1,14 @@
 #!/usr/bin/env deno run --allow-read
 
+type FilePath = string;
+
 const vcToolsLinkExePattern = "${drive-letters}/Program Files (x86)/Microsoft Visual Studio/*/Community/VC/Tools/MSVC/*/bin/Hostx64/x64/link.exe";
 const pythonExePattern = "${drive-letters}/*/python.exe";
 const kernel32LibPattern = "${drive-letters}/Program Files (x86)/Windows Kits/10/Lib/*/um/x64/kernel32.lib";
 const libucrtLibPattern = "${drive-letters}/Program Files (x86)/Windows Kits/10/Lib/*/ucrt/x64/libucrt.lib";
 const libcmtLibPattern = "${drive-letters}/Program Files (x86)/Microsoft Visual Studio/*/Community/VC/Tools/MSVC/*/lib/x64/libcmt.lib";
 const jukeboxSdkDirPattern = "${drive-letters}/apps/JukeboxSDK_420_132_Win/SDK";
-const re2dRenderExePattern = "${drive-letters}/apps/JukeboxSDK_420_132_Win//RE2DRender/RE2DRender/RE2DRender.exe";
+const re2dRenderExePattern = "${drive-letters}/apps/JukeboxSDK_420_132_Win/RE2DRender/RE2DRender/RE2DRender.exe";
 
 interface FileSearchPatternVariable {
 	classRef: "x:PatternVariable",
@@ -219,8 +221,18 @@ async function xaag(variableName:string, exePattern:string, upness=0) : Promise<
 			defaultValue: file.replaceAll('/','\\'),
 		}
 	}
-	
 }
+
+async function findFile(pathPattern:string, upness=0) : Promise<FilePath> {
+	const found = await findFilesMatching([], pathPattern);
+	let file = last(found.sort(), `Couldn't find any file matching '${pathPattern}'`);
+	while( upness > 0 ) {
+		file = dirname(file);
+		--upness;
+	}
+	return file;
+}
+
 
 function statementBlock(statements:ScriptStatement[], spacing=0) : ScriptStatement {
 	return {
@@ -252,6 +264,44 @@ export async function generateEnvBat() : Promise<ScriptStatement> {
 	], 1);
 }
 
-const textEncoder = new TextEncoder;
+export function getMsvcBinPath() : Promise<FilePath> {
+	return findFile(vcToolsLinkExePattern, 1);
+}
 
-emitBatStatement(await generateEnvBat(), (text:string) => Deno.stdout.write(textEncoder.encode(text)));
+export function getBinPathsForBuild45() : Promise<FilePath[]> {
+	return Promise.all([getMsvcBinPath()]);
+}
+
+function getKernel32LibDir() : Promise<FilePath> {
+	return findFile(kernel32LibPattern, 1);
+}
+function getLibucrtLibDir() : Promise<FilePath> {
+	return findFile(libucrtLibPattern, 1);
+}
+function getLibcmtLibDir() : Promise<FilePath> {
+	return findFile(libcmtLibPattern, 1);
+}
+export function getLibPathsForBuild45() : Promise<FilePath[]> {
+	return Promise.all([
+		getKernel32LibDir(),
+		getLibucrtLibDir(),
+		getLibcmtLibDir(),
+	]);
+}
+
+function joinPaths(paths:string[]) : string {
+	return paths.map(path => path.replaceAll("/","\\")).join(";");
+}
+
+export async function getEnvVarsForBuild45() : Promise<Record<string,string>> {
+	return {
+		"PATH": await getBinPathsForBuild45().then(joinPaths),
+		"LIB": await getLibPathsForBuild45().then(joinPaths),
+	}
+}
+
+if( import.meta.main ) {
+	const textEncoder = new TextEncoder;
+
+	emitBatStatement(await generateEnvBat(), (text:string) => Deno.stdout.write(textEncoder.encode(text)));
+}

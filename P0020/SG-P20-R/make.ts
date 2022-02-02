@@ -1,6 +1,6 @@
 import Builder, {
 	BuildContext, BuildFunction, BuildFunctionTransformer, BuildRule,
-	cmdFunc, muffledThen, requireEnvAsync,
+	cmdFunc, muffledThen, requireEnvAsync, resolveList,
 } from '../src/sgp20-utils/deno/Builder.ts';
 import * as fsutil from '../src/sgp20-utils/deno/FSUtil.ts';
 import Logger, {LevelFilteringLogger, PrefixLogger, NULL_LOGGER} from '../src/sgp20-utils/deno/Logger.ts';
@@ -36,6 +36,8 @@ import {
 	P0020_FRONT_SUBPANEL_COLOR,
 } from '../src/sgp20-utils/deno/panels.ts';
 import { svgRasterizationBuildRule as batrazSvgRasterizationBuildRule } from '../src/sgp20-utils/deno/batraz.ts';
+import { getEnvVarsForBuild45 } from '../../P0015/scripts/find-tools.ts';
+import { runCmdAndRequireSuccess } from 'SGP0019PACKAGES/sgutils@0.1/cmdutil.ts';
 
 export const SCHEMA_SYMBOL = Symbol.for("http://ns.nuke24.net/Synx/schema");
 export type FilePath      = string & {[SCHEMA_SYMBOL]?: "http://ns.nuke24.net/Synx/Schema/FilePath"};
@@ -811,6 +813,23 @@ function xmlFileGenerationRule(xmlGenerator:() => XMLElement|Promise<XMLElement>
 	}
 }
 
+function identity<V>(v:V) : () => V { return () => v };
+function memoize<V>(calculate:() => V) : () => V {
+	let thunk : () => V = () => (thunk = calculate = identity(calculate()))();
+	return () => thunk();
+}
+
+function build45BuildFunc(b45Args:string[]) : BuildFunction {
+	const cmdish = [PYTHON_EXE_PROMISE, BUILD45_PY, ...b45Args];
+	return async (ctx:BuildContext) => {
+		const cmd = await resolveList(cmdish);
+		const runOpts = {
+			env: await memoize(getEnvVarsForBuild45)(),
+		};
+		return runCmdAndRequireSuccess({cmd, ...runOpts}, {logger: ctx.logger});
+	}
+}
+
 const brb = new BuildRuleBuilder();
 
 brb.addSvgTarget("src/gen/svg/front.svg"       , xmlFileGenerationRule(() => frontPanelSvg(REASON_RACK_DIMS.PANEL_1U))),
@@ -854,12 +873,12 @@ brb.addRules({
 	[LOCAL45_PATH]: {
 		prereqs: join(["GUI/Output", "info.lua", "motherboard_def.lua", "realtime_controller.lua", "Resources"], rackPluginPrereqs),
 		isDirectory: true,
-		invoke: cmdFunc([PYTHON_EXE_PROMISE, BUILD45_PY, "local45", "Testing"]),
+		invoke: build45BuildFunc(["local45","Testing"]),
 		buildFunctionTransformer: buildMutexer,
 	},
 	[UNIVERSAL45_PATH]: {
 		prereqs: join(["GUI2D", "info.lua", "motherboard_def.lua", "realtime_controller.lua", "Resources"], rackPluginPrereqs),
-		invoke: cmdFunc([PYTHON_EXE_PROMISE, BUILD45_PY, "universal45"]),
+		invoke: build45BuildFunc(["universal45"]),
 		buildFunctionTransformer: buildMutexer,
 	},
 

@@ -26,13 +26,14 @@ export async function runCmdAndRequireSuccess(opts:Deno.RunOptions, otherOpts:{l
 	const cmdInfoStr = "`"+prettyCmd(opts.cmd)+"`" + (additionalInfos.length == 0 ? "" : " (" + additionalInfos.join(", ") + ")");
 	if(otherOpts.logger) otherOpts.logger.log(`Running ${cmdInfoStr}...`);
 	let status : Deno.ProcessStatus;
+	const proc = await Deno.run(opts);
 	try {
-		const proc = await Deno.run(opts);
 		status = await proc.status();
-		proc.close();
 	} catch( e ) {
 		const message = e.message || ""+e;
 		throw new Error(`Failed to run command: ${cmdInfoStr}: ${message}`);
+	} finally {
+		proc.close();
 	}
 	if( !status.success ) {
 		throw new Error(`${cmdInfoStr} exited with status ${status.code}`);

@@ -97,6 +97,7 @@ const buildRules : {[k:string]: BuildRule} = {
 		}
 	},
 	"install-mingw-vcv-dev-packages": {
+		description: `Install dependencies needed by the VCV Rack plugin compiler\nwithin MinGW (using pacman)`,
 		targetType: "phony",
 		invoke() : Promise<void> {
 			return runCmdAndRequireSuccess({
@@ -112,6 +113,7 @@ const builder = new Builder({
 	logger,
 	defaultTargetNames: Object.keys(buildRules).filter(targetName => /\/install$/.exec(targetName) != null),
 	//defaultTargetNames: [`target/SG-P20-C-${PLUGIN_VERSION}-win.vcvplugin`]
+	buildScriptName: "make.ts",
 });
 
 if( import.meta.main ) {

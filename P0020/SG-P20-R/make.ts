@@ -3,7 +3,7 @@ import Builder, {
 	cmdFunc, muffledThen, requireEnvAsync,
 } from '../src/sgp20-utils/deno/Builder.ts';
 import * as fsutil from '../src/sgp20-utils/deno/FSUtil.ts';
-import Logger, {PrefixLogger, NULL_LOGGER} from '../src/sgp20-utils/deno/Logger.ts';
+import Logger, {LevelFilteringLogger, PrefixLogger, NULL_LOGGER} from '../src/sgp20-utils/deno/Logger.ts';
 import ComplexAmount, * as camt from 'SGP0019PACKAGES/tddims@0.1/ComplexAmount.ts';
 import Unit from 'SGP0019PACKAGES/tddims@0.1/Unit.ts';
 import PrettyXMLEmitter from '../../P0019/src/sgutils/deno/prettyxmlemitter.ts';
@@ -900,7 +900,9 @@ if( import.meta.main ) {
 		rules: buildRules,
 		globalPrerequisiteNames: ["make.ts"],
 		defaultTargetNames: ["local45", "universal45"],
+		buildScriptName: "make.ts",
 	});
-
-	Deno.exit(await builder.processCommandLine(Deno.args));
+	const buildParams = await builder.parseCommandLineArgs(Deno.args);
+	buildMutex.logger = new LevelFilteringLogger(buildMutex.logger, buildParams.verbosity);
+	Deno.exit(await builder.runResultToCommandLineResult(builder.run(buildParams)));
 }

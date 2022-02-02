@@ -1,4 +1,4 @@
-import Builder, { BuildContext } from 'https://deno.land/x/tdbuilder@0.5.10/Builder.ts';
+import Builder, { BuildContext } from 'https://deno.land/x/tdbuilder@0.5.13/Builder.ts';
 
 let TEMP_DIR = Deno.env.get("TEMP");
 if( TEMP_DIR == undefined ) {
@@ -38,13 +38,25 @@ const builder = new Builder({
 				return Promise.resolve();
 			}
 		},
+		"dump-local-storage": {
+			description: "Print local storage contents to the console",
+			invoke() : Promise<void> {
+				console.log(localStorage);
+				//for( const key in localStorage ) {
+				//	console.log(`${key}: ${localStorage.getItem(key)}`);
+				//}
+				return Promise.resolve();
+			}
+		},
 		"run-web-server": {
+			description: "Run a N2R web server that can resolve active: and hash-based URNs",
 			async invoke(ctx:BuildContext) : Promise<void> {
 				const at = await import("SGP0019PACKAGES/sgutils@0.1/activetool.ts");
 				return at.buildRules["run-web-server"].invoke(ctx);
 			}
 		},
 	},
+	buildScriptName: "make.ts",
 	logger: console,
 	defaultTargetNames: ["test", "generated-source"]
 });

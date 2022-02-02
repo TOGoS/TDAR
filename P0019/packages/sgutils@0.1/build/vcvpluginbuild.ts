@@ -98,6 +98,7 @@ function sgDefToSource1ArchiveBuildRule(opts:{
 }) : BuildRule {
 	return {
 		targetType: "file",
+		description: `'${opts.archiveFormat}' archive of VCV plugin source generated from ${opts.pluginDefinitionFile}`,
 		prereqs: [opts.pluginDefinitionFile],
 		keepOnFailure: false,
 		async invoke(ctx:BuildContext) {
@@ -123,6 +124,7 @@ function markerBuildRule(prereqs:string[]) : BuildRule {
 	return {
 		targetType: "file",
 		prereqs,
+		description: `Marker file`,
 		keepOnFailure: false,
 		invoke: writeMarkerFile,
 	}
@@ -213,6 +215,7 @@ export function vcvPluginBuildRules(params:VCVPluginBuilderParams) : {[k:string]
 		[`${pluginDir}/.synthgenerated-via-am`]: {
 			targetType: "file",
 			keepOnFailure: false,
+			description: `Marker file`,
 			prereqs: [`${pluginDir}/.source0-generated`, pluginPackageTefFile],
 			async invoke(ctx:BuildContext) : Promise<void> {
 				await extractAm(pluginPackageAmFile, {[pluginDir]: `vcv-plugins/${params.pluginSlug}`}, getAmDecodeOptions());
@@ -222,6 +225,7 @@ export function vcvPluginBuildRules(params:VCVPluginBuilderParams) : {[k:string]
 		[`${pluginDir}/.synthgenerated-via-tef`]: {
 			targetType: "file",
 			keepOnFailure: false,
+			description: `Marker file`,
 			prereqs: [`${pluginDir}/.source0-generated`, pluginPackageTefFile],
 			async invoke(ctx:BuildContext) : Promise<void> {
 				await (await params.checkouterPromise).checkoutFsObject({
@@ -239,6 +243,7 @@ export function vcvPluginBuildRules(params:VCVPluginBuilderParams) : {[k:string]
 		},
 		[`${pluginDir}/.source1-generated`]: markerBuildRule([`${pluginDir}/.synthgenerated-via-tef`]),
 		[`${pluginDir}/lib-include`]: { // Actually also `${pluginDir}/lib-src/libs.cpp`
+			description: `Header files imported using CCollect to satisfy #includes`,
 			prereqs: [`${pluginDir}/.source1-generated`, ...params.collectableSourceDirs],
 			async invoke() : Promise<void> {
 				await makeRemoved(`${pluginDir}/lib-include`, {recursive:true});
@@ -248,8 +253,17 @@ export function vcvPluginBuildRules(params:VCVPluginBuilderParams) : {[k:string]
 			}
 		},
 		[`${pluginDir}/.source3-generated`]: markerBuildRule([`${pluginDir}/lib-include`]),
+		[`${pluginDir}/dist`]: {
+			targetType: "phony",
+			description: `Build the VCV Rack plugin\n(target=whatever the host architecture happens to be)`,
+			prereqs: [`${pluginDir}/.source3-generated`],
+			invoke(ctx:BuildContext) : Promise<void> {
+				return params.vcvPluginMaker(pluginDir, ["dist"], ctx);
+			}
+		},
 		[`${pluginDir}/install`]: {
 			targetType: "phony",
+			description: `Install the built VCV Rack plugin locally`,
 			prereqs: [`${pluginDir}/.source3-generated`],
 			invoke(ctx:BuildContext) : Promise<void> {
 				return params.vcvPluginMaker(pluginDir, ["install"], ctx);

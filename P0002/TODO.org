@@ -218,6 +218,8 @@ Specified by http://ns.nuke24.net/SynthGen2100/Component/defaultValue.
 
 By default, zero.
 
+v0.5.9 at least fixed it so that zero was used instead of leaving whatever the last value was.
+
 *** TODO Change how plugin source directories are generated
 
 Currently, synthgenerate dumps files for everything found in the device definition.

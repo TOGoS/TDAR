@@ -1,12 +1,13 @@
 //// Re-export Builder stuff
 
-export * from "https://deno.land/x/tdbuilder@0.5.10/Builder.ts";
-import Builder from "https://deno.land/x/tdbuilder@0.5.10/Builder.ts";
+export * from "https://deno.land/x/tdbuilder@0.5.13/Builder.ts";
+import Builder from "https://deno.land/x/tdbuilder@0.5.13/Builder.ts";
+
 export default Builder;
 
 //// Additional utilities
 
-import { BuildContext, BuildFunction } from "https://deno.land/x/tdbuilder@0.5.10/Builder.ts"
+import { BuildContext, BuildFunction } from "https://deno.land/x/tdbuilder@0.5.13/Builder.ts"
 import { runCmdAndRequireSuccess } from 'SGP0019PACKAGES/sgutils@0.1/cmdutil.ts';
 
 export function requireEnvAsync(name:string, example?:string) : Promise<string> {

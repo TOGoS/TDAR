@@ -1,5 +1,6 @@
-export * from "https://deno.land/x/tdbuilder@0.5.10/Logger.ts";
-import Logger from "https://deno.land/x/tdbuilder@0.5.10/Logger.ts";
+export * from "https://deno.land/x/tdbuilder@0.5.13/Logger.ts";
+import Logger from "https://deno.land/x/tdbuilder@0.5.13/Logger.ts";
+
 export default Logger;
 
 export class PrefixLogger implements Logger {

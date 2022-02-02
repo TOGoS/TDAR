@@ -1,10 +1,10 @@
 import { copy } from "https://deno.land/std@0.119.0/streams/conversion.ts";
-import Builder, { BuildContext, BuildRule } from 'https://deno.land/x/tdbuilder@0.5.10/Builder.ts';
-import { cpR, mkParentDirs } from 'https://deno.land/x/tdbuilder@0.5.10/FSUtil.ts';
+import { BuildContext, BuildRule } from 'https://deno.land/x/tdbuilder@0.5.10/Builder.ts';
+import { mkParentDirs } from 'https://deno.land/x/tdbuilder@0.5.10/FSUtil.ts';
 import { removeFile as makeRemoved } from 'SGP0019PACKAGES/fsaction@0.1/removefile.ts';
 import { ActiveResolver } from 'SGP0019PACKAGES/tdar@0.1/activeresolver.ts';
-import { uriToFilePath, filePathToExpression, functionCallExpression } from 'SGP0019PACKAGES/tdar@0.1/expressions.ts';
-import { FilePath, moduleRelativePath } from '../path.ts';
+import { filePathToExpression, functionCallExpression } from 'SGP0019PACKAGES/tdar@0.1/expressions.ts';
+import { FilePath } from '../path.ts';
 import { CCollector, Collected } from 'SGP0019PACKAGES/ccollect@0.1/CCollector.ts';
 import { Checkouter, getHostFileSystem } from 'SGP0019PACKAGES/tdccu@0.1/checkout.ts';
 

@@ -1,14 +1,10 @@
-import { copy } from "https://deno.land/std@0.119.0/streams/conversion.ts";
-import Builder, { BuildContext, BuildRule } from 'https://deno.land/x/tdbuilder@0.5.10/Builder.ts';
-import Logger from 'https://deno.land/x/tdbuilder@0.5.10/Logger.ts';
-import { cpR, mkParentDirs } from 'https://deno.land/x/tdbuilder@0.5.10/FSUtil.ts';
-import { removeFile as makeRemoved } from 'SGP0019PACKAGES/fsaction@0.1/removefile.ts';
-import { uriToFilePath, filePathToExpression, functionCallExpression } from 'SGP0019PACKAGES/tdar@0.1/expressions.ts';
-import { ActiveResolver } from 'SGP0019PACKAGES/tdar@0.1/activeresolver.ts';
+import Builder, { BuildContext, BuildRule } from 'https://deno.land/x/tdbuilder@0.5.14/Builder.ts';
+import Logger from 'https://deno.land/x/tdbuilder@0.5.14/Logger.ts';
+import { uriToFilePath } from 'SGP0019PACKAGES/tdar@0.1/expressions.ts';
 import { prettyCmd } from 'SGP0019PACKAGES/sgutils@0.1/cmdutil.ts';
 import { createDatastoreFromEnv, createDemoResolverFromEnv } from 'SGP0019PACKAGES/sgutils@0.1/activetool.ts';
 import { mingwCmd, mingwMaker, mingwOptsFromEnv, DOCMD_SH_TEXT } from 'SGP0019PACKAGES/sgutils@0.1/mingw/mod.ts';
-import { Checkouter, getHostFileSystem } from 'SGP0019PACKAGES/tdccu@0.1/checkout.ts';
+import { Checkouter } from 'SGP0019PACKAGES/tdccu@0.1/checkout.ts';
 import { vcvPluginBuildRules, VCV_MINGW_PACKAGE_LIST } from 'SGP0019PACKAGES/sgutils@0.1/build/vcvpluginbuild.ts';
 
 // Steps:
@@ -157,7 +153,7 @@ const buildRules : {[name:string]: BuildRule} = {
 			});
 		}
 	},
-	"install-mingw-packages": {
+	"install-mingw-vcv-dev-packages": {
 		targetType: "phony",
 		invoke() : Promise<void> {
 			return doCmdAndRequireSuccess({

@@ -106,6 +106,10 @@ const buildRules : {[k:string]: BuildRule} = {
 			});
 		}
 	},
+	"clean": {
+		targetType: "phony",
+		cmd: ["git","clean","-ffdx","."],
+	},
 };
 
 const builder = new Builder({

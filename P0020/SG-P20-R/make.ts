@@ -904,11 +904,17 @@ brb.addRules({
 		prereqs: brb.svgTargetNames
 	},
 	"local45": {
+		targetType: "phony",
 		prereqs: [LOCAL45_PATH]
 	},
 	"universal45": {
+		targetType: "phony",
 		prereqs: [UNIVERSAL45_PATH]
-	}
+	},
+	"clean": {
+		targetType: "phony",
+		cmd: ["git","clean","-ffdx","."],
+	},
 });
 
 export const buildRules = brb.rules;

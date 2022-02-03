@@ -488,7 +488,11 @@ brb.addRules({
 	},
 	"generated-pngs": {
 		prereqs: brb.pngTargetNames,
-	}
+	},
+	"clean": {
+		targetType: "phony",
+		cmd: ["git","clean","-ffdx","."],
+	},
 });
 
 export const buildRules = brb.rules;

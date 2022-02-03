@@ -29,6 +29,8 @@ function subBuildRule(dir:string, targetNames:string[] = []) : BuildRule {
 
 const buildRules : {[k:string]: BuildRule} = {
 	"SG-P20-R": subBuildRule("SG-P20-R"),
+	"SG-P20-S": subBuildRule("SG-P20-S"),
+	"SG-P20-C": subBuildRule("SG-P20-C"),
 	"fail": {
 		targetType: "phony",
 		description: "a build target that just fails, for testing purposes",
@@ -36,8 +38,10 @@ const buildRules : {[k:string]: BuildRule} = {
 			throw new Error("FAAIL");
 		}
 	},
-	"SG-P20-S": subBuildRule("SG-P20-S"),
-	"SG-P20-C": subBuildRule("SG-P20-C"),
+	"clean": {
+		targetType: "phony",
+		cmd: ["git","clean","-ffdx","."],
+	}
 };
 
 const builder = new Builder({

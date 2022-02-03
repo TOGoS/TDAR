@@ -72,11 +72,6 @@ export const DOCMD_SH_TEXT =
 
 export function mingwMaker(opts:Omit<Deno.RunOptions,"cmd">&MinGWCmdOpts) : Maker {
 	const cmdutilPromise = import("../cmdutil.ts");
-	cmdutilPromise.then(mod => {
-		// Don't care if the result never gets used
-		console.log("mingw/mod.ts: cmdutil finished loading yuk yuk");
-		mod.prettyCmd;
-	});
 	return async (dir:FilePath, targetNames:string[], _ctx:unknown) => {
 		const cmdutil = await cmdutilPromise;
 		const mingwizedDir = await toMingwAbolutePath(dir);

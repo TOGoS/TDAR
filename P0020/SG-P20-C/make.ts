@@ -64,7 +64,9 @@ function simpleSynthgenerateRule(xmlInputFile:FilePath) : BuildRule {
 
 import { mingwCmd, mingwOptsFromEnv, mingwMaker, DOCMD_SH_TEXT } from 'SGP0019PACKAGES/sgutils@0.1/mingw/mod.ts';
 
-const mingwOpts = mingwOptsFromEnv(Deno.env, {doCmdSh: "./docmd.sh"});
+const DOCMD_SH = "temp/docmd.sh";
+
+const mingwOpts = mingwOptsFromEnv(Deno.env, {doCmdSh: DOCMD_SH});
 const rawMingwMaker = mingwMaker({
 	env: {
 		"RACK_DIR": VCV_RACK_SDK_DIR ?? "please set VCV_RACK_SDK_DIR lol",
@@ -73,7 +75,7 @@ const rawMingwMaker = mingwMaker({
 	...inheritOutputs,
 });
 function mingwMake(dir:string, targetNames:string[], ctx:BuildContext) {
-	return ctx.builder.build("docmd.sh", ctx).then(() => rawMingwMaker(dir, targetNames, ctx) );
+	return ctx.builder.build(DOCMD_SH, ctx).then(() => rawMingwMaker(dir, targetNames, ctx) );
 }
 
 const buildRules : {[k:string]: BuildRule} = {
@@ -88,12 +90,11 @@ const buildRules : {[k:string]: BuildRule} = {
 		checkouterPromise: CHECKOUTER_PROMISE,
 		vcvPluginMaker: mingwMake
 	}),
-	"docmd.sh": {
+	[DOCMD_SH]: {
 		targetType: "file",
 		async invoke(ctx:BuildContext) : Promise<void> {
-			console.log("Attempting to generate "+ctx.targetName+"...");
+			await mkParentDirs(ctx.targetName);
 			await Deno.writeTextFile(ctx.targetName, DOCMD_SH_TEXT);
-			console.log(ctx.targetName+" built");
 		}
 	},
 	"install-mingw-vcv-dev-packages": {

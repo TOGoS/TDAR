@@ -1,5 +1,5 @@
-import Builder, { BuildContext, BuildRule } from 'https://deno.land/x/tdbuilder@0.5.10/Builder.ts';
-import Logger from 'https://deno.land/x/tdbuilder@0.5.10/Logger.ts';
+import Builder, { BuildContext, BuildRule } from 'https://deno.land/x/tdbuilder@0.5.14/Builder.ts';
+import Logger from 'https://deno.land/x/tdbuilder@0.5.14/Logger.ts';
 import { walk } from 'https://deno.land/std@0.119.0/fs/walk.ts';
 
 type FilePath = string;

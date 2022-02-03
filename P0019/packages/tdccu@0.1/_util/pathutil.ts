@@ -5,7 +5,7 @@ export function splitPath(path:string, defaultDir=".") : {dir:string, name:strin
 	if( li == -1 ) {
 		return {dir: defaultDir, name: path};
 	} else {
-		return {dir: path.substr(0,li), name: path.substr(li+1)};
+		return {dir: path.substring(0,li), name: path.substring(li+1)};
 	}
 }
 

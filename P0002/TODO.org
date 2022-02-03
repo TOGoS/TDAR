@@ -212,6 +212,14 @@ math::vec instead of rack::vec, but it compiles so I suspect they're aliases.
 
 Fixed.  Should have taken that font-caching warning more seriously the first time I read it!!!!
 
+*** TODO In VCV Rack devices, treat disconnected inputs as having some default value
+
+Specified by http://ns.nuke24.net/SynthGen2100/Component/defaultValue.
+
+By default, zero.
+
+v0.5.9 at least fixed it so that zero was used instead of leaving whatever the last value was.
+
 *** TODO Change how plugin source directories are generated
 
 Currently, synthgenerate dumps files for everything found in the device definition.

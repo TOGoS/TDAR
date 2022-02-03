@@ -15,10 +15,10 @@ import {
 import {
 	BITPRINT_ALGORITHM
 } from 'SGP0019PACKAGES/tdccu@0.1/hash.ts';
-
 import {
 	ActiveContext, AnActiveResolver, FunctionResultCacheInit
 } from 'SGP0019PACKAGES/tdar@0.1/activeresolver.ts';
+import LazyPromise from './LazyPromise.ts';
 
 const BLACK_CIRCLE_SVG =
 	'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="64" height="64">\n'+
@@ -271,34 +271,40 @@ function makeActionRunner(_env:EnvLike) {
 	return (act:Action) => fsActionRunner.handle(act as FSAction);
 }
 
-export async function createDemoResolverFromEnv(env:EnvLike, opts:DemoResolverOptions={}) : Promise<AnActiveResolver> {
+function _createDatastoreFromEnv(env:EnvLike) : Promise<Datastore1> {
+	const problems : string[] = [];
+	const repoDir = env.get("ccouch_repo_dir");
+	const storeSector = env.get("ccouch_store_sector");
+	if( repoDir == undefined ) {
+		problems.push("ccouch_repo_dir not defined");
+	}
+	if( storeSector == undefined ) {
+		problems.push("ccouch_store_sector not defined");
+	}
+	if( repoDir != undefined && storeSector != undefined ) {
+		return Promise.resolve(new FSDatastore({
+			repoDir: repoDir,
+			sector: storeSector,
+			repoName: env.get("ccouch_repo_name"),
+			hashAlgorithm: BITPRINT_ALGORITHM,
+		}));
+	} else {
+		const datastorePromise = Promise.reject(new Error(`Can't create datastore: ${problems.join(', ')}`));
+		datastorePromise.catch(_ => {}); // Don't crash the whole process
+		return datastorePromise;
+	}
+}
+
+export function createDatastoreFromEnv(env:EnvLike) : Promise<Datastore1> {
+	return new LazyPromise((resolve) => { resolve(_createDatastoreFromEnv(env)) });
+}
+
+async function _createDemoResolverFromEnv(env:EnvLike, opts:DemoResolverOptions={}) : Promise<AnActiveResolver> {
 	const modOpts = {
 		actionRunner: opts.actionRunner ?? makeActionRunner(env)
 	}
 
-	let datastorePromise = opts.datastorePromise;
-	if( datastorePromise == undefined ) {
-		const problems : string[] = [];
-		const repoDir = env.get("ccouch_repo_dir");
-		const storeSector = env.get("ccouch_store_sector");
-		if( repoDir == undefined ) {
-			problems.push("ccouch_repo_dir not defined");
-		}
-		if( storeSector == undefined ) {
-			problems.push("ccouch_store_sector not defined");
-		}
-		if( repoDir != undefined && storeSector != undefined ) {
-			datastorePromise = Promise.resolve(new FSDatastore({
-				repoDir: repoDir,
-				sector: storeSector,
-				repoName: env.get("ccouch_repo_name"),
-				hashAlgorithm: BITPRINT_ALGORITHM,
-			}));
-		} else {
-			datastorePromise = Promise.reject(new Error(`Can't create datastore: ${problems.join(', ')}`));
-			datastorePromise.catch(_ => {}); // Don't crash the whole process
-		}
-	}
+	const datastorePromise = opts.datastorePromise ?? _createDatastoreFromEnv(env);
 
 	let frc = opts.functionResultCache;
 	if( frc == undefined ) {
@@ -307,7 +313,7 @@ export async function createDemoResolverFromEnv(env:EnvLike, opts:DemoResolverOp
 		} catch( e ) {
 			if( e.name != 'ReferenceError' ) throw e;
 			
-			console.warn("No localStorage because --location not passed to Deno!  Function results will not persist!");
+			(opts.logger ?? console).warn("No localStorage because --location not passed to Deno!  Function results will not persist!");
 			frc = new Map<string,string>();
 		}
 	}
@@ -330,6 +336,10 @@ export async function createDemoResolverFromEnv(env:EnvLike, opts:DemoResolverOp
 	resolver.loadModule(await makeTdarModuleFromEnvironment(env, modOpts));
 	
 	return resolver;
+}
+
+export function createDemoResolverFromEnv(env:EnvLike, opts:DemoResolverOptions={}) : LazyPromise<AnActiveResolver> {
+	return new LazyPromise((resolve) => { resolve(_createDemoResolverFromEnv(env, opts)) });
 }
 
 export const buildRules = {

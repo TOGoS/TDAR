@@ -3,11 +3,16 @@ import {
 	FSAction,
 	expressionToFilePath,
 	FilePath,
+	isBlobLike1,
 } from './actions.ts';
-import { readonlify, removeFile } from './_util/readonlify.ts';
+import { readonlify, removeFile, makeFileRemovalFunction } from './_util/readonlify.ts';
 
 interface Logger {
 	log(message:string, ...stuff:unknown[]) : void;
+}
+
+interface EnvLike {
+	get(key: string): string | undefined;
 }
 
 function prettyCmdArg(arg:string|URL) : string {
@@ -73,7 +78,14 @@ async function writeFile(source:SourceExpression, targetPath:FilePath, options:D
 			await readFileInto(sourcePath, w);
 		} else if( source.classRef == "http://ns.nuke24.net/TOGVM/Expression/LiteralString" ) {
 			const te = new TextEncoder;
-			await w.write(te.encode(source.literalValue));
+			const value = source.literalValue;
+			if( typeof value === 'string' ) {
+				await w.write(te.encode());
+			} else if( isBlobLike1(value) ) {
+				for await( const chunk of value.getChunkIterable(new Uint8Array(0)) ) {
+					await w.write(chunk);
+				}
+			}
 		} else {
 			throw new Error("Don't know how to ")
 		}
@@ -205,4 +217,11 @@ export default class Runner {
 			return Promise.reject(`ForRealFSActionHandler#handle(${(act as FSAction).classRef}) not implemented lmao`);
 		}		
 	}
+}
+
+export function createHandlerFromEnv(env:EnvLike) : (act:FSAction)=>Promise<void> {
+	const runner = new Runner({
+		fileRemovalFunction: makeFileRemovalFunction(env),
+	})
+	return runner.handle.bind(runner);
 }

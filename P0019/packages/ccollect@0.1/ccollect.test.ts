@@ -1,9 +1,16 @@
-import { CCollector } from "../../sgutils/deno/ccollect.ts";
+import { CCollector } from "./CCollector.ts";
 import { assert, assertEquals } from "https://deno.land/std@0.113.0/testing/asserts.ts"
+import uriToFilePath from './_uritofilepath.ts';
+import { dirname } from './_pathutil.ts';
 
-const testProj1Dir = "src/example-cpp-project-1/cpp";
-const testProj2Dir = "src/example-cpp-project-2/cpp";
-const testProj3Dir = "src/example-cpp-project-3/cpp";
+const selfDir = dirname(uriToFilePath(import.meta.url));
+function localPath(p:string) {
+	return selfDir + "/" + p;
+}
+
+const testProj1Dir = localPath("test-data/example-cpp-project-1/cpp");
+const testProj2Dir = localPath("test-data/example-cpp-project-2/cpp");
+const testProj3Dir = localPath("test-data/example-cpp-project-3/cpp");
 
 Deno.test("stuff gets collected", async () => {
 	const ccollector = new CCollector();

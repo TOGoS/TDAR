@@ -30,14 +30,13 @@ appsEnv.set("JAVA_EXE", JAVA_EXE);
 appsEnv.set("SYNTHGENERATE_EXE", SYNTHGENERATE_EXE);
 appsEnv.set("OPENSCAD_CLI_EXE", OPENSCAD_CLI_EXE);
 
-
 function makeResolverOpts() {
 	return {
 		functionResultCache: new Map(),
 		datastore: new MemoryDatastore(),
 		logger: console,
 	}
-};
+}
 
 Deno.test({
 	ignore: JAVA_EXE == undefined && BATIK_RASTERIZER_JAR == undefined,

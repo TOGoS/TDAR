@@ -7,12 +7,22 @@
 
 namespace sg2100 { namespace vcv { namespace nsvg {
 
-inline uint32_t argb(uint8_t a, uint8_t r, uint8_t g, uint8_t b) {
+/** NSVG actually likes numbers to be ABGR */
+constexpr uint32_t encodeArgbBytes(uint8_t a, uint8_t r, uint8_t g, uint8_t b) {
 	return ((unsigned int)r) | ((unsigned int)g << 8) | ((unsigned int)b << 16) | ((unsigned int)a << 24);
 }
 
+constexpr uint32_t encodeArgb(uint32_t argb) {
+	return encodeArgbBytes(
+		argb >> 24,
+		argb >> 16,
+		argb >>  8,
+		argb >>  0
+	);
+}
+
 uint8_t encodeColorComponent(float value);
-uint32_t encodeArgb(float a, float r, float g, float b);
+uint32_t encodeArgbFloats(float a, float r, float g, float b);
 			
 class PathBuilder {
 protected:

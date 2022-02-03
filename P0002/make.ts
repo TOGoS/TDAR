@@ -1,10 +1,28 @@
-import { copy } from "https://deno.land/std@0.119.0/streams/conversion.ts";
-import Builder, { BuildContext, BuildRule } from 'https://deno.land/x/tdbuilder@0.5.10/Builder.ts';
-import Logger from 'https://deno.land/x/tdbuilder@0.5.10/Logger.ts';
-import { cpR, makeRemoved, mkParentDirs } from 'https://deno.land/x/tdbuilder@0.5.10/FSUtil.ts';
+import Builder, { BuildContext, BuildRule } from 'https://deno.land/x/tdbuilder@0.5.14/Builder.ts';
+import Logger from 'https://deno.land/x/tdbuilder@0.5.14/Logger.ts';
 import { uriToFilePath } from 'SGP0019PACKAGES/tdar@0.1/expressions.ts';
-
 import { prettyCmd } from 'SGP0019PACKAGES/sgutils@0.1/cmdutil.ts';
+import { createDatastoreFromEnv, createDemoResolverFromEnv } from 'SGP0019PACKAGES/sgutils@0.1/activetool.ts';
+import { mingwCmd, mingwMaker, mingwOptsFromEnv, DOCMD_SH_TEXT } from 'SGP0019PACKAGES/sgutils@0.1/mingw/mod.ts';
+import { Checkouter } from 'SGP0019PACKAGES/tdccu@0.1/checkout.ts';
+import { vcvPluginBuildRules, VCV_MINGW_PACKAGE_LIST } from 'SGP0019PACKAGES/sgutils@0.1/build/vcvpluginbuild.ts';
+
+// Steps:
+// - create directory  -> source0
+// - synthgenerate     -> source1
+// - ccollect          -> source3
+// - MinGW make
+//   - output depends on arch, so figure that out!
+
+
+const DATASTORE_PROMISE = createDatastoreFromEnv(Deno.env); 
+const RESOLVER_PROMISE = createDemoResolverFromEnv(Deno.env, {
+	datastorePromise: DATASTORE_PROMISE
+});
+const CHECKOUTER_PROMISE = Promise.resolve(new Checkouter({
+	datastorePromise: DATASTORE_PROMISE,
+	name: "P0002 Checkouter",
+}));
 
 export class PrefixLogger implements Logger {
 	public constructor(protected prefix: string, protected parent:Logger) {}
@@ -25,49 +43,28 @@ export class PrefixLogger implements Logger {
 
 type FilePath = string;
 
-//// MinGW functions
-
-interface MinGWCmdOpts {
-	env?: {[k:string]: string};
-}
-
-function mingwCmd(cmd:string[], opts:MinGWCmdOpts={} ) {
-	if( MINGW_DIR == undefined ) {
-		throw new Error("MINGW_DIR not set");
-	}
-	const envArgs : string[] = [];
-	for( const k in opts.env ) {
-		envArgs.push(`${k}=${opts.env[k]}`);
-	}
-
-	return [`${MINGW_DIR}/usr/bin/env.exe`, ...envArgs, "MSYSTEM=MINGW64", "./docmd.sh", ...cmd];
-}
-
-function toMingwPath(path:string) {
-	return path.replaceAll("\\","/");
-}
-function toMingwAbolutePath(path:string) : Promise<string> {
-	return Deno.realPath(path).then(toMingwPath);
-}
-
-////
-
-const mingwPackages = [
-	"git", "wget", "make", "tar", "unzip", "zip", "mingw-w64-x86_64-gcc", "mingw-w64-x86_64-gdb", "mingw-w64-x86_64-cmake",
-	"autoconf", "automake","mingw-w64-x86_64-libtool", "mingw-w64-x86_64-jq", "python"
-];
-
 //// Configuration
 
 const selfDir = uriToFilePath(new URL('.', import.meta.url).toString());
 
+// Configuration of tools, libraries
+
 const JAVA_EXE = Deno.env.get("JAVA_EXE") ?? "java";
-const MINGW_DIR = Deno.env.get("MINGW_DIR");
 const VCV_RACK_SDK_DIR = Deno.env.get("VCV_RACK_SDK_DIR");
 const AM_DECODER_JAR = selfDir+"/ext-lib/AlmostMultipartDecoder.jar";
-const VCV_PLUGIN_TEMPLATE_DIR = selfDir + "/VCVPluginTemplate";
+// Currently not used because the SynthGenerate active function does its own env-based configuration
 const SYNTHGENERATE_EXE = Deno.env.get("SYNTHGENERATE_EXE") ?? selfDir+"/Generator/target/debug/synthgenerate.exe";
 const ADDITIONAL_SOURCE_DIRS = ["../P0019/packages/sgcpplib@0.1/src/sgcpplib/cpp"];
+
+// Configuration of the plugin we are building
+
+const PLUGIN_PACKAGE_SLUG = "SimpleOsc";
+const PLUGIN_DEFINITION_FILE = `${selfDir}/Devices/${PLUGIN_PACKAGE_SLUG}.xml`;
+const PLUGIN_SLUG = "SG2100-P0002-SimpleOsc-Plugin"; // TODO: Derive from package am file
+const VCV_PLUGIN_SOURCES_DIR = "target/vcv-plugins";
+
+
+////
 
 export function doCmd(opts:Deno.RunOptions & RunOutputSpec) : Promise<Deno.ProcessStatus> {
 	const proc = Deno.run(opts);
@@ -98,52 +95,6 @@ export function doCmdAndRequireSuccess(opts:Deno.RunOptions & RunOutputSpec) : P
 	});
 }
 
-
-async function buildVcvRackPlugin(pluginDir:FilePath, vcvSdkDir:FilePath) : Promise<void> {
-	const pluginMingwDir = await toMingwAbolutePath(pluginDir);
-	const cmd = mingwCmd(['make','-C',pluginMingwDir,'install'], {
-		env: {
-			RACK_DIR: vcvSdkDir
-		}
-	});
-	return doCmdAndRequireSuccess({cmd, ...inheritOutputs});
-}
-
-async function generatePluginDir(pluginDir:string) : Promise<void> {
-	const dirCheckRegex = /^.*\/vcv-plugins\/([^\/]+)$/;
-	if( dirCheckRegex.exec(pluginDir) == null ) {
-		throw new Error(`Refusing to rm -rf '${pluginDir}' because that path does not look quite as I expect`);
-	}
-	await makeRemoved(pluginDir, {recursive:true});
-	await cpR(VCV_PLUGIN_TEMPLATE_DIR, pluginDir);
-}
-
-const vcvPluginsDir = "target/vcv-plugins";
-
-async function extractAm(amFile:string, mapping:Record<string,string>) : Promise<void> {
-	const extractArgs : string[] = [];
-	for( const outPath in mapping ) {
-		extractArgs.push(`--extract:${outPath}=${mapping[outPath]}`);
-	}
-
-	const amStream = await Deno.open(amFile, { read: true });
-	try {
-		const proc = Deno.run({
-			cmd: [JAVA_EXE, "-jar", AM_DECODER_JAR, ...extractArgs],
-			stdin: "piped"
-		});
-		try {
-			await copy(amStream, proc.stdin);
-			proc.stdin.close();
-			await proc.status();
-		} finally {
-			proc.close();
-		}
-	} finally {
-		amStream.close();
-	}
-}
-
 function generateSubProjectTargets(subDir:FilePath, targetNames:string[]) : {[targetName:string]: BuildRule} {
 	const results : {[targetName:string]: BuildRule} = {}
 	for( const targetName of targetNames ) {
@@ -161,144 +112,62 @@ function generateSubProjectTargets(subDir:FilePath, targetNames:string[]) : {[ta
 	return results;
 }
 
-const vcvPluginTemplateDir = `${selfDir}/VCVPluginTemplate`;
-const pluginName = "SG2100-P0002-SimpleOsc-Plugin"; // TODO: Derive from package am file
-const pluginPackageName = "SimpleOsc";
-const pluginDir = `${vcvPluginsDir}/${pluginName}`;
-const pluginPackageAmFile = `${vcvPluginsDir}/${pluginPackageName}.am`;
-const pluginDefinitionFile = `${selfDir}/Devices/${pluginPackageName}.xml`;
-
-import { CCollector, Collected } from '../P0019/src/sgutils/deno/ccollect.ts';
-
-function ccollect(rootFiles:FilePath[], sourceDirs:FilePath[]) : Promise<Collected[]> {
-	const cc = new CCollector();
-	for( const sd of sourceDirs ) cc.addIncludeDir({
-		collectAssociatedCpps: true,
-		dir: sd,
-	})
-	const rootPathSet : Set<string> = new Set();
-	for( const rf of rootFiles ) {
-		rootPathSet.add(rf);
-		cc.addRoot(rf);
-	}
-	cc.blacklist.push(/^rack\.hpp$/);
-	cc.blacklist.push(/^[^\.]+$/); // std includes
-	return cc.collect().then( collected => {
-		return collected.filter(c => !rootPathSet.has(c.targetFile.fullPath))
-	});
-}
-
-async function writeCcollected(collected:Collected[], headerDestDir:FilePath, sourceDestFile:FilePath) : Promise<void> {
-	await mkParentDirs(sourceDestFile);
-	const extLibCpp = await Deno.open(sourceDestFile, {createNew: true, write: true});
-	try {
-		for( const col of collected ) {
-			if( col.disposition == "source" ) {
-				const source = await Deno.open(col.targetFile.fullPath, {read:true});
-				try {
-					await copy(source, extLibCpp);
-				} finally {
-					source.close();
-				}
-			} else {
-				const headerDestFile = headerDestDir + '/' + col.targetFile.relativePath;
-				await mkParentDirs(headerDestFile);
-				await Deno.copyFile(col.targetFile.fullPath, headerDestFile);
-			}
-		}
-	} finally {
-		extLibCpp.close();
-	}
+const mingwOpts = mingwOptsFromEnv(Deno.env, {doCmdSh: "./docmd.sh"});
+const rawMingwMaker = mingwMaker({
+	env: {
+		"RACK_DIR": VCV_RACK_SDK_DIR ?? "please set VCV_RACK_SDK_DIR lol",
+	},
+	...mingwOpts,
+	...inheritOutputs,
+});
+function mingwMake(dir:string, targetNames:string[], ctx:BuildContext) {
+	return ctx.builder.build("docmd.sh", ctx).then(() => rawMingwMaker(dir, targetNames, ctx) );
 }
 
 const buildRules : {[name:string]: BuildRule} = {
-	[pluginPackageAmFile]: {
+	...vcvPluginBuildRules({
+		collectableSourceDirs: ADDITIONAL_SOURCE_DIRS,
+		pluginDefinitionFile: PLUGIN_DEFINITION_FILE,
+		pluginPackageSlug: PLUGIN_SLUG,
+		pluginSlug: PLUGIN_SLUG,
+		vcvPluginSourcesDir: VCV_PLUGIN_SOURCES_DIR,
+		resolverPromise: RESOLVER_PROMISE,
+		checkouterPromise: CHECKOUTER_PROMISE,
+		amDecoderCmd: JAVA_EXE && AM_DECODER_JAR ? [JAVA_EXE, "-jar", AM_DECODER_JAR] : undefined,
+		vcvPluginMaker: mingwMake
+	}),
+	"docmd.sh": {
 		targetType: "file",
-		prereqs: [pluginDefinitionFile, SYNTHGENERATE_EXE],
-		keepOnFailure: false,
-		async invoke(ctx:BuildContext) {
-			const cmd = [SYNTHGENERATE_EXE, pluginDefinitionFile];
-			const proc = Deno.run({
-				cmd,
-				stdin: "null",
-				stdout: "piped",
-			});
-			await makeRemoved(ctx.targetName);
-			try {
-				const amDestStream = await Deno.open(ctx.targetName, {
-					write: true,
-					createNew: true,
-				});
-				try {
-					await copy(proc.stdout, amDestStream);
-				} finally {
-					amDestStream.close();
-				}
-				const status = await proc.status();
-				if( !status.success ) {
-					throw cmdExitError(cmd, status);
-				}
-			} finally {
-				proc.close();
-			}
+		async invoke(ctx:BuildContext) : Promise<void> {
+			console.log("Attempting to generate "+ctx.targetName+"...");
+			await Deno.writeTextFile(ctx.targetName, DOCMD_SH_TEXT);
+			console.log(ctx.targetName+" built");
 		}
-	},
-	[`${pluginDir}/src`]: {
-		targetType: "directory",
-		keepOnFailure: false,
-		prereqs: [vcvPluginTemplateDir, pluginPackageAmFile],
-		async invoke() : Promise<void> {
-			// TODO: Delete old plugin dir
-			await generatePluginDir(pluginDir);
-			await extractAm(pluginPackageAmFile, {[pluginDir]: `vcv-plugins/${pluginName}`});
-		}
-	},
-	[`${pluginDir}/lib-include`]: { // Actually also `${pluginDir}/lib-src/libs.cpp`
-		prereqs: [`${pluginDir}/src`, ...ADDITIONAL_SOURCE_DIRS],
-		async invoke() : Promise<void> {
-			await makeRemoved(`${pluginDir}/lib-include`, {recursive:true});
-			await makeRemoved(`${pluginDir}/lib-src/libs.cpp`);
-			const collected = await ccollect([`${pluginDir}/src/plugin.cpp`], ADDITIONAL_SOURCE_DIRS);
-			writeCcollected(collected, `${pluginDir}/lib-include`, `${pluginDir}/lib-src/libs.cpp`);
-		}
-	},
-	[pluginDir]: {
-		targetType: "directory",
-		keepOnFailure: false,
-		prereqs: [`${pluginDir}/src`, `${pluginDir}/lib-include`],
 	},
 	"run-mingw-bash": {
+		targetType: "phony",
 		invoke() : Promise<void> {
 			return doCmdAndRequireSuccess({
-				cmd: mingwCmd(["/usr/bin/bash", "-l"]),
+				cmd: mingwCmd(["/usr/bin/bash", "-l"], mingwOpts),
 				...inheritOutputs
 			});
 		}
 	},
-	[`${pluginDir}/install`]: {
+	"install-mingw-vcv-dev-packages": {
 		targetType: "phony",
-		prereqs: [pluginDir],
-		invoke() : Promise<void> {
-			if( VCV_RACK_SDK_DIR == undefined ) {
-				throw new Error(`VCV_RACK_SDK_DIR not defined`);
-			}
-			return buildVcvRackPlugin(pluginDir, VCV_RACK_SDK_DIR);
-		}
-	},
-	"install-mingw-packages": {
 		invoke() : Promise<void> {
 			return doCmdAndRequireSuccess({
-				cmd: mingwCmd(["pacman","-Su",...mingwPackages]),
+				cmd: mingwCmd(["pacman","-Su",...VCV_MINGW_PACKAGE_LIST], mingwOpts),
 				...inheritOutputs
 			});
 		}
 	},
-	["dump-mingw-info"]: {
+	"dump-mingw-info": {
 		targetType: "phony",
-		prereqs: [pluginDir],
+		prereqs: [],
 		async invoke() : Promise<void> {
-			await doCmdAndRequireSuccess({cmd: mingwCmd(["bash","-c",'echo pwd="$(pwd)"; echo PATH="$PATH"']), ...inheritOutputs});
-			await doCmdAndRequireSuccess({cmd: mingwCmd(["env"]), ...inheritOutputs});
+			await doCmdAndRequireSuccess({cmd: mingwCmd(["bash","-c",'echo pwd="$(pwd)"; echo PATH="$PATH"'], mingwOpts), ...inheritOutputs});
+			await doCmdAndRequireSuccess({cmd: mingwCmd(["env"], mingwOpts), ...inheritOutputs});
 		}
 	},
 	...generateSubProjectTargets("Generator", ["build", "rustfmt+build", "test"]),
@@ -310,8 +179,8 @@ if( import.meta.main ) {
 		logger: new PrefixLogger("SG-P2 builder:", console),
 		rules: buildRules,
 		globalPrerequisiteNames: ["make.ts"],
-		defaultTargetNames: [`${pluginDir}/install`],
+		defaultTargetNames: Object.keys(buildRules).filter(targetName => /\/install$/.exec(targetName) != null),
 	});
-
+	
 	Deno.exit(await builder.processCommandLine(Deno.args));
 }

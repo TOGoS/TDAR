@@ -314,6 +314,8 @@ Frame that goes around a VCV output port, including a shortr label, if indicated
 extends: http://ns.nuke24.net/SynthGen2100/Widget
 required-attribute: http://ns.nuke24.net/SynthGen2100/Widget/bounds
 optional-attribute: http://ns.nuke24.net/SynthGen2100/Widget/components
+optional-attribute: http://ns.nuke24.net/SynthGen2100/Widget/surfaceTexture
+  : comment @ "Some representation of the surface texture.  #RRGGBB string indicating sRGB color should be supported at minimum."
 
 A panel.  Probably a 2D rectangle.  May contain other elements, in 'components',
 whose positions are relative to the origin of this panel.

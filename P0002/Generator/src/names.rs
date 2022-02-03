@@ -83,6 +83,7 @@ pub const WIDGET_ROLE: &str = "http://ns.nuke24.net/SynthGen2100/Widget/role";
 pub const WIDGET_NAME: &str = "http://ns.nuke24.net/SynthGen2100/Widget/name";
 pub const WIDGET_TEXT: &str = "http://ns.nuke24.net/SynthGen2100/Widget/text";
 pub const WIDGET_COMPONENTS: &str = "http://ns.nuke24.net/SynthGen2100/Widget/components";
+pub const WIDGET_SURFACE_TEXTURE: &str = "http://ns.nuke24.net/SynthGen2100/Widget/surfaceTexture";
 
 pub const WIDGET_ROLE_INPUT: &str = "http://ns.nuke24.net/SynthGen2100/Widget/Input";
 pub const WIDGET_ROLE_OUTPUT: &str = "http://ns.nuke24.net/SynthGen2100/Widget/Output";

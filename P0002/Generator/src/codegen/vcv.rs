@@ -6,7 +6,7 @@ use crate::codegen::cpp::{
     self, ComponentValueCppifierPtr, CppExprRef, TogvmCppExpressionContext, TogvmCppableFunction,
 };
 use crate::model::device::{DeviceComponent, DevicePrototype, SignalType};
-use crate::model::widget::{Widget, WidgetBounds, WidgetPosition};
+use crate::model::widget::{SurfaceTexture, Widget, WidgetBounds, WidgetPosition};
 use crate::util::TRef;
 use regex::Regex;
 use std::collections::{HashMap, HashSet};
@@ -996,11 +996,30 @@ impl VcvPluginCppifier {
                     },
                 },
             }));
-            node_calculation_statements.push(cpp::methcall_stmt(
-                node_expr.clone(),
-                "setChannelCount",
-                vec![cpp::identifier(channel_count_varname)],
-            ));
+
+            let is_input_node: bool = match onode.value_node {
+                ValueNode::Input {} => true,
+                _ => false,
+            };
+
+            if is_input_node {
+                // Really 'is input node that could possibly be disconnected i.e. have channelCount = 0'.
+                // Don't need to do this for parameter nodes.
+                node_calculation_statements.push(cpp::methcall_stmt(
+                    node_expr.clone(),
+                    "setChannelCountAndCurrentDefaultValue",
+                    vec![
+                        cpp::identifier(channel_count_varname),
+                        cpp::literal_float32(0.0f32), // TODO: take component's default value, if it specifies one
+                    ],
+                ));
+            } else {
+                node_calculation_statements.push(cpp::methcall_stmt(
+                    node_expr.clone(),
+                    "setChannelCount",
+                    vec![cpp::identifier(channel_count_varname)],
+                ));
+            }
 
             let value_expr: TRef<dyn cpp::Expression> = match onode.value_node {
                 ValueNode::Input {} => match inputishes.get(node_name) {
@@ -1031,8 +1050,10 @@ impl VcvPluginCppifier {
                     //cpp::expression("0.0 /* TODO */")
                 }
             };
+
+            let channel_count_for_init_expression = cpp::identifier(channel_count_varname);
             node_calculation_statements.push(cpp_foreach_channel(
-                cpp::identifier(channel_count_varname),
+                channel_count_for_init_expression,
                 TRef::new(cpp::MethodCall {
                     object_expression: node_expr,
                     method_name: "setCurrentValue".to_string(),
@@ -1339,6 +1360,27 @@ impl VcvPluginCppifier {
                 widget.type_name()
             ),
         }?;
+        let default_color = 0xFF99CCB2;
+        let color: u32 = match widget {
+            Widget::Panel {
+                surface_texture, ..
+            } => {
+                match &**surface_texture {
+                    SurfaceTexture::BasicColor { argb_color } => {
+                        //println!("Root widget specifies a BasicColor {{ argb_color: {} }}", *argb_color);
+                        *argb_color
+                    }
+                    _ => {
+                        //println!("Root widget specifies texture that's not a BasicColor; using default color");
+                        default_color
+                    }
+                }
+            }
+            _ => {
+                //println!("Root widget's not a panel; using default color");
+                default_color
+            }
+        };
 
         let mut init_statements: Vec<TRef<dyn cpp::Statement>> = vec![];
         init_statements.push(cpp::funcall_stmt(
@@ -1356,13 +1398,7 @@ impl VcvPluginCppifier {
                         cpp::literal_float32(bounds.size().y),
                         cpp::funcall(
                             "sg2100::vcv::nsvg::encodeArgb",
-                            vec![
-                                // TODO: Configurable panel color, or use class or something
-                                cpp::literal_float32(1.0),
-                                cpp::literal_float32(0.6),
-                                cpp::literal_float32(0.8),
-                                cpp::literal_float32(0.7),
-                            ],
+                            vec![cpp::literal_int(color.into())],
                         ),
                     ],
                 ),
@@ -1431,6 +1467,7 @@ impl VcvPluginCppifier {
             cpp::angled_include("sg2100/math.hpp"),
             cpp::angled_include("sg2100/ValueNode.hpp"),
             cpp::angled_include("sg2100/vcv/createvcvmodel.hpp"),
+            cpp::angled_include("sg2100/vcv/decor.hpp"),
             cpp::angled_include("sg2100/vcv/PortFrame.hpp"),
             cpp::angled_include("sg2100/vcv/helpers.hpp"),
             cpp::angled_include("sg2100/vcv/nsvg.hpp"),

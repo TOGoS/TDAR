@@ -15,6 +15,8 @@ import {
 	isSha1Urn,
 	isSha1UrnExpression,
 } from './expressions.ts';
+export type { SimplifiedExpression } from './SimplifiedExpression1.ts';
+import SimplifiedExpression from './SimplifiedExpression1.ts';
 import { mkParentDirs } from "https://deno.land/x/tdbuilder@0.5.10/FSUtil.ts";
 import Logger, { NULL_LOGGER } from "https://deno.land/x/tdbuilder@0.5.10/Logger.ts";
 import { URI, FilePath } from "SGP0019PACKAGES/tdtypes@0.1/synx.ts";
@@ -114,11 +116,6 @@ function parseNumber(numStr:number|string) : number {
 	if( typeof(numStr) == 'number' ) return numStr;
 	return rat.toNumber(rat.parse(numStr));
 }
-
-/** Either a literal value, a hash URI reference, or an RDFSubject thing */
-export type SimplifiedExpression =
-	LiteralNumberExpression|LiteralStringExpression|
-	SHA1URNExpression|SubjectExpression<SHA1URNExpression>;
 
 type NonCanonicalizedExpression = SimplifiedExpression & {
 	isCanonical?: false

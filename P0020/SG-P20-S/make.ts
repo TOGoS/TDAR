@@ -488,7 +488,11 @@ brb.addRules({
 	},
 	"generated-pngs": {
 		prereqs: brb.pngTargetNames,
-	}
+	},
+	"clean": {
+		targetType: "phony",
+		cmd: ["git","clean","-ffdx","."],
+	},
 });
 
 export const buildRules = brb.rules;
@@ -498,7 +502,8 @@ if( import.meta.main ) {
 		logger: new PrefixLogger("SG-P20-S builder:", console),
 		rules: buildRules,
 		globalPrerequisiteNames: ["make.ts"],
-		defaultTargetNames: [universalVstTargetDir]
+		defaultTargetNames: [universalVstTargetDir],
+		buildScriptName: "make.ts",
 	});
 	builder.processCommandLine(Deno.args).then(Deno.exit);
 }

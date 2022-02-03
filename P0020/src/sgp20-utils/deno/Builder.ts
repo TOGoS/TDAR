@@ -1,12 +1,13 @@
 //// Re-export Builder stuff
 
-export * from "https://deno.land/x/tdbuilder@0.5.10/Builder.ts";
-import Builder from "https://deno.land/x/tdbuilder@0.5.10/Builder.ts";
+export * from "https://deno.land/x/tdbuilder@0.5.14/Builder.ts";
+import Builder from "https://deno.land/x/tdbuilder@0.5.14/Builder.ts";
+
 export default Builder;
 
 //// Additional utilities
 
-import { BuildContext, BuildFunction } from "https://deno.land/x/tdbuilder@0.5.10/Builder.ts"
+import { BuildContext, BuildFunction } from "https://deno.land/x/tdbuilder@0.5.14/Builder.ts"
 import { runCmdAndRequireSuccess } from 'SGP0019PACKAGES/sgutils@0.1/cmdutil.ts';
 
 export function requireEnvAsync(name:string, example?:string) : Promise<string> {
@@ -47,12 +48,10 @@ export async function resolveList<T>(x:ResolveableList<T>) : Promise<T[]> {
  * Useful when the argument list promise might fail, but you don't want that to
  * be a problem if the build function isn't actually called!
  */
-export function cmdFunc(cmdish:ResolveableList<string>) : BuildFunction {
+export function cmdFunc(cmdish:ResolveableList<string>, runOpts:Omit<Deno.RunOptions,"cmd">={}) : BuildFunction {
 	const resolvedCmd = muffle(resolveList(cmdish));
 	return (ctx:BuildContext) => {
-		return resolvedCmd.then(cmd => {
-			runCmdAndRequireSuccess({cmd}, {logger: ctx.logger});
-		});
+		return resolvedCmd.then(cmd => runCmdAndRequireSuccess({cmd, ...runOpts}, {logger: ctx.logger}));
 	};
 }
 

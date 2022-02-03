@@ -106,9 +106,26 @@ const buildRules : {[k:string]: BuildRule} = {
 			});
 		}
 	},
+	"clear-local-storage": {
+		targetType: "phony",
+		invoke() : Promise<void> {
+			localStorage.clear();
+			return Promise.resolve();
+		}
+	},
+	"dump-local-storage": {
+		targetType: "phony",
+		description: "Print local storage contents to the console",
+		invoke() : Promise<void> {
+			console.log("location:", globalThis.location);
+			console.log(localStorage);
+			return Promise.resolve();
+		}
+	},
 	"clean": {
 		targetType: "phony",
 		cmd: ["git","clean","-ffdx","."],
+		// You may also want to clear-local-storage!
 	},
 };
 

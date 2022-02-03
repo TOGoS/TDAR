@@ -313,7 +313,7 @@ async function _createDemoResolverFromEnv(env:EnvLike, opts:DemoResolverOptions=
 		} catch( e ) {
 			if( e.name != 'ReferenceError' ) throw e;
 			
-			console.warn("No localStorage because --location not passed to Deno!  Function results will not persist!");
+			(opts.logger ?? console).warn("No localStorage because --location not passed to Deno!  Function results will not persist!");
 			frc = new Map<string,string>();
 		}
 	}

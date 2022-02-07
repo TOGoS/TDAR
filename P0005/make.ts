@@ -1,5 +1,15 @@
 import Builder, { BuildContext, BuildRule } from 'https://deno.land/x/tdbuilder@0.5.14/Builder.ts';
 
+function denoBundleRule(inputFile:string) : BuildRule {
+	return {
+		targetType: "file",
+		prereqs: [inputFile],
+		cmd: [
+			Deno.execPath(), "bundle", "tdb:prereq", "tdb:target",
+		]
+	}
+}
+
 //import * as ws from "https://deno.land/std@0.125.0/http/file_server.ts";
 
 const CERT_PEM = Deno.env.get("CERT_PEM") ?? "cert.pem";
@@ -19,13 +29,8 @@ export const buildRules : Record<string,BuildRule> = {
 			"-k", PRIVKEY_PEM,
 		],
 	},
-	"hello-deno-bundle.js": {
-		targetType: "file",
-		prereqs: ["hello-deno-bundle.ts"],
-		cmd: [
-			Deno.execPath(), "bundle", "tdb:prereq", "tdb:target",
-		]
-	},
+	"hello-deno-bundle.js": denoBundleRule("hello-deno-bundle.ts"),
+	"AudioWorkletDemo.js": denoBundleRule("AudioWorkletDemo.ts"),
 };
 
 if( import.meta.main ) {

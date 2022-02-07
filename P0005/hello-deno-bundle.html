@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8"/>
+<title>Deno Bundle For Web Demo</title>
+</head>
+<body>
+
+<p>Hello, and welcome to the deno bundle demonstration page.</p>
+
+<p id="result-text">The loaded script has not yet run</p> 
+
+<script type="module">//<![CDATA[
+	import { getGreeting } from "./hello-deno-bundle.js";
+	
+	const greeting = await getGreeting("Ralph");
+	document.getElementById("result-text").firstChild.nodeValue =
+		"Hooray, the bundled script has loaded, and says "+JSON.stringify(greeting);
+//]]></script>
+
+</body>
+</html>

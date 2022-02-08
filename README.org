@@ -52,8 +52,9 @@ This way I can go off and experiment and any mess I make is somewhat isolated.
 - [[./P0016][P0016]] :: Documentation for and by the dev team; troubleshooting, meeting notes, etc.
 - [[./P0017][P0017]] :: A sine wave .wav file generator, written in Rust
 - [[./P0018][P0018]] :: Attempt at prototyping a simple audio processing framework and command-line wrapper in C++
-- P0019 :: Shared Deno utilities / libraries
-- P0020 :: Sine generator for multiple platforms, "SG-P20"
+- [[./P0019][P0019]] :: Shared Deno utilities / libraries
+- [[./P0020][P0020]] :: Sine generator for multiple platforms, "SG-P20"
+- P0021 :: Some web thing.  Not yet sure what.
 
 ** Additional documentation
 

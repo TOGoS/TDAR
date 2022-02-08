@@ -1,4 +1,6 @@
-function okayGo(context) {
+///<reference types="SGP0019PACKAGES/sgweb@0.1/webaudiotypes.d.ts"/>
+
+function okayGo2(context : AudioContext) {
 	context.audioWorklet.addModule('noise-generator.js').then( () => {
 		const modulator = new OscillatorNode(context);
 		const modGain = new GainNode(context);
@@ -12,10 +14,10 @@ function okayGo(context) {
 		modulator.frequency.value = 0.5;
 		modGain.gain.value = 0.75;
 		modulator.start();
-	}).catch( (err) => {
+	}).catch( err => {
 		console.error(err);
 	});
 }
 
-const audioContext = new AudioContext();
-okayGo(audioContext);
+const audioContext2 = new AudioContext();
+okayGo2(audioContext2);

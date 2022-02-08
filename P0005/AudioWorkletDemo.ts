@@ -1,4 +1,5 @@
-///<reference types="SGP0019PACKAGES/sgweb@0.1/webaudiotypes.d.ts"/>
+// This uses types defined in the 'dom' library.
+// Be sure to include it in your deno.json, like { "compilerOptions": { lib: ["dom", ...] } }
 
 function okayGo2(context : AudioContext) {
 	context.audioWorklet.addModule('noise-generator.js').then( () => {
@@ -9,7 +10,9 @@ function okayGo2(context : AudioContext) {
 		
 		// Connect the oscillator to 'amplitude' AudioParam.
 		const paramAmp = noiseGenerator.parameters.get('amplitude');
-		modulator.connect(modGain).connect(paramAmp);
+		if( paramAmp != undefined ) {
+			modulator.connect(modGain).connect(paramAmp);
+		}
 		
 		modulator.frequency.value = 0.5;
 		modGain.gain.value = 0.75;

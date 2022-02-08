@@ -1,11 +1,11 @@
 import Builder, { BuildContext, BuildRule } from 'https://deno.land/x/tdbuilder@0.5.14/Builder.ts';
 
-function denoBundleRule(inputFile:string) : BuildRule {
+function denoBundleForWebRule(inputFile:string) : BuildRule {
 	return {
 		targetType: "file",
 		prereqs: [inputFile],
 		cmd: [
-			Deno.execPath(), "bundle", "tdb:prereq", "tdb:target",
+			Deno.execPath(), "bundle", "--config=./web.deno.json", "tdb:prereq", "tdb:target",
 		]
 	}
 }
@@ -29,14 +29,14 @@ export const buildRules : Record<string,BuildRule> = {
 			"-k", PRIVKEY_PEM,
 		],
 	},
-	"hello-deno-bundle.js": denoBundleRule("hello-deno-bundle.ts"),
-	"AudioWorkletDemo.js": denoBundleRule("AudioWorkletDemo.ts"),
+	"hello-deno-bundle.js": denoBundleForWebRule("hello-deno-bundle.ts"),
+	"AudioWorkletDemo.js": denoBundleForWebRule("AudioWorkletDemo.ts"),
 };
 
 if( import.meta.main ) {
 	const builder = new Builder({
 		rules: buildRules,
-		defaultTargetNames: ["hello-deno-bundle.js"],
+		defaultTargetNames: ["hello-deno-bundle.js", "AudioWorkletDemo.js"],
 	});
 	builder.processCommandLine(Deno.args).then(Deno.exit);
 }

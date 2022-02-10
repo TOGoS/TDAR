@@ -5,7 +5,7 @@ function denoBundleForWebRule(inputFile:string) : BuildRule {
 		targetType: "file",
 		prereqs: [inputFile],
 		cmd: [
-			Deno.execPath(), "bundle", "--config=./web.deno.json", "tdb:prereq", "tdb:target",
+			Deno.execPath(), "bundle", "tdb:prereq", "tdb:target",
 		]
 	}
 }
@@ -31,6 +31,15 @@ export const buildRules : Record<string,BuildRule> = {
 	},
 	"hello-deno-bundle.js": denoBundleForWebRule("hello-deno-bundle.ts"),
 	"AudioWorkletDemo.js": denoBundleForWebRule("AudioWorkletDemo.ts"),
+	"clean": {
+		targetType: "phony",
+		invoke() {
+			return Promise.all([
+				Deno.remove("hello-deno-bundle.js"),
+				Deno.remove("AudioWorkletDemo.js"),
+			]).then(_ => {});
+		}
+	}
 };
 
 if( import.meta.main ) {

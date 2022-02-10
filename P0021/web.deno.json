@@ -1,5 +1,0 @@
-{
-	"compilerOptions": {
-		"lib": ["es2021", "dom", "dom.asynciterable", "dom.iterable"]
-	}
-}

@@ -1,3 +1,7 @@
+/// <reference no-default-lib="true"/>
+// For mysterious reasons, VS code complains without this line in this particular make.ts.
+/// <reference lib="deno.window"/>
+
 import Builder, { BuildRule } from 'https://deno.land/x/tdbuilder@0.5.14/Builder.ts';
 
 function denoBundleRule(inputFile:string) : BuildRule {
@@ -5,7 +9,7 @@ function denoBundleRule(inputFile:string) : BuildRule {
 		targetType: "file",
 		prereqs: [inputFile],
 		cmd: [
-			Deno.execPath(), "bundle", "--config=web.deno.json", "tdb:prereq", "tdb:target",
+			Deno.execPath(), "bundle", "--import-map=../P0019/import-map.json","tdb:prereq", "tdb:target",
 		]
 	}
 }
@@ -17,6 +21,7 @@ const PRIVKEY_PEM = Deno.env.get("PRIVKEY_PEM") ?? "privkey.pem";
 
 export const buildRules : Record<string,BuildRule> = {
 	"P0021.js": denoBundleRule("P0021.ts"),
+	"some-processors.js": denoBundleRule("some-processors.ts"),
 	"run-web-server": {
 		targetType: "phony",
 		prereqs: ["P0021.js"],
@@ -37,7 +42,7 @@ export const buildRules : Record<string,BuildRule> = {
 if( import.meta.main ) {
 	const builder = new Builder({
 		rules: buildRules,
-		defaultTargetNames: ["P0021.js"],
+		defaultTargetNames: ["P0021.js", "some-processors.js"],
 	});
 	builder.processCommandLine(Deno.args).then(Deno.exit);
 }

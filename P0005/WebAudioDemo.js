@@ -78,7 +78,6 @@ class PolySynth {
 		gainNode.gain.setValueAtTime(vel / 16, time);
 		let sustainLevel = vel / 64;
 		gainNode.gain.exponentialRampToValueAtTime(sustainLevel, time + 0.2);
-		gainNode.connect(audioCtx.destination);
 		
 		let oscNode = audioCtx.createOscillator();
 		oscNode.type = 'square';
@@ -136,6 +135,8 @@ class PolySynth {
 }
 
 let instrument = new PolySynth();
+instrument.destinations = [audioCtx.destination];
+
 
 function parseMidiMessage(midiMessage) {
 	switch( midiMessage[0] ) {

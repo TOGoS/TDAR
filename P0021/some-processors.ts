@@ -39,21 +39,6 @@ declare function registerProcessor(
 	}
 ) : undefined;
 
-
-function generateSimpleSampleData(length:number, sampleOffset:number, generator:(phase:number)=>number) : SimpleSampleData {
-	const sampleValues = new Float32Array(length);
-	for( let i=0; i<length; ++i ) {
-		sampleValues[i] = generator((i + sampleOffset) / length);
-	}
-	return {
-		classRef: "x:SimpleSampleData",
-		sampleOffset,
-		sampleValues,
-	}
-}
-
-
-
 class WavetableNoiseGenerator extends AudioWorkletProcessor {
 	static get parameterDescriptors() {
 		return [{name: 'amplitude', defaultValue: 0.25, minValue: 0, maxValue: 1}];
@@ -63,7 +48,7 @@ class WavetableNoiseGenerator extends AudioWorkletProcessor {
 
 	constructor(options?: AudioWorkletNodeOptions) {
 		super(options);
-		this.sampleData = options?.processorOptions?.sampleData || [0]
+		this.sampleData = options?.processorOptions?.sampleData || [0];
 	}
 	
 	process(_inputs:Float32Array[][], outputs:Float32Array[][], parameters:Record<string, Float32Array>) {

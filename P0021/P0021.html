@@ -1,19 +1,47 @@
-<!doctype html>
+<!DOCTYPE html>
 <html>
 <head>
 <meta charset="utf-8"/>
 <title>P0021</title>
 </head>
-<body style="background-color: #181818; margin: 0; padding: 0; display: flex; flex-direction: row; width: 100vw; height: 100vh; align-items:center; justify-content:center;">
+<body style="background-color: #181818; margin: 0; padding: 0; display: flex; flex-direction: row; width: 100vw; height: 100vh; align-items:center; justify-content:center; gap: 5px">
 
 <canvas style="background-color: black" id="the-wave-canv" width="512" height="384"></canvas>
+
+<div style="color: black; background:#333; border: 2px #333 outset; padding: 5px; display: flex; flex-direction: column">
+	<span style="padding: 5px; font-family: courier new; color: white">Gain</span>
+	<sg-p0021-knob id="gain-knob" diameter="128"   value="0" style="margin: 0"></sg-p0021-knob>
+	<input type="text" id="gain-display"          value="0" style="border: none; color: #F88; background-color: black; font-family: courier new; width: 64px; margin: 0"/>
+</div>
 
 </body>
 
 <script type="module">
-	import { doThing } from './P0021.js';
+	import { doThing, SGP0019Knob } from './P0021.js';
 
 	const theCanv = document.getElementById("the-wave-canv");
-	doThing(theCanv);
+	const frobulator = await doThing(theCanv);
+
+	const SG_P0021_KNOB_ELEMENT_TYPE = customElements.define('sg-p0021-knob', SGP0019Knob);
+
+	function toDisplayValue(v) {
+		let xx = v.toFixed(4);
+		if( !xx.startsWith("-") ) xx = "+" + xx;
+		return xx;
+	}
+
+	const gainKnob = document.getElementById("gain-knob");
+	const gainDisplay = document.getElementById('gain-display');
+	// Oh no, the UI problem!
+	gainKnob.value = frobulator.gain;
+	gainDisplay.value = toDisplayValue(frobulator.gain);
+	gainKnob.addEventListener('change', (evt) => {
+		gainDisplay.value = toDisplayValue(gainKnob.value);
+		frobulator.gain   = gainKnob.value;
+	});
+	gainDisplay.addEventListener('change', (evt) => {
+		gainKnob.value  = +gainDisplay.value;
+		frobulator.gain = +gainDisplay.value;
+	});
 </script>
 </html>

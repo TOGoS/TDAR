@@ -198,13 +198,15 @@ export class SGP0019Knob extends HTMLElement {
 			document.removeEventListener('mouseup', mouseUpped);
 			
 			if( evt.pageY == beinDraggedFromY && evt.ctrlKey ) {
-				// reset!  TODO: Configurable default value and mapping to knob position
-				this.#setValueInternal(0);
+				this.reset();
 			}
 			
 			beinDraggedFromY = 0;
 			beinDraggedFromT = this.#value;
 		}
+		this.addEventListener('dblclick', (_evt:MouseEvent) => {
+			this.reset();
+		});
 		this.addEventListener('mousedown', (evt:MouseEvent) => {
 			beinDraggedFromY = evt.pageY;
 			beinDraggedFromT = this.#value;
@@ -226,6 +228,11 @@ export class SGP0019Knob extends HTMLElement {
 		})
 
 		//this.setAttribute('style', 'display: inline-block; width: 128px; height: 128px');
+	}
+
+	public reset() {
+		// TODO: Configurable default value and mapping to knob position
+		this.#setValueInternal(0);
 	}
 
 	#updateKnob() {

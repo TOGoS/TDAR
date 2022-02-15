@@ -4,31 +4,22 @@
 // For AudioParamMap#get:
 /// <reference lib="dom.iterable"/>
 
-interface PiecewiseLinearSampleData {
-	classRef: "x:PiecewiseLinearSampleData";
-	// sample value at x is sampleInitialValues[floor(x)] + (x-floor(x)) * sampleSlopes[floor(x)]
-	sampleInitialValues: ArrayLike<number>;
-	sampleSlopes: ArrayLike<number>;
-}
+import { SampledWaveform, LinterpSample, SimpleSample, SimpleSampleWithOffset } from './wavetable.ts';
 
-interface SimpleSampleData {
-	classRef: "x:SimpleSampleData";
-	sampleOffset: number; // what point within each sample's period does the sample value represent? 0-1; 0 is reasonable default
-	sampleValues: ArrayLike<number>;
-}
-
-type SampleData = SimpleSampleData|PiecewiseLinearSampleData;
-
-function generateSimpleSampleData(length:number, sampleOffset:number, generator:(phase:number)=>number) : SimpleSampleData {
+function generateSample(length:number, generator:(phase:number)=>number) : LinterpSample {
 	const sampleValues = new Float32Array(length);
+	const sampleRightSlopes = new Float32Array(length);
 	for( let i=0; i<length; ++i ) {
-		sampleValues[i] = generator((i + sampleOffset) / length);
+		sampleValues[i] = generator(i / length);
+	}
+	for( let i=0; i<length; ++i ) {
+		const rightIndex = (i+1)%length;
+		sampleRightSlopes[i] = sampleValues[rightIndex] - sampleValues[i];
 	}
 	return {
-		classRef: "x:SimpleSampleData",
-		sampleOffset,
 		sampleValues,
-	}
+		sampleRightSlopes,
+	};
 }
 
 /*const THE_WAVEFORM : SampleData = {
@@ -39,14 +30,11 @@ function generateSimpleSampleData(length:number, sampleOffset:number, generator:
 	}),
 };*/
 
-const THE_WAVEFORM = generateSimpleSampleData(128, 0.25, (phase:number) => {
-	return Math.sin(phase * Math.PI * 2);
-})
-
-interface SampledWaveform {
-	sampleData: SampleData;
-	/** How many loops are represented by the sample data? */
-	cyclesSampled: number;
+const THE_WAVEFORM : SampledWaveform = {
+	sampleData: generateSample(128, (phase:number) => {
+		return Math.sin(phase * Math.PI * 2);
+	}),
+	cyclesSampled: 1,
 }
 
 export interface Rectangle<N> {
@@ -54,21 +42,21 @@ export interface Rectangle<N> {
 	maxX: N; maxY: N;
 }
 
-export function drawWaveform(sampleData:SampleData, ctx:CanvasRenderingContext2D, destRegion:Rectangle<number>) {
+export function drawWaveform(waveform:SampledWaveform<SimpleSample|SimpleSampleWithOffset>, ctx:CanvasRenderingContext2D, destRegion:Rectangle<number>) {
+	const sampleOffset = (waveform.sampleData as SimpleSampleWithOffset).sampleOffset ?? 0;
 	ctx.fillStyle = "#000";
 	const destWidth = destRegion.maxX-destRegion.minX;
 	const destHeight = destRegion.maxY-destRegion.minY;
 	ctx.fillRect(destRegion.minX, destRegion.minY, destWidth, destHeight);
 	ctx.fillStyle = "#FFF";
 	const midY = (destRegion.minY + destRegion.maxY) / 2;
-	if( sampleData.classRef == "x:SimpleSampleData" ) {
-		const values = sampleData.sampleValues;
+	if( true ) { //sampleData.classRef == "x:SimpleSampleData" ) {
+		const values = waveform.sampleData.sampleValues;
 		const scaledWidth = destWidth / values.length;
 		const scaledImpulseWidth = Math.max(1, scaledWidth/4);
 		for( let i=0; i<values.length; ++i ) {
 			const scaledHeight = values[i] * destHeight/2;
-			ctx.fillRect((i+sampleData.sampleOffset) * destWidth / values.length, midY, scaledImpulseWidth, 0-scaledHeight);
-			//console.log(`ctx.fillRect(${(i+sampleData.sampleOffset) * destWidth / values.length}, ${midY}, ${scaledImpulseWidth}, ${0-scaledHeight});`);
+			ctx.fillRect((i+sampleOffset) * destWidth / values.length, midY, scaledImpulseWidth, 0-scaledHeight);
 		}
 	}
 }
@@ -77,12 +65,6 @@ interface Frobulator {
 	gain : {
 		value : number,
 	}
-}
-
-class WaveformUI {
-	public canvas? : {
-		getContext(contextId:'2d') : CanvasRenderingContext2D
-	};
 }
 
 type ChangeCallback = (evt:Event)=>void;
@@ -176,82 +158,18 @@ export class SyncedWidgetGroup<T> implements ValueWidget<T> {
 	}
 }
 
-
-
-export async function doThing(canvas:HTMLCanvasElement) : Promise<Frobulator> {
-	//alert("Hei");
-	//const aFloatArray = new Float32Array(128);
-	//const someNumbers : ArrayLike<number> = aFloatArray; // that works, cool
-	const gctx = canvas.getContext("2d");
-	console.log(THE_WAVEFORM);
-	if( gctx ) {
-		console.log("We have context2d; gonna draw on it!");
-		drawWaveform(THE_WAVEFORM, gctx, {minX: 0, minY: 0, maxX: gctx.canvas.width, maxY:gctx.canvas.height});
-	} else {
-		console.error("No context2d!")
-	}
-
-	addEventListener('storage', (evt:StorageEvent) => {
-		console.log(`${evt.key} = ${evt.newValue}`);
-	});
-
-	let frobulator = {
-		gain: {
-			value: 0, // not connected to anything
-		}
-	}
-
-	const actx = new AudioContext();
-	await actx.audioWorklet.addModule('some-processors.js').then( () => {
-		const modulator = new OscillatorNode(actx);
-		const modGain = new GainNode(actx);
-		const noiseGenerator = new AudioWorkletNode(actx, 'wavetable', {
-			processorOptions: {
-				wavetable: THE_WAVEFORM,
-			}
-		});
-		noiseGenerator.connect(actx.destination);
-		
-		// Connect the oscillator to 'amplitude' AudioParam.
-		const paramAmp = noiseGenerator.parameters.get('amplitude');
-		if( paramAmp != undefined ) {
-			paramAmp.value = 0.01;
-			//modulator.connect(modGain).connect(paramAmp);
-		}
-		
-		modulator.frequency.value = 0.5;
-		modGain.gain.value = 0.01;
-		modulator.start();
-
-		frobulator = {
-			gain: {
-				get value() : number {
-					return modGain.gain.value;
-				},
-				set value(v:number) {
-					modGain.gain.value = v;
-					if( paramAmp ) paramAmp.value = v;
-				},
-			}
-		}	
-	}).catch( err => {
-		console.error(err);
-	});
-
-	return frobulator;
-}
-
-
 export class SGP0019Knob extends HTMLElement {
 	#value = 0;
 	#diameter : number;
 	#knobGroup : SVGElement;
+	#turnValue = 1;
 
 	constructor() {
 		super();
 
 		const shadow = this.attachShadow({mode: 'open'});
 		const diam = +(this.getAttribute("diameter") || "128");
+		this.#turnValue = +(this.getAttribute('turnValue') || '1');
 		this.#diameter = diam;
 		const cx = diam/2;
 		const cy = diam/2;
@@ -292,8 +210,7 @@ export class SGP0019Knob extends HTMLElement {
 		const moveProgress = (y:number) => {
 			const distPx = (beinDraggedFromY??0) - y;
 			const distTurns = distPx / knobCircumference;
-			//console.log(`Dragged ${distPx}; turns = ${distTurns}`);
-			this.#setValueInternal(beinDraggedFromT + distTurns);
+			this.#setValueInternal(beinDraggedFromT + distTurns * this.#turnValue);
 		}
 		const mouseMoved = (evt:MouseEvent) => {
 			moveProgress(evt.pageY);
@@ -342,7 +259,7 @@ export class SGP0019Knob extends HTMLElement {
 
 	#updateKnob() {
 		const cx = this.#diameter / 2, cy = this.#diameter / 2;
-		this.#knobGroup.setAttribute('transform', `rotate(${this.#value * 360}, ${cx}, ${cy})`);
+		this.#knobGroup.setAttribute('transform', `rotate(${this.#value * 360 / this.#turnValue}, ${cx}, ${cy})`);
 	}
 
 	#setValueInternal(v:number) {
@@ -357,4 +274,58 @@ export class SGP0019Knob extends HTMLElement {
 		this.#value = v;
 		this.#updateKnob();
 	}
+}
+
+
+
+//// Demo
+
+export async function doThing(canvas:HTMLCanvasElement) : Promise<Frobulator> {
+	//alert("Hei");
+	//const aFloatArray = new Float32Array(128);
+	//const someNumbers : ArrayLike<number> = aFloatArray; // that works, cool
+	const gctx = canvas.getContext("2d");
+	console.log(THE_WAVEFORM);
+	if( gctx ) {
+		console.log("We have context2d; gonna draw on it!");
+		drawWaveform(THE_WAVEFORM, gctx, {minX: 0, minY: 0, maxX: gctx.canvas.width, maxY:gctx.canvas.height});
+	} else {
+		console.error("No context2d!")
+	}
+
+	addEventListener('storage', (evt:StorageEvent) => {
+		console.log(`${evt.key} = ${evt.newValue}`);
+	});
+
+	let frobulator : {
+		gain: { value: number },
+		frequency: { value: number },
+	} = {
+		 // not connected to anything
+		gain: {
+			value: 0,
+		},
+		frequency: {
+			value: -1,
+		}
+	}
+
+	const actx = new AudioContext();
+	await actx.audioWorklet.addModule('some-processors.js').then( () => {
+		const noiseGenerator = new AudioWorkletNode(actx, 'wavetable', {
+			processorOptions: {
+				sampleData: THE_WAVEFORM.sampleData,
+			}
+		});
+		noiseGenerator.connect(actx.destination);
+		
+		frobulator = {
+			gain: noiseGenerator.parameters.get('gain') ?? { value: 0.01 },
+			frequency: noiseGenerator.parameters.get('frequency') ?? { value: -2 },
+		}	
+	}).catch( err => {
+		console.error(err);
+	});
+
+	return frobulator;
 }

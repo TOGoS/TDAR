@@ -4,7 +4,10 @@
 // For AudioParamMap#get:
 /// <reference lib="dom.iterable"/>
 
- 
+import { LinterpSample } from './wavetable.ts';
+
+
+
 // Deno's libs don't seem to know about this stuff:
 
 interface AudioParamDescriptor {
@@ -39,31 +42,57 @@ declare function registerProcessor(
 	}
 ) : undefined;
 
+
+declare let sampleRate : number;
+
+
+
 class WavetableNoiseGenerator extends AudioWorkletProcessor {
 	static get parameterDescriptors() {
-		return [{name: 'amplitude', defaultValue: 0.25, minValue: 0, maxValue: 1}];
+		return [
+			{name: 'gain', defaultValue: 0.25, minValue: 0, maxValue: 1},
+			{name: 'frequency', defaultValue:  440, minValue: 1/1024, maxValue: 1024*1024}, // TODO: Use octave instead
+		];
 	}
 
-	protected sampleData : Float32Array;
-
+	protected sample : LinterpSample;
+	protected phase = 0;
+	
 	constructor(options?: AudioWorkletNodeOptions) {
 		super(options);
-		this.sampleData = options?.processorOptions?.sampleData || [0];
+		this.sample = options?.processorOptions?.sampleData ?? {
+			sampleValues: [0],
+			sampleRightSlopes: [0],
+		}
 	}
 	
 	process(_inputs:Float32Array[][], outputs:Float32Array[][], parameters:Record<string, Float32Array>) {
 		const output = outputs[0];
-		const amplitude = parameters.amplitude;
-		const isAmplitudeConstant = amplitude.length === 1;
-		//console.log( "amplitude[0]:", amplitude[0] );
+		const gain = parameters.gain;
+		const frequency = parameters.frequency;
+		const gainIndexMask = gain.length === 1 ? 0 : 0xFFFFFFFF;
+		const frequencyIndexMask = frequency.length === 1 ? 0 : 0xFFFFFFFF;
+		
+		for( let c = 0; c < output.length; ++c ) {
+			const outputChannel = output[c];
+			let phase = this.phase;
 
-		for (let channel = 0; channel < output.length; ++channel) {
-			const outputChannel = output[channel];
+			const sv = this.sample.sampleValues;
+			const ss = this.sample.sampleRightSlopes;
+			const sl = sv.length;
+			
 			for (let i = 0; i < outputChannel.length; ++i) {
-				// This loop can branch out based on AudioParam array length, but
-				// here we took a simple approach for the demonstration purpose.
-				outputChannel[i] = 2 * (Math.random() - 0.5) *
-						(isAmplitudeConstant ? amplitude[0] : amplitude[i]);
+				const positionInSample = phase * sl;
+				const idx = Math.floor(positionInSample);
+				const rat = positionInSample - idx;
+				outputChannel[i] = gain[i & gainIndexMask] * (sv[idx] + rat * ss[idx]);
+
+				phase += frequency[i & frequencyIndexMask] / sampleRate;
+				phase -= Math.floor(phase);
+			}
+
+			if( c == output.length-1 ) {
+				this.phase = phase;
 			}
 		}
 

@@ -11,7 +11,11 @@
 <div style="color: black; background:#333; border: 2px #333 outset; padding: 5px; display: flex; flex-direction: column">
 	<span style="padding: 5px; font-family: courier new; color: white">Gain</span>
 	<sg-p0021-knob id="gain-knob" diameter="64"   value="0" style="margin: 0"></sg-p0021-knob>
-	<input type="text" id="gain-display"          value="0" style="border: none; color: #F88; background-color: black; font-family: courier new; width: 64px; margin: 0"/>
+	<input type="text" id="gain-display" value="..." style="border: none; color: #F88; background-color: black; font-family: courier new; width: 64px; margin: 0"/>
+
+	<span style="padding: 5px; font-family: courier new; color: white">Freq.</span>
+	<sg-p0021-knob id="frequency-knob" diameter="64" value="220" turnValue="50" style="margin: 0"></sg-p0021-knob>
+	<input type="text" id="frequency-display" value="..." style="border: none; color: #F88; background-color: black; font-family: courier new; width: 64px; margin: 0"/>
 </div>
 
 </body>
@@ -34,5 +38,14 @@
 		frobulator.gain,
 	]);
 	gainMetaWidget.value = 0.01;
+
+	const frequencyKnob = document.getElementById("frequency-knob");
+	const frequencyDisplay = document.getElementById("frequency-display");
+	const frequencyMetaWidget = new SyncedWidgetGroup([
+		frequencyKnob,
+		digitalDisplayWrapper(frequencyDisplay),
+		frobulator.frequency,
+	]);
+	frequencyMetaWidget.value = 225;
 </script>
 </html>

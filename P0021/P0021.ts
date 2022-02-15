@@ -115,8 +115,16 @@ export function digitalDisplayWrapper(widget:ValueWidget<string>) : ValueWidget<
 export class SyncedWidgetGroup<T> implements ValueWidget<T> {
 	#value : T|undefined;
 	#changeListeners : ChangeCallback[] = [];
+	#widgets : ValueWidget<T>[];
 
-	constructor(public widgets:ValueWidget<T>[]) {
+	constructor(name:string, widgets:ValueWidget<T>[]) {
+		widgets = widgets.filter(w => {
+			if( w == undefined ) {
+				console.warn("null/undefined widget passed as "+name+" component");
+				return false;
+			}
+			return true;
+		});
 		for( let i=0; i<widgets.length; ++i ) {
 			const widgetIndex = i;
 			const widget = widgets[widgetIndex];
@@ -126,6 +134,7 @@ export class SyncedWidgetGroup<T> implements ValueWidget<T> {
 				});
 			}
 		}
+		this.#widgets = widgets;
 	}
 
 	/**
@@ -135,9 +144,9 @@ export class SyncedWidgetGroup<T> implements ValueWidget<T> {
 	 */
 	#setValue(v:T, initiatingWidgetIndex:number) {
 		this.#value = v;
-		for( let j=0; j<this.widgets.length; ++j ) {
+		for( let j=0; j<this.#widgets.length; ++j ) {
 			if( j == initiatingWidgetIndex ) continue;
-			this.widgets[j].value = v;
+			this.#widgets[j].value = v;
 		}
 		if( initiatingWidgetIndex >= 0 ) {
 			const evt = new Event("change");
@@ -280,17 +289,77 @@ export class SGP0019Knob extends HTMLElement {
 
 //// Demo
 
+class SimpleValueNode<T> implements ValueWidget<T> {
+	#onSet: ()=>void;
+	#value: T;
+	#changeListeners : ChangeCallback[] = [];
+
+	constructor(value:T, onSet:()=>void = ()=>{}) {
+		this.#value = value;
+		this.#onSet = onSet;
+	}
+	addEventListener(_name:"change", callback:(evt:Event)=>void) {
+		this.#changeListeners.push(callback);
+	}
+	set value(value:T) {
+		this.#value = value;
+		this.#onSet();
+	}
+	get value() : T {
+		return this.#value;
+	}
+	/** Update internally; should only be called from 'behind' */
+	public update(v:T) {
+		console.log(`SimpleValueNode: updating to ${v}`);
+		this.#value = v;
+		const evt = new Event("change");
+		for( const c of this.#changeListeners ) {
+			c(evt);
+		}
+	}
+}
+
+// TODO: Wait until params changed,
+// recalculate in separate worker thread so as to not slow down the UI.
+// maybe have a 'recalculating' indicator light somewhere, or an hourglass icon on the screen
+class DemoWaveformGenerator {
+	protected paramsChanged() {
+		console.log("waveform generator: params have changed; amNoiseLevel = "+this.amNoiseLevel.value);
+		this.waveform.update(
+			{
+				sampleData: generateSample(128, (phase:number) => {
+					const am = 1 - Math.random() * this.amNoiseLevel.value;
+					return Math.sin(phase * Math.PI * 2) * am;
+				}),
+				cyclesSampled: 1,
+			}
+		);
+	}
+	
+	public readonly waveform = new SimpleValueNode(THE_WAVEFORM)
+	public readonly sampleLength = new SimpleValueNode(1024, this.paramsChanged.bind(this));
+	public readonly amNoiseLevel = new SimpleValueNode(0, this.paramsChanged.bind(this));
+}
+
 export async function doThing(canvas:HTMLCanvasElement) : Promise<Frobulator> {
 	//alert("Hei");
 	//const aFloatArray = new Float32Array(128);
 	//const someNumbers : ArrayLike<number> = aFloatArray; // that works, cool
-	const gctx = canvas.getContext("2d");
-	console.log(THE_WAVEFORM);
-	if( gctx ) {
-		console.log("We have context2d; gonna draw on it!");
-		drawWaveform(THE_WAVEFORM, gctx, {minX: 0, minY: 0, maxX: gctx.canvas.width, maxY:gctx.canvas.height});
-	} else {
-		console.error("No context2d!")
+
+	const waveformGenerator = new DemoWaveformGenerator();
+
+	const waveformDisplay = {
+		waveform: {
+			set value(waveform:SampledWaveform) {
+				const gctx = canvas.getContext("2d");
+				if( gctx ) {
+					console.log("We have context2d; gonna draw on it!");
+					drawWaveform(waveform, gctx, {minX: 0, minY: 0, maxX: gctx.canvas.width, maxY:gctx.canvas.height});
+				} else {
+					console.error("No context2d!")
+				}
+			}
+		}
 	}
 
 	addEventListener('storage', (evt:StorageEvent) => {
@@ -300,6 +369,7 @@ export async function doThing(canvas:HTMLCanvasElement) : Promise<Frobulator> {
 	let frobulator : {
 		gain: { value: number },
 		frequency: { value: number },
+		amNoiseLevel: { value: number },
 	} = {
 		 // not connected to anything
 		gain: {
@@ -307,22 +377,47 @@ export async function doThing(canvas:HTMLCanvasElement) : Promise<Frobulator> {
 		},
 		frequency: {
 			value: -1,
-		}
+		},
+		amNoiseLevel: {
+			value: 0,
+		},
 	}
 
+	let wavetablePlayerPort : MessagePort|undefined;
+
+	const waveformVariable = new SyncedWidgetGroup<SampledWaveform>("waveform", [
+		waveformDisplay.waveform,
+		waveformGenerator.waveform,
+		{
+			set value(v:SampledWaveform) {
+				if( wavetablePlayerPort ) {
+					console.log("sending new sample data to wavetable player");
+					wavetablePlayerPort.postMessage({
+						commandName: "set-sample-data",
+						payload: v.sampleData,
+					});
+				}
+			}
+		}
+	]);
+	// Initialize to some basic thing so it's not not set
+	waveformVariable.value = THE_WAVEFORM;
+	
 	const actx = new AudioContext();
 	await actx.audioWorklet.addModule('some-processors.js').then( () => {
 		const noiseGenerator = new AudioWorkletNode(actx, 'wavetable', {
 			processorOptions: {
-				sampleData: THE_WAVEFORM.sampleData,
+				sampleData: waveformVariable.value.sampleData,
 			}
 		});
+		wavetablePlayerPort = noiseGenerator.port;
 		noiseGenerator.connect(actx.destination);
 		
 		frobulator = {
 			gain: noiseGenerator.parameters.get('gain') ?? { value: 0.01 },
 			frequency: noiseGenerator.parameters.get('frequency') ?? { value: -2 },
-		}	
+			amNoiseLevel: waveformGenerator.amNoiseLevel,
+		}
 	}).catch( err => {
 		console.error(err);
 	});

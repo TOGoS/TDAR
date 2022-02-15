@@ -64,6 +64,15 @@ class WavetableNoiseGenerator extends AudioWorkletProcessor {
 			sampleValues: [0],
 			sampleRightSlopes: [0],
 		}
+		///console.log("WavetableNoiseGenerator: Registering 'message' event listener on my port");
+		// this.port.addEventListener("message" ...) doesn't seem to work!  use port.onmessage = ... instead
+		this.port.onmessage = (mevt) => {
+			//console.log("WavetableNoiseGenerator: received message from 'onmessage'");
+			if( mevt.data.commandName == "set-sample-data" ) {
+				//console.log("WavetableNoiseGenerator: received set-sample-data command");
+				this.sample = mevt.data.payload;
+			}
+		}
 	}
 	
 	process(_inputs:Float32Array[][], outputs:Float32Array[][], parameters:Record<string, Float32Array>) {
@@ -72,7 +81,7 @@ class WavetableNoiseGenerator extends AudioWorkletProcessor {
 		const frequency = parameters.frequency;
 		const gainIndexMask = gain.length === 1 ? 0 : 0xFFFFFFFF;
 		const frequencyIndexMask = frequency.length === 1 ? 0 : 0xFFFFFFFF;
-		
+
 		for( let c = 0; c < output.length; ++c ) {
 			const outputChannel = output[c];
 			let phase = this.phase;

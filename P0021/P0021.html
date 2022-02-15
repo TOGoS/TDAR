@@ -2,20 +2,52 @@
 <html>
 <head>
 <meta charset="utf-8"/>
+<style>
+	.control-subpanel {
+		color: black;
+		background:#333;
+		border: 2px #333 outset;
+		padding: 5px;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+	}
+	.control-label {
+		padding: 5px;
+		font-family: courier new;
+		color: white;
+	}
+	.value-display {
+		border: none;
+		color: #F88;
+		background-color: black;
+		font-family: courier new;
+		width: 64px;
+		margin: 0;
+	}
+</style>
 <title>P0021</title>
 </head>
 <body style="background-color: #181818; margin: 0; padding: 0; display: flex; flex-direction: row; width: 100vw; height: 100vh; align-items:center; justify-content:center; gap: 5px">
 
 <canvas style="background-color: black" id="the-wave-canv" width="512" height="384"></canvas>
 
-<div style="color: black; background:#333; border: 2px #333 outset; padding: 5px; display: flex; flex-direction: column">
-	<span style="padding: 5px; font-family: courier new; color: white">Gain</span>
-	<sg-p0021-knob id="gain-knob" diameter="64"   value="0" style="margin: 0"></sg-p0021-knob>
-	<input type="text" id="gain-display" value="..." style="border: none; color: #F88; background-color: black; font-family: courier new; width: 64px; margin: 0"/>
-
-	<span style="padding: 5px; font-family: courier new; color: white">Freq.</span>
-	<sg-p0021-knob id="frequency-knob" diameter="64" value="220" turnValue="50" style="margin: 0"></sg-p0021-knob>
-	<input type="text" id="frequency-display" value="..." style="border: none; color: #F88; background-color: black; font-family: courier new; width: 64px; margin: 0"/>
+<div>
+	<div class="control-subpanel">
+		<span class="control-label">Gain</span>
+		<sg-p0021-knob id="gain-knob" diameter="64" value="0" style="margin: 0"></sg-p0021-knob>
+		<input type="text" id="gain-display" value="..." class="value-display"/>
+	</div>
+	<div class="control-subpanel">
+		<span class="control-label">Freq.</span>
+		<sg-p0021-knob id="frequency-knob" diameter="64" value="220" turnValue="50" style="margin: 0"></sg-p0021-knob>
+		<input type="text" id="frequency-display" value="..." class="value-display"/>
+	</div>
+	<div class="control-subpanel">
+		<span class="control-label">AM Noise</span>
+		<sg-p0021-knob id="am-noise-level-knob" diameter="64" value="0" turnValue="1" style="margin: 0"></sg-p0021-knob>
+		<input type="text" id="am-noise-level-display" value="..." class="value-display"/>
+	</div>
 </div>
 
 </body>
@@ -32,7 +64,7 @@
 
 	const gainKnob = document.getElementById("gain-knob");
 	const gainDisplay = document.getElementById('gain-display');
-	const gainMetaWidget = new SyncedWidgetGroup([
+	const gainMetaWidget = new SyncedWidgetGroup("gain", [
 		gainKnob,
 		digitalDisplayWrapper(gainDisplay),
 		frobulator.gain,
@@ -41,11 +73,18 @@
 
 	const frequencyKnob = document.getElementById("frequency-knob");
 	const frequencyDisplay = document.getElementById("frequency-display");
-	const frequencyMetaWidget = new SyncedWidgetGroup([
+	const frequencyMetaWidget = new SyncedWidgetGroup("frequency", [
 		frequencyKnob,
 		digitalDisplayWrapper(frequencyDisplay),
 		frobulator.frequency,
 	]);
 	frequencyMetaWidget.value = 225;
+	
+	const amNoiseLevelMetaWidget = new SyncedWidgetGroup("am-noise-level", [
+		document.getElementById("am-noise-level-knob"),
+		digitalDisplayWrapper(document.getElementById("am-noise-level-display")),
+		frobulator.amNoiseLevel,
+	]);
+	amNoiseLevelMetaWidget.value = 0.1;
 </script>
 </html>

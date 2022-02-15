@@ -17,31 +17,22 @@
 </body>
 
 <script type="module">
-	import { doThing, SGP0019Knob } from './P0021.js';
+	import { doThing } from './P0021.js';
 
 	const theCanv = document.getElementById("the-wave-canv");
 	const frobulator = await doThing(theCanv);
 
-	const SG_P0021_KNOB_ELEMENT_TYPE = customElements.define('sg-p0021-knob', SGP0019Knob);
+	import { SGP0019Knob, SyncedWidgetGroup, digitalDisplayWrapper } from './P0021.js';
 
-	function toDisplayValue(v) {
-		let xx = v.toFixed(4);
-		if( !xx.startsWith("-") ) xx = "+" + xx;
-		return xx;
-	}
+	const SG_P0021_KNOB_ELEMENT_TYPE = customElements.define('sg-p0021-knob', SGP0019Knob);
 
 	const gainKnob = document.getElementById("gain-knob");
 	const gainDisplay = document.getElementById('gain-display');
-	// Oh no, the UI problem!
-	gainKnob.value = frobulator.gain;
-	gainDisplay.value = toDisplayValue(frobulator.gain);
-	gainKnob.addEventListener('change', (evt) => {
-		gainDisplay.value = toDisplayValue(gainKnob.value);
-		frobulator.gain   = gainKnob.value;
-	});
-	gainDisplay.addEventListener('change', (evt) => {
-		gainKnob.value  = +gainDisplay.value;
-		frobulator.gain = +gainDisplay.value;
-	});
+	const gainMetaWidget = new SyncedWidgetGroup([
+		gainKnob,
+		digitalDisplayWrapper(gainDisplay),
+		frobulator.gain,
+	]);
+	gainMetaWidget.value = 0.01;
 </script>
 </html>

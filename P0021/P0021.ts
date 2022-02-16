@@ -319,6 +319,49 @@ class SimpleValueNode<T> implements ValueWidget<T> {
 	}
 }
 
+/**
+ * Random number seed generator,
+ * Source: https://stackoverflow.com/a/47593316
+ */
+function xmur3(str:string) : () => number {
+	let i : number, h : number;
+	for(i = 0, h = 1779033703 ^ str.length; i < str.length; i++) {
+		 h = Math.imul(h ^ str.charCodeAt(i), 3432918353);
+		 h = h << 13 | h >>> 19;
+	}
+	return function() {
+		 h = Math.imul(h ^ (h >>> 16), 2246822507);
+		 h = Math.imul(h ^ (h >>> 13), 3266489909);
+		 return (h ^= h >>> 16) >>> 0;
+	}
+}
+
+/** Random number generator
+ * Source: https://stackoverflow.com/a/47593316
+*/
+function sfc32(a:number, b:number, c:number, d:number) : () => number {
+	return function() {
+	  a >>>= 0; b >>>= 0; c >>>= 0; d >>>= 0; 
+	  let t = (a + b) | 0;
+	  a = b ^ b >>> 9;
+	  b = c + (c << 3) | 0;
+	  c = (c << 21 | c >>> 11);
+	  d = d + 1 | 0;
+	  t = t + d | 0;
+	  c = c + t | 0;
+	  return (t >>> 0) / 4294967296;
+	}
+}
+
+function mkRandom(seed:string) {
+	const hash = xmur3(seed);
+	const a = hash();
+	const b = hash();
+	const c = hash();
+	const d = hash();
+	return sfc32(a,b,c,d);
+}
+
 // TODO: Wait until params changed,
 // recalculate in separate worker thread so as to not slow down the UI.
 // maybe have a 'recalculating' indicator light somewhere, or an hourglass icon on the screen
@@ -326,9 +369,10 @@ class DemoWaveformGenerator {
 	#recalculationQueued = false;
 
 	protected generateNewWaveform() : SampledWaveform {
+		const rand = mkRandom(this.randomSeed.value);
 		return {
 			sampleData: generateSample(128, (phase:number) => {
-				const am = 1 - Math.random() * this.amNoiseLevel.value;
+				const am = 1 - rand() * this.amNoiseLevel.value;
 				return Math.sin(phase * Math.PI * 2 * this.cycleCount.value) * am;
 			}),
 			cyclesSampled: this.cycleCount.value,
@@ -350,6 +394,7 @@ class DemoWaveformGenerator {
 	public readonly sampleLength = new SimpleValueNode(1024, this.paramsChanged.bind(this));
 	public readonly cycleCount = new SimpleValueNode(1, this.paramsChanged.bind(this));
 	public readonly amNoiseLevel = new SimpleValueNode(0, this.paramsChanged.bind(this));
+	public readonly randomSeed = new SimpleValueNode("aaa", this.paramsChanged.bind(this));
 }
 
 export async function doThing(canvas:HTMLCanvasElement) : Promise<Frobulator> {

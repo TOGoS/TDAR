@@ -323,21 +323,32 @@ class SimpleValueNode<T> implements ValueWidget<T> {
 // recalculate in separate worker thread so as to not slow down the UI.
 // maybe have a 'recalculating' indicator light somewhere, or an hourglass icon on the screen
 class DemoWaveformGenerator {
+	#recalculationQueued = false;
+
+	protected generateNewWaveform() : SampledWaveform {
+		return {
+			sampleData: generateSample(128, (phase:number) => {
+				const am = 1 - Math.random() * this.amNoiseLevel.value;
+				return Math.sin(phase * Math.PI * 2 * this.cycleCount.value) * am;
+			}),
+			cyclesSampled: this.cycleCount.value,
+		};
+	}
+
 	protected paramsChanged() {
-		console.log("waveform generator: params have changed; amNoiseLevel = "+this.amNoiseLevel.value);
-		this.waveform.update(
-			{
-				sampleData: generateSample(128, (phase:number) => {
-					const am = 1 - Math.random() * this.amNoiseLevel.value;
-					return Math.sin(phase * Math.PI * 2) * am;
-				}),
-				cyclesSampled: 1,
-			}
-		);
+		if( this.#recalculationQueued ) return;
+
+		setTimeout(() => {
+			this.#recalculationQueued = false;
+			this.waveform.update(this.generateNewWaveform());
+		}, 10);
+
+		this.#recalculationQueued = true;
 	}
 	
 	public readonly waveform = new SimpleValueNode(THE_WAVEFORM)
 	public readonly sampleLength = new SimpleValueNode(1024, this.paramsChanged.bind(this));
+	public readonly cycleCount = new SimpleValueNode(1, this.paramsChanged.bind(this));
 	public readonly amNoiseLevel = new SimpleValueNode(0, this.paramsChanged.bind(this));
 }
 
@@ -370,17 +381,13 @@ export async function doThing(canvas:HTMLCanvasElement) : Promise<Frobulator> {
 		gain: { value: number },
 		frequency: { value: number },
 		amNoiseLevel: { value: number },
+		cycleCount: { value: number },
 	} = {
 		 // not connected to anything
-		gain: {
-			value: 0,
-		},
-		frequency: {
-			value: -1,
-		},
-		amNoiseLevel: {
-			value: 0,
-		},
+		gain: { value: 0, },
+		frequency: { value: -1, },
+		amNoiseLevel: { value: 0, },
+		cycleCount: { value: 1., }
 	}
 
 	let wavetablePlayerPort : MessagePort|undefined;
@@ -393,8 +400,8 @@ export async function doThing(canvas:HTMLCanvasElement) : Promise<Frobulator> {
 				if( wavetablePlayerPort ) {
 					console.log("sending new sample data to wavetable player");
 					wavetablePlayerPort.postMessage({
-						commandName: "set-sample-data",
-						payload: v.sampleData,
+						commandName: "set-waveform",
+						payload: v,
 					});
 				}
 			}
@@ -407,7 +414,7 @@ export async function doThing(canvas:HTMLCanvasElement) : Promise<Frobulator> {
 	await actx.audioWorklet.addModule('some-processors.js').then( () => {
 		const noiseGenerator = new AudioWorkletNode(actx, 'wavetable', {
 			processorOptions: {
-				sampleData: waveformVariable.value.sampleData,
+				waveform: waveformVariable.value,
 			}
 		});
 		wavetablePlayerPort = noiseGenerator.port;
@@ -417,6 +424,7 @@ export async function doThing(canvas:HTMLCanvasElement) : Promise<Frobulator> {
 			gain: noiseGenerator.parameters.get('gain') ?? { value: 0.01 },
 			frequency: noiseGenerator.parameters.get('frequency') ?? { value: -2 },
 			amNoiseLevel: waveformGenerator.amNoiseLevel,
+			cycleCount: waveformGenerator.cycleCount,
 		}
 	}).catch( err => {
 		console.error(err);

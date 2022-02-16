@@ -48,6 +48,10 @@
 		<sg-p0021-knob id="am-noise-level-knob" diameter="64" value="0" turnValue="1" style="margin: 0"></sg-p0021-knob>
 		<input type="text" id="am-noise-level-display" value="..." class="value-display"/>
 	</div>
+	<div class="control-subpanel">
+		<span class="control-label">Cycles</span>
+		<input type="number" id="cycle-count-display" value="1" min="1" max="10" class="value-display"/>
+	</div>
 </div>
 
 </body>
@@ -86,5 +90,10 @@
 		frobulator.amNoiseLevel,
 	]);
 	amNoiseLevelMetaWidget.value = 0.1;
+
+	const cyclesMetaWidget = new SyncedWidgetGroup("cycle-count", [
+		document.getElementById("cycle-count-display"),
+		frobulator.cycleCount,
+	]);
 </script>
 </html>

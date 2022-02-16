@@ -4,7 +4,7 @@
 // For AudioParamMap#get:
 /// <reference lib="dom.iterable"/>
 
-import { LinterpSample } from './wavetable.ts';
+import { LinterpSample, SampledWaveform } from './wavetable.ts';
 
 
 
@@ -55,22 +55,25 @@ class WavetableNoiseGenerator extends AudioWorkletProcessor {
 		];
 	}
 
-	protected sample : LinterpSample;
+	protected waveform : SampledWaveform<LinterpSample>;
 	protected phase = 0;
 	
 	constructor(options?: AudioWorkletNodeOptions) {
 		super(options);
-		this.sample = options?.processorOptions?.sampleData ?? {
-			sampleValues: [0],
-			sampleRightSlopes: [0],
+		this.waveform = options?.processorOptions?.waveform ?? {
+			cyclesSampled: 1,
+			sampleData: {
+				sampleValues: [0],
+				sampleRightSlopes: [0],
+			}
 		}
 		///console.log("WavetableNoiseGenerator: Registering 'message' event listener on my port");
 		// this.port.addEventListener("message" ...) doesn't seem to work!  use port.onmessage = ... instead
 		this.port.onmessage = (mevt) => {
 			//console.log("WavetableNoiseGenerator: received message from 'onmessage'");
-			if( mevt.data.commandName == "set-sample-data" ) {
+			if( mevt.data.commandName == "set-waveform" ) {
 				//console.log("WavetableNoiseGenerator: received set-sample-data command");
-				this.sample = mevt.data.payload;
+				this.waveform = mevt.data.payload;
 			}
 		}
 	}
@@ -81,14 +84,15 @@ class WavetableNoiseGenerator extends AudioWorkletProcessor {
 		const frequency = parameters.frequency;
 		const gainIndexMask = gain.length === 1 ? 0 : 0xFFFFFFFF;
 		const frequencyIndexMask = frequency.length === 1 ? 0 : 0xFFFFFFFF;
-
+		
+		const sampleRateTimesCycleCount = sampleRate * this.waveform.cyclesSampled;
+		const sv = this.waveform.sampleData.sampleValues;
+		const ss = this.waveform.sampleData.sampleRightSlopes;
+		const sl = sv.length;
+		
 		for( let c = 0; c < output.length; ++c ) {
 			const outputChannel = output[c];
 			let phase = this.phase;
-
-			const sv = this.sample.sampleValues;
-			const ss = this.sample.sampleRightSlopes;
-			const sl = sv.length;
 			
 			for (let i = 0; i < outputChannel.length; ++i) {
 				const positionInSample = phase * sl;
@@ -96,7 +100,7 @@ class WavetableNoiseGenerator extends AudioWorkletProcessor {
 				const rat = positionInSample - idx;
 				outputChannel[i] = gain[i & gainIndexMask] * (sv[idx] + rat * ss[idx]);
 
-				phase += frequency[i & frequencyIndexMask] / sampleRate;
+				phase += frequency[i & frequencyIndexMask] / sampleRateTimesCycleCount;
 				phase -= Math.floor(phase);
 			}
 

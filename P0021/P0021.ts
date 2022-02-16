@@ -6,11 +6,11 @@
 
 import { SampledWaveform, LinterpSample, SimpleSample, SimpleSampleWithOffset } from './wavetable.ts';
 
-function generateSample(length:number, generator:(phase:number)=>number) : LinterpSample {
+function generateSample(length:number, generator:(phase:number, index:number)=>number) : LinterpSample {
 	const sampleValues = new Float32Array(length);
 	const sampleRightSlopes = new Float32Array(length);
 	for( let i=0; i<length; ++i ) {
-		sampleValues[i] = generator(i / length);
+		sampleValues[i] = generator(i / length, i);
 	}
 	for( let i=0; i<length; ++i ) {
 		const rightIndex = (i+1)%length;
@@ -117,7 +117,9 @@ export class SyncedWidgetGroup<T> implements ValueWidget<T> {
 	#changeListeners : ChangeCallback[] = [];
 	#widgets : ValueWidget<T>[];
 
-	constructor(name:string, widgets:ValueWidget<T>[]) {
+	constructor(name:string, widgets:ValueWidget<T>[], initializerIndex:number|null=null) {
+		const initializer = initializerIndex === null ? undefined : widgets[initializerIndex < 0 ? widgets.length + initializerIndex : initializerIndex];
+		
 		widgets = widgets.filter(w => {
 			if( w == undefined ) {
 				console.warn("null/undefined widget passed as "+name+" component");
@@ -135,8 +137,16 @@ export class SyncedWidgetGroup<T> implements ValueWidget<T> {
 			}
 		}
 		this.#widgets = widgets;
+		
+		this.#refreshFrom(initializer ? widgets.indexOf(initializer) : -1);
 	}
 
+	#refreshFrom(widgetIndex:number) {
+		if( widgetIndex >= 0 && widgetIndex < this.#widgets.length ) {
+			this.#setValue(this.#widgets[widgetIndex].value, widgetIndex);
+		}
+	}
+	
 	/**
 	 * Update the value, either inwardly or outwardly
 	 * @param v 
@@ -310,7 +320,7 @@ class SimpleValueNode<T> implements ValueWidget<T> {
 	}
 	/** Update internally; should only be called from 'behind' */
 	public update(v:T) {
-		console.log(`SimpleValueNode: updating to ${v}`);
+		//console.log(`SimpleValueNode: updating to ${v}`);
 		this.#value = v;
 		const evt = new Event("change");
 		for( const c of this.#changeListeners ) {
@@ -362,21 +372,74 @@ function mkRandom(seed:string) {
 	return sfc32(a,b,c,d);
 }
 
+interface WFGInput {
+	index : number;
+	phase : number;
+	randomValues : ArrayLike<number>;
+	x : number;
+	y : number;
+	aux : number;
+}
+
+type WaveformGeneratorFunction = (input:WFGInput) => number;
+
+const DEFAULT_WFGI_SOURCE = "Math.sin( phase * 2 * Math.PI ) * (1 - randomValues[index] * aux)";
+
+function compileWavefunctionGenerator(source:string) {
+	const fullSource =
+		"(input => {\n" +
+		"\tconst phase = input.phase;\n" +
+		"\tconst randomValues = input.randomValues;\n" +
+		"\tconst index = input.index;\n" +
+		"\tconst aux = input.aux;\n" +
+		"\treturn "+source.replaceAll("\n","\n\t")+";\n" +
+		"})\n";
+	console.log("Compiling "+fullSource);
+	return eval(fullSource);
+}
+
+
 // TODO: Wait until params changed,
 // recalculate in separate worker thread so as to not slow down the UI.
 // maybe have a 'recalculating' indicator light somewhere, or an hourglass icon on the screen
 class DemoWaveformGenerator {
 	#recalculationQueued = false;
 
+	constructor() {
+		this.sourceChanged(); // Force recalculation so initial values make sense
+	}
+
 	protected generateNewWaveform() : SampledWaveform {
 		const rand = mkRandom(this.randomSeed.value);
+		const sampleCount = 128;
+		const cycleCount = this.cycleCount.value;
+		const randomValues = new Float32Array(sampleCount);
+		for( let i=0; i<sampleCount; ++i ) {
+			randomValues[i] = rand();
+		}
 		return {
-			sampleData: generateSample(128, (phase:number) => {
-				const am = 1 - rand() * this.amNoiseLevel.value;
-				return Math.sin(phase * Math.PI * 2 * this.cycleCount.value) * am;
+			sampleData: generateSample(sampleCount, (phase:number, index:number) => {
+				const wfgi : WFGInput = {
+					index,
+					phase: phase * cycleCount,
+					randomValues,
+					x: 0,
+					y: 0,
+					aux: this.aux.value,
+				};
+				return this.waveformGenerator.value(wfgi);
+				//const am = 1 - rand() * this.aux.value;
+				//return Math.sin(phase * Math.PI * 2 * this.cycleCount.value) * am;
 			}),
-			cyclesSampled: this.cycleCount.value,
+			cyclesSampled: cycleCount,
 		};
+	}
+
+	protected clearLog() {
+		this.waveformGenerationLog.update("");
+	}
+	protected appendToLog(message:string) {
+		this.waveformGenerationLog.update( this.waveformGenerationLog.value + message );
 	}
 
 	protected paramsChanged() {
@@ -384,17 +447,45 @@ class DemoWaveformGenerator {
 
 		setTimeout(() => {
 			this.#recalculationQueued = false;
-			this.waveform.update(this.generateNewWaveform());
+			try {
+				this.waveform.update(this.generateNewWaveform());
+			} catch( err ) {
+				this.appendToLog("Error generating waveform:\n"+err.stack+"\n");
+			}
 		}, 10);
 
 		this.#recalculationQueued = true;
 	}
+
+	#changecb = this.paramsChanged.bind(this);
+
+	protected sourceChanged() {
+		const source = this.waveformGeneratorSource.value;
+		this.waveformGenerationLog.value = "Compiling...";
+		try {
+			// TODO: Maybe test that the function actually works!
+			this.waveformGenerator.value = compileWavefunctionGenerator(source);
+			this.appendToLog("Okay\n");
+		} catch( e ) {
+			this.appendToLog("Error:\n");
+			this.appendToLog(e.stack+"\n\nSource:\n\t"+source.replaceAll("\n","\n\t"));
+		}
+	}
 	
-	public readonly waveform = new SimpleValueNode(THE_WAVEFORM)
-	public readonly sampleLength = new SimpleValueNode(1024, this.paramsChanged.bind(this));
-	public readonly cycleCount = new SimpleValueNode(1, this.paramsChanged.bind(this));
-	public readonly amNoiseLevel = new SimpleValueNode(0, this.paramsChanged.bind(this));
-	public readonly randomSeed = new SimpleValueNode("aaa", this.paramsChanged.bind(this));
+	// Outputs
+	public readonly waveform = new SimpleValueNode(THE_WAVEFORM);
+	public readonly waveformGenerationLog = new SimpleValueNode<string>("");
+
+	// Inputs
+	public readonly waveformGeneratorSource = new SimpleValueNode<string>(DEFAULT_WFGI_SOURCE, this.sourceChanged.bind(this));
+	public readonly waveformGenerator = new SimpleValueNode<WaveformGeneratorFunction>(
+		(input) => { return Math.cos(input.phase * 2 * Math.PI) },
+		this.#changecb
+	);
+	public readonly sampleLength = new SimpleValueNode(1024, this.#changecb);
+	public readonly cycleCount = new SimpleValueNode(1, this.#changecb);
+	public readonly aux = new SimpleValueNode(0, this.#changecb);
+	public readonly randomSeed = new SimpleValueNode("aaa", this.#changecb);
 }
 
 export async function doThing(canvas:HTMLCanvasElement) : Promise<Frobulator> {
@@ -409,10 +500,10 @@ export async function doThing(canvas:HTMLCanvasElement) : Promise<Frobulator> {
 			set value(waveform:SampledWaveform) {
 				const gctx = canvas.getContext("2d");
 				if( gctx ) {
-					console.log("We have context2d; gonna draw on it!");
+					//console.log("We have context2d; gonna draw on it!");
 					drawWaveform(waveform, gctx, {minX: 0, minY: 0, maxX: gctx.canvas.width, maxY:gctx.canvas.height});
 				} else {
-					console.error("No context2d!")
+					//console.error("waveform display: No context2d!")
 				}
 			}
 		}
@@ -425,14 +516,18 @@ export async function doThing(canvas:HTMLCanvasElement) : Promise<Frobulator> {
 	let frobulator : {
 		gain: { value: number },
 		frequency: { value: number },
-		amNoiseLevel: { value: number },
+		aux: { value: number },
 		cycleCount: { value: number },
+		wavformGeneratorSource: { value: string },
+		waveformGenerationLog: { value: string },
 	} = {
 		 // not connected to anything
 		gain: { value: 0, },
 		frequency: { value: -1, },
-		amNoiseLevel: { value: 0, },
-		cycleCount: { value: 1., }
+		aux: { value: 0, },
+		cycleCount: { value: 1, },
+		wavformGeneratorSource: { value: DEFAULT_WFGI_SOURCE },
+		waveformGenerationLog: { value: "XXX" },
 	}
 
 	let wavetablePlayerPort : MessagePort|undefined;
@@ -443,7 +538,7 @@ export async function doThing(canvas:HTMLCanvasElement) : Promise<Frobulator> {
 		{
 			set value(v:SampledWaveform) {
 				if( wavetablePlayerPort ) {
-					console.log("sending new sample data to wavetable player");
+					//console.log("sending new sample data to wavetable player");
 					wavetablePlayerPort.postMessage({
 						commandName: "set-waveform",
 						payload: v,
@@ -468,8 +563,10 @@ export async function doThing(canvas:HTMLCanvasElement) : Promise<Frobulator> {
 		frobulator = {
 			gain: noiseGenerator.parameters.get('gain') ?? { value: 0.01 },
 			frequency: noiseGenerator.parameters.get('frequency') ?? { value: -2 },
-			amNoiseLevel: waveformGenerator.amNoiseLevel,
+			aux: waveformGenerator.aux,
 			cycleCount: waveformGenerator.cycleCount,
+			wavformGeneratorSource: waveformGenerator.waveformGeneratorSource,
+			waveformGenerationLog: waveformGenerator.waveformGenerationLog,
 		}
 	}).catch( err => {
 		console.error(err);

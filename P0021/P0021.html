@@ -3,54 +3,88 @@
 <head>
 <meta charset="utf-8"/>
 <style>
+	* {
+		box-sizing: border-box;
+	}
+	.control-column {
+		margin: 0;
+		padding: 0;
+	}
 	.control-subpanel {
 		color: black;
 		background:#333;
-		border: 2px #333 outset;
 		padding: 5px;
+		margin: 1px;
 		display: flex;
 		flex-direction: column;
 		align-items: center;
+
+		border: 1px solid;
+		border-color: #555 #222 #222 #444;
 	}
 	.control-label {
 		padding: 5px;
 		font-family: courier new;
+		filter: drop-shadow(-1px 0px 0.5px #000) drop-shadow(0px -1px 0.5px #000) drop-shadow(1px 1px 0.5px #555);
 		color: white;
 	}
-	.value-display {
+	.numeric-value-display, .large-value-display {
 		border: none;
 		color: #F88;
 		background-color: black;
 		font-family: courier new;
+		margin: 2px;
+		border: 2px #333 inset;
+		border: 1px solid;
+		border-color: #222 #444 #555 #222;
+	}
+	.numeric-value-display {
 		width: 64px;
-		margin: 0;
+	}
+	.large-value-display {
+	}
+	.large-value-display[readonly] {
+		color: gray;
 	}
 </style>
 <title>P0021</title>
 </head>
 <body style="background-color: #181818; margin: 0; padding: 0; display: flex; flex-direction: row; width: 100vw; height: 100vh; align-items:center; justify-content:center; gap: 5px">
 
-<canvas style="background-color: black" id="the-wave-canv" width="512" height="384"></canvas>
 
-<div>
+<div class="control-column">
+	<div class="control-subpanel">
+		<span class="control-label">Waveform</span>
+		<canvas style="background-color: black" id="the-wave-canv" width="512" height="384"></canvas>
+	</div>
+</div>
+
+<div class="control-column">
 	<div class="control-subpanel">
 		<span class="control-label">Gain</span>
 		<sg-p0021-knob id="gain-knob" diameter="64" value="0" style="margin: 0"></sg-p0021-knob>
-		<input type="text" id="gain-display" value="..." class="value-display"/>
+		<input type="text" id="gain-display" value="..." class="numeric-value-display"/>
 	</div>
 	<div class="control-subpanel">
 		<span class="control-label">Freq.</span>
 		<sg-p0021-knob id="frequency-knob" diameter="64" value="220" turnValue="50" style="margin: 0"></sg-p0021-knob>
-		<input type="text" id="frequency-display" value="..." class="value-display"/>
+		<input type="text" id="frequency-display" value="..." class="numeric-value-display"/>
 	</div>
 	<div class="control-subpanel">
-		<span class="control-label">AM Noise</span>
-		<sg-p0021-knob id="am-noise-level-knob" diameter="64" value="0" turnValue="1" style="margin: 0"></sg-p0021-knob>
-		<input type="text" id="am-noise-level-display" value="..." class="value-display"/>
+		<span class="control-label">Aux</span>
+		<sg-p0021-knob id="aux-knob" diameter="64" value="0" turnValue="1" style="margin: 0"></sg-p0021-knob>
+		<input type="text" id="aux-display" value="..." class="numeric-value-display"/>
 	</div>
 	<div class="control-subpanel">
 		<span class="control-label">Cycles</span>
-		<input type="number" id="cycle-count-display" value="1" min="1" max="10" class="value-display"/>
+		<input type="number" id="cycle-count-display" value="1" min="1" max="10" class="numeric-value-display"/>
+	</div>
+</div>
+<div class="control-column">
+	<div class="control-subpanel">
+		<span class="control-label">Generator</span>
+		<textarea id="waveform-generator-source-textbox" class="large-value-display" rows="10" cols="30"></textarea>
+		<textarea id="waveform-generation-log-textbox" class="large-value-display" rows="4" cols="30" readonly></textarea>
 	</div>
 </div>
 
@@ -84,16 +118,26 @@
 	]);
 	frequencyMetaWidget.value = 225;
 	
-	const amNoiseLevelMetaWidget = new SyncedWidgetGroup("am-noise-level", [
-		document.getElementById("am-noise-level-knob"),
-		digitalDisplayWrapper(document.getElementById("am-noise-level-display")),
-		frobulator.amNoiseLevel,
+	const auxMetaWidget = new SyncedWidgetGroup("aux", [
+		document.getElementById("aux-knob"),
+		digitalDisplayWrapper(document.getElementById("aux-display")),
+		frobulator.aux,
 	]);
-	amNoiseLevelMetaWidget.value = 0.1;
+	auxMetaWidget.value = 0.1;
 
 	const cyclesMetaWidget = new SyncedWidgetGroup("cycle-count", [
 		document.getElementById("cycle-count-display"),
 		frobulator.cycleCount,
+	]);
+
+	const waveformGeneratorSourceMetaWidget = new SyncedWidgetGroup("wafeform-generator-source", [
+		frobulator.wavformGeneratorSource,
+		document.getElementById("waveform-generator-source-textbox"),
+	], 0);
+
+	const waveformGenerationLogMetaWidget = new SyncedWidgetGroup("waveform-generation-log", [
+		frobulator.waveformGenerationLog,
+		document.getElementById("waveform-generation-log-textbox"),
 	]);
 </script>
 </html>

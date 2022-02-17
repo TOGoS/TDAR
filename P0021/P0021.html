@@ -6,6 +6,20 @@
 	* {
 		box-sizing: border-box;
 	}
+	body {
+		margin: 0;
+		padding: 0;
+		color: #BBB;
+	}
+	.controls {
+		background-color: #181818;
+		display: flex;
+		flex-direction: row;
+		margin: 0;
+		height: 100vh;
+		align-items: center;
+		justify-content: center;
+	}
 	.control-column {
 		margin: 0;
 		padding: 0;
@@ -46,11 +60,18 @@
 	.large-value-display[readonly] {
 		color: gray;
 	}
+	.doc {
+		background-color: #121212;
+		font-family: Verdana, Geneva, Tahoma, sans-serif;
+		margin: 0;
+		padding: 16px;
+	}
 </style>
 <title>P0021</title>
 </head>
-<body style="background-color: #181818; margin: 0; padding: 0; display: flex; flex-direction: row; width: 100vw; height: 100vh; align-items:center; justify-content:center; gap: 5px">
-
+<body>
+	
+<div class="controls">
 
 <div class="control-column">
 	<div class="control-subpanel">
@@ -86,6 +107,40 @@
 		<textarea id="waveform-generator-source-textbox" class="large-value-display" rows="10" cols="30"></textarea>
 		<textarea id="waveform-generation-log-textbox" class="large-value-display" rows="4" cols="30" readonly></textarea>
 	</div>
+</div>
+</div>
+
+<div class="doc">
+<h3 id="explanation">Explanation</h3>
+
+<p>This is a simple demo of Web Components (i.e. the knobs),
+a technique for synchronizing UI controls
+(which can become a real mess if done ad-hocly), and a custom
+<code>AudioWorkletProcessor</code>.</p>
+
+<p>In the <code>Generator</code> box you can write your own expression
+to populate the waveform samples.
+For now, the expression language is JavaScript,
+and the following variables may be referenced:</p>
+
+<dl>
+<dt>phase</dt>
+<dd>How many wavelengths into the waveform (which may be multiple wavelengths long,
+	depending on <code>Cycles</code>) this sample is</dd>
+
+<dt>index</dt>
+<dd>How many samples into the wave this sample is</dd>
+
+<dt>randomValues</dt>
+<dd>An array of random numbers with the same length as the sample being generated</dd>
+
+<dt>aux</dt>
+<dd>A variable controlled by the Aux knob.</dd>
+</dl>
+
+<p>The preloaded expression uses it to multiply a sine wave by noise.
+The <code>Cycles</code> knob controls how many wavelengths long the waveform is.
+For now the entire waveform is always 128 samples regardless of cycle count.</p>
 </div>
 
 </body>

@@ -1,3 +1,9 @@
+/// <reference no-default-lib="true"/>
+/// <reference lib="es2021"/>
+/// <reference lib="dom"/>
+// For AudioParamMap#get:
+/// <reference lib="dom.iterable"/>
+
 // This uses types defined in the 'dom' library.
 // Be sure to include it in your deno.json, like { "compilerOptions": { lib: ["dom", ...] } }
 

@@ -1,0 +1,34 @@
+#+TITLE: P0022 READMe
+
+Goal is to have shared spaces where objects can be added, moved around, etc.
+
+Use CRDTs to synchronize state between participants.
+
+Probably using websockets?  Or server-sent events would be fine.
+
+Perhaps I need this: https://github.com/automerge/automerge
+
+https://news.ycombinator.com/item?id=30413682 suggests I should check out Yjs.
+
+Matrix-CRDT (https://github.com/YousefED/Matrix-CRDT) is a Yjs frontend that uses Matrix.
+
+Any of those libraries might be overkill or require more setup than I want to do,
+but it might be worth understanding their APIs so that I build something
+that is easy to port if I decide to use e.g. Matrix-CRDT.
+
+#+BEGIN_QUOTE
+Each provider has pros and cons.
+The ~y-webrtc~ provider connects clients directly with each other
+and is a perfect choice for demo applications because it doesn't require you to set up a server.
+#+END_QUOTE
+
+Okay honestly that sounds pretty good.
+
+But maybe for now I will try to set up a mosquitto/websocket server, since that's something I understand.
+
+
+[2022-02-21T13:58:04-06:00] Following
+https://iotassistant.io/home-assistant/install-mqtt-websockets-on-nginx/
+
+[2022-02-21T14:22] Okay, got mqtt.synthgen2100.nuke24.net set up.
+I guess I should look at https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.0.1/mqttws31.js

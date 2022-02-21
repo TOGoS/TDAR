@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Paho (a JavaScript MQTT-over-websockets client) test</title>
+<style>/* <![CDATA[ */
+	* {
+		box-sizing: border-box;
+	}
+
+	body {
+		font-family: Verdana, Geneva, Tahoma, sans-serif;
+		margin: 0;
+		padding: 0;
+		background-color: #200;
+		display: flex;
+		flex-direction: column;
+		justify-items: stretch;
+	}
+	body > .world-view {
+		width: 100vw;
+		height: 100vh;
+	}
+
+	body > * {
+		margin: 0;
+	}
+
+	.overlay {
+		position: fixed;
+		background-color: #181818;
+		opacity: 0.95;
+		color: #ccc;
+		border: 1px solid #888;
+	}
+	.overlay h2 {
+		margin: 0;
+		padding: 4px 8px;
+	}
+	.overlay .status-item {
+		margin: 0;
+		padding: 4px 8px;
+	}
+	#local-hud {
+		position: fixed;
+		width: 50vw;
+		overflow: hidden;
+	}
+	input[type="text"] {
+		color: #F88;
+		margin: 2px;
+		border: 2px #333 inset;
+		border: 1px solid;
+		border-color: #222 #444 #555 #222;
+		background-color: black;
+	}
+
+/* ]]> */</style>
+</head>
+<body>
+
+<div id="local-hud" class="overlay">
+	<h2>Local Controls</h2>
+	<p class="status-item">Client ID: <span id="client-id-span">...</span></p>
+	<p class="status-item">Connection status: <span id="connection-status-span">...</span></p>
+	<p class="status-item">Your name: <input type="text" id="name-input" size="50"/></p>
+	<p class="status-item">Say something: <input type="text" id="chat-input" size="50"/></p>
+</div>
+
+<canvas id="world-view" class="world-view" style="margin: 0; padding: 0; background-color: #223;">
+
+</canvas>
+
+<script
+	src="./mqttws31.js"
+	original-src="https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.0.1/mqttws31.js"
+>
+</script>
+
+<script type="module">//<![CDATA[
+	import { SimpleValueNode } from './value-widgets.js';
+
+	function pickOne(list) {
+		return list[Math.floor(Math.random() * list.length)];
+	}
+
+	const clientIdSpan = document.getElementById("client-id-span");
+	const nameInput = document.getElementById("name-input");
+	const connectionStatusSpan = document.getElementById("connection-status-span");
+	const chatInput = document.getElementById("chat-input");
+
+	const mqttServerUri = "wss://mqtt.synthgen2100.nuke24.net/mqtt";
+	const clientId = "sg-p22-web-client-"+(new Date().getTime())+"-"+Math.floor(Math.random()*4294967296);
+	const roomId = "sg-p22-dev-room";
+
+	const someFirstNames = [
+		"Ralph",
+		"Sally",
+		"Trayvis",
+		"Pickleface",
+		"Meowster",
+		"Phlegmington",
+		"Judy",
+		"Sue",
+		"Biff",
+		"Joe",
+		"Samwise",
+		"Phil",
+		"Bob",
+	];
+	nameInput.value = pickOne(someFirstNames) + " " + String.fromCharCode("A".charCodeAt(0) + Math.floor(Math.random() * 26));
+
+	clientIdSpan.firstChild.nodeValue = clientId;
+	const connectedVar = new SimpleValueNode(false);
+	const connectedAtVar = {
+		value: undefined
+	};
+	const worldStateVar = new SimpleValueNode({
+		chatMessages: [],
+		balls: [],
+	});
+	const worldRedrawRequested = new SimpleValueNode(false);
+	function requestWorldRedraw() {
+		if( worldRedrawRequested.value ) return;
+
+		requestAnimationFrame(() => {
+			worldRedrawRequested.update(false);
+
+			/** @var {CanvasRenderingContext2D} ctx */
+			worldViewCanvas.width = worldViewCanvas.clientWidth;
+			worldViewCanvas.height = worldViewCanvas.clientHeight;
+			const ctx = worldViewCanvas.getContext('2d');
+			ctx.fillStyle = "#121";
+			ctx.fillRect(0, 0, worldViewCanvas.width, worldViewCanvas.height);
+
+			ctx.fillStyle = "#232";
+			ctx.fillRect(worldViewCanvas.width - 20, worldViewCanvas.height - 20, 20, 20);
+
+			ctx.fillStyle = '#8A4';
+			let cmIndex = worldStateVar.value.chatMessages.length-1;
+			let cmY = worldViewCanvas.height;
+			while( cmIndex >= 0 && cmY > -20 ) {
+				const message = worldStateVar.value.chatMessages[cmIndex];
+				const messageHeight = 20;
+				cmY -= messageHeight;
+				const fromText = message.fromName == undefined || message.fromName.length == 0 ? message.fromClientId : message.fromName;
+				const text = fromText + ": " + message.text;
+				ctx.fillText(text, 10, cmY);
+				--cmIndex;
+			}
+		});
+		worldRedrawRequested.update(true);
+	}
+
+	const worldViewCanvas = document.getElementById("world-view");
+	worldStateVar.addEventListener("change", (evt) => {
+		requestWorldRedraw();
+	});
+	requestWorldRedraw();
+
+	const willMessage = new Paho.MQTT.Message("disconnected");
+	willMessage.destinationName = `clients/${clientId}/status`;
+
+	const connectedMessage = new Paho.MQTT.Message("online");
+	connectedMessage.destinationName = `clients/${clientId}/status`;
+
+	const pahoClient = new Paho.MQTT.Client(mqttServerUri, clientId);
+	pahoClient.onConnectionLost = onConnectionLost;
+	pahoClient.onMessageArrived = onMessageArrived;
+	pahoClient.connect({
+		userName: "sgp0022-demouser",
+		password: "Demouser!",
+		onSuccess: onConnect,
+		willMessage: willMessage,
+	});
+	connectionStatusSpan.firstChild.nodeValue = "Connecting to "+mqttServerUri+"...";
+	connectionStatusSpan.setAttribute("style", "color: yellow");
+
+	setInterval(() => {
+		if( !connectedVar.value ) return;
+		const message = new Paho.MQTT.Message(`# keepalive from ${clientId}; my current time is ${new Date()}`);
+		message.destinationName = roomId+"/spam";
+		pahoClient.send(message); 
+	}, 5000);
+
+	const outgoingMessages = [];
+	function pokeOutgoingMessageQueue() {
+		if( connectedVar.value ) {
+			let m;
+			while( (m = outgoingMessages.shift()) != undefined ) {
+				pahoClient.send(m);
+			}
+		}
+	}
+
+	function sendRoomMessage(roomId, m) {
+		const pahoMessage = new Paho.MQTT.Message(JSON.stringify(m));
+		pahoMessage.destinationName = roomId;
+		outgoingMessages.push(pahoMessage);
+		pokeOutgoingMessageQueue();
+	}
+
+	chatInput.addEventListener("change", (evt) => {
+		sendRoomMessage(roomId, {
+			classRef: "http://ns.nuke24.net/SynthGen2100/P0022/ChatMessage",
+			fromName: nameInput.value,
+			fromClientId: clientId,
+			text: chatInput.value
+		});
+		chatInput.value = "";
+	})
+
+	function onConnect() {
+		connectedVar.update(true);
+		connectedAtVar.value = new Date();
+		connectionStatusSpan.firstChild.nodeValue = "Connected to "+mqttServerUri;
+		connectionStatusSpan.setAttribute("style", "color: green");
+		// Once a connection has been made, make a subscription and send a message.
+		console.log("onConnect");
+		pahoClient.send(connectedMessage);
+		pahoClient.subscribe(roomId+"/#");
+	};
+	function onConnectionLost(responseObject) {
+		connectedVar.update(false);
+		const disonnectedAt = new Date();
+		if (responseObject.errorCode !== 0)
+			console.log("onConnectionLost:"+responseObject.errorMessage);
+		connectionStatusSpan.firstChild.nodeValue = `Connection lost after ${disonnectedAt - connectedAtVar.value}`;
+		connectionStatusSpan.setAttribute("style", "color: red");
+	};
+	function onMessageArrived(message) {
+		console.log("onMessageArrived: "+message.destinationName+" "+message.payloadString);
+		if( message.destinationName == roomId && message.payloadString.startsWith("{") ) {
+			let decoded;
+			try {
+				decoded = JSON.parse(message.payloadString);
+			} catch( err ) {
+				console.error("Failed to decode message ")
+				return;
+			}
+			if( decoded.classRef == "http://ns.nuke24.net/SynthGen2100/P0022/ChatMessage" ) {
+				worldStateVar.update({
+					...worldStateVar.value,
+					chatMessages: worldStateVar.value.chatMessages.concat([decoded]),
+				});
+			}
+		}
+		//pahoClient.disconnect(); 
+	};
+//]]></script>
+
+</body>
+</html>

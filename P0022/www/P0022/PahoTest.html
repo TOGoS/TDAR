@@ -83,6 +83,11 @@
 		return list[Math.floor(Math.random() * list.length)];
 	}
 
+	function isTwosday() {
+		const curdate = new Date();
+		return curdate.getFullYear() == 2022 && curdate.getMonth() == 1 && curdate.getDate() == 22;
+	}
+
 	const clientIdSpan = document.getElementById("client-id-span");
 	const nameInput = document.getElementById("name-input");
 	const connectionStatusSpan = document.getElementById("connection-status-span");
@@ -118,7 +123,9 @@
 		chatMessages: [],
 		balls: [],
 	});
+	const isTwosdayVar = new SimpleValueNode(isTwosday());
 	const worldRedrawRequested = new SimpleValueNode(false);
+	const htSpritePos = new SimpleValueNode({x: 0, y: 0});
 	function requestWorldRedraw() {
 		if( worldRedrawRequested.value ) return;
 
@@ -134,6 +141,37 @@
 
 			ctx.fillStyle = "#232";
 			ctx.fillRect(worldViewCanvas.width - 20, worldViewCanvas.height - 20, 20, 20);
+
+			if( isTwosdayVar.value ) {
+				const millis = new Date().getTime();
+
+				ctx.save();
+				ctx.translate(worldViewCanvas.width/2, worldViewCanvas.height/2);
+				ctx.rotate(360 * (millis & 0xFFFF) / 0x10000);
+				const twosdayFontSize = 60;
+				ctx.font = twosdayFontSize+"px Arial Black";
+				ctx.fillStyle = '#EFE';
+				const twosdayText = "2022-02-22";
+				const textSize = ctx.measureText(twosdayText);
+				//console.log("Twosday text size:", textSize);
+				ctx.fillText(twosdayText, -textSize.width/2, twosdayFontSize/3);
+				ctx.restore();
+
+				ctx.save();
+				ctx.font = (twosdayFontSize*2/3)+"px Arial Black";
+				ctx.fillStyle = '#EFE';
+				ctx.translate(worldViewCanvas.width/2+htSpritePos.value.x, worldViewCanvas.height/2+htSpritePos.value.y);
+				ctx.rotate(-360 * (millis & 0xFFFFF) / 0x100000)
+				ctx.fillText("Happy twos-day!", -100, twosdayFontSize/2);
+				ctx.restore();
+
+				htSpritePos.update({
+					x: 200 * Math.sin(Math.PI * 2 * (millis & 0xFFFF) / 0x10000),
+					y: 200 * Math.cos(Math.PI * 2 * (millis &  0xFFF) /  0x1000),
+				});
+
+				setTimeout(() => requestWorldRedraw());
+			}
 
 			ctx.fillStyle = '#8A4';
 			let cmIndex = worldStateVar.value.chatMessages.length-1;
@@ -152,9 +190,8 @@
 	}
 
 	const worldViewCanvas = document.getElementById("world-view");
-	worldStateVar.addEventListener("change", (evt) => {
-		requestWorldRedraw();
-	});
+	worldStateVar.addEventListener("change", (evt) => { requestWorldRedraw(); });
+	isTwosdayVar.addEventListener("change", (evt) => { requestWorldRedraw(); });
 	requestWorldRedraw();
 
 	const willMessage = new Paho.MQTT.Message("disconnected");
@@ -176,6 +213,8 @@
 	connectionStatusSpan.setAttribute("style", "color: yellow");
 
 	setInterval(() => {
+		isTwosdayVar.update(isTwosday());
+
 		if( !connectedVar.value ) return;
 		const message = new Paho.MQTT.Message(`# keepalive from ${clientId}; my current time is ${new Date()}`);
 		message.destinationName = roomId+"/spam";

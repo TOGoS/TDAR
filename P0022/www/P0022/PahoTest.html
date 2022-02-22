@@ -54,6 +54,16 @@
 		background-color: black;
 	}
 
+	.successful-task-text {
+		color: limegreen;
+	}
+	.in-progress-task-text {
+		color: yellowgreen;
+	}
+	.failed-task-text {
+		color: red;
+	}
+
 /* ]]> */</style>
 </head>
 <body>
@@ -77,217 +87,9 @@
 </script>
 
 <script type="module">//<![CDATA[
-	import { SimpleValueNode } from './value-widgets.js';
+	import { doP022Demo } from './libp22.js'
 
-	function pickOne(list) {
-		return list[Math.floor(Math.random() * list.length)];
-	}
-
-	function isTwosday() {
-		const curdate = new Date();
-		return curdate.getFullYear() == 2022 && curdate.getMonth() == 1 && curdate.getDate() == 22;
-	}
-
-	const clientIdSpan = document.getElementById("client-id-span");
-	const nameInput = document.getElementById("name-input");
-	const connectionStatusSpan = document.getElementById("connection-status-span");
-	const chatInput = document.getElementById("chat-input");
-
-	const mqttServerUri = "wss://mqtt.synthgen2100.nuke24.net/mqtt";
-	const clientId = "sg-p22-web-client-"+(new Date().getTime())+"-"+Math.floor(Math.random()*4294967296);
-	const roomId = "sg-p22-dev-room";
-	const spamPrefix = roomId+"/spam";
-
-	const someFirstNames = [
-		"Ralph",
-		"Sally",
-		"Trayvis",
-		"Pickleface",
-		"Meowster",
-		"Phlegmington",
-		"Judy",
-		"Sue",
-		"Biff",
-		"Joe",
-		"Samwise",
-		"Phil",
-		"Bob",
-	];
-	nameInput.value = pickOne(someFirstNames) + " " + String.fromCharCode("A".charCodeAt(0) + Math.floor(Math.random() * 26));
-
-	clientIdSpan.firstChild.nodeValue = clientId;
-	const connectedVar = new SimpleValueNode(false);
-	const connectedAtVar = {
-		value: undefined
-	};
-	const worldStateVar = new SimpleValueNode({
-		chatMessages: [],
-		balls: [],
-	});
-	const isTwosdayVar = new SimpleValueNode(isTwosday());
-	const worldRedrawRequested = new SimpleValueNode(false);
-	const htSpritePos = new SimpleValueNode({x: 0, y: 0});
-	function requestWorldRedraw() {
-		if( worldRedrawRequested.value ) return;
-
-		requestAnimationFrame(() => {
-			worldRedrawRequested.update(false);
-
-			/** @var {CanvasRenderingContext2D} ctx */
-			worldViewCanvas.width = worldViewCanvas.clientWidth;
-			worldViewCanvas.height = worldViewCanvas.clientHeight;
-			const ctx = worldViewCanvas.getContext('2d');
-			ctx.fillStyle = "#121";
-			ctx.fillRect(0, 0, worldViewCanvas.width, worldViewCanvas.height);
-
-			ctx.fillStyle = "#232";
-			ctx.fillRect(worldViewCanvas.width - 20, worldViewCanvas.height - 20, 20, 20);
-
-			if( isTwosdayVar.value ) {
-				const millis = new Date().getTime();
-
-				ctx.save();
-				ctx.translate(worldViewCanvas.width/2, worldViewCanvas.height/2);
-				ctx.rotate(360 * (millis & 0xFFFF) / 0x10000);
-				const twosdayFontSize = 60;
-				ctx.font = twosdayFontSize+"px Arial Black";
-				ctx.fillStyle = '#EFE';
-				const twosdayText = "2022-02-22";
-				const textSize = ctx.measureText(twosdayText);
-				//console.log("Twosday text size:", textSize);
-				ctx.fillText(twosdayText, -textSize.width/2, twosdayFontSize/3);
-				ctx.restore();
-
-				ctx.save();
-				ctx.font = (twosdayFontSize*2/3)+"px Arial Black";
-				ctx.fillStyle = '#EFE';
-				ctx.translate(worldViewCanvas.width/2+htSpritePos.value.x, worldViewCanvas.height/2+htSpritePos.value.y);
-				ctx.rotate(-360 * (millis & 0xFFFFF) / 0x100000)
-				ctx.fillText("Happy twos-day!", -100, twosdayFontSize/2);
-				ctx.restore();
-
-				htSpritePos.update({
-					x: 200 * Math.sin(Math.PI * 2 * (millis & 0xFFFF) / 0x10000),
-					y: 200 * Math.cos(Math.PI * 2 * (millis &  0xFFF) /  0x1000),
-				});
-
-				setTimeout(() => requestWorldRedraw());
-			}
-
-			ctx.fillStyle = '#8A4';
-			let cmIndex = worldStateVar.value.chatMessages.length-1;
-			let cmY = worldViewCanvas.height;
-			while( cmIndex >= 0 && cmY > -20 ) {
-				const message = worldStateVar.value.chatMessages[cmIndex];
-				const messageHeight = 20;
-				cmY -= messageHeight;
-				const fromText = message.fromName == undefined || message.fromName.length == 0 ? message.fromClientId : message.fromName;
-				const text = fromText + ": " + message.text;
-				ctx.fillText(text, 10, cmY);
-				--cmIndex;
-			}
-		});
-		worldRedrawRequested.update(true);
-	}
-
-	const worldViewCanvas = document.getElementById("world-view");
-	worldStateVar.addEventListener("change", (evt) => { requestWorldRedraw(); });
-	isTwosdayVar.addEventListener("change", (evt) => { requestWorldRedraw(); });
-	requestWorldRedraw();
-
-	const willMessage = new Paho.MQTT.Message("disconnected");
-	willMessage.destinationName = `clients/${clientId}/status`;
-
-	const connectedMessage = new Paho.MQTT.Message("online");
-	connectedMessage.destinationName = `clients/${clientId}/status`;
-
-	const pahoClient = new Paho.MQTT.Client(mqttServerUri, clientId);
-	pahoClient.onConnectionLost = onConnectionLost;
-	pahoClient.onMessageArrived = onMessageArrived;
-	pahoClient.connect({
-		userName: "sgp0022-demouser",
-		password: "Demouser!",
-		onSuccess: onConnect,
-		willMessage: willMessage,
-	});
-	connectionStatusSpan.firstChild.nodeValue = "Connecting to "+mqttServerUri+"...";
-	connectionStatusSpan.setAttribute("style", "color: yellow");
-
-	setInterval(() => {
-		isTwosdayVar.update(isTwosday());
-
-		if( !connectedVar.value ) return;
-		const message = new Paho.MQTT.Message(`# keepalive from ${clientId}; my current time is ${new Date()}`);
-		message.destinationName = spamPrefix;
-		pahoClient.send(message); 
-	}, 5000);
-
-	const outgoingMessages = [];
-	function pokeOutgoingMessageQueue() {
-		if( connectedVar.value ) {
-			let m;
-			while( (m = outgoingMessages.shift()) != undefined ) {
-				pahoClient.send(m);
-			}
-		}
-	}
-
-	function sendRoomMessage(roomId, m) {
-		const pahoMessage = new Paho.MQTT.Message(JSON.stringify(m));
-		pahoMessage.destinationName = roomId;
-		outgoingMessages.push(pahoMessage);
-		pokeOutgoingMessageQueue();
-	}
-
-	chatInput.addEventListener("change", (evt) => {
-		sendRoomMessage(roomId, {
-			classRef: "http://ns.nuke24.net/SynthGen2100/P0022/ChatMessage",
-			fromName: nameInput.value,
-			fromClientId: clientId,
-			text: chatInput.value
-		});
-		chatInput.value = "";
-	})
-
-	function onConnect() {
-		connectedVar.update(true);
-		connectedAtVar.value = new Date();
-		connectionStatusSpan.firstChild.nodeValue = "Connected to "+mqttServerUri;
-		connectionStatusSpan.setAttribute("style", "color: green");
-		// Once a connection has been made, make a subscription and send a message.
-		console.log("onConnect");
-		pahoClient.send(connectedMessage);
-		pahoClient.subscribe(roomId+"/#");
-	};
-	function onConnectionLost(responseObject) {
-		connectedVar.update(false);
-		const disonnectedAt = new Date();
-		if (responseObject.errorCode !== 0)
-			console.log("onConnectionLost:"+responseObject.errorMessage);
-		connectionStatusSpan.firstChild.nodeValue = `Connection lost after ${disonnectedAt - connectedAtVar.value}`;
-		connectionStatusSpan.setAttribute("style", "color: red");
-	};
-	function onMessageArrived(message) {
-		if( message.destinationName.startsWith(spamPrefix) ) return; // Don't need to clutter up console!
-
-		console.log("onMessageArrived: "+message.destinationName+" "+message.payloadString);
-		if( message.destinationName == roomId && message.payloadString.startsWith("{") ) {
-			let decoded;
-			try {
-				decoded = JSON.parse(message.payloadString);
-			} catch( err ) {
-				console.error("Failed to decode message ")
-				return;
-			}
-			if( decoded.classRef == "http://ns.nuke24.net/SynthGen2100/P0022/ChatMessage" ) {
-				worldStateVar.update({
-					...worldStateVar.value,
-					chatMessages: worldStateVar.value.chatMessages.concat([decoded]),
-				});
-			}
-		}
-		//pahoClient.disconnect(); 
-	};
+	doP022Demo();
 //]]></script>
 
 </body>

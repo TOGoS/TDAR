@@ -21,12 +21,12 @@ const CERT_PEM = Deno.env.get("CERT_PEM") ?? "../P0019/packages/certs@0.1/synthg
 const PRIVKEY_PEM = Deno.env.get("PRIVKEY_PEM") ?? "../P0019/packages/certs@0.1/synthgen-local-dev.nuke24.net/privkey.pem";
 
 export const buildRules : Record<string,BuildRule> = {
-	"www/P0022/value-widgets.js": denoBundleRule("value-widgets.ts"),
+	"www/P0022/libp22.js": denoBundleRule("libp22.ts"),
 	//"some-processors.js": denoBundleRule("some-processors.ts"),
 	"www": {
 		targetType: "directory",
 		keepOnFailure: true,
-		prereqs: ["www/P0022/value-widgets.js"],
+		prereqs: ["www/P0022/libp22.js"],
 		invoke(ctx:BuildContext) {
 			return Deno.mkdir(ctx.targetName, {recursive:true});
 		}

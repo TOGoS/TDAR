@@ -1,1 +1,2 @@
-/www/P0022/value-widgets.js
+# Probably any javascript in www/ is compiled from TypeScript, so:
+/www/P0022/*.js

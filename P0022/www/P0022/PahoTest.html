@@ -96,6 +96,7 @@
 	const mqttServerUri = "wss://mqtt.synthgen2100.nuke24.net/mqtt";
 	const clientId = "sg-p22-web-client-"+(new Date().getTime())+"-"+Math.floor(Math.random()*4294967296);
 	const roomId = "sg-p22-dev-room";
+	const spamPrefix = roomId+"/spam";
 
 	const someFirstNames = [
 		"Ralph",
@@ -217,7 +218,7 @@
 
 		if( !connectedVar.value ) return;
 		const message = new Paho.MQTT.Message(`# keepalive from ${clientId}; my current time is ${new Date()}`);
-		message.destinationName = roomId+"/spam";
+		message.destinationName = spamPrefix;
 		pahoClient.send(message); 
 	}, 5000);
 
@@ -267,6 +268,8 @@
 		connectionStatusSpan.setAttribute("style", "color: red");
 	};
 	function onMessageArrived(message) {
+		if( message.destinationName.startsWith(spamPrefix) ) return; // Don't need to clutter up console!
+
 		console.log("onMessageArrived: "+message.destinationName+" "+message.payloadString);
 		if( message.destinationName == roomId && message.payloadString.startsWith("{") ) {
 			let decoded;

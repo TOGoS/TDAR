@@ -149,7 +149,7 @@ export function doP022Demo() {
 		particles: [
 			{
 				color: "#FFF",
-				position: {x:0, y:0},
+				position: {x:4, y:-4},
 				diameter: 3,
 			},
 			{
@@ -184,6 +184,16 @@ export function doP022Demo() {
 	const isTwosdayVar = new SimpleValueNode(isTwosday());
 	const worldRedrawRequested = new SimpleValueNode(false);
 	const htSpritePos = new SimpleValueNode({x: 0, y: 0});
+
+	function worldToPixelPosition(pos:Vector2D<number>, viewPosition:ViewPosition) {
+		const centerPixelX = worldViewCanvas.width  / 2;
+		const centerPixelY = worldViewCanvas.height / 2;
+		return {
+			x: (pos.x - viewPosition.x) * viewPosition.scale + centerPixelX,
+			y: (pos.y - viewPosition.y) * viewPosition.scale + centerPixelY,
+		};
+	}
+
 	function requestWorldRedraw() {
 		if( worldRedrawRequested.value ) return;
 		
@@ -205,40 +215,46 @@ export function doP022Demo() {
 			const viewPosition = viewPositionVar.value;
 			for( const particle of worldStateVar.value.particles ) {
 				ctx.fillStyle = particle.color;
+				const drawPos = worldToPixelPosition(particle.position, viewPosition);
+				const drawDiam = particle.diameter * viewPosition.scale;
+				const drawRad = drawDiam / 2;
 				ctx.fillRect(
-					((particle.position.x - particle.diameter / 2) - viewPosition.x) * viewPosition.scale + worldViewCanvas.width / 2,
-					((particle.position.y - particle.diameter / 2) - viewPosition.y) * viewPosition.scale + worldViewCanvas.height / 2,
-					particle.diameter * viewPosition.scale,
-					particle.diameter * viewPosition.scale,
+					drawPos.x - drawRad,
+					drawPos.y - drawRad,
+					drawDiam,
+					drawDiam,
 				);
 			}
 
-			if( isTwosdayVar.value && 0 > 1 ) {
+			if( isTwosdayVar.value ) {
 				const millis = new Date().getTime();
 
+				const twosDrawPos = worldToPixelPosition({x:0, y:0}, viewPosition);
+
 				ctx.save();
-				ctx.translate(worldViewCanvas.width/2, worldViewCanvas.height/2);
+				ctx.translate(twosDrawPos.x, twosDrawPos.y);
 				ctx.rotate(360 * (millis & 0xFFFF) / 0x10000);
-				const twosdayFontSize = 60;
-				ctx.font = twosdayFontSize+"px Arial Black";
+				const twosdayFontSize = 3;
+				ctx.font = twosdayFontSize*viewPosition.scale+"px Arial Black";
 				ctx.fillStyle = '#EFE';
 				const twosdayText = "2022-02-22";
 				const textSize = ctx.measureText(twosdayText);
 				//console.log("Twosday text size:", textSize);
-				ctx.fillText(twosdayText, -textSize.width/2, twosdayFontSize/3);
+				ctx.fillText(twosdayText, -textSize.width/2, twosdayFontSize * viewPosition.scale / 3);
 				ctx.restore();
 
 				ctx.save();
-				ctx.font = (twosdayFontSize*2/3)+"px Arial Black";
+				ctx.font = (twosdayFontSize*viewPosition.scale*2/3)+"px Arial Black";
 				ctx.fillStyle = '#EFE';
-				ctx.translate(worldViewCanvas.width/2+htSpritePos.value.x, worldViewCanvas.height/2+htSpritePos.value.y);
+				const happyDrawPos = worldToPixelPosition(htSpritePos.value, viewPositionVar.value);
+				ctx.translate(happyDrawPos.x, happyDrawPos.y);
 				ctx.rotate(-360 * (millis & 0xFFFFF) / 0x100000)
-				ctx.fillText("Happy twos-day!", -100, twosdayFontSize/2);
+				ctx.fillText("Happy twos-day!", -1.5 * viewPosition.scale, -1 * viewPosition.scale);
 				ctx.restore();
 
 				htSpritePos.update({
-					x: 200 * Math.sin(Math.PI * 2 * (millis & 0xFFFF) / 0x10000),
-					y: 200 * Math.cos(Math.PI * 2 * (millis &  0xFFF) /  0x1000),
+					x: 10 * Math.sin(Math.PI * 2 * (millis & 0xFFFF) / 0x10000),
+					y: 10 * Math.cos(Math.PI * 2 * (millis &  0xFFF) /  0x1000),
 				});
 
 				setTimeout(() => requestWorldRedraw());

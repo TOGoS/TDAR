@@ -186,11 +186,11 @@ export function doP022Demo() {
 	const htSpritePos = new SimpleValueNode({x: 0, y: 0});
 
 	function worldToPixelPosition(pos:Vector2D<number>, viewPosition:ViewPosition) {
-		const centerPixelX = worldViewCanvas.width  / 2;
-		const centerPixelY = worldViewCanvas.height / 2;
+		const originPixelX = worldViewCanvas.width  / 2;
+		const originPixelY = worldViewCanvas.height / 2;
 		return {
-			x: (pos.x - viewPosition.x) * viewPosition.scale + centerPixelX,
-			y: (pos.y - viewPosition.y) * viewPosition.scale + centerPixelY,
+			x: (pos.x - viewPosition.x) * viewPosition.scale + originPixelX,
+			y: (pos.y - viewPosition.y) * viewPosition.scale + originPixelY,
 		};
 	}
 
@@ -286,21 +286,30 @@ export function doP022Demo() {
 	requestWorldRedraw();
 
 	const viewDragOriginVar = new SimpleValueNode<Vector2D<number>|undefined>(undefined);
-	/**
-	 * @param {Vector2D<number>} ceOffset offset in 'client' coordinates of _c_ursor relative to _e_lement
-	 */
-	function getWorldPositionAtCanvasRelativePosition(ceOffset:Vector2D<number>) : Vector2D<number> {
-		const origin = viewPositionVar.value;
+
+	function getOriginPixelPosition() : Vector2D<number> {
 		return {
-			x: origin.x + (ceOffset.x - worldViewCanvas.clientWidth / 2) * worldViewCanvas.width / worldViewCanvas.clientWidth / origin.scale,
-			y: origin.y + (ceOffset.y - worldViewCanvas.clientHeight / 2) * worldViewCanvas.height / worldViewCanvas.clientHeight / origin.scale,
+			x: worldViewCanvas.width  / 2,
+			y: worldViewCanvas.height / 2,
+		};
+	}
+
+	function getWorldPositionAtPixelPosition(ppos:Vector2D<number>) : Vector2D<number> {
+		const origin = viewPositionVar.value;
+		const originPixel = getOriginPixelPosition();
+		return {
+			x: origin.x + (ppos.x - originPixel.x) / origin.scale,
+			y: origin.y + (ppos.y - originPixel.y) / origin.scale,
+		}
+	}
+	function getPixelPositionOfMouseEvent(evt:{clientX: number, clientY: number}) : Vector2D<number> {
+		return {
+			x: (evt.clientX - worldViewCanvas.clientLeft) * worldViewCanvas.width / worldViewCanvas.clientWidth,
+			y: (evt.clientY - worldViewCanvas.clientTop) * worldViewCanvas.height / worldViewCanvas.clientHeight,
 		}
 	}
 	function getWorldPositionOfMouseEvent(evt:{clientX: number, clientY: number}) : Vector2D<number> {
-		return getWorldPositionAtCanvasRelativePosition({
-			x: evt.clientX - worldViewCanvas.clientLeft,
-			y: evt.clientY - worldViewCanvas.clientTop,
-		});
+		return getWorldPositionAtPixelPosition(getPixelPositionOfMouseEvent(evt));
 	}
 
 	function updateCursorPosition() {
@@ -320,10 +329,14 @@ export function doP022Demo() {
 
 	worldViewCanvas.addEventListener("wheel", (evt:WheelEvent) => {
 		const pos = viewPositionVar.value;
-		// TODO: Keep the cursor's world position constant while changing scale
+		const cursorWorldPos = getWorldPositionOfMouseEvent(evt);
+		const cursorPixelPos = getPixelPositionOfMouseEvent(evt);
+		const originPixelPos = getOriginPixelPosition();
+		const newScale = pos.scale * (2 ** (-evt.deltaY / 128));
 		viewPositionVar.update({
-			...pos,
-			scale: pos.scale * (2 ** (-evt.deltaY / 128))
+			x: cursorWorldPos.x - (cursorPixelPos.x - originPixelPos.x) / newScale,
+			y: cursorWorldPos.y - (cursorPixelPos.y - originPixelPos.y) / newScale,
+			scale: newScale
 		});
 		evt.stopImmediatePropagation();
 	});

@@ -22,6 +22,62 @@ class SpanWidget implements ValueWidget<SpanValue> {
 	}
 }
 
+interface ViewPosition {
+	x: number;
+	y: number;
+	scale: number; // Size of a world object, in pixels
+}
+
+interface Vector2D<T> {
+	x: T;
+	y: T;
+}
+
+interface ViewDragEvent {
+	status: "grab"|"move"|"release";
+	clientX: number;
+	clientY: number;
+}
+
+function addDragTracker(element:HTMLElement, button:number, listener:(ds:ViewDragEvent)=>void ) {
+	const mouseMoveListener = (event:MouseEvent) => {
+		listener({
+			status: "move",
+			clientX: event.clientX,
+			clientY: event.clientY,
+		});
+	}
+	const mouseUpListener = (event:MouseEvent) => {
+		removeListeners();
+		listener({
+			status: "release",
+			clientX: event.clientX,
+			clientY: event.clientY,
+		});
+	}
+
+	function addListeners() {
+		addEventListener("mousemove", mouseMoveListener);
+		addEventListener("mouseup", mouseUpListener);
+	}
+	function removeListeners() {
+		removeEventListener("mousemove", mouseMoveListener);
+		removeEventListener("mouseup", mouseUpListener);
+	}
+
+	element.addEventListener("mousedown", (event:MouseEvent) => {
+		if( event.button != button ) return;
+		
+		addListeners();
+
+		listener({
+			status: "grab",
+			clientX: event.clientX,
+			clientY: event.clientY,
+		});
+	})
+}
+
 export function doP022Demo() {
 	interface ChatMessage {
 		classRef: "http://ns.nuke24.net/SynthGen2100/P0022/ChatMessage",
@@ -29,9 +85,16 @@ export function doP022Demo() {
 		fromClientId: string,
 		text: string,
 	}
+
+	interface Particle {
+		color: string,
+		position: Vector2D<number>,
+		diameter: number,
+	}
 	
 	interface WorldState {
 		chatMessages: ChatMessage[],
+		particles: Particle[],
 	}
 
 	function getElement<T>(id:string, expectedClass: new () => T) : T{
@@ -51,6 +114,7 @@ export function doP022Demo() {
 	}
 
 	const clientIdWidget = new SpanWidget(getElement("client-id-span", HTMLSpanElement));
+	const cursorPositionWidget = new SpanWidget(getElement("cursor-position-span", HTMLSpanElement));
 	const nameInput = getElement("name-input", HTMLInputElement);
 	const connectionStatusWidget = new SpanWidget(getElement("connection-status-span", HTMLSpanElement));
 	const chatInput = getElement("chat-input", HTMLInputElement);
@@ -82,19 +146,53 @@ export function doP022Demo() {
 	const connectedAtVar = new SimpleValueNode<Date|undefined>(undefined);
 	const worldStateVar = new SimpleValueNode<WorldState>({
 		chatMessages: [],
+		particles: [
+			{
+				color: "#FFF",
+				position: {x:0, y:0},
+				diameter: 3,
+			},
+			{
+				color: "#8F8",
+				position: {x:10, y:3},
+				diameter: 2,
+			},
+			{
+				color: "#F88",
+				position: {x:-5, y:3},
+				diameter: 1,
+			},
+			{
+				color: "#88F",
+				position: {x:-1, y:+2},
+				diameter: 1,
+			},
+			{
+				color: "#88F",
+				position: {x:-3, y:+8},
+				diameter: 1,
+			},
+		]
 	});
+
+	/** World position of center of view */
+	const viewPositionVar = new SimpleValueNode<ViewPosition>({
+		x: 0, y: 0, scale: 24,
+	});
+	/** Client position of cursor */
+	const cursorPositionVar = new SimpleValueNode<{clientX:number, clientY:number}>({clientX: 0, clientY: 0});
 	const isTwosdayVar = new SimpleValueNode(isTwosday());
 	const worldRedrawRequested = new SimpleValueNode(false);
 	const htSpritePos = new SimpleValueNode({x: 0, y: 0});
 	function requestWorldRedraw() {
 		if( worldRedrawRequested.value ) return;
-
+		
 		requestAnimationFrame(() => {
 			worldRedrawRequested.update(false);
 
-			/** @var {CanvasRenderingContext2D} ctx */
-			worldViewCanvas.width = worldViewCanvas.clientWidth;
-			worldViewCanvas.height = worldViewCanvas.clientHeight;
+			// Using hardcoded '/ 2' to make sure coordinate translations work right
+			worldViewCanvas.width = worldViewCanvas.clientWidth / 2;
+			worldViewCanvas.height = worldViewCanvas.clientHeight / 2;
 			const ctx = worldViewCanvas.getContext('2d');
 			if( ctx == null ) return;
 
@@ -104,7 +202,18 @@ export function doP022Demo() {
 			ctx.fillStyle = "#232";
 			ctx.fillRect(worldViewCanvas.width - 20, worldViewCanvas.height - 20, 20, 20);
 
-			if( isTwosdayVar.value ) {
+			const viewPosition = viewPositionVar.value;
+			for( const particle of worldStateVar.value.particles ) {
+				ctx.fillStyle = particle.color;
+				ctx.fillRect(
+					((particle.position.x - particle.diameter / 2) - viewPosition.x) * viewPosition.scale + worldViewCanvas.width / 2,
+					((particle.position.y - particle.diameter / 2) - viewPosition.y) * viewPosition.scale + worldViewCanvas.height / 2,
+					particle.diameter * viewPosition.scale,
+					particle.diameter * viewPosition.scale,
+				);
+			}
+
+			if( isTwosdayVar.value && 0 > 1 ) {
 				const millis = new Date().getTime();
 
 				ctx.save();
@@ -154,7 +263,78 @@ export function doP022Demo() {
 	const worldViewCanvas = getElement("world-view", HTMLCanvasElement);
 	worldStateVar.addEventListener("change", (_evt) => { requestWorldRedraw(); });
 	isTwosdayVar.addEventListener("change", (_evt) => { requestWorldRedraw(); });
+	viewPositionVar.addEventListener("change", (_evt) => {
+		requestWorldRedraw();
+		updateCursorPosition();
+	});
 	requestWorldRedraw();
+
+	const viewDragOriginVar = new SimpleValueNode<Vector2D<number>|undefined>(undefined);
+	/**
+	 * @param {Vector2D<number>} ceOffset offset in 'client' coordinates of _c_ursor relative to _e_lement
+	 */
+	function getWorldPositionAtCanvasRelativePosition(ceOffset:Vector2D<number>) : Vector2D<number> {
+		const origin = viewPositionVar.value;
+		return {
+			x: origin.x + (ceOffset.x - worldViewCanvas.clientWidth / 2) * worldViewCanvas.width / worldViewCanvas.clientWidth / origin.scale,
+			y: origin.y + (ceOffset.y - worldViewCanvas.clientHeight / 2) * worldViewCanvas.height / worldViewCanvas.clientHeight / origin.scale,
+		}
+	}
+	function getWorldPositionOfMouseEvent(evt:{clientX: number, clientY: number}) : Vector2D<number> {
+		return getWorldPositionAtCanvasRelativePosition({
+			x: evt.clientX - worldViewCanvas.clientLeft,
+			y: evt.clientY - worldViewCanvas.clientTop,
+		});
+	}
+
+	function updateCursorPosition() {
+		const cursorWorldPos = getWorldPositionOfMouseEvent(cursorPositionVar.value);
+		cursorPositionWidget.value = {
+			className: "",
+			text: `${cursorWorldPos.x.toFixed(2)}, ${cursorWorldPos.y.toFixed(2)}`,
+		}
+	}
+	cursorPositionVar.addEventListener("change", (_evt) => {
+		updateCursorPosition();
+	});
+
+	worldViewCanvas.addEventListener("mousemove", (evt:MouseEvent) => {
+		cursorPositionVar.update({clientX: evt.clientX, clientY: evt.clientY});
+	});
+
+	worldViewCanvas.addEventListener("wheel", (evt:WheelEvent) => {
+		const pos = viewPositionVar.value;
+		// TODO: Keep the cursor's world position constant while changing scale
+		viewPositionVar.update({
+			...pos,
+			scale: pos.scale * (2 ** (-evt.deltaY / 128))
+		});
+		evt.stopImmediatePropagation();
+	});
+
+	addDragTracker(worldViewCanvas, 1, (event:ViewDragEvent) => {
+		if( event.status == "grab" ) {
+			viewDragOriginVar.update(getWorldPositionOfMouseEvent(event));
+		} else {
+			const dragOrigin = viewDragOriginVar.value;
+			const currentScale = viewPositionVar.value.scale;
+			if( dragOrigin == undefined ) return;
+			// Set such that the drag origin is now at the given screen location
+			// Offset of the grabbed position from the center:
+			const offset = {
+				x: (event.clientX - worldViewCanvas.clientLeft - worldViewCanvas.clientWidth / 2) * worldViewCanvas.width  / worldViewCanvas.clientWidth  / currentScale,
+				y: (event.clientY - worldViewCanvas.clientTop - worldViewCanvas.clientHeight / 2) * worldViewCanvas.height / worldViewCanvas.clientHeight / currentScale,
+			}
+			viewPositionVar.update({
+				x: dragOrigin.x - offset.x,
+				y: dragOrigin.y - offset.y,
+				scale: currentScale,
+			})
+			if( event.status == "release" ) {
+				viewDragOriginVar.update(undefined);
+			}
+		}
+	});
 
 	const willMessage = new Paho.MQTT.Message("disconnected");
 	willMessage.destinationName = `clients/${clientId}/status`;

@@ -65,41 +65,23 @@ function identifyWorldEvent(evtData:SerializedWorldEvent) : WorldEventID {
 	return BITPRINT_ALGORITHM.getUrn(new Uint8Array(hasher.digest()));
 }
 
-function updateObject(oldValue:WorldObjectState|undefined, update:WorldObjectUpdate, ) {
-	if( typeof update == 'object' && typeof oldValue == 'object' ) {
+type WorldValue = string|number|{[attrKey:string]: WorldValue};
+type WorldValueUpdate = WorldValue|null;
+
+function mergeValue(oldValue:WorldValue, update:WorldValueUpdate) : WorldValue {
+	if( typeof update == 'object' ) {
 		// Merge them!
-		const updatedValue = {...oldValue};
+		const updatedValue = typeof oldValue == 'object' ? {...oldValue} : {};
 		for( const attrKey in update ) {
 			const attrValue = update[attrKey];
 			if( attrValue == null ) {
 				delete updatedValue[attrKey];
+			} else {
+				updatedValue[attrKey] = mergeValue(updatedValue[attrKey], attrValue);
 			}
 		}
 		return updatedValue;
 	} else {
 		return update;
 	}
-}
-
-function applyUpdate(state:WorldState, update:WorldUpdate) : WorldState {
-	const updatedObjects : Record<WorldObjectID, WorldObjectState> = {};
-	for( const objId in update ) {
-		const oldValue = state[objId];
-		const newValue = update[objId];
-		if( typeof newValue == 'object' && typeof oldValue == 'object' ) {
-			// Merge them!
-			const updatedValue = {...oldValue};
-			for( const attrKey in newValue ) {
-				const attrValue = newValue[attrKey];
-				if( attrValue == null ) {
-					delete updatedValue[attrKey];
-				}
-			}
-			updatedObjects[objId] = updatedValue;
-		} else {
-			updatedObjects[objId] = {};
-		}
-	}
-	// TODO
-	throw new Error("Not implemented yet lmao");
 }

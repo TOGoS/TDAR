@@ -363,7 +363,7 @@ export function makeEgCrdt<S, U, CID extends ObjectKey>(updater:EGUpdater<S, U, 
 
 			// If unable to apply this change, add to unappliedUpdates and return
 			for( const parentId of getCommitParents(commitId) ) {
-				if( tracker.headStates[parentId] == undefined ) {
+				if( !tracker.processedCommitIds.has(parentId) ) {
 					return {
 						headStates: tracker.headStates,
 						processedCommitIds: tracker.processedCommitIds,

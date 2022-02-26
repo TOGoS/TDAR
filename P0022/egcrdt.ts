@@ -18,6 +18,11 @@ interface HasParentCommitIDs<CID> {
 	parentCommitIds: CID[]; // IDs of events that are causally before this one
 }
 
+/**
+ * State of tracking updates.  Meta-state, as it were.
+ * Probably too inefficient for real-world use,
+ * but may be useful for testing and proof-of-concept.
+ */
 interface EGTrackerState<S, U, C, CID extends ObjectKey> {
 	/**
 	 * States of commits that have not been referenced as a parent by any other
@@ -37,22 +42,27 @@ interface EGTrackerState<S, U, C, CID extends ObjectKey> {
 }
 
 /**
- * Note tha this is itself a CRDT,
- * where states and updates are both commits,
- * and 'stateful' commits simply extend non-stateful ones.
- * 
- * TODO: This is wrong.  The wrapped CRDT should not care about commits at all!
- * Think about applyUpdate(state, patch) as used when merging.  The result should not include parent IDs,
- * as the job of the function at that point is just to apply the change, not track history.
+ * Behavior and commit data accessors for the wrapped CRDT.
  */
-interface EGParams<S, U, C extends HasParentCommitIDs<CID>, CID> {
+interface EGUpdater<S, U, C extends HasParentCommitIDs<CID>, CID> {
 	/**
 	 * Apply the given update to the state, returning a new state.
 	 */
 	applyUpdate(state:S, update:U) : S;
+	/** What state is represented by a commit with no parents? */
+	getInitialState() : S;
 	identifyCommit(commit:C) : CID;
-	/** If state can be trivially extracted from the update (without looking at parents or whatever), do so */
-	getState(commit:C) : S|undefined;
+	/**
+	 * As an optimization (to avoid all of history having to be replayed for newcomers),
+	 * some commits may store a snapshot of the state that
+	 * results from applying this commit's updates to the result of merging
+	 * its parents' updates, in which case this will return that stored state,
+	 * which must be exactly the same as if the commit were resolved
+	 * by applying the updates.
+	 * 
+	 * Otherwise it should return undefined.
+	 */
+	getStoredState(commit:C) : S|undefined;
 	/** What update, if any, does this commit represent beyond the result of merging its parents' updates */
 	getUpdate(commit:C) : U;
 }
@@ -132,7 +142,7 @@ function findUnappliedUpdateSet<CommitID>(haystack:Iterable<CommitID>, needles:I
 	return needleSet;
 }
 
-function buildUnappliedUpdateList<CommitID>(needles:Iterable<CommitID>, allUnappliedUpdates:ReadonlySet<CommitID>, getParentIds:(commitId:CommitID) => Iterable<CommitID>, into:Set<CommitID>=new Set()) : Iterable<CommitID> {
+function buildUnappliedUpdateList<CID>(needles:Iterable<CID>, allUnappliedUpdates:ReadonlySet<CID>, getParentIds:(commitId:CID) => Iterable<CID>, into:Set<CID>=new Set()) : Iterable<CID> {
 	// "You can iterate through the elements of a set in insertion order"
 	// -- https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Set
 	// Therefore no need to keep separate set and 
@@ -148,7 +158,7 @@ function buildUnappliedUpdateList<CommitID>(needles:Iterable<CommitID>, allUnapp
 	return into;
 }
 
-function findUnappliedUpdates<CommitID>(haystack:Iterable<CommitID>, needles:Iterable<CommitID>, getParentIds:(commitId:CommitID) => Iterable<CommitID>) : Iterable<CommitID> {
+function findUnappliedUpdates<CID>(haystack:Iterable<CID>, needles:Iterable<CID>, getParentIds:(commitId:CID) => Iterable<CID>) : Iterable<CID> {
 	// Algorithm?
 	// - Concurrently walk haystack and needle's ancestor tree, collecting each into sets
 	//   - Concurrent/breadth-first search is important because we have no idea at what depth
@@ -169,8 +179,13 @@ function setWithNewItem<T>(s:ReadonlySet<T>, item:T) : ReadonlySet<T> {
 	return new Set(s).add(item);
 }
 
-function makeEgCrdt<S, U, C extends HasParentCommitIDs<CID>, CID extends ObjectKey>(updater:EGParams<S, U, C, CID>) : CRDT<EGTrackerState<S,U,C,CID>, C> {
+function makeEgCrdt<S, U, C extends HasParentCommitIDs<CID>, CID extends ObjectKey>(updater:EGUpdater<S, U, C, CID>) : CRDT<EGTrackerState<S,U,C,CID>, C> {
 	type TS = EGTrackerState<S,U,C,CID>;
+
+	//// Calculation functions
+	// These don't care about the tracker state,
+	// and could potentially be used more widely,
+	// maybe by putting extra methods on the CRDT object
 
 	// Global append-only commit collection
 	const commitCache = new Map<CID, C>();
@@ -184,23 +199,36 @@ function makeEgCrdt<S, U, C extends HasParentCommitIDs<CID>, CID extends ObjectK
 		return c;
 	}
 
-	function getState(cid:CID, ctx:string) : S {
-		while( true ) {
-			const commit = getCommit(cid, ctx);
-			const state = updater.getState(commit);
-			if( state != undefined ) return state;
-			throw new Error(`Need to get state from commit ${cid} but it does not contain it.  Should we try to calculate it?  idk.`);
+	function getCachedCommitState(cid:CID, ctx:string) : S {
+		const state = commitStateCache.get(cid);
+		if( state === undefined ) {
+			throw new Error(`${ctx}: State not cached for commit ${cid}`);
 		}
+		return state;
 	}
 
-	function actuallyApplyInnerUpdate(commit:C) : S {
-		if( commit.parentCommitIds.length == 0 ) {
-			throw new Error("Can't apply update with no parents!");
+	/** Get commit state, either from the cache or by calculating it */
+	function getCommitState(cid:CID, ctx:string) : S {
+		let state = commitStateCache.get(cid);
+		if( state === undefined ) {
+			state = calculateCommitState(getCommit(cid, ctx));
+			commitStateCache.set(cid, state);
 		}
+		return state;
+	}
+
+	function calculateCommitState(commit:C) : S {
+		const storedState = updater.getStoredState(commit);
+		if( storedState != null ) return storedState;
+
+		if( commit.parentCommitIds.length == 0 ) {
+			return updater.getInitialState();
+		}
+
 		// TODO: Sort by 'depth', then by ID; apply deepest first
 		const leftCommitId = commit.parentCommitIds[0];
 
-		let state = getState(leftCommitId, "actuallyApplyUpdate: first parent");
+		let state = getCommitState(leftCommitId, "actuallyApplyUpdate: first parent");
 
 		const appliedTips = new Set<CID>(); // Not necessarily just tips, but must include them
 		appliedTips.add(leftCommitId);
@@ -222,6 +250,8 @@ function makeEgCrdt<S, U, C extends HasParentCommitIDs<CID>, CID extends ObjectK
 		return updater.applyUpdate(state, updater.getUpdate(commit));
 	}
 
+	//// Tracker updates
+
 	/**
 	 * Given a single commit whose parents are all resolved,
 	 * resolve its state and update the tracker state accordingly.
@@ -231,14 +261,21 @@ function makeEgCrdt<S, U, C extends HasParentCommitIDs<CID>, CID extends ObjectK
 	 * mark this commit's direct parents as no longer being heads.
 	 */
 	function actuallyApplyUpdate(tracker:TS, commitId:CID, commit:C) : TS {
-		const state = actuallyApplyInnerUpdate(commit);
+		// Sanity checks:
+		for( const parentCommitId of commit.parentCommitIds ) {
+			if( !tracker.processedCommitIds.has(parentCommitId) ) {
+				throw new Error(`Can't apply commit ${commitId} to tracker state because parent ${parentCommitId} not yet processed`);
+			}
+		}
+
+		const state = calculateCommitState(commit);
 		commitStateCache.set(commitId, state);
 		const newHeads : Record<CID, S> = {
 			...tracker.headStates,
 			[commitId]: state,
 		};
-		for( const parentCommitIds of commit.parentCommitIds ) {
-			delete newHeads[parentCommitIds];
+		for( const parentCommitId of commit.parentCommitIds ) {
+			delete newHeads[parentCommitId];
 		}
 		const processedCommitIds = setWithNewItem(tracker.processedCommitIds, commitId);
 		return resolveResolveableCommits({
@@ -276,23 +313,7 @@ function makeEgCrdt<S, U, C extends HasParentCommitIDs<CID>, CID extends ObjectK
 		applyUpdate(tracker:TS, commit:C) : TS {
 			const commitId = updater.identifyCommit(commit);
 
-			if( tracker.headStates[commitId] != undefined || tracker.pendingCommits[commitId] != undefined ) {
-				// We already know.
-				return tracker;
-			}
-
-			const state = updater.getState(commit)
-			if( state != undefined ) {
-				// State is self-contained; don
-				return {
-					headStates: {
-						...tracker.headStates,
-						[commitId]: state,
-					},
-					processedCommitIds: setWithNewItem(tracker.processedCommitIds, commitId),
-					pendingCommits: tracker.pendingCommits,
-				}
-			}
+			if( tracker.processedCommitIds.has(commitId) ) return tracker;
 
 			// If unable to apply this change, add to unappliedUpdates and return
 			for( const p of commit.parentCommitIds ) {

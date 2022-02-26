@@ -48,13 +48,19 @@ function shuffle<T>(list:readonly T[]) : T[] {
 
 import { assertEquals, assertThrows } from 'https://deno.land/std@0.119.0/testing/asserts.ts';
 
-export function testCrdt<S,U>(crdt:TestableCRDT<S,U>, opts:{verbose?:boolean}={}) {
+interface CRDTTestOptions {
+	verbose?: boolean;
+	iterationCount?: number;
+	updatePermutationCount?: number;
+}
+
+export function testCrdt<S,U>(crdt:TestableCRDT<S,U>, opts:CRDTTestOptions={}) {
 
 	const stateDbg = crdt.getShortDescriptionOfState ? crdt.getShortDescriptionOfState.bind(crdt) : (state:S) => state;
 	const updateDbg : (u:U) => U|string = crdt.getShortDescriptionOfUpdate ? crdt.getShortDescriptionOfUpdate.bind(crdt) : (update:U) => update;
 
-	const iterCount = 2;
-	const permCount = 2;
+	const iterCount = opts.iterationCount ?? 10;
+	const permCount = opts.updatePermutationCount ?? 10;
 
 	let state = crdt.generateInitialState();
 	for( let i=0; i<iterCount; ++i ) {

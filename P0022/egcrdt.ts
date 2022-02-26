@@ -533,7 +533,9 @@ Deno.test("commit graph updater", () => {
 		makeEgCrdt(
 			makeTestableEgUpdater(elementReplacementUpdater)
 		), {
-			verbose: true
+			verbose: false,
+			iterationCount: 5,
+			updatePermutationCount: 3,
 		}
 	)
 });

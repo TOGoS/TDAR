@@ -436,7 +436,7 @@ export function makeEgCrdt<S, U, C extends HasParentCommitIDs<CID>, CID extends 
 			// And generate a random update
 			const mergeState = calculateMergeState(parentCommitIds);
 
-			const commit = updater.createCommit([], updater.generateUpdateForState(mergeState));
+			const commit = updater.createCommit(parentCommitIds, updater.generateUpdateForState(mergeState));
 			// Need to store since we look them up by ID (see 3 lines up)
 			commitCache.set(updater.identifyCommit(commit), commit);
 			return commit;

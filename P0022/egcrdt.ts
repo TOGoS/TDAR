@@ -6,21 +6,34 @@ import { assertEquals } from 'https://deno.land/std@0.119.0/testing/asserts.ts';
 
 export const SCHEMA_SYMBOL = Symbol.for("http://ns.nuke24.net/Synx/schema");
 
+/*
 type CommitID = string & {
 	[SCHEMA_SYMBOL]: "http://ns.nuke24.net/SynthGen2100/P0022/CommitID";
 };
+*/
 
-interface Commit {
-	parentCommitIds: CommitID[]; // IDs of events that are causally before this one
+type ObjectKey = string|number;
+
+interface HasParentCommitIDs<CID> {
+	parentCommitIds: CID[]; // IDs of events that are causally before this one
 }
 
-interface EGTrackerState<S, U> {
-	heads: {[commitId:CommitID]: S};
+interface EGTrackerState<S, U, C, CID extends ObjectKey> {
 	/**
-	 * Events that have not yet been applied for whatever reason,
-	 * e.g. they reference other events that we don't yet have
-	*/
-	unappliedUpdates: {[commitId:CommitID]: U};
+	 * States of commits that have not been referenced as a parent by any other
+	 */
+	headStates: Record<CID, S>;
+	/**
+	 * IDs of commits that have been processed/resolved.
+	 * A new commit can only be processed if all of its parents are in this set;
+	 * this ensures that they are processed in order, which is important for maintaining headStates;
+	 * otherwise an incoming commit that referenced long ago could be mistaken for a head!
+	 */
+	processedCommitIds: ReadonlySet<CID>;
+	/**
+	 * Commits that have not yet been applied
+	 */
+	pendingCommits: Record<CID, C>;
 }
 
 /**
@@ -32,19 +45,19 @@ interface EGTrackerState<S, U> {
  * Think about applyUpdate(state, patch) as used when merging.  The result should not include parent IDs,
  * as the job of the function at that point is just to apply the change, not track history.
  */
-interface EGParams<S, U extends Commit> {
+interface EGParams<S, U, C extends HasParentCommitIDs<CID>, CID> {
 	/**
 	 * Apply the given update to the state, returning a new state.
 	 */
 	applyUpdate(state:S, update:U) : S;
-	identifyUpdate(update:U) : CommitID;
-	/** If state can be trivially extracted from the update, do so */
-	getState(update:U) : S|undefined;
-	/** Turn a state into an update */
-	toUpdate(state:S) : U;
+	identifyCommit(commit:C) : CID;
+	/** If state can be trivially extracted from the update (without looking at parents or whatever), do so */
+	getState(commit:C) : S|undefined;
+	/** What update, if any, does this commit represent beyond the result of merging its parents' updates */
+	getUpdate(commit:C) : U;
 }
 
-function withoutKey<V>(obj:Record<string,V>, key:string) : Record<string,V> {
+function withoutKey<K extends ObjectKey,V>(obj:Record<K,V>, key:K) : Record<K,V> {
 	if( Object.hasOwn(obj, key) ) {
 		const copy = {...obj};
 		delete copy[key];
@@ -53,21 +66,20 @@ function withoutKey<V>(obj:Record<string,V>, key:string) : Record<string,V> {
 		return obj;
 	}
 }
-function withoutKeys<V>(obj:Record<string,V>, subtrahend:Record<string,unknown>) : Record<string,V> {
+function withoutKeys<K extends string|number|symbol,V>(obj:Record<K,V>, subtrahend:Record<K,unknown>) : Record<K,V> {
 	const copy = {...obj};
 	for( const k in subtrahend ) delete copy[k];
 	return copy;
 }
 
-function addResolvedHeads<S,U>(tracker: EGTrackerState<S, U>, resolved: {[commitId:CommitID]: S}) : EGTrackerState<S, U> {
-	return {
-		heads: {
-			...tracker.heads,
-			...resolved,
-		},
-		unappliedUpdates: withoutKeys(tracker.unappliedUpdates, resolved),
-	}
-}
+//function addResolvedHeadStates<S,U,C,CID extends ObjectKey>(tracker: EGTrackerState<S, U, C, CID>, resolved: Record<CID, S>) : EGTrackerState<S, U, C, CID> {
+//	const headStates = tracker.headStates;
+//	for( const )
+//	return {
+//		headStates,
+//		pendingCommits: withoutKeys(tracker.pendingCommits, resolved),
+//	}
+//}
 
 //function setContains<T>(a:Set<T>, maybeSubset:Iterable<T>) : boolean {
 //	for( const item of maybeSubset ) if( a.h)
@@ -151,111 +163,146 @@ function findUnappliedUpdates<CommitID>(haystack:Iterable<CommitID>, needles:Ite
 	return buildUnappliedUpdateList(needles, theSet, getParentIds);
 }
 
-function makeEgCrdt<S extends Commit, U extends Commit>(updater:EGParams<S, U>) : CRDT<EGTrackerState<S,U>, U> {
-	const allCommits = new Map<CommitID, U>();
+function setWithNewItem<T>(s:ReadonlySet<T>, item:T) : ReadonlySet<T> {
+	// Could do some fancy optimization here for the case of loads of
+	// sets that are just another set plus one item.
+	return new Set(s).add(item);
+}
 
-	function actuallyApplyInnerUpdate(tracker: EGTrackerState<S, U>, update:U) : S {
-		if( update.parentCommitIds.length == 0 ) {
+function makeEgCrdt<S, U, C extends HasParentCommitIDs<CID>, CID extends ObjectKey>(updater:EGParams<S, U, C, CID>) : CRDT<EGTrackerState<S,U,C,CID>, C> {
+	type TS = EGTrackerState<S,U,C,CID>;
+
+	// Global append-only commit collection
+	const commitCache = new Map<CID, C>();
+	const commitStateCache = new Map<CID, S>();
+
+	function getCommit(cid:CID, ctx:string) : C {
+		const c = commitCache.get(cid);
+		if( c === undefined ) {
+			throw new Error(`${ctx}: Couldn't find commit ${cid}`);
+		}
+		return c;
+	}
+
+	function getState(cid:CID, ctx:string) : S {
+		while( true ) {
+			const commit = getCommit(cid, ctx);
+			const state = updater.getState(commit);
+			if( state != undefined ) return state;
+			throw new Error(`Need to get state from commit ${cid} but it does not contain it.  Should we try to calculate it?  idk.`);
+		}
+	}
+
+	function actuallyApplyInnerUpdate(commit:C) : S {
+		if( commit.parentCommitIds.length == 0 ) {
 			throw new Error("Can't apply update with no parents!");
 		}
 		// TODO: Sort by 'depth', then by ID; apply deepest first
-		const leftCommitId = update.parentCommitIds[0];
-		let leftCommit = tracker.heads[leftCommitId];
-		if( leftCommit == undefined ) throw new Error(`actuallyApplyUpdate: state of parent[0], ${update.parentCommitIds[0]}, not yet known!`);
-		const appliedTips = new Set<CommitID>(); // Not necessarily just tips, but must include them
+		const leftCommitId = commit.parentCommitIds[0];
+
+		let state = getState(leftCommitId, "actuallyApplyUpdate: first parent");
+
+		const appliedTips = new Set<CID>(); // Not necessarily just tips, but must include them
 		appliedTips.add(leftCommitId);
-		for( let p=1; p<update.parentCommitIds.length; ++p ) {
-			const rightCommitId = update.parentCommitIds[p];
-			const rightCommit = tracker.heads[rightCommitId];
-			if( rightCommit == undefined ) throw new Error(`actuallyApplyUpdate: state of parent[${p}], ${update.parentCommitIds[p]}, not yet known!`);
-			// TODO: Don't actually need to have statified non-first parents,
-			// since they are only used for their updates.
+
+		for( let p=1; p<commit.parentCommitIds.length; ++p ) {
+			const rightCommitId = commit.parentCommitIds[p];
 			const subUpdateIds = findUnappliedUpdates(
-				appliedTips, [rightCommitId], (commitId:CommitID) => {
-					const commit = tracker.heads[commitId];
-					if( commit == undefined ) throw new Error(`Can't find parent commit IDs for commit ${commitId} because it's not in memory`);
-					return commit.parentCommitIds;
-				}
+				appliedTips,
+				[rightCommitId],
+				(commitId:CID) => getCommit(commitId, "actuallyApplyUpdate: finding unapplied updates").parentCommitIds
 			);
 			
 			for( const subUpdateId of subUpdateIds ) {
-				const subUpdate = allCommits.get(subUpdateId);
-				if( subUpdate == undefined ) {
-					throw new Error(`Couldn't find data for commit ${subUpdateId} in order to apply it`);
-				}
-				// TODO: OH NO this will make Kovarex merges
-				leftCommit = updater.applyUpdate(leftCommit, subUpdate); // compiler is correct; need to find merge-base, apply all updates
+				const subUpdate = updater.getUpdate(getCommit(subUpdateId, "actuallyApplyUpdate: applying other parent updates"));
+				state = updater.applyUpdate(state, subUpdate); // compiler is correct; need to find merge-base, apply all updates
 				appliedTips.add(subUpdateId);
 			}
 		}
-		return leftCommit;
+		return updater.applyUpdate(state, updater.getUpdate(commit));
 	}
 
-	function actuallyApplyUpdate(tracker: EGTrackerState<S, U>, updateId:CommitID, update:U) : EGTrackerState<S, U> {
-		return resolveResolveableUpdates({
-			heads: {
-				...tracker.heads,
-				[updateId]: actuallyApplyInnerUpdate(tracker, update),
-			},
-			unappliedUpdates: withoutKey(tracker.unappliedUpdates, updateId),
+	/**
+	 * Given a single commit whose parents are all resolved,
+	 * resolve its state and update the tracker state accordingly.
+	 * 
+	 * Since this commit was not yet resolved, it is assumed to be a new head!
+	 * And since we only process one new commit at a time, we can simply
+	 * mark this commit's direct parents as no longer being heads.
+	 */
+	function actuallyApplyUpdate(tracker:TS, commitId:CID, commit:C) : TS {
+		const state = actuallyApplyInnerUpdate(commit);
+		commitStateCache.set(commitId, state);
+		const newHeads : Record<CID, S> = {
+			...tracker.headStates,
+			[commitId]: state,
+		};
+		for( const parentCommitIds of commit.parentCommitIds ) {
+			delete newHeads[parentCommitIds];
+		}
+		const processedCommitIds = setWithNewItem(tracker.processedCommitIds, commitId);
+		return resolveResolveableCommits({
+			headStates: newHeads,
+			processedCommitIds,
+			pendingCommits: withoutKey(tracker.pendingCommits, commitId),
 		});
 	}
 
-	function canApplyUpdate(tracker:EGTrackerState<S,U>, update:U) : boolean {
-		for( const p of update.parentCommitIds ) {
-			if( tracker.heads[p] == undefined ) {
+	function canResolveCommitState(tracker:TS, commit:C) : boolean {
+		for( const p of commit.parentCommitIds ) {
+			if( tracker.headStates[p] == undefined ) {
 				return false;
 			}
 		}
 		return true;
 	}
 	
-	function resolveResolveableUpdates(tracker:EGTrackerState<S,U>) : EGTrackerState<S,U> {
-		while( true ) {
-			const newlyResolved : {[commitId:CommitID]: S} = {};
-			let anyResolved = false;
-			for( const updateId in tracker.unappliedUpdates ) {
-				const update = tracker.unappliedUpdates[updateId as CommitID];
-				if( canApplyUpdate(tracker, update) ) {
-					newlyResolved[updateId as CommitID] = actuallyApplyInnerUpdate(tracker, update);
-					anyResolved = true;
+	function resolveResolveableCommits(tracker:TS) : TS {
+		updateTracker: while( true ) {
+			// Inefficient but simple, since we re-use actuallyApplyUpdate's logic to update the tracker
+			for( const commitId in tracker.pendingCommits ) {
+				const commit = tracker.pendingCommits[commitId as CID];
+				if( canResolveCommitState(tracker, commit) ) {
+					tracker = actuallyApplyUpdate(tracker, commitId, commit);
+					continue updateTracker;
 				}
 			}
-			if( !anyResolved ) return tracker;
 
-			tracker = addResolvedHeads(tracker, newlyResolved);
+			return tracker;
 		}
 	}
 
 	return {
-		applyUpdate(tracker:EGTrackerState<S,U>, update:U) : EGTrackerState<S,U> {
-			const updateId = updater.identifyUpdate(update);
+		applyUpdate(tracker:TS, commit:C) : TS {
+			const commitId = updater.identifyCommit(commit);
 
-			if( tracker.heads[updateId] != undefined || tracker.unappliedUpdates[updateId] != undefined ) {
+			if( tracker.headStates[commitId] != undefined || tracker.pendingCommits[commitId] != undefined ) {
 				// We already know.
 				return tracker;
 			}
 
-			const state = updater.getState(update)
+			const state = updater.getState(commit)
 			if( state != undefined ) {
 				// State is self-contained; don
 				return {
-					heads: {
-						...tracker.heads,
-						[updateId]: state,
+					headStates: {
+						...tracker.headStates,
+						[commitId]: state,
 					},
-					unappliedUpdates: tracker.unappliedUpdates,
+					processedCommitIds: setWithNewItem(tracker.processedCommitIds, commitId),
+					pendingCommits: tracker.pendingCommits,
 				}
 			}
 
 			// If unable to apply this change, add to unappliedUpdates and return
-			for( const p of update.parentCommitIds ) {
-				if( tracker.heads[p] == undefined ) {
+			for( const p of commit.parentCommitIds ) {
+				if( tracker.headStates[p] == undefined ) {
 					return {
-						heads: tracker.heads,
-						unappliedUpdates: {
-							...tracker.unappliedUpdates,
-							[updateId]: update,
+						headStates: tracker.headStates,
+						processedCommitIds: tracker.processedCommitIds,
+						pendingCommits: {
+							...tracker.pendingCommits,
+							[commitId]: commit,
 						}
 					}
 				}
@@ -263,7 +310,7 @@ function makeEgCrdt<S extends Commit, U extends Commit>(updater:EGParams<S, U>) 
 
 			// If we get here, then all parents are available
 			// and we can apply this update right away to create a new head
-			return actuallyApplyUpdate(tracker, updateId, update);
+			return actuallyApplyUpdate(tracker, commitId, commit);
 		}
 	}
 }

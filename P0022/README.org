@@ -32,3 +32,121 @@ https://iotassistant.io/home-assistant/install-mqtt-websockets-on-nginx/
 
 [2022-02-21T14:22] Okay, got mqtt.synthgen2100.nuke24.net set up.
 I guess I should look at https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.0.1/mqttws31.js
+
+** [2022-02-26] thoughts on hierarchical commits
+
+From [[https://synthgen2100.slack.com/archives/C02H5Q5CDCN/p1645911369972289][Slack]]:
+
+#+BEGIN_QUOTE
+Preparing farmhouse for us leaving for 2 months.  But also I have written a proof-of-concept commit-graph-based CRDT.
+
+...or rather a function to create one based on any ~(state, update) => new state~ function
+to create a ~(tracker state, commit) => new tracker state~ function,
+where commits reference any number of parents along with an update,
+and tracker state includes the updated state of any commits that haven't been referenced by any other,
+along with an ever-growing set of processed commit IDs
+and a list of ones that can't yet be processed because their parents haven't yet been processed.
+
+It's horribly inefficient because of the ever-growing sets which need to be copied for each state update,
+but I think it's neat that I got it to work.
+I only wrote it that way so it can be unit tested.
+I could have that function provide an alternative, mutable tracker,
+or I could create data structures more optimized for immutable use.
+
+e.g.
+
+#+BEGIN_SRC typescript
+LinkedSet<T> implements ReadonlySet<T> {
+  item: T;
+  next: ReadonlySet<T>;
+  // ...implementation of has() etc.
+}
+#+END_SRC
+
+...and 'repack' occasionally.
+
+
+I have a generic 'testCrdt' function that will ask the CRDT
+to generate a random initial state and a series of updates,
+and then it applies the updates in different orders and
+checks that the result is the same each time.
+
+
+For practical use I think something where we take occasional
+snapshots of the world state and only store the events that have happened since then might work.
+If a new person joins the room they can grab that state and replay
+whatever events to see the same state as everyone else.
+Could have multiple levels of state, too.
+Like permanently-stored every-few-minutes (assuming anything has changed) snapshots,
+temporary ones every 200 updates or so (so that we don't need to keep huge update lists around),
+and then the individual updates.
+Each level would store the hash of parents at that same level
+(so that you can see the overall history and derive patches without having to look at the intermediate ones),
+and those of the next level (so that anyone following along with the event stream
+knows that the state of big snapshot commit X is equivalent
+to that of little snapshot commit or little update commit Y).
+
+
+Which is something I kind of wish Git had.
+You can by convention have the first parent of a Git commit point at the next major commit,
+with the other parents pointing at minor ones,
+but that provides no way for the computer to differentiate
+between 'actual merges' and merges that only exist to group a series of minor commits.
+
+
+Hmm, how do I model this
+
+#+BEGIN_SRC typescript
+/**
+ * Represents a snapshot of the model (represented by type S)
+ * at a point in time.  The actual state can be calculated
+ * by different means, which should all give the exact same result.
+ */
+interface Commit<S, U, CID> {
+	parentIds : CID[];
+	/**
+	 * Update that this commit applies on top of the result of
+	 * applying parents' updates
+	 */
+	update : U;
+	
+	/**
+	 * IDs of commits that provide a more detailed history
+	 * of the update described by 'update'.
+	 * The result of merging the updates of minorParentIds
+	 * should be the same as this commit's conceptual state.
+	 */
+	minorParentIds? : CID[];
+	
+	/** Result of merging parents' updates and this commit's update. */
+	state? : S;
+}
+#+END_SRC
+
+i.e. it should be true that merge(parents) + update = merge(minor parents) = state.
+They are different ways of arriving at the same result,
+so that someone joining the channel can quickly get up-to-date
+(by using a recent snapshot) and arrive at the same state as someone
+who has been following along with every minor update since the beginning of time,
+and hierarchical so that once you see a commit,
+you know it is safe to forget about all the minor parent commits and their parents and so on,
+until you hit one that you know is a major commit
+(because it was referenced as a parent by the major commit and not a minor parent).
+
+Commit objects might also know their level
+(0 for minor updates, 1 for temporary snapshots, 2 for permanent snapshots, 3 for archival purposes if you generate too many 2s, etc),
+and the total number of updates that went into them,
+both to give some sense of time, and maybe weighting when you need to merge
+(if merging a history with 10000 updates with one that has 5,
+it's probably faster and more likely to give the desired result to apply the 5 on top of the 10000 than the other way around).
+
+A whole 'nother approach would be to have separate update systems for realtime changes and snapshots.
+But that would require clever update logic (model everything as real CRDTs
+instead of cheating by making a CRDT that just orders everything)
+and I'd still want to store snapshot commits,
+so I think it would be more work overall.
+But letting commits have minor parents does provide sort of an escape hatch -
+I could decide at some point to track lower-level changes using a different
+type of commit that only makes sense when doing realtime updates,
+and a program that's walking the higher-level history can just ignore them.
+#+END_QUOTE

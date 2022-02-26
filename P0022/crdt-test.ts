@@ -27,16 +27,22 @@ function applyUpdates<S,U>(crdt:CRDT<S,U>, s:S, updates:U[]) : S {
 	return s;
 }
 
-// Or just list.sort(() => random() - 0.5) lmao
-function shuffle<T>(list:T[]) : T[] {
-	const newList = [];
-	for( const i of list ) newList.push(i);
+function shuffleInPlace<T>(list:T[]) : void {
 	for( let i=0; i<list.length; ++i ) {
 		const j = Math.floor(Math.random()*list.length);
-		const jItem = list[j];
-		list[j] = list[i];
-		list[i] = jItem;
+		if( j < 0 ) throw new Error(`shuffleInPlace: generated a bad index: ${j}`)
+		if( j >= list.length ) throw new Error(`shuffleInPlace: generated a bad index: ${j}`)
+		if( i != j ) {
+			const jItem = list[j];
+			list[j] = list[i];
+			list[i] = jItem;
+		}
 	}
+}
+
+function shuffle<T>(list:readonly T[]) : T[] {
+	const newList : T[] = [...list];
+	shuffleInPlace(newList);
 	return newList;
 }
 

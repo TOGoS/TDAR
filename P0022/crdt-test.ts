@@ -4,6 +4,10 @@ export interface CRDT<S, U> {
 	applyUpdate(state:S, update:U) : S;
 	applyUpdates?(state:S, updates:U[]) : S;
 	combineUpdates?(updates:U[]) : U;
+	/** Provide a short (one line, as terse as reasonable) description for debugging purposes */
+	getShortDescriptionOfState?(state:S) : string;
+	/** Provide a short (one line, as terse as reasonable) description for debugging purposes */
+	getShortDescriptionOfUpdate?(update:U) : string;
 }
 
 export interface TestableCRDT<S, U> extends CRDT<S, U> {
@@ -38,15 +42,29 @@ function shuffle<T>(list:T[]) : T[] {
 
 import { assertEquals, assertThrows } from 'https://deno.land/std@0.119.0/testing/asserts.ts';
 
-export function testCrdt(crdt:TestableCRDT<unknown,unknown>) {
+export function testCrdt<S,U>(crdt:TestableCRDT<S,U>, opts:{verbose?:boolean}={}) {
+
+	const stateDbg = crdt.getShortDescriptionOfState ? crdt.getShortDescriptionOfState.bind(crdt) : (state:S) => state;
+	const updateDbg : (u:U) => U|string = crdt.getShortDescriptionOfUpdate ? crdt.getShortDescriptionOfUpdate.bind(crdt) : (update:U) => update;
+
+	const iterCount = 2;
+	const permCount = 2;
+
 	let state = crdt.generateInitialState();
-	for( let i=0; i<10; ++i ) {
+	for( let i=0; i<iterCount; ++i ) {
+		if( opts.verbose ) console.log(`Iteration ${i+1}/${iterCount}; initial state:`, stateDbg(state));
 		const updates = generateArray(50, () => crdt.generateUpdateForState(state));
 		const newState = applyUpdates(crdt, state, updates);
-		for( let j=0; j<10; ++j ) {
+		for( let j=0; j<permCount; ++j ) {
 			const permutation = shuffle(updates);
 			const newStateP = applyUpdates(crdt, state, permutation);
-			//console.log("state:", state, "updates:", permutation, "new state:", newStateP);
+			if( opts.verbose ) console.log(
+				`Iteration ${i+1}/${iterCount}, permutation ${j+1}/${permCount}:`,
+				stateDbg(state),
+				"updates:",
+				permutation.map(u => updateDbg(u)),
+				"result:", stateDbg(newStateP)
+			);
 			assertEquals(newState, newStateP);
 		}
 		state = newState;

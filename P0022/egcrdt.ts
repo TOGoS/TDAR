@@ -42,11 +42,7 @@ interface EGTrackerState<S, U, C, CID extends ObjectKey> {
  * 
  * TODO: Don't bother with commits; just pass CIDs around.
  */
-interface EGUpdater<S, U, C extends HasParentCommitIDs<CID>, CID> {
-	/**
-	 * Apply the given update to the state, returning a new state.
-	 */
-	applyUpdate(state:S, update:U) : S;
+interface EGUpdater<S, U, C extends HasParentCommitIDs<CID>, CID> extends CRDT<S, U> {
 	/** What state is represented by a commit with no parents? */
 	readonly defaultState : S;
 	identifyCommit(commit:C) : CID;
@@ -60,8 +56,10 @@ interface EGUpdater<S, U, C extends HasParentCommitIDs<CID>, CID> {
 	 * 
 	 * Otherwise it should return undefined.
 	 */
+	// TODO: 'getCommitStoredState', or remove entirely and let this be done by a separate system
 	getStoredState(commit:C) : S|undefined;
 	/** What update, if any, does this commit represent beyond the result of merging its parents' updates */
+	// TODO: 'getCommitUpdate'
 	getUpdate(commit:C) : U;
 }
 
@@ -186,6 +184,30 @@ function setWithNewItem<T>(s:ReadonlySet<T>, item:T) : ReadonlySet<T> {
 function canGenerateTestCases<S,U,C extends HasParentCommitIDs<CID>,CID>(updater:Partial<TestableEGUpdater<S, U, C, CID>>) : updater is TestableEGUpdater<S, U, C, CID> {
 	if( updater.generateInitialState && updater.generateUpdateForState && updater.createCommit ) return true;
 	return false;
+}
+
+function shortId(id:string) {
+	let m;
+	if( (m = /^urn:(?:sha1|bitprint):(.{6})/.exec(id)) != undefined ) {
+		return m[1];
+	}
+	if( (m = /^urn:uuid:(.{6})/.exec(id)) != undefined ) {
+		return m[1];
+	}
+	return id;
+}
+
+function shortList<T>(list:T[], count:number, tersifier:(item:T)=>string) : string[] {
+	const res : string[] = [];
+	if( list.length > count ) {
+		for( let i=0; i<count-1; ++i ) {
+			res.push(tersifier(list[i]));
+		}
+		res.push("...");
+	} else {
+		for( const item of list ) res.push(tersifier(item))
+	}
+	return res;
 }
 
 export function makeEgCrdt<S, U, C extends HasParentCommitIDs<CID>, CID extends ObjectKey>(updater:TestableEGUpdater<S, U, C, CID>) : TestableCRDT<EGTrackerState<S,U,C,CID>, C>;
@@ -333,7 +355,7 @@ export function makeEgCrdt<S, U, C extends HasParentCommitIDs<CID>, CID extends 
 		}
 	}
 
-	const egcrdt = {
+	const egcrdt : CRDT<TS,C> = {
 		applyUpdate(tracker:TS, commit:C) : TS {
 			const commitId = updater.identifyCommit(commit);
 
@@ -356,6 +378,34 @@ export function makeEgCrdt<S, U, C extends HasParentCommitIDs<CID>, CID extends 
 			// If we get here, then all parents are available
 			// and we can apply this update right away to create a new head
 			return actuallyApplyUpdate(tracker, commitId, commit);
+		},
+		getShortDescriptionOfState(tracker:TS) : string {
+			const headCommitIds = [];
+			for( const cid in tracker.headStates ) {
+				headCommitIds.push(shortId(cid));
+			}
+			headCommitIds.sort();
+
+			const unprocessedCommitIds = [];
+			for( const cid in tracker.pendingCommits ) {
+				unprocessedCommitIds.push(shortId(cid));
+			}
+			unprocessedCommitIds.sort();
+
+			const info = [
+				`${headCommitIds.length} heads:${shortList(headCommitIds, 3, shortId).join(',')}`,
+				`${tracker.processedCommitIds.size} processed`,
+				`${unprocessedCommitIds.length} unprocessed:${shortList(unprocessedCommitIds, 3, shortId).join(',')}`
+			];
+
+			return `tracker { ${info.join('; ')} }`
+		},
+		getShortDescriptionOfUpdate(commit:C) : string {
+			const info = [`${commit.parentCommitIds.length} parents`];
+			if( updater.getShortDescriptionOfUpdate ) {
+				info.push(`update:${updater.getShortDescriptionOfUpdate(updater.getUpdate(commit))}`)
+			}
+			return `commit { ${info.join('; ')} }`
 		}
 	}
 	if( canGenerateTestCases(updater) ) {
@@ -435,6 +485,8 @@ function makeTestableEgUpdater<S,U>(crdt:TestableCRDT<S,U>) : TestableEGUpdater<
 			hasher.update(new TextEncoder().encode(JSON.stringify(commit)));
 			return SOME_HASH_ALGO.getUrn(new Uint8Array(hasher.digest()));
 		},
+		getShortDescriptionOfState: crdt.getShortDescriptionOfState ? crdt.getShortDescriptionOfState.bind(crdt) : undefined,
+		getShortDescriptionOfUpdate: crdt.getShortDescriptionOfUpdate ? crdt.getShortDescriptionOfUpdate.bind(crdt) : undefined,
 	}
 }
 
@@ -454,12 +506,20 @@ const elementReplacementUpdater : TestableCRDT<string[],{offset: number, value:s
 			value: someStrings[Math.floor(Math.random() * someStrings.length)],
 		}
 	},
+	getShortDescriptionOfState(state:string[]) {
+		return state.join(",");
+	},
+	getShortDescriptionOfUpdate(update:{offset:number, value:string}) {
+		return `[${update.offset}] = ${update.value}`;
+	},
 }
 
 Deno.test("commit graph updater", () => {
 	testCrdt(
 		makeEgCrdt(
 			makeTestableEgUpdater(elementReplacementUpdater)
-		)
+		), {
+			verbose: true
+		}
 	)
 });

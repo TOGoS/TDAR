@@ -1,16 +1,10 @@
 // Abstract CRDT that wraps another CRDT with commit-like event/state objects
 
-import { CRDT } from './crdt-test.ts';
+import { CRDT, TestableCRDT, testCrdt } from './crdt-test.ts';
 
 import { assertEquals } from 'https://deno.land/std@0.119.0/testing/asserts.ts';
 
 export const SCHEMA_SYMBOL = Symbol.for("http://ns.nuke24.net/Synx/schema");
-
-/*
-type CommitID = string & {
-	[SCHEMA_SYMBOL]: "http://ns.nuke24.net/SynthGen2100/P0022/CommitID";
-};
-*/
 
 type ObjectKey = string|number;
 
@@ -42,7 +36,11 @@ interface EGTrackerState<S, U, C, CID extends ObjectKey> {
 }
 
 /**
- * Behavior and commit data accessors for the wrapped CRDT.
+ * Behavior and commit data accessors for the wrapped state-update system,
+ * which doesn't need to be a 'CRDT', as the wrapping CRDT
+ * tracks 'commits' which explicitly order the updates.
+ * 
+ * TODO: Don't bother with commits; just pass CIDs around.
  */
 interface EGUpdater<S, U, C extends HasParentCommitIDs<CID>, CID> {
 	/**
@@ -50,7 +48,7 @@ interface EGUpdater<S, U, C extends HasParentCommitIDs<CID>, CID> {
 	 */
 	applyUpdate(state:S, update:U) : S;
 	/** What state is represented by a commit with no parents? */
-	getInitialState() : S;
+	readonly defaultState : S;
 	identifyCommit(commit:C) : CID;
 	/**
 	 * As an optimization (to avoid all of history having to be replayed for newcomers),
@@ -65,6 +63,12 @@ interface EGUpdater<S, U, C extends HasParentCommitIDs<CID>, CID> {
 	getStoredState(commit:C) : S|undefined;
 	/** What update, if any, does this commit represent beyond the result of merging its parents' updates */
 	getUpdate(commit:C) : U;
+}
+
+interface TestableEGUpdater<S, U, C extends HasParentCommitIDs<CID>, CID> extends EGUpdater<S, U, C, CID>, TestableCRDT<S,U> {
+	createCommit(parentIds:CID[], update:U, storedState?:S) : C;
+	///** Return an update that has no effect */
+	//readonly identityUpdate : U;
 }
 
 function withoutKey<K extends ObjectKey,V>(obj:Record<K,V>, key:K) : Record<K,V> {
@@ -118,7 +122,7 @@ function findUnappliedUpdateSet<CommitID>(haystack:Iterable<CommitID>, needles:I
 				continueCollectingNeedles = true;
 				needleSet.add(needle);
 				for( const parentId of getParentIds(needle) ) {
-					newNeedleParents.add(needle);
+					newNeedleParents.add(parentId);
 				}
 				continue;
 			}
@@ -179,7 +183,13 @@ function setWithNewItem<T>(s:ReadonlySet<T>, item:T) : ReadonlySet<T> {
 	return new Set(s).add(item);
 }
 
-function makeEgCrdt<S, U, C extends HasParentCommitIDs<CID>, CID extends ObjectKey>(updater:EGUpdater<S, U, C, CID>) : CRDT<EGTrackerState<S,U,C,CID>, C> {
+function canGenerateTestCases<S,U,C extends HasParentCommitIDs<CID>,CID>(updater:Partial<TestableEGUpdater<S, U, C, CID>>) : updater is TestableEGUpdater<S, U, C, CID> {
+	if( updater.generateInitialState && updater.generateUpdateForState && updater.createCommit ) return true;
+	return false;
+}
+
+export function makeEgCrdt<S, U, C extends HasParentCommitIDs<CID>, CID extends ObjectKey>(updater:TestableEGUpdater<S, U, C, CID>) : TestableCRDT<EGTrackerState<S,U,C,CID>, C>;
+export function makeEgCrdt<S, U, C extends HasParentCommitIDs<CID>, CID extends ObjectKey>(updater:EGUpdater<S, U, C, CID>) : CRDT<EGTrackerState<S,U,C,CID>, C> {
 	type TS = EGTrackerState<S,U,C,CID>;
 
 	//// Calculation functions
@@ -217,37 +227,51 @@ function makeEgCrdt<S, U, C extends HasParentCommitIDs<CID>, CID extends ObjectK
 		return state;
 	}
 
-	function calculateCommitState(commit:C) : S {
-		const storedState = updater.getStoredState(commit);
-		if( storedState != null ) return storedState;
-
-		if( commit.parentCommitIds.length == 0 ) {
-			return updater.getInitialState();
+	/**
+	 * Calculate the result of merging several commits (in whatever order they are given)
+	 */
+	function calculateMergeState(parentCommitIds:CID[]) : S {
+		if( parentCommitIds.length == 0 ) {
+			return updater.defaultState;
+		}
+		if( parentCommitIds.length == 1 ) {
+			return getCommitState(parentCommitIds[0], "calculateMergeState: first and only parent's state");
 		}
 
 		// TODO: Sort by 'depth', then by ID; apply deepest first
-		const leftCommitId = commit.parentCommitIds[0];
+		const leftCommitId = parentCommitIds[0];
 
-		let state = getCommitState(leftCommitId, "actuallyApplyUpdate: first parent");
+		let state = getCommitState(leftCommitId, "calculateMergeState: first parent");
 
 		const appliedTips = new Set<CID>(); // Not necessarily just tips, but must include them
 		appliedTips.add(leftCommitId);
 
-		for( let p=1; p<commit.parentCommitIds.length; ++p ) {
-			const rightCommitId = commit.parentCommitIds[p];
+		for( let p=1; p<parentCommitIds.length; ++p ) {
+			const rightCommitId = parentCommitIds[p];
 			const subUpdateIds = findUnappliedUpdates(
 				appliedTips,
 				[rightCommitId],
-				(commitId:CID) => getCommit(commitId, "actuallyApplyUpdate: finding unapplied updates").parentCommitIds
+				(commitId:CID) => getCommit(commitId, "calculateMergeState: finding unapplied updates").parentCommitIds
 			);
 			
 			for( const subUpdateId of subUpdateIds ) {
-				const subUpdate = updater.getUpdate(getCommit(subUpdateId, "actuallyApplyUpdate: applying other parent updates"));
+				const subUpdate = updater.getUpdate(getCommit(subUpdateId, "calculateMergeState: applying other parent updates"));
 				state = updater.applyUpdate(state, subUpdate); // compiler is correct; need to find merge-base, apply all updates
 				appliedTips.add(subUpdateId);
 			}
 		}
-		return updater.applyUpdate(state, updater.getUpdate(commit));
+
+		return state;
+	}
+
+	function calculateCommitState(commit:C) : S {
+		return (
+			updater.getStoredState(commit) ??
+			updater.applyUpdate(
+				calculateMergeState(commit.parentCommitIds),
+				updater.getUpdate(commit)
+			)
+		);
 	}
 
 	//// Tracker updates
@@ -298,7 +322,7 @@ function makeEgCrdt<S, U, C extends HasParentCommitIDs<CID>, CID extends ObjectK
 		updateTracker: while( true ) {
 			// Inefficient but simple, since we re-use actuallyApplyUpdate's logic to update the tracker
 			for( const commitId in tracker.pendingCommits ) {
-				const commit = tracker.pendingCommits[commitId as CID];
+				const commit = tracker.pendingCommits[commitId];
 				if( canResolveCommitState(tracker, commit) ) {
 					tracker = actuallyApplyUpdate(tracker, commitId, commit);
 					continue updateTracker;
@@ -309,7 +333,7 @@ function makeEgCrdt<S, U, C extends HasParentCommitIDs<CID>, CID extends ObjectK
 		}
 	}
 
-	return {
+	const egcrdt = {
 		applyUpdate(tracker:TS, commit:C) : TS {
 			const commitId = updater.identifyCommit(commit);
 
@@ -334,4 +358,108 @@ function makeEgCrdt<S, U, C extends HasParentCommitIDs<CID>, CID extends ObjectK
 			return actuallyApplyUpdate(tracker, commitId, commit);
 		}
 	}
+	if( canGenerateTestCases(updater) ) {
+		const testableEgcrdt = egcrdt as TestableCRDT<TS, C>;
+		testableEgcrdt.generateInitialState = () => {
+			return {
+				headStates: {} as Record<CID, S>,
+				pendingCommits: {} as Record<CID, C>,
+				processedCommitIds: new Set<CID>(),
+			}
+		}
+		testableEgcrdt.generateUpdateForState = (tracker: TS) => {
+			// Pick 0..3 existing commits to use as parent
+			const targetParentCount = Math.floor(0.5 + Math.random() * 3); // Most of the time try to get at least one parent
+			const parentCommitIds : CID[] = [];
+			for( const commitId in tracker.headStates ) {
+				if( parentCommitIds.length >= targetParentCount ) break;
+				if( Math.random() < 0.3 ) {
+					parentCommitIds.push(commitId);
+				}
+			}
+			for( const commitId of tracker.processedCommitIds ) {
+				if( parentCommitIds.length >= targetParentCount ) break;
+				if( Math.random() < 0.3 ) {
+					parentCommitIds.push(commitId);
+				}
+			}
+			// And generate a random update
+			const mergeState = calculateMergeState(parentCommitIds);
+
+			const commit = updater.createCommit([], updater.generateUpdateForState(mergeState));
+			// Need to store since we look them up by ID (see 3 lines up)
+			commitCache.set(updater.identifyCommit(commit), commit);
+			return commit;
+		}
+	}
+	return egcrdt;
 }
+
+
+
+type DemoCommitID = string & {
+	[SCHEMA_SYMBOL]?: "http://ns.nuke24.net/SynthGen2100/P0022/CommitID";
+};
+
+interface DemoCommit<S, U, CID> extends HasParentCommitIDs<CID> {
+	parentCommitIds: CID[],
+	update: U,
+	state?: S,
+}
+
+import { BITPRINT_ALGORITHM as SOME_HASH_ALGO } from 'SGP0019PACKAGES/tdccu@0.1/hash.ts';
+
+function makeTestableEgUpdater<S,U>(crdt:TestableCRDT<S,U>) : TestableEGUpdater<S, U, DemoCommit<S, U, DemoCommitID>, DemoCommitID> {
+	type CID = DemoCommitID;
+	type C = DemoCommit<S,U,CID>;
+	return {
+		applyUpdate: crdt.applyUpdate.bind(crdt),
+		createCommit(parentCommitIds:DemoCommitID[], update:U, state?:S) {
+			return {
+				parentCommitIds,
+				update,
+				state,
+			}
+		},
+		generateInitialState: crdt.generateInitialState.bind(crdt),
+		generateUpdateForState: crdt.generateUpdateForState.bind(crdt),
+		defaultState: crdt.defaultState,
+		getStoredState(commit:C) {
+			return commit.state;
+		},
+		getUpdate(commit:C) {
+			return commit.update;
+		},
+		identifyCommit(commit:C) : DemoCommitID {
+			const hasher = SOME_HASH_ALGO.createHasher();
+			hasher.update(new TextEncoder().encode(JSON.stringify(commit)));
+			return SOME_HASH_ALGO.getUrn(new Uint8Array(hasher.digest()));
+		},
+	}
+}
+
+const someStrings = ["Jim", "Joe", "Bob", "Sally", "Susan", "Tim B", "Tim W", "Tim H"];
+const elementReplacementUpdater : TestableCRDT<string[],{offset: number, value:string}> = {
+	applyUpdate(state:string[], update:{offset: number, value:string}) {
+		const newState = [...state];
+		while( newState.length < update.offset+1 ) newState.push("");
+		newState[update.offset] = update.value;
+		return newState;
+	},
+	defaultState: [],
+	generateInitialState() { return []; },
+	generateUpdateForState(_state:string[]) {
+		return {
+			offset: Math.floor(Math.random() * 10),
+			value: someStrings[Math.floor(Math.random() * someStrings.length)],
+		}
+	},
+}
+
+Deno.test("commit graph updater", () => {
+	testCrdt(
+		makeEgCrdt(
+			makeTestableEgUpdater(elementReplacementUpdater)
+		)
+	)
+});

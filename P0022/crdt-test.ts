@@ -7,7 +7,8 @@ export interface CRDT<S, U> {
 }
 
 export interface TestableCRDT<S, U> extends CRDT<S, U> {
-	generateInitialState() : S
+	readonly defaultState : S;
+	generateInitialState() : S;
 	generateUpdateForState(state:S) : U;
 }
 
@@ -59,6 +60,7 @@ function generateRandomInt() : number {
 function numericCrdt(f:(a:number, b:number) => number) {
 	return {
 		applyUpdate: f,
+		defaultState: 0,
 		generateInitialState: generateRandomInt,
 		generateUpdateForState: generateRandomInt,
 	}

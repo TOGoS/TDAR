@@ -1,6 +1,7 @@
 /// <reference no-default-lib="true"/>
 /// <reference lib="es2021"/>
 /// <reference lib="dom"/>
+// /// <reference lib="deno.ns"/>
 
 type DrawCallback = (ctx:CanvasRenderingContext2D) => void;
 
@@ -83,20 +84,101 @@ interface Renderable {
 	render(position:PositionAndScale, shadowConfig:ShadowConfig, queue:RenderItemQueue) : void;
 }
 
+function sizeOfOverlap(
+	a0:number, a1:number,
+	b0:number, b1:number,
+) {
+	return Math.max(0, Math.min(a1,b1) - Math.max(a0,b0));
+}
+
+/*
+import { assertEquals } from 'https://deno.land/std@0.119.0/testing/asserts.ts';
+
+Deno.test("overlap size", () => {
+	assertEquals(sizeOfOverlap(0,5, 5,6), 0);
+	assertEquals(sizeOfOverlap(0,5, 4,8), 1);
+
+	assertEquals(sizeOfOverlap(0,5, -5,0), 0);
+	assertEquals(sizeOfOverlap(0,5, -5,2), 2);
+
+	assertEquals(sizeOfOverlap(2,5, -5,3), 1);
+});
+*/
+
+function areaOfRectangleOverlap(
+	ax0:number, ay0:number, ax1:number, ay1:number,
+	bx0:number, by0:number, bx1:number, by1:number
+) {
+	return sizeOfOverlap(ax0,ax1, bx0,bx1) * sizeOfOverlap(ay0,ay1, by0,by1);
+}
+
+function parseBoolean(bstr:string|undefined, defaultValue:boolean|undefined) : boolean {
+	if( bstr == undefined || bstr == "" ) {
+		if( typeof defaultValue == 'boolean' ) return defaultValue;
+	} else {
+		bstr = bstr.trim().toLowerCase();
+		if( bstr == "false" || bstr == "no" || bstr == "off" ) return false;
+		if( bstr == "true" || bstr == "yes" || bstr == "on" ) return true;
+	}
+	throw new Error(`Failed to parse ${bstr} as boolean`);
+}
+
+const renderParams = {
+	maxOverlapBeforeSplittingShadows: 64,
+	smoothingEnabled: false,
+};
+const renderBounds = {
+	minX: 0, minY: 0, maxX: 0, maxY: 0,
+};
+const renderStats = {
+	fullyDrawnShadowCount: 0,
+	edgeDrawnShadowCount: 0,
+	shadowRectCount: 0,
+	shadowPixelCount: 0,
+	startTime: 0,
+	endTime: 0,
+	reset() {
+		this.startTime = 0;
+		this.endTime = 0;
+		this.edgeDrawnShadowCount = 0;
+		this.fullyDrawnShadowCount = 0;
+		this.shadowRectCount = 0;
+		this.shadowPixelCount = 0;
+	}
+};
+
+function fillShadowRect(ctx:CanvasRenderingContext2D, x0:number, y0:number, w:number, h:number) {
+	const x1 = Math.min(renderBounds.maxX, x0+w)
+	const y1 = Math.min(renderBounds.maxX, y0+h)
+	x0 = Math.max(renderBounds.minX, x0);
+	y0 = Math.max(renderBounds.minY, y0);
+	if( x1 > x0 && y1 > y0 ) {
+		w = x1-x0;
+		h = y1-y0;
+		ctx.fillRect(x0, y0, w, h);
+		renderStats.shadowRectCount += 1;
+		renderStats.shadowPixelCount += w*h;
+	}
+}
+
 class RectDrawable implements Renderable {
 	constructor(protected width:number, protected height:number, protected color:string) {}
 	render(position:PositionAndScale, shadowConfig:ShadowConfig, queue:RenderItemQueue) : void {
 		const layer = Math.ceil(position.z);
+		const drawX0 = Math.floor(position.x - position.scale * this.width/2);
+		const drawY0 = Math.floor(position.y - position.scale * this.height/2);
+		const drawWidth = Math.ceil(position.scale * this.width);
+		const drawHeight = Math.ceil(position.scale * this.height);
+		const drawX1 = drawX0 + drawWidth;
+		const drawY1 = drawY0 + drawHeight;
 		queue.addSurface(
 			layer,
 			(ctx) => {
 				ctx.fillStyle = this.color;
 				ctx.strokeStyle = '#000';
 				ctx.fillRect(
-					Math.floor(position.x - position.scale * this.width/2),
-					Math.floor(position.y - position.scale * this.height/2),
-					Math.ceil(position.scale * this.width),
-					Math.ceil(position.scale * this.height),
+					drawX0, drawY0,
+					drawWidth, drawHeight,
 				)
 				/*
 				ctx.strokeRect(
@@ -123,20 +205,45 @@ class RectDrawable implements Renderable {
 				});
 				*/
 				queue.addShadow(l, (ctx) => {
-					ctx.fillRect(
-						Math.floor(position.x + position.scale * (shadowConfig.offsetPerLayer.x * zDist - this.width/2)),
-						Math.floor(position.y + position.scale * (shadowConfig.offsetPerLayer.y * zDist - this.height/2)),
-						Math.ceil(position.scale * this.width),
-						Math.ceil(position.scale * this.height),
-					)	
-					/*
-					ctx.fillRect(
-						position.x + position.scale * (shadowConfig.offsetPerLayer.x * zDist - this.width/2),
-						position.y + position.scale * (shadowConfig.offsetPerLayer.y * zDist - this.height/2),
-						position.scale * this.width,
-						position.scale * this.height,
-					)
-					*/
+					const shadX0 = Math.floor(position.x + position.scale * (shadowConfig.offsetPerLayer.x * zDist - this.width/2));
+					const shadY0 = Math.floor(position.y + position.scale * (shadowConfig.offsetPerLayer.y * zDist - this.height/2));
+					const shadX1 = shadX0 + drawWidth;
+					const shadY1 = shadY0 + drawHeight;
+					const overlapArea = areaOfRectangleOverlap(
+						drawX0, drawY0, drawX1, drawY1,
+						shadX0, shadY0, shadX1, shadY1,
+					);
+					/*if( Math.random() < 0.01 ) {
+						console.log(`overlap area: ${overlapArea}; mobss: ${renderParams.maxOverlapBeforeSplittingShadows}`);
+					}*/
+					if( overlapArea > renderParams.maxOverlapBeforeSplittingShadows ) { // shrugly
+						// If lots of overlap, draw two separate rectangles
+						let vertShadY0, vertShadY1, horizShadX0, horizShadX1, horizShadY0, horizShadY1;
+						if( shadY0 > drawY0 ) {
+							horizShadY0 = shadY0;
+							horizShadY1 = drawY1;
+							vertShadY0 = drawY1;
+							vertShadY1 = shadY1;
+						} else {
+							vertShadY0 = shadY0;
+							vertShadY1 = drawY0;							
+							horizShadY0 = drawY0;
+							horizShadY1 = shadY1;
+						}
+						if( shadX0 > drawX0 ) {
+							horizShadX0 = drawX1;
+							horizShadX1 = shadX1;
+						} else {
+							horizShadX0 = shadX0;
+							horizShadX1 = drawX0;
+						}
+						fillShadowRect(ctx, shadX0, vertShadY0, drawWidth, vertShadY1-vertShadY0);
+						fillShadowRect(ctx, horizShadX0, horizShadY0, horizShadX1-horizShadX0, horizShadY1-horizShadY0);
+						++renderStats.edgeDrawnShadowCount;
+					} else {
+						fillShadowRect(ctx, shadX0, shadY0, drawWidth, drawHeight);
+						++renderStats.fullyDrawnShadowCount;
+					}
 				});
 			}
 		}
@@ -177,7 +284,7 @@ function generateScene() : RenderableGroup {
 		renderable: new RectDrawable(20, 20, SOME_COLORS[0])
 	});
 	for( let i=0; i<80; ++i ) {
-		const layer = Math.floor(1 + Math.random() * 5);
+		const layer = Math.floor(1 + Math.random() * 3);
 		g.items.push({
 			position: {
 				x: Math.random() * 20 - 10,
@@ -188,6 +295,18 @@ function generateScene() : RenderableGroup {
 		});
 	}
 	return g;
+}
+
+function parseQueryString(qs:string) : Map<string,string> {
+	const parts = qs.split('&');
+	const params = new Map<string,string>();
+	for( const part of parts ) {
+		const kv = part.split('=', 2);
+		if( kv.length == 2 ) {
+			params.set(decodeURIComponent(kv[0]), decodeURIComponent(kv[1]));
+		}
+	}
+	return params;
 }
 
 /**
@@ -219,20 +338,32 @@ export function doShadowDemo(canv:HTMLCanvasElement) {
 	console.log("Hello, world!");
 
 	const layerCanvas = document.createElement("canvas");
+	layerCanvas.style.imageRendering = 'pixelated'; // Shouldn't matter because the canvas is never drawn to the page!
+
 	const shadowCanvas = document.createElement("canvas");
+	shadowCanvas.style.imageRendering = 'pixelated'; // Shouldn't matter because the canvas is never drawn to the page!
 
 	const shadowIntensity = 0.5;
 
 	const scene = generateScene();
 	const queue = new ARenderItemQueue();
 
-	let previousRenderTime = 0;
+	let previousRenderDuration = 0;
 
 	function render() {
-		const renderStartTime = performance.now();
+		let ha = window.location.hash;
+		if( ha.startsWith('#') ) ha = ha.substring(1);
+		const hashParams = parseQueryString(ha);
+
+		renderParams.maxOverlapBeforeSplittingShadows = +(hashParams.get("mobss") ?? 64);
+		renderParams.smoothingEnabled = parseBoolean(hashParams.get("smoothing-enabled"), false);
+
+		const previousRenderStartTime = renderStats.startTime;
+		renderStats.reset();
+		renderStats.startTime = performance.now();
 
 		const aspectRatio = canv.clientWidth / canv.clientHeight;
-		const targetHeight = Math.min(canv.clientHeight, 768);
+		const targetHeight = Math.min(canv.clientHeight, +(hashParams.get("max-height") ?? 768));
 		const targetWidth = Math.floor(targetHeight * aspectRatio);
 
 		if( canv.width != targetWidth || canv.height != targetHeight ) {
@@ -246,6 +377,11 @@ export function doShadowDemo(canv:HTMLCanvasElement) {
 			shadowCanvas.height = targetHeight;
 		}
 
+		renderBounds.minX = 0;
+		renderBounds.minY = 0;
+		renderBounds.maxX = targetWidth;
+		renderBounds.maxY = targetHeight;
+
 		const layerCtx = layerCanvas.getContext('2d');
 		const shadowCtx = shadowCanvas.getContext('2d');
 		const mainCtx = canv.getContext('2d');
@@ -257,12 +393,19 @@ export function doShadowDemo(canv:HTMLCanvasElement) {
 			z: 0,
 			scale: 24
 		}, {
-			offsetPerLayer: { x: 0.5, y: 0.25 },
+			offsetPerLayer: {
+				x: +(hashParams.get("shadow-offset-x") ?? 0.5),
+				y: +(hashParams.get("shadow-offset-y") ?? 1),
+			},
 			layers: [0, 1, 2, 3, 4],
 		}, queue);
 		const layers = queue.getLayerRenderLists();
 
 		if( layerCtx && shadowCtx && mainCtx ) {
+			mainCtx.imageSmoothingEnabled = renderParams.smoothingEnabled;
+			layerCtx.imageSmoothingEnabled = renderParams.smoothingEnabled;
+			shadowCtx.imageSmoothingEnabled = renderParams.smoothingEnabled;
+
 			mainCtx.fillStyle = 'darkred';
 			mainCtx.fillRect(0, 0, canv.width, canv.height);
 			// Could draw a background or whatever at this point
@@ -300,13 +443,26 @@ export function doShadowDemo(canv:HTMLCanvasElement) {
 			}
 
 			mainCtx.fillStyle = 'white';
-			mainCtx.fillText(`${targetWidth} x ${targetHeight}; last frame took ${previousRenderTime} ms`, 10, 20);
-			previousRenderTime	
+			const messages = [
+				`Frame interval: ${renderStats.startTime - previousRenderStartTime}ms`,
+				`Render duration: ${previousRenderDuration}ms`,
+				`Size: ${targetWidth} x ${targetHeight}; mobss: ${renderParams.maxOverlapBeforeSplittingShadows}`,
+				`Shadows drawn fully: ${renderStats.fullyDrawnShadowCount}, shadows drawn fragmented: ${renderStats.edgeDrawnShadowCount}`,
+				`Total shadow rectangles: ${renderStats.shadowRectCount}`,
+				`Total shadow pixels: ${renderStats.shadowPixelCount}`,
+				`Smoothing enabledd: ${renderParams.smoothingEnabled}`,
+			];
+
+			let messY = 20;
+			for( const mess of messages ) {
+				mainCtx.fillText(mess, 10, messY);
+				messY += 20;
+			}
 		}
 
-		const renderEndTime = performance.now();
-		previousRenderTime = renderEndTime - renderStartTime;
-		console.log(`Rendering took ${previousRenderTime} ms`);
+		renderStats.endTime = performance.now();
+		previousRenderDuration = renderStats.endTime - renderStats.startTime;
+		console.log(`Rendering took ${previousRenderDuration} ms`);
 	}
 
 	requestAnimationFrame(() => renderAndUpdate());

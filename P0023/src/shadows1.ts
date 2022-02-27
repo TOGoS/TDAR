@@ -149,7 +149,7 @@ const renderStats = {
 
 function fillShadowRect(ctx:CanvasRenderingContext2D, x0:number, y0:number, w:number, h:number) {
 	const x1 = Math.min(renderBounds.maxX, x0+w)
-	const y1 = Math.min(renderBounds.maxX, y0+h)
+	const y1 = Math.min(renderBounds.maxY, y0+h)
 	x0 = Math.max(renderBounds.minX, x0);
 	y0 = Math.max(renderBounds.minY, y0);
 	if( x1 > x0 && y1 > y0 ) {

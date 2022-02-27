@@ -355,7 +355,7 @@ export function doShadowDemo(canv:HTMLCanvasElement) {
 		if( ha.startsWith('#') ) ha = ha.substring(1);
 		const hashParams = parseQueryString(ha);
 
-		renderParams.maxOverlapBeforeSplittingShadows = +(hashParams.get("mobss") ?? 64);
+		renderParams.maxOverlapBeforeSplittingShadows = +(hashParams.get("mobss") ?? 999999);
 		renderParams.smoothingEnabled = parseBoolean(hashParams.get("smoothing-enabled"), false);
 
 		const previousRenderStartTime = renderStats.startTime;

@@ -4,6 +4,12 @@
 /// <reference path="./mqttws31.d.ts"/>
 
 import { ValueWidget, SimpleValueNode } from './value-widgets.ts';
+import { Commit, StateCommit } from './Commit.ts';
+
+export const SCHEMA_SYMBOL = Symbol.for("http://ns.nuke24.net/Synx/schema");
+
+//// Commit stuff
+
 //import { HashAlgorithm, SHA1_ALGORITHM, BITPRINT_ALGORITHM } from 'SGP0019PACKAGES/tdccu@0.1/hash.ts';
 
 interface SpanValue {
@@ -78,25 +84,107 @@ function addDragTracker(element:HTMLElement, button:number, listener:(ds:ViewDra
 	})
 }
 
+interface ChatMessage {
+	classRef: "http://ns.nuke24.net/SynthGen2100/P0022/ChatMessage";
+	fromName?: string;
+	fromClientId: string;
+	timestamp: number;
+	text: string;
+}
+
+interface Particle {
+	color: string;
+	position: Vector2D<number>;
+	diameter: number;
+}
+
+interface WorldState {
+	chatMessages: ChatMessage[];
+	particles: Particle[];
+}
+
+interface WorldUpdate {
+	newChatMessages?: ChatMessage[],
+}
+
+import { BITPRINT_ALGORITHM as SOME_HASH_ALGO } from 'SGP0019PACKAGES/tdccu@0.1/hash.ts';
+
+type P22CommitID = string & {
+	[SCHEMA_SYMBOL]?: "http://ns.nuke24.net/SynthGen2100/P0022/CommitID";
+};
+type P22WorldCommit = Commit<WorldState, WorldUpdate, P22CommitID>;
+type P22WorldStateCommit = StateCommit<WorldState, WorldUpdate, P22CommitID>;
+
+type CommitInfo<C, CID> = {
+	id: CID;
+	encodedCommmit: Uint8Array,
+	commit: C;
+};
+
+function identifyBlob(data:Uint8Array) : string {
+	const hasher = SOME_HASH_ALGO.createHasher();
+	hasher.update(new TextEncoder().encode(JSON.stringify(data)));
+	return SOME_HASH_ALGO.getUrn(new Uint8Array(hasher.digest()));
+}
+function identifyObjectEncodedBy(data:Uint8Array) : string {
+	return identifyBlob(data) + "#";
+}
+
+type P22WSCI = CommitInfo<P22WorldStateCommit, P22CommitID>;
+
+function newCommitInfo<C>(newCommit:C) : CommitInfo<C, P22CommitID> {
+	const newCommitData = new TextEncoder().encode(JSON.stringify(newCommit));
+	const newCommitId = identifyObjectEncodedBy(newCommitData);
+	return {
+		id: newCommitId,
+		encodedCommmit: newCommitData,
+		commit: newCommit,
+	};
+}
+
+// Very wrong, not a real merge, lol
+function mergeCommits(a:P22WSCI, b:P22WSCI) : P22WSCI {
+	if( a.commit.level != b.commit.level ) {
+		console.error("Commit level mismatch", a, b);
+		throw new Error("Merging commits of different levels not implemented");
+	}
+	// Lmao really none of this is implemented.
+	const mergedChatMessages = mergeChatMessageLists(
+		a.commit.state.chatMessages, b.commit.state.chatMessages
+	);
+	if( mergedChatMessages.length == a.commit.state.chatMessages.length ) return a;
+	if( mergedChatMessages.length == b.commit.state.chatMessages.length ) return b;
+	return newCommitInfo({
+		level: a.commit.level,
+		sequenceNumber: Math.max(a.commit.sequenceNumber, b.commit.sequenceNumber) + 1,		
+		parentIds: [a.id, b.id],
+		state: {
+			...a.commit.state,
+			chatMessages: mergedChatMessages,
+		}
+	})
+}
+
+function mergeChatMessageLists(a:ChatMessage[], b:ChatMessage[]) : ChatMessage[] {
+	if( a.length == 0 ) return b;
+	if( b.length == 0 ) return a;
+	let prevChatMessage : ChatMessage|undefined;
+	return a.concat(b).sort((a,b) => {
+		return (
+			a.timestamp < b.timestamp ? -1 : a.timestamp > b.timestamp ? 1 :
+			a.fromClientId < b.fromClientId ? -1 : a.fromClientId > b.fromClientId ? 1 :
+			0
+		);
+	}).filter( cm => {
+		if( prevChatMessage && cm.timestamp == prevChatMessage.timestamp && cm.fromClientId == prevChatMessage.fromClientId ) {
+			return false;
+		}
+		prevChatMessage = cm;
+		return true;
+	});
+}
+
 export function doP022Demo() {
-	interface ChatMessage {
-		classRef: "http://ns.nuke24.net/SynthGen2100/P0022/ChatMessage",
-		fromName?: string,
-		fromClientId: string,
-		text: string,
-	}
-
-	interface Particle {
-		color: string,
-		position: Vector2D<number>,
-		diameter: number,
-	}
-	
-	interface WorldState {
-		chatMessages: ChatMessage[],
-		particles: Particle[],
-	}
-
 	function getElement<T>(id:string, expectedClass: new () => T) : T{
 		const elem = document.getElementById(id);
 		if( elem == undefined ) throw new Error(`Couldn't find element '${id}'`);
@@ -122,7 +210,11 @@ export function doP022Demo() {
 	const mqttServerUri = "wss://mqtt.synthgen2100.nuke24.net/mqtt";
 	const clientId = "sg-p22-web-client-"+(new Date().getTime())+"-"+Math.floor(Math.random()*4294967296);
 	const roomId = "sg-p22-dev-room";
-	const spamPrefix = roomId+"/spam";
+	const roomPrefix = `rooms/${roomId}`;
+	const spamPrefix = `${roomPrefix}/spam`;
+	const roomChatChannel = `${roomPrefix}/chat`;
+	const roomUpdateChannel = `${roomPrefix}/update`; // World update commits
+	const roomStateChannel = `${roomPrefix}/state`; // World state commmits
 
 	const someFirstNames = [
 		"Ralph",
@@ -174,6 +266,40 @@ export function doP022Demo() {
 			},
 		]
 	});
+
+	function applyUpdateLocally(update:WorldUpdate) {
+		console.log("Updating local state", update);
+		if( update.newChatMessages ) {
+			const chatMessages = mergeChatMessageLists(worldStateVar.value.chatMessages, update.newChatMessages);
+
+			// TODO: Need to map out the relationships between these variables lmao this is a mess
+
+			if( worldStateVar.value.chatMessages.length == chatMessages.length ) {
+				console.log("No new chat messages added!")
+				// No update!
+				return;
+			}
+
+			console.log("New chat messages added!  Updating world state...")
+
+			const newWorldState = {
+				...worldStateVar.value,
+				chatMessages
+			};
+			
+			worldStateVar.update(newWorldState);
+
+			// TEMPORARY SETUP
+			const prevLocalCommitInfo = localCommitInfoVar.value;
+			const newCommit = {
+				level: 1,
+				parentIds: prevLocalCommitInfo ? [prevLocalCommitInfo.id] : [],
+				sequenceNumber: (prevLocalCommitInfo?.commit?.sequenceNumber ?? 0) + 1,
+				state: newWorldState,
+			};
+			localCommitInfoVar.update(newCommitInfo(newCommit));
+		}
+	}
 
 	/** World position of center of view */
 	const viewPositionVar = new SimpleValueNode<ViewPosition>({
@@ -394,6 +520,56 @@ export function doP022Demo() {
 		pahoClient.send(message); 
 	}, 5000);
 
+	type IncomingCommitInfo<C,CID> = CommitInfo<C,CID> & {
+		received: number;
+	};
+
+	const incomingCommitInfoVar = new SimpleValueNode<IncomingCommitInfo<P22WorldStateCommit,P22CommitID>|undefined>(undefined);
+	const localCommitInfoVar = new SimpleValueNode<CommitInfo<P22WorldStateCommit,P22CommitID>|undefined>(undefined);
+
+	incomingCommitInfoVar.addEventListener("change", (_evt) => {
+		console.log("New incoming commit:", incomingCommitInfoVar.value?.commit);
+		const incomingCommitInfo = incomingCommitInfoVar.value;
+		const localCommitInfo = localCommitInfoVar.value;
+		if( incomingCommitInfo ) {
+			if( localCommitInfo ) {
+				const merged = mergeCommits(incomingCommitInfo, localCommitInfo);
+				if( merged === localCommitInfo ) {
+					console.log("Merged incoming commit was a no-op; sequence number "+merged.commit.sequenceNumber);
+				} else {
+					console.log("Merged incoming commit; sequence number "+merged.commit.sequenceNumber);
+					localCommitInfoVar.value = merged;
+					worldStateVar.update(merged.commit.state);
+				}
+			} else {
+				console.log("Replacing local with incoming")
+				localCommitInfoVar.value = incomingCommitInfo;
+				worldStateVar.update(incomingCommitInfo.commit.state);
+			}
+		} else {
+			console.log("incomingCommitInfo was null so not merging/updating local");
+		}
+	});
+	localCommitInfoVar.addEventListener("change", () => {
+		console.log("New local commit:", localCommitInfoVar.value?.commit);
+	});
+
+	setInterval(() => {
+		// Idea here is to update the snapshot state once in a while
+		// if somebody else hasn't already done it.
+		const localCommit = localCommitInfoVar.value;
+		if( localCommit != undefined && (
+			incomingCommitInfoVar.value == null ||
+			(
+				// Really want 'doesn't include our latest', but that's for later
+				incomingCommitInfoVar.value.commit.sequenceNumber < localCommit.commit.sequenceNumber
+			)
+		) ) {
+			console.log("Seems like time to publish world state");
+			sendData(roomStateChannel, localCommit.encodedCommmit, true);
+		}
+	}, 5000)
+
 	const outgoingMessages : Paho.MQTT.Message[] = [];
 	function pokeOutgoingMessageQueue() {
 		if( connectedVar.value ) {
@@ -404,19 +580,29 @@ export function doP022Demo() {
 		}
 	}
 
-	function sendRoomMessage(roomId:string, m:Record<string,unknown>) {
-		const pahoMessage = new Paho.MQTT.Message(JSON.stringify(m));
-		pahoMessage.destinationName = roomId;
+	function sendObject<T>(channelName:string, m:T) {
+		sendData(channelName, new TextEncoder().encode(JSON.stringify(m)));
+	}
+	function sendData(channelName:string, data:Uint8Array, retain=false) {
+		console.log(`Sending to ${channelName}`);
+		const pahoMessage = new Paho.MQTT.Message(data);
+		pahoMessage.destinationName = channelName;
+		pahoMessage.retained = retain;
 		outgoingMessages.push(pahoMessage);
 		pokeOutgoingMessageQueue();
 	}
 
 	chatInput.addEventListener("change", (_evt:Event) => {
-		sendRoomMessage(roomId, {
+		const chatMessage : ChatMessage = {
 			classRef: "http://ns.nuke24.net/SynthGen2100/P0022/ChatMessage",
 			fromName: nameInput.value,
 			fromClientId: clientId,
-			text: chatInput.value
+			timestamp: new Date().getTime(), // TODO: Use a shared clock and interpolate
+			text: chatInput.value,
+		};
+		sendObject<ChatMessage>(roomChatChannel, chatMessage);
+		applyUpdateLocally({
+			newChatMessages: [chatMessage]
 		});
 		chatInput.value = "";
 	});
@@ -431,7 +617,7 @@ export function doP022Demo() {
 		// Once a connection has been made, make a subscription and send a message.
 		console.log("onConnect");
 		pahoClient.send(connectedMessage);
-		pahoClient.subscribe(roomId+"/#");
+		pahoClient.subscribe(roomPrefix+"/#");
 	}
 
 	function onConnectionLost(responseObject:Paho.MQTT.ConnectonLostObject) {
@@ -450,19 +636,54 @@ export function doP022Demo() {
 	function onMessageArrived(message:Paho.MQTT.Message) {
 		if( message.destinationName.startsWith(spamPrefix) ) return; // Don't need to clutter up console!
 
-		console.log("onMessageArrived: "+message.destinationName+" "+message.payloadString);
-		if( message.destinationName == roomId && message.payloadString.startsWith("{") ) {
+		console.log("Received message on channel "+message.destinationName);
+		if( message.destinationName == roomStateChannel ) {
+			const encodedCommit = message.payloadBytes
+			const id = identifyObjectEncodedBy(message.payloadBytes);
+			
+			let decodedState;
+			try {
+				decodedState = JSON.parse(new TextDecoder().decode(encodedCommit));
+			} catch( err ) {
+				console.error("Failed to decode state message:", err)
+				return;
+			}
+
+			if( decodedState.commit ) {
+				console.error("Malformed incoming state has its own 'commit'; probably wrong!")
+				return;
+			}
+			if( decodedState.level == undefined ) {
+				console.error("Malformed incoming state doesn't have a level")
+				return;
+			}
+			if( decodedState.sequenceNumber == undefined ) {
+				console.error("Malformed incoming state doesn't have a sequenceNumber")
+				return;
+			}
+
+			const incomingCommitInfo = {
+				id,
+				received: new Date().getTime(),
+				encodedCommmit: encodedCommit,
+				commit: decodedState,
+			};
+
+			// TODO: Validate that it is valid world state I suppose
+			incomingCommitInfoVar.update(incomingCommitInfo);
+
+
+		} else if( message.destinationName == roomChatChannel && message.payloadString.startsWith("{") ) {
 			let decoded;
 			try {
 				decoded = JSON.parse(message.payloadString);
 			} catch( err ) {
-				console.error("Failed to decode message:", err)
+				console.error("Failed to decode event message:", err)
 				return;
 			}
 			if( decoded.classRef == "http://ns.nuke24.net/SynthGen2100/P0022/ChatMessage" ) {
-				worldStateVar.update({
-					...worldStateVar.value,
-					chatMessages: worldStateVar.value.chatMessages.concat([decoded]),
+				applyUpdateLocally({
+					newChatMessages: [decoded]
 				});
 			}
 		}

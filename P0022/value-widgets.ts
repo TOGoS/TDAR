@@ -1,17 +1,8 @@
-type ChangeCallback = (evt:Event)=>void;
+export type { Variable as ValueWidget } from './Variable.ts';
 
-export interface ValueWidget<T> {
-    /**
-     * Force the value to be a different value 'from the outside';
-     * this bypasses change listeners, since it is assumed that the code forcing the change
-     * will know what else needs to be updated.
-     */
-	value : T;
-    /** Add listeners that are called when the value changes 'from the inside' */
-	addEventListener?(eventName:"change", listener:ChangeCallback) : void;
-}
+import { Variable, SettableVariable, ChangeCallback, DOMEventLike, THE_CHANGE_EVENT } from './Variable.ts';
 
-export class SimpleValueNode<T> implements ValueWidget<T> {
+export class SimpleValueNode<T> implements Variable<T> {
 	#onSet: ()=>void;
 	#value: T;
 	#changeListeners : ChangeCallback[] = [];
@@ -20,7 +11,7 @@ export class SimpleValueNode<T> implements ValueWidget<T> {
 		this.#value = value;
 		this.#onSet = onSet;
 	}
-	addEventListener(_name:"change", callback:(evt:Event)=>void) {
+	addEventListener(_name:"change", callback:(evt:DOMEventLike<"change">)=>void) {
 		this.#changeListeners.push(callback);
 	}
 	set value(value:T) {
@@ -34,18 +25,17 @@ export class SimpleValueNode<T> implements ValueWidget<T> {
 	public update(v:T) {
 		//console.log(`SimpleValueNode: updating to ${v}`);
 		this.#value = v;
-		const evt = new Event("change");
 		for( const c of this.#changeListeners ) {
-			c(evt);
+			c(THE_CHANGE_EVENT);
 		}
 	}
 }
 
-export class WidgetValueTransformer<E,I> implements ValueWidget<E> {
-	#wrapped: ValueWidget<I>;
+export class WidgetValueTransformer<E,I> implements SettableVariable<E> {
+	#wrapped: SettableVariable<I>;
 	#encode: (extVal:E)=>I;
 	#decode: (intVal:I)=>E;
-	public constructor(wrapped:ValueWidget<I>, encode:(extVal:E)=>I, decode:(intVal:I)=>E) {
+	public constructor(wrapped:SettableVariable<I>, encode:(extVal:E)=>I, decode:(intVal:I)=>E) {
 		this.#wrapped = wrapped;
 		this.#encode = encode;
 		this.#decode = decode;
@@ -69,12 +59,12 @@ export class WidgetValueTransformer<E,I> implements ValueWidget<E> {
  * 
  * The entire group implements ValueWidget<T> and can be treated as a widget.
  */
- export class SyncedWidgetGroup<T> implements ValueWidget<T> {
+ export class SyncedWidgetGroup<T> implements Variable<T> {
 	#value : T|undefined;
 	#changeListeners : ChangeCallback[] = [];
-	#widgets : ValueWidget<T>[];
+	#widgets : SettableVariable<T>[];
 
-	constructor(name:string, widgets:ValueWidget<T>[], initializerIndex:number|null=null) {
+	constructor(name:string, widgets:Variable<T>[], initializerIndex:number|null=null) {
 		const initializer = initializerIndex === null ? undefined : widgets[initializerIndex < 0 ? widgets.length + initializerIndex : initializerIndex];
 		
 		widgets = widgets.filter(w => {
@@ -116,9 +106,8 @@ export class WidgetValueTransformer<E,I> implements ValueWidget<E> {
 			this.#widgets[j].value = v;
 		}
 		if( initiatingWidgetIndex >= 0 ) {
-			const evt = new Event("change");
 			for( const l of this.#changeListeners ) {
-				l(evt);
+				l(THE_CHANGE_EVENT);
 			}
 		}
 	}

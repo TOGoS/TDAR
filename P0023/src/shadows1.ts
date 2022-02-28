@@ -357,6 +357,7 @@ export function doShadowDemo(canv:HTMLCanvasElement) {
 
 		renderParams.maxOverlapBeforeSplittingShadows = +(hashParams.get("mobss") ?? 999999);
 		renderParams.smoothingEnabled = parseBoolean(hashParams.get("smoothing-enabled"), false);
+		const scale = +(hashParams.get("scale") ?? "24");
 
 		const previousRenderStartTime = renderStats.startTime;
 		renderStats.reset();
@@ -391,7 +392,7 @@ export function doShadowDemo(canv:HTMLCanvasElement) {
 			x: canv.width/2,
 			y: canv.height/2,
 			z: 0,
-			scale: 24
+			scale,
 		}, {
 			offsetPerLayer: {
 				x: +(hashParams.get("shadow-offset-x") ?? 0.5),

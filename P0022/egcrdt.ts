@@ -63,21 +63,6 @@ interface TestableEGUpdater<S, U, CID> extends EGUpdater<S, U, CID>, TestableCRD
 	//readonly identityUpdate : U;
 }
 
-function withoutKey<K extends ObjectKey,V>(obj:Record<K,V>, key:K) : Record<K,V> {
-	if( Object.hasOwn(obj, key) ) {
-		const copy = {...obj};
-		delete copy[key];
-		return copy;
-	} else {
-		return obj;
-	}
-}
-function withoutKeys<K extends string|number|symbol,V>(obj:Record<K,V>, subtrahend:Record<K,unknown>) : Record<K,V> {
-	const copy = {...obj};
-	for( const k in subtrahend ) delete copy[k];
-	return copy;
-}
-
 function setWithoutItem<T>( theSet:ReadonlySet<T>, item:T ) : ReadonlySet<T> {
 	if( typeof(theSet.has) != 'function' ) {
 		console.error("Bad set?", theSet);
@@ -229,15 +214,7 @@ export function makeEgCrdt<S, U, CID extends ObjectKey>(updater:EGUpdater<S, U, 
 	const commitStateCache = new Map<CID, S>();
 
 	const getCommitParents = updater.getCommitParents.bind(updater);
-
-	function getCachedCommitState(cid:CID, ctx:string) : S {
-		const state = commitStateCache.get(cid);
-		if( state === undefined ) {
-			throw new Error(`${ctx}: State not cached for commit ${cid}`);
-		}
-		return state;
-	}
-
+	
 	/** Get commit state, either from the cache or by calculating it */
 	function getCommitState(cid:CID) : S {
 		let state = commitStateCache.get(cid);

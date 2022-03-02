@@ -88,23 +88,41 @@ export interface MergeUtil<S, U, CID> extends CommitParentFetcher<CID> {
 	 * either because it is cached, or because the commit includes its state.
 	 * (Because this function may be called in the process of getCommitState)
 	 */
-	getCachedCommitState(commitId:CID) : Promise<S>;
-	getCommitState(commitId:CID) : Promise<S>;
-	getCommitUpdate(commitId:CID) : Promise<U>;
-	applyUpdate(state:S, update:U) : Promise<S>;
+	fetchCachedCommitState(commitId:CID) : Promise<S|undefined>;
+	/**
+	 * Fetch the logical state associade with a commit, calculating it if necessary.
+	 * Multiple calls to fetch state of the same commit are encouraged to return the same promise.
+	 */
+	fetchCommitState(commitId:CID) : Promise<S>;
+	/**
+	 * Fetch the logical update associated with a commit, which may be stored or calculated.
+	 */
+	fetchCommitUpdate(commitId:CID) : Promise<U>;
+	applyUpdateAsync(state:S, update:U) : Promise<S>;
 }
 
+// TODO: Factor collection of updates into a function that returns an AsyncIterable of updates to be applied,
+// so that it can also be used to aggregate updates from sub-parents.
+// 
+// May also want to (and this changes the algorithm) combine strings of updates before merging.
+// That would allow some sequences to work that otherwise would not, such as this sequence;
+//   [append("foo"), append("bar"), deleteAt(1)]
+// In that case, the reduced sequence would become simply [append("foo")]),
+// which would play more nicely when the whole thing is merged (otherwise the delete
+// might end up deleting something added by a different commit).
+// And that thought leads to the thought that rather than having separate state and updates,
+// state should simply be a simple case of update, so that applyUpdate(state,update) is the same function as combineUpdate(update1,update2)
 export async function calculateMergeState<S, U, CID>(parentCommitIds:CID[], mergeUtil:MergeUtil<S,U,CID>) : Promise<S> {
 	if( parentCommitIds.length == 0 ) {
 		return Promise.resolve(mergeUtil.defaultState);
 	}
 	if( parentCommitIds.length == 1 ) {
-		return mergeUtil.getCommitState(parentCommitIds[0]);
+		return mergeUtil.fetchCommitState(parentCommitIds[0]);
 	}
 
 	const leftCommitId = parentCommitIds[0];
 
-	let state = await mergeUtil.getCommitState(leftCommitId);
+	let state = await mergeUtil.fetchCommitState(leftCommitId);
 
 	const appliedTips = new Set<CID>(); // Not necessarily just tips, but must include them
 	appliedTips.add(leftCommitId);
@@ -118,8 +136,8 @@ export async function calculateMergeState<S, U, CID>(parentCommitIds:CID[], merg
 		);
 		
 		for( const subUpdateId of subUpdateIds ) {
-			const subUpdate = await mergeUtil.getCommitUpdate(subUpdateId);
-			state = await mergeUtil.applyUpdate(state, subUpdate); // compiler is correct; need to find merge-base, apply all updates
+			const subUpdate = await mergeUtil.fetchCommitUpdate(subUpdateId);
+			state = await mergeUtil.applyUpdateAsync(state, subUpdate); // compiler is correct; need to find merge-base, apply all updates
 			appliedTips.add(subUpdateId);
 		}
 	}
@@ -128,11 +146,12 @@ export async function calculateMergeState<S, U, CID>(parentCommitIds:CID[], merg
 }
 
 export async function calculateCommitState<S,U,CID>(commitId:CID, mergeUtil:MergeUtil<S,U,CID>) : Promise<S> {
+	const cached = await mergeUtil.fetchCachedCommitState(commitId);
 	return (
-		mergeUtil.getCachedCommitState(commitId) ??
-		mergeUtil.applyUpdate(
+		cached ??
+		mergeUtil.applyUpdateAsync(
 			await calculateMergeState(await mergeUtil.fetchCommitParentIds(commitId), mergeUtil),
-			await mergeUtil.getCommitUpdate(commitId)
+			await mergeUtil.fetchCommitUpdate(commitId)
 		)
 	);
 }

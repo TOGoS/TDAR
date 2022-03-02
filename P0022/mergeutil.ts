@@ -1,12 +1,14 @@
 //// Commit graph wrangling: find unmerged commits
 
+// Throughout here I use 'fetch' to mean 'get, but async'
+
 type AsyncParentListFunction<CID> = (commitId:CID) => Promise<Iterable<CID>>;
 
-interface CommitParentGetter<CID> {
-	getCommitParentIds(commitId:CID) : Promise<CID[]>;
+interface CommitParentFetcher<CID> {
+	fetchCommitParentIds(commitId:CID) : Promise<CID[]>;
 }
 
-export async function findUnappliedUpdateSet<CID>(haystack:Iterable<CID>, needles:Iterable<CID>, util:CommitParentGetter<CID>) : Promise<Set<CID>> {
+export async function findUnappliedUpdateSet<CID>(haystack:Iterable<CID>, needles:Iterable<CID>, util:CommitParentFetcher<CID>) : Promise<Set<CID>> {
 	const haySet = new Set<CID>(haystack);
 	const needleSet = new Set<CID>();
 
@@ -20,7 +22,7 @@ export async function findUnappliedUpdateSet<CID>(haystack:Iterable<CID>, needle
 			if( !needleSet.has(needle) && !haySet.has(needle) ) {
 				continueCollectingNeedles = true;
 				needleSet.add(needle);
-				for( const parentId of await util.getCommitParentIds(needle) ) {
+				for( const parentId of await util.fetchCommitParentIds(needle) ) {
 					newNeedleParents.add(parentId);
 				}
 				continue;
@@ -30,7 +32,7 @@ export async function findUnappliedUpdateSet<CID>(haystack:Iterable<CID>, needle
 
 		const newHayParents = new Set<CID>();
 		for( const hay of newHay ) {
-			for( const parentId of await util.getCommitParentIds(hay) ) {
+			for( const parentId of await util.fetchCommitParentIds(hay) ) {
 				if( !haySet.has(parentId) ) {
 					newHayParents.add(parentId);
 					haySet.add(parentId);
@@ -45,7 +47,7 @@ export async function findUnappliedUpdateSet<CID>(haystack:Iterable<CID>, needle
 	return needleSet;
 }
 
-export async function buildUnappliedUpdateList<CID>(needles:Iterable<CID>, allUnappliedUpdates:ReadonlySet<CID>, util:CommitParentGetter<CID>, into:Set<CID>=new Set()) : Promise<Iterable<CID>> {
+export async function buildUnappliedUpdateList<CID>(needles:Iterable<CID>, allUnappliedUpdates:ReadonlySet<CID>, util:CommitParentFetcher<CID>, into:Set<CID>=new Set()) : Promise<Iterable<CID>> {
 	// "You can iterate through the elements of a set in insertion order"
 	// -- https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Set
 	// Therefore no need to keep separate set and 
@@ -54,14 +56,14 @@ export async function buildUnappliedUpdateList<CID>(needles:Iterable<CID>, allUn
 			// Not in the set that we care about; skip it
 		}
 		if( !into.has(need) ) {
-			buildUnappliedUpdateList(await util.getCommitParentIds(need), allUnappliedUpdates, util, into);
+			buildUnappliedUpdateList(await util.fetchCommitParentIds(need), allUnappliedUpdates, util, into);
 			into.add(need);
 		}
 	}
 	return into;
 }
 
-export async function findUnappliedUpdates<CID>(haystack:Iterable<CID>, needles:Iterable<CID>, util:CommitParentGetter<CID>) : Promise<Iterable<CID>> {
+export async function findUnappliedUpdates<CID>(haystack:Iterable<CID>, needles:Iterable<CID>, util:CommitParentFetcher<CID>) : Promise<Iterable<CID>> {
 	// Algorithm?
 	// - Concurrently walk haystack and needle's ancestor tree, collecting each into sets
 	//   - Concurrent/breadth-first search is important because we have no idea at what depth
@@ -79,7 +81,7 @@ export async function findUnappliedUpdates<CID>(haystack:Iterable<CID>, needles:
 //// 
 
 /** MergeUtil as in the utility needed by the merge functions to access commits and apply updates */
-export interface MergeUtil<S, U, CID> extends CommitParentGetter<CID> {
+export interface MergeUtil<S, U, CID> extends CommitParentFetcher<CID> {
 	readonly defaultState : S;
 	/**
 	 * Return the state of the commit only if it does not need to be calculated,
@@ -129,7 +131,7 @@ export async function calculateCommitState<S,U,CID>(commitId:CID, mergeUtil:Merg
 	return (
 		mergeUtil.getCachedCommitState(commitId) ??
 		mergeUtil.applyUpdate(
-			await calculateMergeState(await mergeUtil.getCommitParentIds(commitId), mergeUtil),
+			await calculateMergeState(await mergeUtil.fetchCommitParentIds(commitId), mergeUtil),
 			await mergeUtil.getCommitUpdate(commitId)
 		)
 	);

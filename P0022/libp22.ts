@@ -3,8 +3,9 @@
 /// <reference lib="es2021"/>
 /// <reference path="./mqttws31.d.ts"/>
 
+import { Variable, SettableVariable, UpdatableVariable } from './Variable.ts';
 import { ValueWidget, SimpleValueNode } from './value-widgets.ts';
-import { Commit, StateCommit } from './Commit.ts';
+import { Commit, StateCommit, UpdateCommit } from './Commit.ts';
 
 export const SCHEMA_SYMBOL = Symbol.for("http://ns.nuke24.net/Synx/schema");
 
@@ -99,7 +100,6 @@ interface Particle {
 }
 
 interface WorldState {
-	chatMessages: ChatMessage[];
 	particles: Particle[];
 }
 
@@ -109,16 +109,17 @@ interface WorldUpdate {
 
 import { BITPRINT_ALGORITHM as SOME_HASH_ALGO } from 'SGP0019PACKAGES/tdccu@0.1/hash.ts';
 
+type HashedObjectID = string; // And is a URI of the form "urn:....#"
 type P22CommitID = string & {
 	[SCHEMA_SYMBOL]?: "http://ns.nuke24.net/SynthGen2100/P0022/CommitID";
 };
 type P22WorldCommit = Commit<WorldState, WorldUpdate, P22CommitID>;
 type P22WorldStateCommit = StateCommit<WorldState, WorldUpdate, P22CommitID>;
 
-type CommitInfo<C, CID> = {
-	id: CID;
-	encodedCommmit: Uint8Array,
-	commit: C;
+type ObjectInfo<T, ID> = {
+	id: ID;
+	serializedValue: Uint8Array,
+	value: T;
 };
 
 function identifyBlob(data:Uint8Array) : string {
@@ -130,39 +131,16 @@ function identifyObjectEncodedBy(data:Uint8Array) : string {
 	return identifyBlob(data) + "#";
 }
 
-type P22WSCI = CommitInfo<P22WorldStateCommit, P22CommitID>;
+type P22WSCI = ObjectInfo<P22WorldStateCommit, HashedObjectID>;
 
-function newCommitInfo<C>(newCommit:C) : CommitInfo<C, P22CommitID> {
-	const newCommitData = new TextEncoder().encode(JSON.stringify(newCommit));
-	const newCommitId = identifyObjectEncodedBy(newCommitData);
+function newObjectInfo<C>(newObject:C) : ObjectInfo<C, HashedObjectID> {
+	const serializedValue = new TextEncoder().encode(JSON.stringify(newObject));
+	const newCommitId = identifyObjectEncodedBy(serializedValue);
 	return {
 		id: newCommitId,
-		encodedCommmit: newCommitData,
-		commit: newCommit,
+		serializedValue: serializedValue,
+		value: newObject,
 	};
-}
-
-// Very wrong, not a real merge, lol
-function mergeCommits(a:P22WSCI, b:P22WSCI) : P22WSCI {
-	if( a.commit.level != b.commit.level ) {
-		console.error("Commit level mismatch", a, b);
-		throw new Error("Merging commits of different levels not implemented");
-	}
-	// Lmao really none of this is implemented.
-	const mergedChatMessages = mergeChatMessageLists(
-		a.commit.state.chatMessages, b.commit.state.chatMessages
-	);
-	if( mergedChatMessages.length == a.commit.state.chatMessages.length ) return a;
-	if( mergedChatMessages.length == b.commit.state.chatMessages.length ) return b;
-	return newCommitInfo({
-		level: a.commit.level,
-		sequenceNumber: Math.max(a.commit.sequenceNumber, b.commit.sequenceNumber) + 1,		
-		parentIds: [a.id, b.id],
-		state: {
-			...a.commit.state,
-			chatMessages: mergedChatMessages,
-		}
-	})
 }
 
 function mergeChatMessageLists(a:ChatMessage[], b:ChatMessage[]) : ChatMessage[] {
@@ -184,21 +162,241 @@ function mergeChatMessageLists(a:ChatMessage[], b:ChatMessage[]) : ChatMessage[]
 	});
 }
 
+/*
+ * So uh, if there's multiple channels that each need
+ * a state and an event sub-channel, there should be a convention for that.
+ *
+ * ${channelPrefix}/state : C<S>
+ * ${channelPrefix}/update : C<U>
+ * 
+ * Rooms have multiple sub-channels, then...
+ * 
+ * ${roomPrefix}/chat/{state|update}
+ * ${roomPrefix}/world/{state|update}
+ * 
+ * Each of those state+update channel groupings can then have an associated
+ * Updater that manages the incoming and outgoing updates.
+ * This could actually be a stack of updaters, one of which cares about commits
+ * (C<S>, C<U>) and one built on top which abstracts away the commits to
+ * work in terms of state and update objects (S, U)
+ */
+
+interface ViewState {
+	// chat messages, world state, etc.
+	// they don't all need to be in the CRDT
+	chatMessages: ChatMessage[];
+	worldState: WorldState;
+	position: ViewPosition;
+}
+
+class P0022ViewStateVariable extends SimpleValueNode<ViewState> {
+	constructor(
+		initialState : ViewState,
+		protected worldStateUpdater : Variable<WorldState>,
+		protected chatMessagesUpdater : Variable<ChatMessage[]>,
+	) {
+		super(initialState);
+		worldStateUpdater.addEventListener?.("change", () => {
+			this.update({
+				...this.value,
+				worldState: worldStateUpdater.value,
+			});
+		});
+		chatMessagesUpdater.addEventListener?.("change", () => {
+			this.update({
+				...this.value,
+				chatMessages: chatMessagesUpdater.value,
+			});
+		});
+	}
+}
+
+function worldToPixelPosition(pos:Vector2D<number>, refWorldPos:ViewPosition, refPixPos:Vector2D<number>) {
+	return {
+		x: (pos.x - refWorldPos.x) * refWorldPos.scale + refPixPos.x,
+		y: (pos.y - refWorldPos.y) * refWorldPos.scale + refPixPos.y,
+	};
+}
+
+function pixelToWorldPosition(ppos:Vector2D<number>, refWorldPos:ViewPosition, refPixPos:Vector2D<number>) : Vector2D<number> {
+	return {
+		x: refWorldPos.x + (ppos.x - refPixPos.x) / refWorldPos.scale,
+		y: refWorldPos.y + (ppos.y - refPixPos.y) / refWorldPos.scale,
+	}
+}
+
+function getPixelPositionOfMouseEvent(evt:{clientX: number, clientY: number}, canv:HTMLCanvasElement) : Vector2D<number> {
+	return {
+		x: (evt.clientX - canv.clientLeft) * canv.width / canv.clientWidth,
+		y: (evt.clientY - canv.clientTop) * canv.height / canv.clientHeight,
+	}
+}
+
+
+
+class P0022GUI {
+	#viewStateVar : UpdatableVariable<ViewState>;
+	#worldViewCanvas : HTMLCanvasElement;
+	#cursorPositionVar = new SimpleValueNode<{clientX:number, clientY:number}>({clientX: 0, clientY: 0});
+	#cursorPositionWidget : SettableVariable<SpanValue>;
+	#worldRedrawRequested = false;
+	/** Whatever pixel corresponds to the view position; usually center, but doesn't have to be */
+	#refPixPos : Vector2D<number> = {x:0, y:0};
+	constructor(
+		opts: {
+			viewStateVar: UpdatableVariable<ViewState>,
+			worldViewCanvas: HTMLCanvasElement,
+			cursorPositionWidget: SettableVariable<SpanValue>,
+		}
+	) {
+		this.#viewStateVar = opts.viewStateVar;
+		this.#worldViewCanvas = opts.worldViewCanvas;
+		this.#cursorPositionWidget = opts.cursorPositionWidget;
+		this.#viewStateVar.addEventListener?.("change", (_evt) => {
+			this.#requestWorldRedraw();
+			this.#updateCursorPosition();
+		});
+
+		const viewDragOriginVar = new SimpleValueNode<Vector2D<number>|undefined>(undefined);
+	
+		this.#worldViewCanvas.addEventListener("mousemove", (evt:MouseEvent) => {
+			this.#cursorPositionVar.update({clientX: evt.clientX, clientY: evt.clientY});
+		});
+	
+		this.#worldViewCanvas.addEventListener("wheel", (evt:WheelEvent) => {
+			const pos = this.#viewStateVar.value.position;
+			const cursorPixelPos = getPixelPositionOfMouseEvent(evt, this.#worldViewCanvas);
+			const cursorWorldPos = this.#getWorldPositionAtPixelPosition(cursorPixelPos);
+			const refPixPos = this.#refPixPos;
+			const newScale = pos.scale * (2 ** (-evt.deltaY / 128));
+			this.#setViewPosition({
+				x: cursorWorldPos.x - (cursorPixelPos.x - refPixPos.x) / newScale,
+				y: cursorWorldPos.y - (cursorPixelPos.y - refPixPos.y) / newScale,
+				scale: newScale
+			});
+			evt.stopImmediatePropagation();
+		});
+	
+		addDragTracker(this.#worldViewCanvas, 1, (event:ViewDragEvent) => {
+			if( event.status == "grab" ) {
+				viewDragOriginVar.update(this.#getWorldPositionOfMouseEvent(event));
+			} else {
+				const worldViewCanvas = this.#worldViewCanvas;
+				const refPixPos = this.#refPixPos;
+				const dragOrigin = viewDragOriginVar.value;
+				const currentScale = this.#viewStateVar.value.position.scale;
+				if( dragOrigin == undefined ) return;
+				// Set such that the drag origin is now at the given screen location
+				// Offset of the grabbed position from the reference pixel:
+				const offset = {
+					x: ((event.clientX - worldViewCanvas.clientLeft) * worldViewCanvas.width  / worldViewCanvas.clientWidth  - refPixPos.x) / currentScale,
+					y: ((event.clientY - worldViewCanvas.clientTop ) * worldViewCanvas.height / worldViewCanvas.clientHeight - refPixPos.y) / currentScale,
+				}
+				this.#setViewPosition({
+					x: dragOrigin.x - offset.x,
+					y: dragOrigin.y - offset.y,
+					scale: currentScale,
+				})
+				if( event.status == "release" ) {
+					viewDragOriginVar.update(undefined);
+				}
+			}
+		});
+	}
+	#setViewPosition(position:ViewPosition) {
+		this.#viewStateVar.update({
+			...this.#viewStateVar.value,
+			position
+		})
+	}
+	#getWorldPositionOfMouseEvent(evt:{clientX: number, clientY: number}) : Vector2D<number> {
+		return this.#getWorldPositionAtPixelPosition(getPixelPositionOfMouseEvent(evt, this.#worldViewCanvas));
+	}
+	#getWorldPositionAtPixelPosition(ppos:Vector2D<number>) : Vector2D<number> {
+		const viewState = this.#viewStateVar.value;
+		const origin = viewState.position;
+		return {
+			x: origin.x + (ppos.x - this.#refPixPos.x) / origin.scale,
+			y: origin.y + (ppos.y - this.#refPixPos.y) / origin.scale,
+		}
+	}
+	#updateCursorPosition() {
+		const cursorWorldPos = this.#getWorldPositionOfMouseEvent(this.#cursorPositionVar.value);
+		this.#cursorPositionWidget.value = {
+			className: "",
+			text: `${cursorWorldPos.x.toFixed(2)}, ${cursorWorldPos.y.toFixed(2)}`,
+		}
+	}
+	#requestWorldRedraw() {
+		if( this.#worldRedrawRequested ) return;
+			
+		requestAnimationFrame(() => {
+			this.#worldRedrawRequested = false;
+
+			this.draw();
+		});
+		this.#worldRedrawRequested = true;
+	}
+	draw() {
+		const worldViewCanvas = this.#worldViewCanvas;
+		const viewState = this.#viewStateVar.value;
+
+		// Using hardcoded '/ 2' to make sure coordinate translations work right
+		worldViewCanvas.width = worldViewCanvas.clientWidth / 2;
+		worldViewCanvas.height = worldViewCanvas.clientHeight / 2;
+		this.#refPixPos = {
+			x: worldViewCanvas.width / 2,
+			y: worldViewCanvas.height / 2,
+		};
+		const ctx = worldViewCanvas.getContext('2d');
+		if( ctx == null ) return;
+
+		ctx.fillStyle = "#121";
+		ctx.fillRect(0, 0, worldViewCanvas.width, worldViewCanvas.height);
+
+		ctx.fillStyle = "#232";
+		ctx.fillRect(worldViewCanvas.width - 20, worldViewCanvas.height - 20, 20, 20);
+
+		const viewPosition = viewState.position;
+		for( const particle of viewState.worldState.particles ) {
+			ctx.fillStyle = particle.color;
+			const drawPos = worldToPixelPosition(particle.position, viewPosition, this.#refPixPos);
+			const drawDiam = particle.diameter * viewPosition.scale;
+			const drawRad = drawDiam / 2;
+			ctx.fillRect(
+				drawPos.x - drawRad,
+				drawPos.y - drawRad,
+				drawDiam,
+				drawDiam,
+			);
+		}
+
+		ctx.fillStyle = '#8A4';
+		let cmIndex = viewState.chatMessages.length-1;
+		let cmY = worldViewCanvas.height;
+		while( cmIndex >= 0 && cmY > -20 ) {
+			const message = viewState.chatMessages[cmIndex];
+			const messageHeight = 20;
+			cmY -= messageHeight;
+			const fromText = message.fromName == undefined || message.fromName.length == 0 ? message.fromClientId : message.fromName;
+			const text = fromText + ": " + message.text;
+			ctx.fillText(text, 10, cmY);
+			--cmIndex;
+		}
+	}
+
+}
+
+function pickOne<T>(list:T[]) {
+	return list[Math.floor(Math.random() * list.length)];
+}
+
 export function doP022Demo() {
 	function getElement<T>(id:string, expectedClass: new () => T) : T{
 		const elem = document.getElementById(id);
 		if( elem == undefined ) throw new Error(`Couldn't find element '${id}'`);
 		if( !(elem instanceof expectedClass) ) throw new Error(`Expected '${id}' to be ${expectedClass.name} but is ${Object.getPrototypeOf(elem).name}`);
 		return elem;
-	}
-
-	function pickOne<T>(list:T[]) {
-		return list[Math.floor(Math.random() * list.length)];
-	}
-
-	function isTwosday() {
-		const curdate = new Date();
-		return curdate.getFullYear() == 2022 && curdate.getMonth() == 1 && curdate.getDate() == 22;
 	}
 
 	const clientIdWidget = new SpanWidget(getElement("client-id-span", HTMLSpanElement));
@@ -213,8 +411,10 @@ export function doP022Demo() {
 	const roomPrefix = `rooms/${roomId}`;
 	const spamPrefix = `${roomPrefix}/spam`;
 	const roomChatChannel = `${roomPrefix}/chat`;
-	const roomUpdateChannel = `${roomPrefix}/update`; // World update commits
-	const roomStateChannel = `${roomPrefix}/state`; // World state commmits
+	const chatStateChannel = `${roomPrefix}/chat/state`;
+	const chatUpdateChannel = `${roomPrefix}/chat/update`;
+	const worldStateChannel = `${roomPrefix}/world/state`; // World update commits
+	const worldUpdateChannel = `${roomPrefix}/world/update`; // World state commmits
 
 	const someFirstNames = [
 		"Ralph",
@@ -236,260 +436,28 @@ export function doP022Demo() {
 	clientIdWidget.value = {className: "", text: clientId};
 	const connectedVar = new SimpleValueNode(false);
 	const connectedAtVar = new SimpleValueNode<Date|undefined>(undefined);
-	const worldStateVar = new SimpleValueNode<WorldState>({
-		chatMessages: [],
-		particles: [
-			{
-				color: "#FFF",
-				position: {x:4, y:-4},
-				diameter: 3,
-			},
-			{
-				color: "#8F8",
-				position: {x:10, y:3},
-				diameter: 2,
-			},
-			{
-				color: "#F88",
-				position: {x:-5, y:3},
-				diameter: 1,
-			},
-			{
-				color: "#88F",
-				position: {x:-1, y:+2},
-				diameter: 1,
-			},
-			{
-				color: "#88F",
-				position: {x:-3, y:+8},
-				diameter: 1,
-			},
-		]
-	});
-
-	function applyUpdateLocally(update:WorldUpdate) {
-		console.log("Updating local state", update);
-		if( update.newChatMessages ) {
-			const chatMessages = mergeChatMessageLists(worldStateVar.value.chatMessages, update.newChatMessages);
-
-			// TODO: Need to map out the relationships between these variables lmao this is a mess
-
-			if( worldStateVar.value.chatMessages.length == chatMessages.length ) {
-				console.log("No new chat messages added!")
-				// No update!
-				return;
-			}
-
-			console.log("New chat messages added!  Updating world state...")
-
-			const newWorldState = {
-				...worldStateVar.value,
-				chatMessages
-			};
-			
-			worldStateVar.update(newWorldState);
-
-			// TEMPORARY SETUP
-			const prevLocalCommitInfo = localCommitInfoVar.value;
-			const newCommit = {
-				level: 1,
-				parentIds: prevLocalCommitInfo ? [prevLocalCommitInfo.id] : [],
-				sequenceNumber: (prevLocalCommitInfo?.commit?.sequenceNumber ?? 0) + 1,
-				state: newWorldState,
-			};
-			localCommitInfoVar.update(newCommitInfo(newCommit));
-		}
-	}
-
-	/** World position of center of view */
-	const viewPositionVar = new SimpleValueNode<ViewPosition>({
-		x: 0, y: 0, scale: 24,
-	});
-	/** Client position of cursor */
-	const cursorPositionVar = new SimpleValueNode<{clientX:number, clientY:number}>({clientX: 0, clientY: 0});
-	const isTwosdayVar = new SimpleValueNode(isTwosday());
-	const worldRedrawRequested = new SimpleValueNode(false);
-	const htSpritePos = new SimpleValueNode({x: 0, y: 0});
-
-	function worldToPixelPosition(pos:Vector2D<number>, viewPosition:ViewPosition) {
-		const originPixelX = worldViewCanvas.width  / 2;
-		const originPixelY = worldViewCanvas.height / 2;
-		return {
-			x: (pos.x - viewPosition.x) * viewPosition.scale + originPixelX,
-			y: (pos.y - viewPosition.y) * viewPosition.scale + originPixelY,
-		};
-	}
-
-	function requestWorldRedraw() {
-		if( worldRedrawRequested.value ) return;
-		
-		requestAnimationFrame(() => {
-			worldRedrawRequested.update(false);
-
-			// Using hardcoded '/ 2' to make sure coordinate translations work right
-			worldViewCanvas.width = worldViewCanvas.clientWidth / 2;
-			worldViewCanvas.height = worldViewCanvas.clientHeight / 2;
-			const ctx = worldViewCanvas.getContext('2d');
-			if( ctx == null ) return;
-
-			ctx.fillStyle = "#121";
-			ctx.fillRect(0, 0, worldViewCanvas.width, worldViewCanvas.height);
-
-			ctx.fillStyle = "#232";
-			ctx.fillRect(worldViewCanvas.width - 20, worldViewCanvas.height - 20, 20, 20);
-
-			const viewPosition = viewPositionVar.value;
-			for( const particle of worldStateVar.value.particles ) {
-				ctx.fillStyle = particle.color;
-				const drawPos = worldToPixelPosition(particle.position, viewPosition);
-				const drawDiam = particle.diameter * viewPosition.scale;
-				const drawRad = drawDiam / 2;
-				ctx.fillRect(
-					drawPos.x - drawRad,
-					drawPos.y - drawRad,
-					drawDiam,
-					drawDiam,
-				);
-			}
-
-			if( isTwosdayVar.value ) {
-				const millis = new Date().getTime();
-
-				const twosDrawPos = worldToPixelPosition({x:0, y:0}, viewPosition);
-
-				ctx.save();
-				ctx.translate(twosDrawPos.x, twosDrawPos.y);
-				ctx.rotate(360 * (millis & 0xFFFF) / 0x10000);
-				const twosdayFontSize = 3;
-				ctx.font = twosdayFontSize*viewPosition.scale+"px Arial Black";
-				ctx.fillStyle = '#EFE';
-				const twosdayText = "2022-02-22";
-				const textSize = ctx.measureText(twosdayText);
-				//console.log("Twosday text size:", textSize);
-				ctx.fillText(twosdayText, -textSize.width/2, twosdayFontSize * viewPosition.scale / 3);
-				ctx.restore();
-
-				ctx.save();
-				ctx.font = (twosdayFontSize*viewPosition.scale*2/3)+"px Arial Black";
-				ctx.fillStyle = '#EFE';
-				const happyDrawPos = worldToPixelPosition(htSpritePos.value, viewPositionVar.value);
-				ctx.translate(happyDrawPos.x, happyDrawPos.y);
-				ctx.rotate(-360 * (millis & 0xFFFFF) / 0x100000)
-				ctx.fillText("Happy twos-day!", -1.5 * viewPosition.scale, -1 * viewPosition.scale);
-				ctx.restore();
-
-				htSpritePos.update({
-					x: 10 * Math.sin(Math.PI * 2 * (millis & 0xFFFF) / 0x10000),
-					y: 10 * Math.cos(Math.PI * 2 * (millis &  0xFFF) /  0x1000),
-				});
-
-				setTimeout(() => requestWorldRedraw());
-			}
-
-			ctx.fillStyle = '#8A4';
-			let cmIndex = worldStateVar.value.chatMessages.length-1;
-			let cmY = worldViewCanvas.height;
-			while( cmIndex >= 0 && cmY > -20 ) {
-				const message = worldStateVar.value.chatMessages[cmIndex];
-				const messageHeight = 20;
-				cmY -= messageHeight;
-				const fromText = message.fromName == undefined || message.fromName.length == 0 ? message.fromClientId : message.fromName;
-				const text = fromText + ": " + message.text;
-				ctx.fillText(text, 10, cmY);
-				--cmIndex;
-			}
-		});
-		worldRedrawRequested.update(true);
-	}
 
 	const worldViewCanvas = getElement("world-view", HTMLCanvasElement);
-	worldStateVar.addEventListener("change", (_evt) => { requestWorldRedraw(); });
-	isTwosdayVar.addEventListener("change", (_evt) => { requestWorldRedraw(); });
-	viewPositionVar.addEventListener("change", (_evt) => {
-		requestWorldRedraw();
-		updateCursorPosition();
+
+	const worldStateVar = new SimpleValueNode<WorldState>({
+		particles: []
 	});
-	requestWorldRedraw();
-
-	const viewDragOriginVar = new SimpleValueNode<Vector2D<number>|undefined>(undefined);
-
-	function getOriginPixelPosition() : Vector2D<number> {
-		return {
-			x: worldViewCanvas.width  / 2,
-			y: worldViewCanvas.height / 2,
-		};
-	}
-
-	function getWorldPositionAtPixelPosition(ppos:Vector2D<number>) : Vector2D<number> {
-		const origin = viewPositionVar.value;
-		const originPixel = getOriginPixelPosition();
-		return {
-			x: origin.x + (ppos.x - originPixel.x) / origin.scale,
-			y: origin.y + (ppos.y - originPixel.y) / origin.scale,
+	const chatMessagesVar = new SimpleValueNode<ChatMessage[]>([]);
+	const viewStateVar = new P0022ViewStateVariable({
+		chatMessages: [],
+		position: {x: 0, y:0, scale:24},
+		worldState: {
+			particles: [],
 		}
-	}
-	function getPixelPositionOfMouseEvent(evt:{clientX: number, clientY: number}) : Vector2D<number> {
-		return {
-			x: (evt.clientX - worldViewCanvas.clientLeft) * worldViewCanvas.width / worldViewCanvas.clientWidth,
-			y: (evt.clientY - worldViewCanvas.clientTop) * worldViewCanvas.height / worldViewCanvas.clientHeight,
-		}
-	}
-	function getWorldPositionOfMouseEvent(evt:{clientX: number, clientY: number}) : Vector2D<number> {
-		return getWorldPositionAtPixelPosition(getPixelPositionOfMouseEvent(evt));
-	}
+	}, worldStateVar, chatMessagesVar );
 
-	function updateCursorPosition() {
-		const cursorWorldPos = getWorldPositionOfMouseEvent(cursorPositionVar.value);
-		cursorPositionWidget.value = {
-			className: "",
-			text: `${cursorWorldPos.x.toFixed(2)}, ${cursorWorldPos.y.toFixed(2)}`,
-		}
-	}
-	cursorPositionVar.addEventListener("change", (_evt) => {
-		updateCursorPosition();
+	const p22Gui = new P0022GUI({
+		viewStateVar,
+		worldViewCanvas,
+		cursorPositionWidget
 	});
 
-	worldViewCanvas.addEventListener("mousemove", (evt:MouseEvent) => {
-		cursorPositionVar.update({clientX: evt.clientX, clientY: evt.clientY});
-	});
 
-	worldViewCanvas.addEventListener("wheel", (evt:WheelEvent) => {
-		const pos = viewPositionVar.value;
-		const cursorWorldPos = getWorldPositionOfMouseEvent(evt);
-		const cursorPixelPos = getPixelPositionOfMouseEvent(evt);
-		const originPixelPos = getOriginPixelPosition();
-		const newScale = pos.scale * (2 ** (-evt.deltaY / 128));
-		viewPositionVar.update({
-			x: cursorWorldPos.x - (cursorPixelPos.x - originPixelPos.x) / newScale,
-			y: cursorWorldPos.y - (cursorPixelPos.y - originPixelPos.y) / newScale,
-			scale: newScale
-		});
-		evt.stopImmediatePropagation();
-	});
-
-	addDragTracker(worldViewCanvas, 1, (event:ViewDragEvent) => {
-		if( event.status == "grab" ) {
-			viewDragOriginVar.update(getWorldPositionOfMouseEvent(event));
-		} else {
-			const dragOrigin = viewDragOriginVar.value;
-			const currentScale = viewPositionVar.value.scale;
-			if( dragOrigin == undefined ) return;
-			// Set such that the drag origin is now at the given screen location
-			// Offset of the grabbed position from the center:
-			const offset = {
-				x: (event.clientX - worldViewCanvas.clientLeft - worldViewCanvas.clientWidth / 2) * worldViewCanvas.width  / worldViewCanvas.clientWidth  / currentScale,
-				y: (event.clientY - worldViewCanvas.clientTop - worldViewCanvas.clientHeight / 2) * worldViewCanvas.height / worldViewCanvas.clientHeight / currentScale,
-			}
-			viewPositionVar.update({
-				x: dragOrigin.x - offset.x,
-				y: dragOrigin.y - offset.y,
-				scale: currentScale,
-			})
-			if( event.status == "release" ) {
-				viewDragOriginVar.update(undefined);
-			}
-		}
-	});
 
 	const willMessage = new Paho.MQTT.Message("disconnected");
 	willMessage.destinationName = `clients/${clientId}/status`;
@@ -512,64 +480,12 @@ export function doP022Demo() {
 	};
 
 	setInterval(() => {
-		isTwosdayVar.update(isTwosday());
-
 		if( !connectedVar.value ) return;
 		const message = new Paho.MQTT.Message(`# keepalive from ${clientId}; my current time is ${new Date()}`);
 		message.destinationName = spamPrefix;
 		pahoClient.send(message); 
 	}, 5000);
-
-	type IncomingCommitInfo<C,CID> = CommitInfo<C,CID> & {
-		received: number;
-	};
-
-	const incomingCommitInfoVar = new SimpleValueNode<IncomingCommitInfo<P22WorldStateCommit,P22CommitID>|undefined>(undefined);
-	const localCommitInfoVar = new SimpleValueNode<CommitInfo<P22WorldStateCommit,P22CommitID>|undefined>(undefined);
-
-	incomingCommitInfoVar.addEventListener("change", (_evt) => {
-		console.log("New incoming commit:", incomingCommitInfoVar.value?.commit);
-		const incomingCommitInfo = incomingCommitInfoVar.value;
-		const localCommitInfo = localCommitInfoVar.value;
-		if( incomingCommitInfo ) {
-			if( localCommitInfo ) {
-				const merged = mergeCommits(incomingCommitInfo, localCommitInfo);
-				if( merged === localCommitInfo ) {
-					console.log("Merged incoming commit was a no-op; sequence number "+merged.commit.sequenceNumber);
-				} else {
-					console.log("Merged incoming commit; sequence number "+merged.commit.sequenceNumber);
-					localCommitInfoVar.value = merged;
-					worldStateVar.update(merged.commit.state);
-				}
-			} else {
-				console.log("Replacing local with incoming")
-				localCommitInfoVar.value = incomingCommitInfo;
-				worldStateVar.update(incomingCommitInfo.commit.state);
-			}
-		} else {
-			console.log("incomingCommitInfo was null so not merging/updating local");
-		}
-	});
-	localCommitInfoVar.addEventListener("change", () => {
-		console.log("New local commit:", localCommitInfoVar.value?.commit);
-	});
-
-	setInterval(() => {
-		// Idea here is to update the snapshot state once in a while
-		// if somebody else hasn't already done it.
-		const localCommit = localCommitInfoVar.value;
-		if( localCommit != undefined && (
-			incomingCommitInfoVar.value == null ||
-			(
-				// Really want 'doesn't include our latest', but that's for later
-				incomingCommitInfoVar.value.commit.sequenceNumber < localCommit.commit.sequenceNumber
-			)
-		) ) {
-			console.log("Seems like time to publish world state");
-			sendData(roomStateChannel, localCommit.encodedCommmit, true);
-		}
-	}, 5000)
-
+	
 	const outgoingMessages : Paho.MQTT.Message[] = [];
 	function pokeOutgoingMessageQueue() {
 		if( connectedVar.value ) {
@@ -600,11 +516,11 @@ export function doP022Demo() {
 			timestamp: new Date().getTime(), // TODO: Use a shared clock and interpolate
 			text: chatInput.value,
 		};
-		sendObject<ChatMessage>(roomChatChannel, chatMessage);
-		applyUpdateLocally({
-			newChatMessages: [chatMessage]
-		});
 		chatInput.value = "";
+		// TODO: An object that does these two things for us
+		// (this is what chained 'Updater's are for)
+		sendObject<ChatMessage>(roomChatChannel, chatMessage);
+		chatMessagesVar.update(mergeChatMessageLists(chatMessagesVar.value, [chatMessage]));
 	});
 
 	function onConnect() {
@@ -637,42 +553,31 @@ export function doP022Demo() {
 		if( message.destinationName.startsWith(spamPrefix) ) return; // Don't need to clutter up console!
 
 		console.log("Received message on channel "+message.destinationName);
-		if( message.destinationName == roomStateChannel ) {
-			const encodedCommit = message.payloadBytes
-			const id = identifyObjectEncodedBy(message.payloadBytes);
+		if( message.destinationName == chatStateChannel ) {
+			const encodedState = message.payloadBytes
+
+			// TODO
+			// Chat messages may be separate from world state
+			// but should nontheless use commits so that we can more
+			// easily track what has been sent and in what order.
+			// So figure out how commit updates will work, and that
+			// can be applied to all the different variables. 
 			
 			let decodedState;
 			try {
-				decodedState = JSON.parse(new TextDecoder().decode(encodedCommit));
+				decodedState = JSON.parse(new TextDecoder().decode(encodedState));
 			} catch( err ) {
 				console.error("Failed to decode state message:", err)
 				return;
 			}
 
-			if( decodedState.commit ) {
-				console.error("Malformed incoming state has its own 'commit'; probably wrong!")
+			if( !Array.isArray(decodedState) ) {
+				console.error("Malformed incoming chat state is not an array!")
 				return;
 			}
-			if( decodedState.level == undefined ) {
-				console.error("Malformed incoming state doesn't have a level")
-				return;
-			}
-			if( decodedState.sequenceNumber == undefined ) {
-				console.error("Malformed incoming state doesn't have a sequenceNumber")
-				return;
-			}
-
-			const incomingCommitInfo = {
-				id,
-				received: new Date().getTime(),
-				encodedCommmit: encodedCommit,
-				commit: decodedState,
-			};
-
-			// TODO: Validate that it is valid world state I suppose
-			incomingCommitInfoVar.update(incomingCommitInfo);
-
-
+			chatMessagesVar.update(
+				mergeChatMessageLists(chatMessagesVar.value, decodedState)
+			);
 		} else if( message.destinationName == roomChatChannel && message.payloadString.startsWith("{") ) {
 			let decoded;
 			try {
@@ -682,9 +587,9 @@ export function doP022Demo() {
 				return;
 			}
 			if( decoded.classRef == "http://ns.nuke24.net/SynthGen2100/P0022/ChatMessage" ) {
-				applyUpdateLocally({
-					newChatMessages: [decoded]
-				});
+				chatMessagesVar.update(
+					mergeChatMessageLists(chatMessagesVar.value, [decoded])
+				);
 			}
 		}
 		//pahoClient.disconnect(); 

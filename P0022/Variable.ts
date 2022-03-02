@@ -21,7 +21,13 @@ export interface Variable<T> {
    /** Add listeners that are called when the value changes 'from the inside' */
 	addEventListener?(eventName:"change", listener:ChangeCallback) : void;
 }
-
+export interface UpdatableVariable<T> extends Variable<T> {
+   /**
+    * Force the value to be a different value 'from the inside',
+	 * triggering any change listeners.
+    */
+	update(v:T) : void;
+}
 export interface SettableVariable<T> extends Variable<T> {
    /**
     * Writing to this using variable.value = ...

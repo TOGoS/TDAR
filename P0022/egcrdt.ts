@@ -15,7 +15,11 @@ interface EGTrackerState<S, U, CID extends ObjectKey> {
 	/**
 	 * States of commits that have not been referenced as a parent by any other
 	 */
-	headStates: Record<CID, S>;
+	headCommitIds: ReadonlySet<CID>;
+	/*
+	 * May be included for testing purposes
+	 */
+	headCommitStates?: ReadonlyMap<CID, S>;
 	/**
 	 * IDs of commits that have been processed/resolved.
 	 * A new commit can only be processed if all of its parents are in this set;
@@ -62,6 +66,11 @@ interface TestableEGUpdater<S, U, CID> extends EGUpdater<S, U, CID>, TestableCRD
 	///** Return an update that has no effect */
 	//readonly identityUpdate : U;
 }
+
+// deno-lint-ignore no-explicit-any
+const EMPTY_SET : ReadonlySet<any> = new Set();
+// deno-lint-ignore no-explicit-any
+const EMPTY_MAP : ReadonlyMap<any,any> = new Map();
 
 function setWithoutItem<T>( theSet:ReadonlySet<T>, item:T ) : ReadonlySet<T> {
 	if( typeof(theSet.has) != 'function' ) {
@@ -201,8 +210,12 @@ function shortList<T>(list:T[], count:number, tersifier:(item:T)=>string) : stri
 	return res;
 }
 
-export function makeEgCrdt<S, U, CID extends ObjectKey>(updater:TestableEGUpdater<S, U, CID>) : TestableCRDT<EGTrackerState<S,U,CID>, CID>;
-export function makeEgCrdt<S, U, CID extends ObjectKey>(updater:EGUpdater<S, U, CID>) : CRDT<EGTrackerState<S,U,CID>, CID> {
+interface EGCRDTOptions {
+	includeHeadStates?: boolean
+}
+
+export function makeEgCrdt<S, U, CID extends ObjectKey>(updater:TestableEGUpdater<S, U, CID>, opts?:EGCRDTOptions) : TestableCRDT<EGTrackerState<S,U,CID>, CID>;
+export function makeEgCrdt<S, U, CID extends ObjectKey>(updater:EGUpdater<S, U, CID>, opts:EGCRDTOptions={}) : CRDT<EGTrackerState<S,U,CID>, CID> {
 	type TS = EGTrackerState<S,U,CID>;
 
 	//// Calculation functions
@@ -212,6 +225,8 @@ export function makeEgCrdt<S, U, CID extends ObjectKey>(updater:EGUpdater<S, U, 
 
 	// Global append-only commit collection
 	const commitStateCache = new Map<CID, S>();
+	const includeHeadStates = opts.includeHeadStates ?? false;
+	console.log("I make you one with "+(includeHeadStates?"head states":"no head states"));
 
 	const getCommitParents = updater.getCommitParents.bind(updater);
 	
@@ -223,6 +238,14 @@ export function makeEgCrdt<S, U, CID extends ObjectKey>(updater:EGUpdater<S, U, 
 			commitStateCache.set(cid, state);
 		}
 		return state;
+	}
+
+	function getCommitStates(cids:Iterable<CID>) : Map<CID,S> {
+		const result = new Map<CID,S>();
+		for( const cid of cids ) {
+			result.set(cid, getCommitState(cid));
+		}
+		return result;
 	}
 
 	/**
@@ -291,21 +314,19 @@ export function makeEgCrdt<S, U, CID extends ObjectKey>(updater:EGUpdater<S, U, 
 			}
 		}
 
-		const state = calculateCommitState(commitId);
-		commitStateCache.set(commitId, state);
-		const newHeads : Record<CID, S> = {
-			...tracker.headStates,
-			[commitId]: state,
-		};
+		//const state = calculateCommitState(commitId);
+		//commitStateCache.set(commitId, state);
+		let newHeadCommitIds = setWithNewItem(tracker.headCommitIds, commitId);
 		for( const parentCommitId of parentCommitIds ) {
-			delete newHeads[parentCommitId];
+			newHeadCommitIds = setWithoutItem(newHeadCommitIds, parentCommitId);
 		}
 		const processedCommitIds = setWithNewItem(tracker.processedCommitIds, commitId);
 		if( !tracker.processedCommitIds.has ) {
 			throw new Error("Somehow tracker's processedCommitIds not a set: "+tracker.pendingCommitIds);
 		}
 		return resolveResolveableCommits({
-			headStates: newHeads,
+			headCommitIds: newHeadCommitIds,
+			headCommitStates: includeHeadStates ? getCommitStates(newHeadCommitIds) : undefined,
 			processedCommitIds,
 			pendingCommitIds: setWithoutItem(tracker.pendingCommitIds, commitId),
 		});
@@ -313,7 +334,7 @@ export function makeEgCrdt<S, U, CID extends ObjectKey>(updater:EGUpdater<S, U, 
 
 	function canResolveCommitState(tracker:TS, commitId:CID) : boolean {
 		for( const p of getCommitParents(commitId) ) {
-			if( tracker.headStates[p] == undefined ) {
+			if( !tracker.headCommitIds.has(p) ) {
 				return false;
 			}
 		}
@@ -342,7 +363,8 @@ export function makeEgCrdt<S, U, CID extends ObjectKey>(updater:EGUpdater<S, U, 
 			for( const parentId of getCommitParents(commitId) ) {
 				if( !tracker.processedCommitIds.has(parentId) ) {
 					return {
-						headStates: tracker.headStates,
+						headCommitIds: tracker.headCommitIds,
+						headCommitStates: includeHeadStates ? tracker.headCommitStates : undefined,
 						processedCommitIds: tracker.processedCommitIds,
 						pendingCommitIds: setWithNewItem(tracker.pendingCommitIds, commitId),
 					}
@@ -355,7 +377,7 @@ export function makeEgCrdt<S, U, CID extends ObjectKey>(updater:EGUpdater<S, U, 
 		},
 		getShortDescriptionOfState(tracker:TS) : string {
 			const headCommitIds = [];
-			for( const cid in tracker.headStates ) {
+			for( const cid in tracker.headCommitIds ) {
 				headCommitIds.push(shortId(cid));
 			}
 			headCommitIds.sort();
@@ -386,16 +408,17 @@ export function makeEgCrdt<S, U, CID extends ObjectKey>(updater:EGUpdater<S, U, 
 		const testableEgcrdt = egcrdt as TestableCRDT<TS, CID>;
 		testableEgcrdt.generateInitialState = () => {
 			return {
-				headStates: {} as Record<CID, S>,
-				pendingCommitIds: new Set<CID>(),
-				processedCommitIds: new Set<CID>(),
+				headCommitIds: EMPTY_SET,
+				headCommitStates: includeHeadStates ? EMPTY_MAP : undefined,
+				pendingCommitIds: EMPTY_SET,
+				processedCommitIds: EMPTY_SET,
 			}
 		}
 		testableEgcrdt.generateUpdateForState = (tracker: TS) => {
 			// Pick 0..3 existing commits to use as parent
 			const targetParentCount = Math.floor(0.5 + Math.random() * 3); // Most of the time try to get at least one parent
 			const parentCommitIds : CID[] = [];
-			for( const commitId in tracker.headStates ) {
+			for( const commitId of tracker.headCommitIds ) {
 				if( parentCommitIds.length >= targetParentCount ) break;
 				if( Math.random() < 0.3 ) {
 					parentCommitIds.push(commitId);
@@ -508,7 +531,8 @@ const elementReplacementUpdater : TestableCRDT<string[],{offset: number, value:s
 Deno.test("commit graph updater", () => {
 	testCrdt(
 		makeEgCrdt(
-			makeTestableEgUpdater(elementReplacementUpdater)
+			makeTestableEgUpdater(elementReplacementUpdater),
+			{ includeHeadStates: true, }
 		), {
 			verbose: false,
 			iterationCount: 5,

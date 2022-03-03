@@ -1,11 +1,11 @@
-interface MetaverseConfig {	
+interface MultiverseConfig {	
 	rawUpdateLevel : number; // 1
 	regularSnapshotLevel : number; // 2
 	saveSnapshotLevel : number; // 3
 	archiveSnapshotLevel : number; // 4
 }
 
-interface MetaverseState<CID> {
+interface MultiverseState<CID> {
 	/** IDs of all commits not yet referenced by another at the same level */
 	headCommitIdsByLevel : Map<number, Set<CID>>;
 	/** IDs of all commits not yet referenced by another across all levels */
@@ -57,3 +57,67 @@ do not need to be handled any differently.
 Always try to build on the current canonical commit, regardless of level.
 
 */
+
+interface HasSequenceNumber {
+	sequenceNumber : number;
+}
+
+interface CommitInfoAccessor<C, CID> {
+	fetchCommits(ids:Iterable<CID>) : Promise<Map<CID,C>>;
+	hasAncestor(id:CID, ancestorId:CID) : boolean|undefined;
+}
+
+function getCanonicalHeadCommitId<CID>(headCommits:Map<CID,HasSequenceNumber>) : CID|undefined {
+	let winningSequenceNumber = 0;
+	let winningId = undefined;
+	for( const [k,v] of headCommits.entries() ) {
+		if( v.sequenceNumber < winningSequenceNumber ) continue;
+		if( winningId && v.sequenceNumber == winningSequenceNumber && k < winningId ) continue;
+
+		winningId = k;
+		winningSequenceNumber = v.sequenceNumber;
+	}
+	return winningId;
+}
+
+interface PostMergeCommit<CID> {
+	actionName: "post-merge-commit";
+	parentIds: CID[];
+}
+
+export type MultiversAction<CID> = PostMergeCommit<CID>;
+
+interface MultiverseState2<CID> {
+	canonicalCommitId : CID;
+	latestAcceptableCommitId : CID|undefined;
+	canonicalCommitIsAcceptable : boolean;
+}
+
+export function multiverseActorUpdate<C extends HasSequenceNumber, CID>(
+	state:MultiverseState2<CID>
+) : Iterable<MultiversAction<CID>> {
+	if( state.canonicalCommitIsAcceptable ) return [];
+	if( !state.latestAcceptableCommitId ) throw new Error("How can canonical commit be unacceptable if no acceptable commit ID");
+	return [
+		{
+			actionName: "post-merge-commit",
+			parentIds: [
+				state.canonicalCommitId,
+				state.latestAcceptableCommitId,
+			]
+		}
+	]
+}
+
+export interface MultiverseActionContext<C extends HasSequenceNumber,CID> {
+	doAction(act:MultiversAction<CID>) : void;
+	readonly state : MultiverseState<CID>;
+	readonly state2 : MultiverseState2<CID>;
+}
+
+export class MultiverseActor<C extends HasSequenceNumber,CID> {
+	#context : MultiverseActionContext<C,CID>;
+	constructor(context:MultiverseActionContext<C,CID>) {
+		this.#context = context;
+	}
+}

@@ -1,25 +1,9 @@
 import { MergeUtil, calculateCommitState } from './mergeutil.ts';
-import { Commit } from './Commit.ts';
+import { Commit, isCommit } from './Commit.ts';
 
+import ObjectStore from './ObjectStore.ts';
 import Datastore1 from 'SGP0019PACKAGES/tdtypes@0.1/Datastore1.ts';
-
-type ObjectInfo<T, TID> = {
-	id: TID;
-	serializedValue: Uint8Array,
-	value: T;
-};
-
-interface ObjectStore<T, TID> {
-	fetch(id:TID) : Promise<T>;
-	/** Get the identified thing, if immediately available.  Otherwise returns undefined. */
-	get(id:TID) : T|undefined;
-	store(item:T) : Promise<TID>;
-	/** Just like store, but returns ID immediately instead of returning a promise */
-	add?(item:T) : TID;
-	/** Just like store, but return ObjectInfo instead of just the ID */
-	storeReturningInfo(item:T) : Promise<ObjectInfo<T,TID>>;
-	addReturningInfo?(item:T) : TID;
-}
+import { URI } from 'SGP0019PACKAGES/tdtypes@0.1/synx.ts'
 
 type CommitInit<S,U,CID> = {
 	level: number,
@@ -29,8 +13,8 @@ type CommitInit<S,U,CID> = {
 	state?: S, // Equivalent to merged parents + update, if there is an update (or subparents)
 };
 
-interface CommitCreator<S,U,C,CID> {
-	createCommit(commitInit:CommitInit<S,U,CID>) : C;
+interface CommitCreator<S,U,CID,Result> {
+	createCommit(commitInit:CommitInit<S,U,CID>) : Result;
 }
 
 type AsyncUpdateFunction<S,U> = (s:S, u:U) => Promise<S>;
@@ -38,7 +22,7 @@ type AsyncUpdateFunction<S,U> = (s:S, u:U) => Promise<S>;
 interface BlobbyCommitManagerParams<S,U,C,CID> {
 	defaultState : S,
 	commitStore : ObjectStore<C,CID>;
-	commitCreator : CommitCreator<S,U,C,CID>;
+	commitCreator : CommitCreator<S,U,CID, Promise<C>>;
 	/** Turn zero or more updates into a single update */
 	updateMerger : (updates:AsyncIterable<U>) => Promise<U>;
 	updateFunction : AsyncUpdateFunction<S,U>;
@@ -77,6 +61,12 @@ interface CCCE<V> extends CacheEntry {
 	valuePromise?: Promise<V>;
 }
 
+function qqConcat<T>(listA : T[], listB : T[]|undefined) : T[] {
+	if( listB == undefined || listB.length == 0 ) return listA;
+	if( listA.length == 0 ) return listB;
+	return listA.concat(listB);
+}
+
 /**
  * Simple cache for stuff.
  * Abstracts away the actual commit objects / serialization to provide MergeUtil functions.
@@ -84,11 +74,11 @@ interface CCCE<V> extends CacheEntry {
 class BlobbyCommitManager<S, U, C extends Commit<S,U,CID>, CID>
 implements
 	MergeUtil<S, U, CID>,
-	CommitCreator<S, U, Promise<CID>, CID>
+	CommitCreator<S, U, CID, Promise<CID>>
 {
 	readonly defaultState : S;
 	#commitStore : ObjectStore<C,CID>;
-	#commitCreator : CommitCreator<S,U,C,CID>;
+	#commitCreator : CommitCreator<S,U,CID, Promise<C>>;
 	#updateFunction : AsyncUpdateFunction<S,U>;
 	#commitStateCache : LRUCache<CID, CCCE<S>> = new LRUCache((cid) => {
 		return {
@@ -104,7 +94,7 @@ implements
 	}
 	
 	createCommit(p:CommitInit<S,U,CID>) : Promise<CID> {
-		return this.#commitStore.store(this.#commitCreator.createCommit(p));
+		return this.#commitCreator.createCommit(p).then(c => this.#commitStore.store(c));
 	}
 
 	applyUpdateAsync(s:S, u:U) : Promise<S> {
@@ -132,9 +122,13 @@ implements
 	fetchCommitParentIds(cid:CID) : Promise<CID[]> {
 		return this.#commitStore.fetch(cid).then(c => c.parentIds);
 	}
+	fetchCommitAllParentIds(cid:CID) : Promise<CID[]> {
+		return this.#commitStore.fetch(cid).then(c => qqConcat(c.parentIds, c.subParentIds));
+	}
 
 	fetchCommitUpdate(cid:CID) : Promise<U> {
 		// Oh no, might need to calculate updates!
+		// Which maybe should wait until State and Update have been unified
 		return this.#commitStore.fetch(cid).then(c => {
 			if( c.update != undefined ) return c.update;
 			
@@ -144,6 +138,54 @@ implements
 	}
 }
 
+//// 
+
 Deno.test("Does it compile", () => {
 	// Oh yeah we're good
+});
+
+export const SCHEMA_SYMBOL = Symbol.for("http://ns.nuke24.net/Synx/schema");
+type CommitID = string & {
+	[SCHEMA_SYMBOL]?: "http://ns.nuke24.net/SynthGen2100/P0022/CommitID";
+};
+
+import { MemoryDatastore } from 'SGP0019PACKAGES/tdccu@0.1/MemoryDatastore.ts';
+import { SerializingObjectStore, JSO, STANDARD_JSON_FILE_CODEC, HASHMARK_POSTFIXER, validatingEncoder, MassagingObjectStore } from './SerializingObjectStore.ts';
+
+Deno.test("hasAncestor", () => {
+	type CID = CommitID;
+	type S = number;
+	type U = number;
+	type C = Commit<S,U,CID>;
+
+	const datastore = new MemoryDatastore();
+	const objectStore = new SerializingObjectStore<JSO, URI>(
+		STANDARD_JSON_FILE_CODEC, datastore, HASHMARK_POSTFIXER
+	);
+	const commitStore = new MassagingObjectStore<C,JSO,URI>(validatingEncoder<C,JSO>(isCommit, "Commit"), objectStore);
+	async function createCommit(commitInit:CommitInit<S,U,CommitID>) : Promise<Commit<S,U,CID>> {
+		const allParentIds = qqConcat(commitInit.parentIds, commitInit.subParentIds);
+		const sequenceNumber = 1 + await Promise.all(allParentIds.map(parentId => 
+			commitStore.fetch(parentId).then(parentCommit => parentCommit.sequenceNumber)
+		)).then( parentSequenceNumbers => {
+			return parentSequenceNumbers.reduce((sn0, sn1) => Math.max(sn0, sn1), 0)
+		});
+		
+		return {
+			...commitInit,
+			sequenceNumber,
+		};
+	}
+	// TODO
+	/*
+	const commitManager = new BlobbyCommitManager({
+		commitCreator: {
+			createCommit
+		},
+		commitStore,
+		defaultState,
+		updateFunction,
+		updateMerger,
+	})
+	*/
 });

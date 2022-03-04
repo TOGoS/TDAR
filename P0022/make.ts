@@ -47,6 +47,9 @@ export const buildRules : Record<string,BuildRule> = {
 			"www",
 		],
 	},
+	"test": {
+		cmd: [Deno.execPath(), "test", "--import-map=../P0019/import-map.json", "."]
+	}
 };
 
 if( import.meta.main ) {

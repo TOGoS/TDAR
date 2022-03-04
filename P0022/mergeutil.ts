@@ -5,7 +5,7 @@
 type AsyncParentListFunction<CID> = (commitId:CID) => Promise<Iterable<CID>>;
 
 interface CommitParentFetcher<CID> {
-	fetchCommitParentIds(commitId:CID) : Promise<CID[]>;
+	fetchCommitAllParentIds(commitId:CID) : Promise<CID[]>;
 }
 
 export async function findUnappliedUpdateSet<CID>(haystack:Iterable<CID>, needles:Iterable<CID>, util:CommitParentFetcher<CID>) : Promise<Set<CID>> {
@@ -22,7 +22,7 @@ export async function findUnappliedUpdateSet<CID>(haystack:Iterable<CID>, needle
 			if( !needleSet.has(needle) && !haySet.has(needle) ) {
 				continueCollectingNeedles = true;
 				needleSet.add(needle);
-				for( const parentId of await util.fetchCommitParentIds(needle) ) {
+				for( const parentId of await util.fetchCommitAllParentIds(needle) ) {
 					newNeedleParents.add(parentId);
 				}
 				continue;
@@ -32,7 +32,7 @@ export async function findUnappliedUpdateSet<CID>(haystack:Iterable<CID>, needle
 
 		const newHayParents = new Set<CID>();
 		for( const hay of newHay ) {
-			for( const parentId of await util.fetchCommitParentIds(hay) ) {
+			for( const parentId of await util.fetchCommitAllParentIds(hay) ) {
 				if( !haySet.has(parentId) ) {
 					newHayParents.add(parentId);
 					haySet.add(parentId);
@@ -56,7 +56,7 @@ export async function buildUnappliedUpdateList<CID>(needles:Iterable<CID>, allUn
 			// Not in the set that we care about; skip it
 		}
 		if( !into.has(need) ) {
-			buildUnappliedUpdateList(await util.fetchCommitParentIds(need), allUnappliedUpdates, util, into);
+			buildUnappliedUpdateList(await util.fetchCommitAllParentIds(need), allUnappliedUpdates, util, into);
 			into.add(need);
 		}
 	}
@@ -150,8 +150,30 @@ export async function calculateCommitState<S,U,CID>(commitId:CID, mergeUtil:Merg
 	return (
 		cached ??
 		mergeUtil.applyUpdateAsync(
-			await calculateMergeState(await mergeUtil.fetchCommitParentIds(commitId), mergeUtil),
+			await calculateMergeState(await mergeUtil.fetchCommitAllParentIds(commitId), mergeUtil),
 			await mergeUtil.fetchCommitUpdate(commitId)
 		)
 	);
+}
+
+interface CommitSequenceNumberFetcher<CID> {
+	fetchCommitSequenceNumber(commitId:CID) : Promise<number>;
+}
+
+async function hasAncestor2<CID>(id:CID, ancestorId:CID, ancestorSn:number, mergeUtil:CommitParentFetcher<CID>&CommitSequenceNumberFetcher<CID>) : Promise<boolean> {
+	if( id == ancestorId ) return true;
+
+	const sn = await mergeUtil.fetchCommitSequenceNumber(id);
+	if( sn <= ancestorSn ) return false;
+
+	for( const parentId of await mergeUtil.fetchCommitAllParentIds(id) ) {
+		if( await hasAncestor2(parentId, ancestorId, ancestorSn, mergeUtil) ) return true;
+	}
+	return false;
+}
+
+export async function hasAncestor<CID>(id:CID, ancestorId:CID, mergeUtil:CommitParentFetcher<CID>&CommitSequenceNumberFetcher<CID>) : Promise<boolean> {
+	if( id == ancestorId ) return true;
+
+	return hasAncestor2(id, ancestorId, await mergeUtil.fetchCommitSequenceNumber(ancestorId), mergeUtil);
 }

@@ -8,43 +8,47 @@ interface CommitParentFetcher<CID> {
 	fetchCommitAllParentIds(commitId:CID) : Promise<CID[]>;
 }
 
-export async function findUnappliedUpdateSet<CID>(haystack:Iterable<CID>, needles:Iterable<CID>, util:CommitParentFetcher<CID>) : Promise<Set<CID>> {
-	const haySet = new Set<CID>(haystack);
-	const needleSet = new Set<CID>();
+export async function findUnappliedUpdateSet<CID>(minuendHeads:ReadonlySet<CID>, subtrahendHeads:ReadonlySet<CID>, util:CommitParentFetcher<CID>) : Promise<Set<CID>> {
+	const subtrahend = new Set(subtrahendHeads);
+	const difference = new Set<CID>();
 
-	let newNeedles = new Set<CID>(needles); // Oldest generation, will be added to needleSet if not in haySet
-	let newHay = new Set<CID>(haystack); // Oldest generation, included in haySet but parents might not be
+	let minuendFront = new Set<CID>(minuendHeads); // Oldest generation, will be added to needleSet if not in haySet
+	let subtrahendFront = new Set<CID>(subtrahend); // Oldest generation, included in haySet but parents might not be
 	let continueCollectingNeedles = true; // True until newNeedles is empty, i.e. true until needleSet is done being built
+	// TODO: Might be good to, when growing subtrahend set, if adding something that was previously added to the minuend set,
+	// pause growing the minuend set until that stops happening.
+	// also!  if there are sequence numbers (where commits must always have a higher number than any of their parents),
+	// could lean on those.
 	while( continueCollectingNeedles ) {
-		const newNeedleParents = new Set<CID>();
+		const newMinuendParents = new Set<CID>();
 		continueCollectingNeedles = false;
-		for( const needle of newNeedles ) {
-			if( !needleSet.has(needle) && !haySet.has(needle) ) {
+		for( const needle of minuendFront ) {
+			if( !difference.has(needle) && !subtrahend.has(needle) ) {
 				continueCollectingNeedles = true;
-				needleSet.add(needle);
+				difference.add(needle);
 				for( const parentId of await util.fetchCommitAllParentIds(needle) ) {
-					newNeedleParents.add(parentId);
+					newMinuendParents.add(parentId);
 				}
 				continue;
 			}
 		}
-		newNeedles = newNeedleParents;
+		minuendFront = newMinuendParents;
 
-		const newHayParents = new Set<CID>();
-		for( const hay of newHay ) {
+		const newSubtrahendFront = new Set<CID>();
+		for( const hay of subtrahendFront ) {
 			for( const parentId of await util.fetchCommitAllParentIds(hay) ) {
-				if( !haySet.has(parentId) ) {
-					newHayParents.add(parentId);
-					haySet.add(parentId);
+				if( !subtrahend.has(parentId) ) {
+					newSubtrahendFront.add(parentId);
+					subtrahend.add(parentId);
 				}
 			}
 		}
-		newHay = newHayParents;
+		subtrahendFront = newSubtrahendFront;
 	}
-	for( const nettle of needleSet ) {
-		if( haySet.has(nettle) ) needleSet.delete(nettle);
+	for( const nettle of difference ) {
+		if( subtrahend.has(nettle) ) difference.delete(nettle);
 	}
-	return needleSet;
+	return difference;
 }
 
 export async function buildUnappliedUpdateList<CID>(needles:Iterable<CID>, allUnappliedUpdates:ReadonlySet<CID>, util:CommitParentFetcher<CID>, into:Set<CID>=new Set()) : Promise<Iterable<CID>> {
@@ -64,7 +68,17 @@ export async function buildUnappliedUpdateList<CID>(needles:Iterable<CID>, allUn
 	return into;
 }
 
-export async function findUnappliedUpdates<CID>(haystack:Iterable<CID>, needles:Iterable<CID>, util:CommitParentFetcher<CID>) : Promise<Iterable<CID>> {
+/**
+ * 
+ * @param toBeAppliedHeads set of commit IDs for which we are finding all updates not already included in appliedHeads
+ * @param appliedHeads set of base commit IDs
+ * @param util 
+ * @returns 
+ */
+export async function findUnappliedUpdates<CID>(toBeAppliedHeads:Iterable<CID>, appliedHeads:Set<CID>, util:CommitParentFetcher<CID>) : Promise<Iterable<CID>> {
+	// Formerly, appliedHeads = haystack, and toBeAppliedHeads = needles, which were terrible names,
+	// even as I was using them
+
 	// Algorithm?
 	// - Concurrently walk haystack and needle's ancestor tree, collecting each into sets
 	//   - Concurrent/breadth-first search is important because we have no idea at what depth
@@ -75,8 +89,8 @@ export async function findUnappliedUpdates<CID>(haystack:Iterable<CID>, needles:
 	// - Recurively up the needle tree, depth-first, adding updates in order into the result list
 	//   (which may actually be a Set, so long as it preserves order, which Set does, supposedly)
 
-	const theSet = await findUnappliedUpdateSet(haystack, needles, util);
-	return buildUnappliedUpdateList(needles, theSet, util);
+	const difference = await findUnappliedUpdateSet(new Set(toBeAppliedHeads), appliedHeads, util);
+	return buildUnappliedUpdateList(toBeAppliedHeads, difference, util);
 }
 
 //// 
@@ -131,8 +145,8 @@ export async function calculateMergeState<S, U, CID>(parentCommitIds:CID[], merg
 	for( let p=1; p<parentCommitIds.length; ++p ) {
 		const rightCommitId = parentCommitIds[p];
 		const subUpdateIds = await findUnappliedUpdates(
-			appliedTips,
 			[rightCommitId],
+			appliedTips,
 			mergeUtil
 		);
 		

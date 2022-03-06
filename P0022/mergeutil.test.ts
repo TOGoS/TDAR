@@ -17,14 +17,16 @@ interface CommitCreator<S,U,CID,Result> {
 	createCommit(commitInit:CommitInit<S,U,CID>) : Result;
 }
 
+type UpdateMergeFunction<U> = (a:U, b:U) => Promise<U>;
 type AsyncUpdateFunction<S,U> = (s:S, u:U) => Promise<S>;
 
 interface BlobbyCommitManagerParams<S,U,C,CID> {
-	defaultState : S,
+	defaultState : S;
+	identityUpdate : U;
 	commitStore : ObjectStore<C,CID>;
 	commitCreator : CommitCreator<S,U,CID, Promise<C>>;
 	/** Turn zero or more updates into a single update */
-	updateMerger : (updates:AsyncIterable<U>) => Promise<U>;
+	updateMergeFunction : UpdateMergeFunction<U>;
 	updateFunction : AsyncUpdateFunction<S,U>;
 }
 
@@ -77,9 +79,11 @@ implements
 	CommitCreator<S, U, CID, Promise<CID>>
 {
 	readonly defaultState : S;
+	readonly identityUpdate : U;
 	#commitStore : ObjectStore<C,CID>;
 	#commitCreator : CommitCreator<S,U,CID, Promise<C>>;
 	#updateFunction : AsyncUpdateFunction<S,U>;
+	readonly mergeUpdatesAsync : UpdateMergeFunction<U>; 
 	#commitStateCache : LRUCache<CID, CCCE<S>> = new LRUCache((cid) => {
 		return {
 			cachedValuePromise: this.#commitStore.fetch(cid).then(c => c.state)
@@ -88,9 +92,11 @@ implements
 	/** Incremented for every cache hit */
 	constructor(params:BlobbyCommitManagerParams<S,U,C,CID>) {
 		this.defaultState = params.defaultState;
+		this.identityUpdate = params.identityUpdate;
 		this.#commitStore = params.commitStore;
 		this.#commitCreator = params.commitCreator;
 		this.#updateFunction = params.updateFunction;
+		this.mergeUpdatesAsync = params.updateMergeFunction;
 	}
 	
 	createCommit(p:CommitInit<S,U,CID>) : Promise<CID> {
@@ -118,12 +124,9 @@ implements
 		cacheEntry.valuePromise = calculatedValuePromise;
 		return calculatedValuePromise; 
 	}
-
+	
 	fetchCommitParentIds(cid:CID) : Promise<CID[]> {
 		return this.#commitStore.fetch(cid).then(c => c.parentIds);
-	}
-	fetchCommitAllParentIds(cid:CID) : Promise<CID[]> {
-		return this.#commitStore.fetch(cid).then(c => qqConcat(c.parentIds, c.subParentIds));
 	}
 
 	fetchCommitSequenceNumber(cid:CID) : Promise<number> {
@@ -169,14 +172,9 @@ function doTheTests() {
 		STANDARD_JSON_FILE_CODEC, datastore, HASHMARK_POSTFIXER
 	);
 	const defaultState = 0;
-	const updateFunction = (s:S, u:U) => Promise.resolve(u + s);
-	const updateMerger = async (ups:AsyncIterable<U>) => {
-		let up = 0;
-		for await( const u of ups ) {
-			up += u;
-		}
-		return up;
-	}
+	const identityUpdate = 0;
+	const updateFunction : AsyncUpdateFunction<S,U> = (s:S, u:U) => Promise.resolve(u + s);
+	const updateMergeFunction : UpdateMergeFunction<U> = (a:U, b:U) => Promise.resolve(a + b);
 	const commitStore = new MassagingObjectStore<C,JSO,URI>(validatingEncoder<C,JSO>(isCommit, "Commit"), objectStore);
 	async function createCommit(commitInit:CommitInit<S,U,CommitID>) : Promise<Commit<S,U,CID>> {
 		const allParentIds = qqConcat(commitInit.parentIds, commitInit.subParentIds);
@@ -190,14 +188,15 @@ function doTheTests() {
 			sequenceNumber,
 		};
 	}
-	const commitManager = new BlobbyCommitManager({
+	const commitManager = new BlobbyCommitManager<S,U,C,CID>({
 		commitCreator: {
 			createCommit
 		},
 		commitStore,
 		defaultState,
+		identityUpdate,
+		updateMergeFunction,
 		updateFunction,
-		updateMerger,
 	});
 
 	async function generateTree(commitCount:number, minParentCount:number, maxParentCount:number, pickFrom:"beginning"|"end"|"random") : Promise<{

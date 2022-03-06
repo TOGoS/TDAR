@@ -5,10 +5,14 @@
 type AsyncParentListFunction<CID> = (commitId:CID) => Promise<Iterable<CID>>;
 
 interface CommitParentFetcher<CID> {
-	fetchCommitAllParentIds(commitId:CID) : Promise<CID[]>;
+	fetchCommitParentIds(commitId:CID) : Promise<CID[]>;
 }
 
-export async function findUnappliedCommitSet<CID>(minuendHeads:ReadonlySet<CID>, subtrahendHeads:ReadonlySet<CID>, util:CommitParentFetcher<CID>) : Promise<Set<CID>> {
+/**
+ * Find all commits that are ancestors of minuendHeads that are not ancestors of subtrahendHeads
+ * (where 'ancestors of X' here includes X itself)
+ */
+export async function commitTreeDifference<CID>(minuendHeads:ReadonlySet<CID>, subtrahendHeads:ReadonlySet<CID>, util:CommitParentFetcher<CID>) : Promise<Set<CID>> {
 	const subtrahend = new Set(subtrahendHeads);
 	const difference = new Set<CID>();
 
@@ -26,7 +30,7 @@ export async function findUnappliedCommitSet<CID>(minuendHeads:ReadonlySet<CID>,
 				if( !difference.has(needle) && !subtrahend.has(needle) ) {
 					shouldGrowDifference = true;
 					difference.add(needle);
-					for( const parentId of await util.fetchCommitAllParentIds(needle) ) {
+					for( const parentId of await util.fetchCommitParentIds(needle) ) {
 						newMinuendParents.add(parentId);
 					}
 					continue;
@@ -39,7 +43,7 @@ export async function findUnappliedCommitSet<CID>(minuendHeads:ReadonlySet<CID>,
 
 		const newSubtrahendFront = new Set<CID>();
 		for( const hay of subtrahendFront ) {
-			for( const parentId of await util.fetchCommitAllParentIds(hay) ) {
+			for( const parentId of await util.fetchCommitParentIds(hay) ) {
 				if( !subtrahend.has(parentId) ) {
 					newSubtrahendFront.add(parentId);
 					subtrahend.add(parentId);
@@ -68,6 +72,9 @@ export async function findUnappliedCommitSet<CID>(minuendHeads:ReadonlySet<CID>,
 	return difference;
 }
 
+/**
+ * Put allUnappliedUpdates in order by walking them from heads.
+ */
 export async function buildUnappliedCommitList<CID>(heads:Iterable<CID>, allUnappliedUpdates:ReadonlySet<CID>, util:CommitParentFetcher<CID>, into:Set<CID>=new Set()) : Promise<Iterable<CID>> {
 	// "You can iterate through the elements of a set in insertion order"
 	// -- https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Set
@@ -78,7 +85,7 @@ export async function buildUnappliedCommitList<CID>(heads:Iterable<CID>, allUnap
 			continue;
 		}
 		if( !into.has(need) ) {
-			buildUnappliedCommitList(await util.fetchCommitAllParentIds(need), allUnappliedUpdates, util, into);
+			buildUnappliedCommitList(await util.fetchCommitParentIds(need), allUnappliedUpdates, util, into);
 			into.add(need);
 		}
 	}
@@ -106,7 +113,7 @@ export async function findUnappliedCommits<CID>(toBeAppliedHeads:Iterable<CID>, 
 	// - Recurively up the needle tree, depth-first, adding updates in order into the result list
 	//   (which may actually be a Set, so long as it preserves order, which Set does, supposedly)
 
-	const difference = await findUnappliedCommitSet(new Set(toBeAppliedHeads), appliedHeads, util);
+	const difference = await commitTreeDifference(new Set(toBeAppliedHeads), appliedHeads, util);
 	return buildUnappliedCommitList(toBeAppliedHeads, difference, util);
 }
 
@@ -115,6 +122,7 @@ export async function findUnappliedCommits<CID>(toBeAppliedHeads:Iterable<CID>, 
 /** MergeUtil as in the utility needed by the merge functions to access commits and apply updates */
 export interface MergeUtil<S, U, CID> extends CommitParentFetcher<CID> {
 	readonly defaultState : S;
+	readonly identityUpdate : U;
 	/**
 	 * Return the state of the commit only if it does not need to be calculated,
 	 * either because it is cached, or because the commit includes its state.
@@ -131,6 +139,29 @@ export interface MergeUtil<S, U, CID> extends CommitParentFetcher<CID> {
 	 */
 	fetchCommitUpdate(commitId:CID) : Promise<U>;
 	applyUpdateAsync(state:S, update:U) : Promise<S>;
+	mergeUpdatesAsync(a:U, b:U) : Promise<U>;
+}
+
+/*
+ * Merges all updates in toBeAppliedSet reachable from toBeAppliedHeads,
+ * removing them from toBeAppliedSet as it goes.
+ */
+async function mergeUnappliedUpdates2<S,U,CID>(toBeAppliedHeads:Iterable<CID>, toBeAppliedSet:Set<CID>, util:MergeUtil<S,U,CID>) : Promise<U> {
+	let update = util.identityUpdate;
+	for( const item of toBeAppliedHeads ) {
+		if( !toBeAppliedSet.has(item) ) continue;
+
+		let itemUpdate = await mergeUnappliedUpdates2(await util.fetchCommitParentIds(item), toBeAppliedSet, util);
+		const additionalUpdate = await util.fetchCommitUpdate(item);
+		itemUpdate = await util.mergeUpdatesAsync(itemUpdate, additionalUpdate);
+		update = await util.mergeUpdatesAsync(update, itemUpdate);
+		toBeAppliedSet.delete(item);
+	}
+	return update;
+}
+
+export function mergeUnappliedUpdates<S,U,CID>(toBeAppliedHeads:Iterable<CID>, toBeAppliedSet:ReadonlySet<CID>, util:MergeUtil<S,U,CID>) : Promise<U> {
+	return mergeUnappliedUpdates2(toBeAppliedHeads, new Set(toBeAppliedSet), util);
 }
 
 // TODO: Factor collection of updates into a function that returns an AsyncIterable of updates to be applied,
@@ -154,10 +185,18 @@ export async function calculateMergeState<S, U, CID>(parentCommitIds:CID[], merg
 
 	const leftCommitId = parentCommitIds[0];
 
-	let state = await mergeUtil.fetchCommitState(leftCommitId);
-
 	const appliedTips = new Set<CID>(); // Not necessarily just tips, but must include them
 	appliedTips.add(leftCommitId);
+
+	const mergeCommitIds = parentCommitIds.slice(1);
+	const unappliedCommits = await commitTreeDifference(new Set(mergeCommitIds), appliedTips, mergeUtil);
+	const mergeUpdate = await mergeUnappliedUpdates(mergeCommitIds, unappliedCommits, mergeUtil);
+
+	const state = await mergeUtil.fetchCommitState(leftCommitId);
+	return mergeUtil.applyUpdateAsync(state, mergeUpdate); // compiler is correct; need to find merge-base, apply all updates
+
+	/*
+	let state = await mergeUtil.fetchCommitState(leftCommitId);
 
 	for( let p=1; p<parentCommitIds.length; ++p ) {
 		const rightCommitId = parentCommitIds[p];
@@ -173,8 +212,9 @@ export async function calculateMergeState<S, U, CID>(parentCommitIds:CID[], merg
 			appliedTips.add(subUpdateId);
 		}
 	}
-	
+
 	return state;
+	*/
 }
 
 export async function calculateCommitState<S,U,CID>(commitId:CID, mergeUtil:MergeUtil<S,U,CID>) : Promise<S> {
@@ -182,7 +222,7 @@ export async function calculateCommitState<S,U,CID>(commitId:CID, mergeUtil:Merg
 	return (
 		cached ??
 		mergeUtil.applyUpdateAsync(
-			await calculateMergeState(await mergeUtil.fetchCommitAllParentIds(commitId), mergeUtil),
+			await calculateMergeState(await mergeUtil.fetchCommitParentIds(commitId), mergeUtil),
 			await mergeUtil.fetchCommitUpdate(commitId)
 		)
 	);
@@ -198,7 +238,7 @@ async function hasAncestor2<CID>(id:CID, ancestorId:CID, ancestorSn:number, merg
 	const sn = await mergeUtil.fetchCommitSequenceNumber(id);
 	if( sn <= ancestorSn ) return false;
 
-	for( const parentId of await mergeUtil.fetchCommitAllParentIds(id) ) {
+	for( const parentId of await mergeUtil.fetchCommitParentIds(id) ) {
 		if( await hasAncestor2(parentId, ancestorId, ancestorSn, mergeUtil) ) return true;
 	}
 	return false;

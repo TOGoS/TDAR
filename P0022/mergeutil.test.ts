@@ -228,7 +228,7 @@ function doTheTests() {
 				update,
 				parentIds,
 			});
-			console.log(`commits[${commitIds.length}] = ${commitId} with parents: ${parentIds.join(', ')}`);
+			//console.log(`commits[${commitIds.length}] = ${commitId} with parents: ${parentIds.join(', ')}`);
 			commitIds.push(commitId);
 			for( const parentId of parentIds ) nonParents.delete(parentId);
 			nonParents.add(commitId);

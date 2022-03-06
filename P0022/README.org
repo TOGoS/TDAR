@@ -150,3 +150,23 @@ I could decide at some point to track lower-level changes using a different
 type of commit that only makes sense when doing realtime updates,
 and a program that's walking the higher-level history can just ignore them.
 #+END_QUOTE
+
+** [2022-03-05] Separate subParentIds may be problematic
+
+I am thinking that having parentIds and subParentIds
+(or ~minorParentIds~ as I called them in [2022-02-26] notes)
+will lead to confusion, as I have already forgotten
+why they need to be separate, and make me wonder if my merge code is correct.
+
+I am currently thinking that it would be better to simply include
+lower-level parents in the same list as the other parents.
+Higher-level commits will probably be linked to state anyway;
+rolling up updates might not be that useful.
+
+It might be making it more confusing that commits 'contain' updates at all;
+if you think of the commit graph, edges should be updates, and nodes states.
+A more accurate way to visualize the graph would be with commits
+as actually containing a start node (representing the state of all their parents merged together),
+an edge representing the update (in my mind this one is teal), and then another node.
+Since the edges connecting commits to parents don't do anything, they are light gray in my mind,
+to signify that they are boring.

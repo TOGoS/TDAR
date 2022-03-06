@@ -54,6 +54,7 @@ export async function buildUnappliedUpdateList<CID>(needles:Iterable<CID>, allUn
 	for( const need of needles ) {
 		if( !allUnappliedUpdates.has(need) ) {
 			// Not in the set that we care about; skip it
+			continue;
 		}
 		if( !into.has(need) ) {
 			buildUnappliedUpdateList(await util.fetchCommitAllParentIds(need), allUnappliedUpdates, util, into);

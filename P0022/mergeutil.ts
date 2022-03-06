@@ -15,10 +15,8 @@ export async function findUnappliedUpdateSet<CID>(minuendHeads:ReadonlySet<CID>,
 	let minuendFront = new Set<CID>(minuendHeads); // Oldest generation, will be added to needleSet if not in haySet
 	let subtrahendFront = new Set<CID>(subtrahend); // Oldest generation, included in haySet but parents might not be
 	let shouldGrowDifference = true; // True until newNeedles is empty, i.e. true until needleSet is done being built
-	// TODO: Might be good to, when growing subtrahend set, if adding something that was previously added to the minuend set,
-	// pause growing the minuend set until that stops happening.
-	// also!  if there are sequence numbers (where commits must always have a higher number than any of their parents),
-	// could lean on those.
+	// This algorithm could be further improved if it took sequence numbers into account;
+	// Don't need to grow minuend set past commits whose sequence number is lower than any in the subtrahend front.
 	let shouldGrowDifferenceThisStep = true;
 	while( shouldGrowDifference ) {
 		if( shouldGrowDifferenceThisStep ) {
@@ -70,11 +68,11 @@ export async function findUnappliedUpdateSet<CID>(minuendHeads:ReadonlySet<CID>,
 	return difference;
 }
 
-export async function buildUnappliedUpdateList<CID>(needles:Iterable<CID>, allUnappliedUpdates:ReadonlySet<CID>, util:CommitParentFetcher<CID>, into:Set<CID>=new Set()) : Promise<Iterable<CID>> {
+export async function buildUnappliedUpdateList<CID>(heads:Iterable<CID>, allUnappliedUpdates:ReadonlySet<CID>, util:CommitParentFetcher<CID>, into:Set<CID>=new Set()) : Promise<Iterable<CID>> {
 	// "You can iterate through the elements of a set in insertion order"
 	// -- https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Set
 	// Therefore no need to keep separate set and 
-	for( const need of needles ) {
+	for( const need of heads ) {
 		if( !allUnappliedUpdates.has(need) ) {
 			// Not in the set that we care about; skip it
 			continue;

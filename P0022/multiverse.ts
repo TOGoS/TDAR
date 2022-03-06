@@ -88,7 +88,7 @@ interface PostMergeCommit<CID> {
 export type MultiversAction<CID> = PostMergeCommit<CID>;
 
 interface MultiverseState2<CID> {
-	canonicalCommitId : CID;
+	canonicalCommitId : CID|undefined;
 	latestAcceptableCommitId : CID|undefined;
 	canonicalCommitIsAcceptable : boolean;
 }
@@ -101,10 +101,10 @@ export function multiverseActorUpdate<C extends HasSequenceNumber, CID>(
 	return [
 		{
 			actionName: "post-merge-commit",
-			parentIds: [
+			parentIds: state.canonicalCommitId ? [
 				state.canonicalCommitId,
 				state.latestAcceptableCommitId,
-			]
+			] : [state.latestAcceptableCommitId]
 		}
 	]
 }

@@ -1,149 +1,8 @@
-import { MergeUtil, calculateCommitState, hasAncestor } from './mergeutil.ts';
+import { hasAncestor } from './mergeutil.ts';
 import { Commit, isCommit } from './Commit.ts';
-
-import ObjectStore from './ObjectStore.ts';
-import Datastore1 from 'SGP0019PACKAGES/tdtypes@0.1/Datastore1.ts';
 import { URI } from 'SGP0019PACKAGES/tdtypes@0.1/synx.ts'
 
-type CommitInit<S,U,CID> = {
-	level: number,
-	parentIds: CID[],
-	subParentIds?: CID[],
-	update?: U, // Equivalent to subParentIds, if both present
-	state?: S, // Equivalent to merged parents + update, if there is an update (or subparents)
-};
-
-interface CommitCreator<S,U,CID,Result> {
-	createCommit(commitInit:CommitInit<S,U,CID>) : Result;
-}
-
-type UpdateMergeFunction<U> = (a:U, b:U) => Promise<U>;
-type AsyncUpdateFunction<S,U> = (s:S, u:U) => Promise<S>;
-
-interface BlobbyCommitManagerParams<S,U,C,CID> {
-	defaultState : S;
-	identityUpdate : U;
-	commitStore : ObjectStore<C,CID>;
-	commitCreator : CommitCreator<S,U,CID, Promise<C>>;
-	/** Turn zero or more updates into a single update */
-	updateMergeFunction : UpdateMergeFunction<U>;
-	updateFunction : AsyncUpdateFunction<S,U>;
-}
-
-interface CacheEntry {
-	lastAccessed: number;
-}
-class LRUCache<K,E extends CacheEntry> {
-	#entries : Map<K,E> = new Map();
-	#counter = 0;
-	#newEntryFunction : (k:K)=>Omit<E, "lastAccessed">;
-	constructor(ne:(k:K)=>Omit<E, "lastAccessed">) {
-		this.#newEntryFunction = ne;
-	}
-	get(k:K) : E {
-		const entry : E|undefined = this.#entries.get(k);
-		if( entry != undefined ) {
-			entry.lastAccessed = this.#counter++;
-			return entry;
-		} else {
-			const newEntry = this.#newEntryFunction(k) as E;
-			newEntry.lastAccessed = this.#counter++;
-			this.#entries.set(k, newEntry);
-			return newEntry;
-		}
-	}
-}
-
-/** Cached or Calculated Cache Entry */
-interface CCCE<V> extends CacheEntry {
-	// Promise that resolves to the thing if easy to calculate, otherwise undefined.
-	// Should be replaced by the value of statePromise if/when statePromise resolves!
-	cachedValuePromise: Promise<V|undefined>;
-	// Promise that seriously resolves to the thing, even if it must be calculated
-	valuePromise?: Promise<V>;
-}
-
-function qqConcat<T>(listA : T[], listB : T[]|undefined) : T[] {
-	if( listB == undefined || listB.length == 0 ) return listA;
-	if( listA.length == 0 ) return listB;
-	return listA.concat(listB);
-}
-
-/**
- * Simple cache for stuff.
- * Abstracts away the actual commit objects / serialization to provide MergeUtil functions.
- */
-class BlobbyCommitManager<S, U, C extends Commit<S,U,CID>, CID>
-implements
-	MergeUtil<S, U, CID>,
-	CommitCreator<S, U, CID, Promise<CID>>
-{
-	readonly defaultState : S;
-	readonly identityUpdate : U;
-	#commitStore : ObjectStore<C,CID>;
-	#commitCreator : CommitCreator<S,U,CID, Promise<C>>;
-	#updateFunction : AsyncUpdateFunction<S,U>;
-	readonly mergeUpdatesAsync : UpdateMergeFunction<U>; 
-	#commitStateCache : LRUCache<CID, CCCE<S>> = new LRUCache((cid) => {
-		return {
-			cachedValuePromise: this.#commitStore.fetch(cid).then(c => c.state)
-		}
-	});
-	/** Incremented for every cache hit */
-	constructor(params:BlobbyCommitManagerParams<S,U,C,CID>) {
-		this.defaultState = params.defaultState;
-		this.identityUpdate = params.identityUpdate;
-		this.#commitStore = params.commitStore;
-		this.#commitCreator = params.commitCreator;
-		this.#updateFunction = params.updateFunction;
-		this.mergeUpdatesAsync = params.updateMergeFunction;
-	}
-	
-	createCommit(p:CommitInit<S,U,CID>) : Promise<CID> {
-		return this.#commitCreator.createCommit(p).then(c => this.#commitStore.store(c));
-	}
-
-	applyUpdateAsync(s:S, u:U) : Promise<S> {
-		return this.#updateFunction(s,u);
-	}
-
-	fetchCachedCommitState(cid:CID) : Promise<S|undefined> {
-		return this.#commitStateCache.get(cid).cachedValuePromise;
-	}
-
-	fetchCommitState(cid:CID) : Promise<S> {
-		const cacheEntry = this.#commitStateCache.get(cid);
-		if( cacheEntry.valuePromise ) return cacheEntry.valuePromise;
-
-		const calculatedValuePromise = cacheEntry.cachedValuePromise.then( s => s ??
-			calculateCommitState<S,U,CID>(cid, this).then( s => {
-				cacheEntry.cachedValuePromise = calculatedValuePromise;
-				return s;
-			})
-		);
-		cacheEntry.valuePromise = calculatedValuePromise;
-		return calculatedValuePromise; 
-	}
-	
-	fetchCommitParentIds(cid:CID) : Promise<CID[]> {
-		return this.#commitStore.fetch(cid).then(c => c.parentIds);
-	}
-
-	fetchCommitSequenceNumber(cid:CID) : Promise<number> {
-		return this.#commitStore.fetch(cid).then(c => c.sequenceNumber);
-	}
-
-	fetchCommitUpdate(cid:CID) : Promise<U> {
-		// Oh no, might need to calculate updates!
-		// Which maybe should wait until State and Update have been unified
-		return this.#commitStore.fetch(cid).then(c => {
-			if( c.update != undefined ) return c.update;
-			
-			// Something somethjing updateMerger
-			throw new Error("Calculating updates not yet implemented");
-		});
-	}
-}
+import { AsyncUpdateFunction, AsyncMergeUpdateFunction, BlobbyCommitManager, CommitInit } from './BlobbyCommitManager.ts';
 
 //// 
 
@@ -174,11 +33,10 @@ function doTheTests() {
 	const defaultState = 0;
 	const identityUpdate = 0;
 	const updateFunction : AsyncUpdateFunction<S,U> = (s:S, u:U) => Promise.resolve(u + s);
-	const updateMergeFunction : UpdateMergeFunction<U> = (a:U, b:U) => Promise.resolve(a + b);
+	const updateMergeFunction : AsyncMergeUpdateFunction<U> = (a:U, b:U) => Promise.resolve(a + b);
 	const commitStore = new MassagingObjectStore<C,JSO,URI>(validatingEncoder<C,JSO>(isCommit, "Commit"), objectStore);
 	async function createCommit(commitInit:CommitInit<S,U,CommitID>) : Promise<Commit<S,U,CID>> {
-		const allParentIds = qqConcat(commitInit.parentIds, commitInit.subParentIds);
-		const sequenceNumber = 1 + await Promise.all(allParentIds.map(parentId => 
+		const sequenceNumber = 1 + await Promise.all(commitInit.parentIds.map(parentId =>
 			commitStore.fetch(parentId).then(parentCommit => parentCommit.sequenceNumber)
 		)).then( parentSequenceNumbers => {
 			return parentSequenceNumbers.reduce((sn0, sn1) => Math.max(sn0, sn1), 0)

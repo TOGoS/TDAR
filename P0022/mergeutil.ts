@@ -14,25 +14,30 @@ export async function findUnappliedUpdateSet<CID>(minuendHeads:ReadonlySet<CID>,
 
 	let minuendFront = new Set<CID>(minuendHeads); // Oldest generation, will be added to needleSet if not in haySet
 	let subtrahendFront = new Set<CID>(subtrahend); // Oldest generation, included in haySet but parents might not be
-	let continueCollectingNeedles = true; // True until newNeedles is empty, i.e. true until needleSet is done being built
+	let shouldGrowDifference = true; // True until newNeedles is empty, i.e. true until needleSet is done being built
 	// TODO: Might be good to, when growing subtrahend set, if adding something that was previously added to the minuend set,
 	// pause growing the minuend set until that stops happening.
 	// also!  if there are sequence numbers (where commits must always have a higher number than any of their parents),
 	// could lean on those.
-	while( continueCollectingNeedles ) {
-		const newMinuendParents = new Set<CID>();
-		continueCollectingNeedles = false;
-		for( const needle of minuendFront ) {
-			if( !difference.has(needle) && !subtrahend.has(needle) ) {
-				continueCollectingNeedles = true;
-				difference.add(needle);
-				for( const parentId of await util.fetchCommitAllParentIds(needle) ) {
-					newMinuendParents.add(parentId);
+	let shouldGrowDifferenceThisStep = true;
+	while( shouldGrowDifference ) {
+		if( shouldGrowDifferenceThisStep ) {
+			const newMinuendParents = new Set<CID>();
+			shouldGrowDifference = false;
+			for( const needle of minuendFront ) {
+				if( !difference.has(needle) && !subtrahend.has(needle) ) {
+					shouldGrowDifference = true;
+					difference.add(needle);
+					for( const parentId of await util.fetchCommitAllParentIds(needle) ) {
+						newMinuendParents.add(parentId);
+					}
+					continue;
 				}
-				continue;
 			}
+			minuendFront = newMinuendParents;
+		} else {
+			shouldGrowDifferenceThisStep = true;
 		}
-		minuendFront = newMinuendParents;
 
 		const newSubtrahendFront = new Set<CID>();
 		for( const hay of subtrahendFront ) {
@@ -41,12 +46,26 @@ export async function findUnappliedUpdateSet<CID>(minuendHeads:ReadonlySet<CID>,
 					newSubtrahendFront.add(parentId);
 					subtrahend.add(parentId);
 				}
+				if( difference.has(parentId) ) {
+					difference.delete(parentId);
+					// Pause until subtrahend catches up
+					shouldGrowDifferenceThisStep = false;
+				}
+				if( minuendFront.has(parentId) ) {
+					minuendFront.delete(parentId);
+					// Don't need to pause for this; removing it from the front set is sufficient,
+					// since it hasn't been added to difference yet.
+				}
 			}
 		}
 		subtrahendFront = newSubtrahendFront;
 	}
 	for( const nettle of difference ) {
-		if( subtrahend.has(nettle) ) difference.delete(nettle);
+		// Sanity check for above logic
+		if( subtrahend.has(nettle) ) {
+			throw new Error("Hmm, step logic should have been sufficient to remove all items in subtrahend from difference");
+			// difference.delete(nettle);
+		}
 	}
 	return difference;
 }

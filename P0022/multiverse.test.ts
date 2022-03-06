@@ -108,11 +108,11 @@ function doMultiverseUpdaterTests() {
 			console.log("State value:", await stateVar.value);
 		});
 
-		multiverseUpdater.handleIncomingCommit(incomingCommit1);
+		multiverseUpdater.enqueueIncomingCommit(incomingCommit1);
 		await multiverseUpdater.updatesAppliedPromise;
 		assertEquals( await stateVar.value, 3 );
 
-		multiverseUpdater.handleIncomingCommit(incomingCommit2);
+		multiverseUpdater.enqueueIncomingCommit(incomingCommit2);
 		await multiverseUpdater.updatesAppliedPromise;
 		assertEquals( await stateVar.value, 8 );
 
@@ -121,7 +121,7 @@ function doMultiverseUpdaterTests() {
 		await multiverseUpdater.updatesAppliedPromise;
 		assertEquals( await stateVar.value, 15 );
 		
-		multiverseUpdater.handleIncomingCommit(incomingCommit3);
+		multiverseUpdater.enqueueIncomingCommit(incomingCommit3);
 		// Updater should merge our '7' update onto the '19' commit to get 26
 		await multiverseUpdater.updatesAppliedPromise;
 		assertEquals( await stateVar.value, 26 );

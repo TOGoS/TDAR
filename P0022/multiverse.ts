@@ -383,7 +383,7 @@ implements
 
 	//// Handle incoming commits
 
-	handleIncomingCommit(commitInfo:StoredObjectInfo<C,CID>) : void {
+	enqueueIncomingCommit(commitInfo:StoredObjectInfo<C,CID>) : void {
 		this.#incomingCommitIds.add(commitInfo.id);
 		this.#enqueueUpdate(() => this.#update());
 	}

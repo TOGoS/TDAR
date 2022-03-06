@@ -158,14 +158,14 @@ interface CommitPoster<S, U, C extends Commit<S,U,CID>,CID> {
 
 export class MultiverseUpdater<S, U, C extends Commit<S,U,CID>,CID>
 implements
-	Updater<S,U>,
+	Updater<CID|undefined,U>,
 	MultiverseState2<CID>
 {
 	/** Level to use when creating update or merge commits */
 	readonly #commitLevel : number;
 	readonly #commitManager : CommitManager<S, U, C, CID>;
 	readonly #commitPoster : CommitPoster<S, U, C, CID>;
-	readonly #latestAcceptableStateVariable : SimpleValueNode<S>;
+	readonly #latestAcceptableCommitIdVariable : SimpleValueNode<CID|undefined>;
 
 	readonly #incomingCommitIds : Set<CID> = new Set();
 
@@ -185,8 +185,11 @@ implements
 	}
 	canonicalCommitIsAcceptable = true;
 
+	//// Calculated attributes that may be watched
+
 	/** A copy of the variables inside this object, calculated on demand, for debugging purposes */
 	#cachedMultiverseState : MultiverseState<CID>|undefined;
+	#cachedStatePromise : Promise<S>|undefined;
 
 	constructor(params: {
 		commitManager:CommitManager<S, U, C, CID>,
@@ -195,13 +198,24 @@ implements
 	} ) {
 		this.#commitManager = params.commitManager;
 		this.#commitPoster = params.commitPoster;
-		this.#latestAcceptableStateVariable = new SimpleValueNode<S>(params.commitManager.defaultState);
+		this.#latestAcceptableCommitIdVariable = new SimpleValueNode<CID|undefined>(undefined);
 		this.#commitLevel = params.commitLevel;
 	}
 
+	#stateUpdatedSinceLastPublish = false;
+
 	#invalidateCachedMultiverseState() {
 		this.#cachedMultiverseState = undefined;
-		this.multiverseStateVariable.update();
+		this.#cachedStatePromise = undefined;
+		this.#stateUpdatedSinceLastPublish = true;
+	}
+
+	#publishUpdates() {
+		if( this.#stateUpdatedSinceLastPublish ) {
+			this.multiverseStateVariable.update();
+			this.statePromiseVariable.update();
+			this.#stateUpdatedSinceLastPublish = false;
+		}
 	}
 	
 	get #multiverseState() : MultiverseState<CID> {
@@ -216,6 +230,17 @@ implements
 		}
 		return this.#cachedMultiverseState;
 	}
+
+	get #statePromise() : Promise<S> {
+		if( this.#cachedStatePromise == undefined ) {
+			this.#cachedStatePromise = this.latestAcceptableCommitId == undefined ?
+				Promise.resolve(this.#commitManager.defaultState) :
+				this.#commitManager.fetchCommitState(this.latestAcceptableCommitId);
+		}
+		return this.#cachedStatePromise;
+	}
+
+	//// Update logic
 
 	#getNewCommitParentIds() {
 		if( this.canonicalCommitInfo == undefined ) {
@@ -286,6 +311,7 @@ implements
 
 	#updateStateForHeadCommit(commitInfo:StoredObjectInfo<C,CID>) : Promise<void> {
 		this.#updateStateForHeadCommitWithoutHeadRefiguring(commitInfo);
+		this.#invalidateCachedMultiverseState();
 		return this.#refigureCanonicalHead();
 	}
 
@@ -298,10 +324,13 @@ implements
 			await hasAncestor(this.canonicalCommitId, this.latestAcceptableCommitId, this.#commitManager);
 		if( this.canonicalCommitIsAcceptable ) {
 			this.latestAcceptableCommitInfo = this.canonicalCommitInfo;
+			this.#latestAcceptableCommitIdVariable.update(this.latestAcceptableCommitInfo?.id);
 		}
 	}
 
 	async #processPendingCommits() : Promise<void> {
+		if( this.#incomingCommitIds.size == 0 ) return;
+
 		for( const pending of this.#incomingCommitIds ) {
 			const commitInfo = await this.#commitManager.fetchCommitInfo(pending);
 			if( this.#isProcessable(commitInfo) ) {
@@ -312,6 +341,8 @@ implements
 				console.log(`Cannot yet process pending commit ${commitInfo.id}`);
 			}
 		}
+		
+		this.#invalidateCachedMultiverseState();
 		return this.#refigureCanonicalHead();
 	}
 
@@ -320,15 +351,7 @@ implements
 		// Do whatever we need to do in response to incoming commits
 		await this.#doActions(multiverseActorUpdate(this, this.#commitLevel));
 		// Update the latest acceptable state variable
-		await this.#updateLatestAcceptableState();
-		this.#invalidateCachedMultiverseState();
-	}
-
-	async #updateLatestAcceptableState() : Promise<void> {
-		if( this.latestAcceptableCommitId ) {
-			const state = await this.#commitManager.fetchCommitState(this.latestAcceptableCommitId);
-			this.#latestAcceptableStateVariable.update(state);
-		}
+		this.#publishUpdates();
 	}
 
 	#isProcessable(commitInfo:StoredObjectInfo<C,CID>) : boolean {
@@ -345,7 +368,7 @@ implements
 		// By definition, the latest outgoing commit (if valid according to the above check) is the latest acceptable
 		this.latestAcceptableCommitInfo = commitInfo;
 		await this.#updateStateForHeadCommit(commitInfo);
-		this.#invalidateCachedMultiverseState();
+		this.#publishUpdates();
 	}
 
 	//// Keep thing sane by doing updates in one virtual 'thread'
@@ -367,12 +390,12 @@ implements
 
 	//// Updater implementation
 
-	get value() : S {
-		return this.#latestAcceptableStateVariable.value;
+	get value() : CID|undefined {
+		return this.latestAcceptableCommitId;
 	}
 
 	addEventListener(eventName:"change", cb:ChangeCallback) {
-		this.#latestAcceptableStateVariable.addEventListener(eventName, cb);
+		this.#latestAcceptableCommitIdVariable.addEventListener(eventName, cb);
 	}
 
 	enqueueUpdate(update:U) {
@@ -390,4 +413,5 @@ implements
 	//// Let you watch the state
 	 
 	readonly multiverseStateVariable = new CalculatingVariable(() => this.#multiverseState);
+	readonly statePromiseVariable = new CalculatingVariable<Promise<S>>(() => this.#statePromise)
 }

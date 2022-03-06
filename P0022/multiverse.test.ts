@@ -81,6 +81,7 @@ function doMultiverseUpdaterTests() {
 			},
 			commitLevel: COMMIT_LEVELS.RAW_UPDATE,
 		});
+		const stateVar = multiverseUpdater.statePromiseVariable;
 
 		const incomingCommit1 = await commitManager.createCommit({
 			level: 1,
@@ -94,21 +95,25 @@ function doMultiverseUpdaterTests() {
 		});
 
 		multiverseUpdater.multiverseStateVariable.addEventListener("change", () => {
-			console.log("Multiverse state:", multiverseUpdater.multiverseStateVariable.value, "\nCurrent value:", multiverseUpdater.value);
+			console.log("Multiverse state:", multiverseUpdater.multiverseStateVariable.value);
+		});
+		stateVar.addEventListener("change", async () => {
+			console.log("State promise updated...");
+			console.log("State value:", await stateVar.value);
 		});
 
 		multiverseUpdater.handleIncomingCommit(incomingCommit1);
 		await multiverseUpdater.updatesAppliedPromise;
-		assertEquals( multiverseUpdater.value, 3 );
+		assertEquals( await stateVar.value, 3 );
 
 		multiverseUpdater.handleIncomingCommit(incomingCommit2);
 		await multiverseUpdater.updatesAppliedPromise;
-		assertEquals( multiverseUpdater.value, 8 );
+		assertEquals( await stateVar.value, 8 );
 
 		multiverseUpdater.enqueueUpdate(7);
 		// Should be applied on top of latest incoming commit
 		await multiverseUpdater.updatesAppliedPromise;
-		assertEquals( multiverseUpdater.value, 15 );
+		assertEquals( await stateVar.value, 15 );
 	});
 }
 

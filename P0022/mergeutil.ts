@@ -92,7 +92,7 @@ export async function buildUnappliedCommitList<CID>(heads:Iterable<CID>, allUnap
  * @param util 
  * @returns 
  */
-export async function findUnappliedCommits<CID>(toBeAppliedHeads:Iterable<CID>, appliedHeads:Set<CID>, util:CommitParentFetcher<CID>) : Promise<Iterable<CID>> {
+export async function findUnappliedCommits<CID>(toBeAppliedHeads:Iterable<CID>, appliedHeads:ReadonlySet<CID>, util:CommitParentFetcher<CID>) : Promise<Iterable<CID>> {
 	// Formerly, appliedHeads = haystack, and toBeAppliedHeads = needles, which were terrible names,
 	// even as I was using them
 

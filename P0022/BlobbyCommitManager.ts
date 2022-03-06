@@ -111,14 +111,9 @@ export class BlobbyCommitManager<S, U, C extends Commit<S,U,CID>, CID>
 	fetchCommitUpdate(cid:CID) : Promise<U> {
 		// Oh no, might need to calculate updates!
 		// Which maybe should wait until State and Update have been unified
-		return this.#commitStore.fetch(cid).then(c => {
-			if( c.update != undefined ) return c.update;
-			
-			// Something somethjing updateMerger
-			throw new Error("Calculating updates not yet implemented");
-		});
+		return this.#commitStore.fetch(cid).then(c => c.update ?? this.identityUpdate);
 	}
-
+	
 	fetchCommitInfo(id:CID) : Promise<StoredObjectInfo<C,CID>> {
 		return this.#commitStore.fetchInfo(id);
 	}

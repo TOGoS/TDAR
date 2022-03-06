@@ -93,6 +93,12 @@ function doMultiverseUpdaterTests() {
 			parentIds: [incomingCommit1.id],
 			update: 5
 		});
+		const incomingCommit3 = await commitManager.createCommit({
+			level: 1,
+			parentIds: [incomingCommit2.id],
+			update: 11
+		});
+
 
 		multiverseUpdater.multiverseStateVariable.addEventListener("change", () => {
 			console.log("Multiverse state:", multiverseUpdater.multiverseStateVariable.value);
@@ -114,6 +120,11 @@ function doMultiverseUpdaterTests() {
 		// Should be applied on top of latest incoming commit
 		await multiverseUpdater.updatesAppliedPromise;
 		assertEquals( await stateVar.value, 15 );
+		
+		multiverseUpdater.handleIncomingCommit(incomingCommit3);
+		// Updater should merge our '7' update onto the '19' commit to get 26
+		await multiverseUpdater.updatesAppliedPromise;
+		assertEquals( await stateVar.value, 26 );
 	});
 }
 

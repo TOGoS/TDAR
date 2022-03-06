@@ -8,7 +8,7 @@ interface CommitParentFetcher<CID> {
 	fetchCommitAllParentIds(commitId:CID) : Promise<CID[]>;
 }
 
-export async function findUnappliedUpdateSet<CID>(minuendHeads:ReadonlySet<CID>, subtrahendHeads:ReadonlySet<CID>, util:CommitParentFetcher<CID>) : Promise<Set<CID>> {
+export async function findUnappliedCommitSet<CID>(minuendHeads:ReadonlySet<CID>, subtrahendHeads:ReadonlySet<CID>, util:CommitParentFetcher<CID>) : Promise<Set<CID>> {
 	const subtrahend = new Set(subtrahendHeads);
 	const difference = new Set<CID>();
 
@@ -68,7 +68,7 @@ export async function findUnappliedUpdateSet<CID>(minuendHeads:ReadonlySet<CID>,
 	return difference;
 }
 
-export async function buildUnappliedUpdateList<CID>(heads:Iterable<CID>, allUnappliedUpdates:ReadonlySet<CID>, util:CommitParentFetcher<CID>, into:Set<CID>=new Set()) : Promise<Iterable<CID>> {
+export async function buildUnappliedCommitList<CID>(heads:Iterable<CID>, allUnappliedUpdates:ReadonlySet<CID>, util:CommitParentFetcher<CID>, into:Set<CID>=new Set()) : Promise<Iterable<CID>> {
 	// "You can iterate through the elements of a set in insertion order"
 	// -- https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Set
 	// Therefore no need to keep separate set and 
@@ -78,7 +78,7 @@ export async function buildUnappliedUpdateList<CID>(heads:Iterable<CID>, allUnap
 			continue;
 		}
 		if( !into.has(need) ) {
-			buildUnappliedUpdateList(await util.fetchCommitAllParentIds(need), allUnappliedUpdates, util, into);
+			buildUnappliedCommitList(await util.fetchCommitAllParentIds(need), allUnappliedUpdates, util, into);
 			into.add(need);
 		}
 	}
@@ -92,7 +92,7 @@ export async function buildUnappliedUpdateList<CID>(heads:Iterable<CID>, allUnap
  * @param util 
  * @returns 
  */
-export async function findUnappliedUpdates<CID>(toBeAppliedHeads:Iterable<CID>, appliedHeads:Set<CID>, util:CommitParentFetcher<CID>) : Promise<Iterable<CID>> {
+export async function findUnappliedCommits<CID>(toBeAppliedHeads:Iterable<CID>, appliedHeads:Set<CID>, util:CommitParentFetcher<CID>) : Promise<Iterable<CID>> {
 	// Formerly, appliedHeads = haystack, and toBeAppliedHeads = needles, which were terrible names,
 	// even as I was using them
 
@@ -106,8 +106,8 @@ export async function findUnappliedUpdates<CID>(toBeAppliedHeads:Iterable<CID>, 
 	// - Recurively up the needle tree, depth-first, adding updates in order into the result list
 	//   (which may actually be a Set, so long as it preserves order, which Set does, supposedly)
 
-	const difference = await findUnappliedUpdateSet(new Set(toBeAppliedHeads), appliedHeads, util);
-	return buildUnappliedUpdateList(toBeAppliedHeads, difference, util);
+	const difference = await findUnappliedCommitSet(new Set(toBeAppliedHeads), appliedHeads, util);
+	return buildUnappliedCommitList(toBeAppliedHeads, difference, util);
 }
 
 //// 
@@ -161,7 +161,7 @@ export async function calculateMergeState<S, U, CID>(parentCommitIds:CID[], merg
 
 	for( let p=1; p<parentCommitIds.length; ++p ) {
 		const rightCommitId = parentCommitIds[p];
-		const subUpdateIds = await findUnappliedUpdates(
+		const subUpdateIds = await findUnappliedCommits(
 			[rightCommitId],
 			appliedTips,
 			mergeUtil

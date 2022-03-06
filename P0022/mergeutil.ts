@@ -164,17 +164,6 @@ export function mergeUnappliedUpdates<S,U,CID>(toBeAppliedHeads:Iterable<CID>, t
 	return mergeUnappliedUpdates2(toBeAppliedHeads, new Set(toBeAppliedSet), util);
 }
 
-// TODO: Factor collection of updates into a function that returns an AsyncIterable of updates to be applied,
-// so that it can also be used to aggregate updates from sub-parents.
-// 
-// May also want to (and this changes the algorithm) combine strings of updates before merging.
-// That would allow some sequences to work that otherwise would not, such as this sequence;
-//   [append("foo"), append("bar"), deleteAt(1)]
-// In that case, the reduced sequence would become simply [append("foo")]),
-// which would play more nicely when the whole thing is merged (otherwise the delete
-// might end up deleting something added by a different commit).
-// And that thought leads to the thought that rather than having separate state and updates,
-// state should simply be a simple case of update, so that applyUpdate(state,update) is the same function as combineUpdate(update1,update2)
 export async function calculateMergeState<S, U, CID>(parentCommitIds:CID[], mergeUtil:MergeUtil<S,U,CID>) : Promise<S> {
 	if( parentCommitIds.length == 0 ) {
 		return Promise.resolve(mergeUtil.defaultState);

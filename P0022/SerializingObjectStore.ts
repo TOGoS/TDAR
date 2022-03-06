@@ -35,8 +35,8 @@ export const ENSURE_TRAILING_EOL_CODEC : ValueCodec<string, string> = {
 const te = new TextEncoder;
 const td = new TextDecoder;
 export const UTF8_CODEC : ValueCodec<string, Uint8Array> = {
-	encode: te.encode,
-	decode: td.decode,
+	encode: te.encode.bind(te),
+	decode: td.decode.bind(td),
 };
 
 export function validatingEncoder<V extends E, E>(validator:(e:E) => e is V, vTypeName:string) : ValueCodec<V, E> {

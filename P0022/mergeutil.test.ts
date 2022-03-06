@@ -1,4 +1,4 @@
-import { MergeUtil, calculateCommitState } from './mergeutil.ts';
+import { MergeUtil, calculateCommitState, hasAncestor } from './mergeutil.ts';
 import { Commit, isCommit } from './Commit.ts';
 
 import ObjectStore from './ObjectStore.ts';
@@ -126,6 +126,10 @@ implements
 		return this.#commitStore.fetch(cid).then(c => qqConcat(c.parentIds, c.subParentIds));
 	}
 
+	fetchCommitSequenceNumber(cid:CID) : Promise<number> {
+		return this.#commitStore.fetch(cid).then(c => c.sequenceNumber);
+	}
+
 	fetchCommitUpdate(cid:CID) : Promise<U> {
 		// Oh no, might need to calculate updates!
 		// Which maybe should wait until State and Update have been unified
@@ -152,7 +156,9 @@ type CommitID = string & {
 import { MemoryDatastore } from 'SGP0019PACKAGES/tdccu@0.1/MemoryDatastore.ts';
 import { SerializingObjectStore, JSO, STANDARD_JSON_FILE_CODEC, HASHMARK_POSTFIXER, validatingEncoder, MassagingObjectStore } from './SerializingObjectStore.ts';
 
-Deno.test("hasAncestor", () => {
+import { assertEquals } from 'https://deno.land/std@0.119.0/testing/asserts.ts';
+
+Deno.test("hasAncestor", async () => {
 	type CID = CommitID;
 	type S = number;
 	type U = number;
@@ -162,6 +168,15 @@ Deno.test("hasAncestor", () => {
 	const objectStore = new SerializingObjectStore<JSO, URI>(
 		STANDARD_JSON_FILE_CODEC, datastore, HASHMARK_POSTFIXER
 	);
+	const defaultState = 0;
+	const updateFunction = (s:S, u:U) => Promise.resolve(u + s);
+	const updateMerger = async (ups:AsyncIterable<U>) => {
+		let up = 0;
+		for await( const u of ups ) {
+			up += u;
+		}
+		return up;
+	}
 	const commitStore = new MassagingObjectStore<C,JSO,URI>(validatingEncoder<C,JSO>(isCommit, "Commit"), objectStore);
 	async function createCommit(commitInit:CommitInit<S,U,CommitID>) : Promise<Commit<S,U,CID>> {
 		const allParentIds = qqConcat(commitInit.parentIds, commitInit.subParentIds);
@@ -176,8 +191,6 @@ Deno.test("hasAncestor", () => {
 			sequenceNumber,
 		};
 	}
-	// TODO
-	/*
 	const commitManager = new BlobbyCommitManager({
 		commitCreator: {
 			createCommit
@@ -186,6 +199,42 @@ Deno.test("hasAncestor", () => {
 		defaultState,
 		updateFunction,
 		updateMerger,
-	})
-	*/
+	});
+
+	// Create a bunch of commits that reference each other randomly
+	// Create a merge commit
+	// Ensure that the state of that merge is the sum of all the randomly-created commits
+
+	const commitIds : URI[] = [];
+	function pick<T>(count:number, from:T[]) {
+		if( from.length < count ) return from;
+		const lasda = [...from].sort((_a,_b) => Math.random()-0.5);
+		return lasda.slice(0, count);
+	}
+	let total = 0;
+	const nonParents = new Set<URI>();
+	for( let i=0; i<20; ++i ) {
+		const update = 12;
+		const parentIds = pick(Math.floor(Math.random()*3), commitIds);
+		const commitId = await commitManager.createCommit({
+			level: 1,
+			update,
+			parentIds,
+		});
+		console.log(`Created commit ${commitId}`);
+		commitIds.push(commitId);
+		for( const parentId of parentIds ) nonParents.delete(parentId);
+		nonParents.add(commitId);
+		total += update;
+	}
+	const finalCommitId = await commitManager.createCommit({
+		level: 1,
+		update: 0,
+		parentIds: [...nonParents],
+	});
+	const finalState = await commitManager.fetchCommitState(finalCommitId);
+	assertEquals(await hasAncestor(finalCommitId, finalCommitId, commitManager), true);
+	assertEquals(await hasAncestor(finalCommitId, commitIds[0], commitManager), true);
+
+	assertEquals(finalState, total);
 });

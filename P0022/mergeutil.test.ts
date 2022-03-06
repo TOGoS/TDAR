@@ -1,27 +1,13 @@
 import { hasAncestor } from './mergeutil.ts';
 import { Commit, isCommit } from './Commit.ts';
 import { URI } from 'SGP0019PACKAGES/tdtypes@0.1/synx.ts'
-
-import { AsyncUpdateFunction, AsyncMergeUpdateFunction, BlobbyCommitManager, CommitInit } from './BlobbyCommitManager.ts';
-
-//// 
-
-Deno.test("Does it compile", () => {
-	// Oh yeah we're good
-});
-
-export const SCHEMA_SYMBOL = Symbol.for("http://ns.nuke24.net/Synx/schema");
-type CommitID = string & {
-	[SCHEMA_SYMBOL]?: "http://ns.nuke24.net/SynthGen2100/P0022/CommitID";
-};
-
 import { MemoryDatastore } from 'SGP0019PACKAGES/tdccu@0.1/MemoryDatastore.ts';
 import { SerializingObjectStore, JSO, STANDARD_JSON_FILE_CODEC, HASHMARK_POSTFIXER, validatingEncoder, MassagingObjectStore } from './SerializingObjectStore.ts';
-
 import { assert, assertEquals, AssertionError } from 'https://deno.land/std@0.119.0/testing/asserts.ts';
+import { AsyncUpdateFunction, AsyncMergeUpdateFunction, BlobbyCommitManager, CommitInit } from './BlobbyCommitManager.ts';
 
 function doTheTests() {
-	type CID = CommitID;
+	type CID = URI;
 	type S = number;
 	type U = number;
 	type C = Commit<S,U,CID>;
@@ -34,8 +20,8 @@ function doTheTests() {
 	const identityUpdate = 0;
 	const updateFunction : AsyncUpdateFunction<S,U> = (s:S, u:U) => Promise.resolve(u + s);
 	const updateMergeFunction : AsyncMergeUpdateFunction<U> = (a:U, b:U) => Promise.resolve(a + b);
-	const commitStore = new MassagingObjectStore<C,JSO,URI>(validatingEncoder<C,JSO>(isCommit, "Commit"), objectStore);
-	async function createCommit(commitInit:CommitInit<S,U,CommitID>) : Promise<Commit<S,U,CID>> {
+	const commitStore = new MassagingObjectStore<C,JSO,CID>(validatingEncoder<C,JSO>(isCommit, "Commit"), objectStore);
+	async function createCommit(commitInit:CommitInit<S,U,CID>) : Promise<Commit<S,U,CID>> {
 		const sequenceNumber = 1 + await Promise.all(commitInit.parentIds.map(parentId =>
 			commitStore.fetch(parentId).then(parentCommit => parentCommit.sequenceNumber)
 		)).then( parentSequenceNumbers => {
@@ -80,25 +66,26 @@ function doTheTests() {
 		for( let i=0; i<commitCount; ++i ) {
 			const update = nextUpdate++; // Avoid duplicate commits
 			const parentIds = pick(Math.floor(minParentCount + Math.random()*(maxParentCount-minParentCount)), commitIds);
-			const commitId = await commitManager.createCommit({
+			const commitInfo = await commitManager.createCommit({
 				level: 1,
 				update,
 				parentIds,
 			});
+			const commitId = commitInfo.id;
 			//console.log(`commits[${commitIds.length}] = ${commitId} with parents: ${parentIds.join(', ')}`);
 			commitIds.push(commitId);
 			for( const parentId of parentIds ) nonParents.delete(parentId);
 			nonParents.add(commitId);
 			total += update;
 		}
-		const finalCommitId = await commitManager.createCommit({
+		const finalCommitInfo = await commitManager.createCommit({
 			level: 1,
 			update: 0,
 			parentIds: [...nonParents],
 		});
 		return {
 			allCommitIds: commitIds,
-			headCommitId: finalCommitId,
+			headCommitId: finalCommitInfo.id,
 			expectedHeadState: total,
 		}
 	}

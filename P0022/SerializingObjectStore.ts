@@ -1,4 +1,5 @@
-import { ObjectStore, ObjectInfo } from './ObjectStore.ts';
+import StoredObjectInfo from './StoredObjectInfo.ts';
+import { ObjectStore } from './ObjectStore.ts';
 import Datastore1 from 'SGP0019PACKAGES/tdtypes@0.1/Datastore1.ts'
 import { URI } from 'SGP0019PACKAGES/tdtypes@0.1/synx.ts'
 import { from as blobLikeFrom, toUint8ArrayAsync } from 'SGP0019PACKAGES/tdtypes@0.1/BlobLike1.ts'
@@ -96,7 +97,7 @@ export class MassagingObjectStore<T, E, TID> implements ObjectStore<T, TID> {
 		return this.#backingStore.store(this.#objectCodec.encode(item));
 	}
 	
-	storeReturningInfo(item:T) : Promise<ObjectInfo<T, TID>> {
+	storeReturningInfo(item:T) : Promise<StoredObjectInfo<T, TID>> {
 		return this.#backingStore.storeReturningInfo(this.#objectCodec.encode(item)).then(encodedInfo => {
 			return {
 				id: encodedInfo.id,
@@ -108,6 +109,15 @@ export class MassagingObjectStore<T, E, TID> implements ObjectStore<T, TID> {
 
 	fetch(tid:TID) : Promise<T> {
 		return this.#backingStore.fetch(tid).then(enc => this.#objectCodec.decode(enc));
+	}
+	fetchInfo(tid:TID) : Promise<StoredObjectInfo<T,TID>> {
+		return this.#backingStore.fetchInfo(tid).then( info => {
+			return {
+				id: tid,
+				serializedValue: info.serializedValue,
+				value: this.#objectCodec.decode(info.value),
+			}
+		});
 	}
 }
 
@@ -128,7 +138,7 @@ export class SerializingObjectStore<T, TID> implements ObjectStore<T, TID> {
 		return this.#identifierTranslator.encodedToValueId(encodedId);
 	}
 
-	async storeReturningInfo(item:T) : Promise<ObjectInfo<T, TID>> {
+	async storeReturningInfo(item:T) : Promise<StoredObjectInfo<T, TID>> {
 		const encoded = this.#objectCodec.encode(item);
 		const encodedId = await this.#datastore.store(blobLikeFrom(encoded))
 		const tid = this.#identifierTranslator.encodedToValueId(encodedId);
@@ -143,6 +153,17 @@ export class SerializingObjectStore<T, TID> implements ObjectStore<T, TID> {
 		const encodedValueId = this.#identifierTranslator.valueToEncodedId(tid);
 		const data = await this.#datastore.fetch(encodedValueId);
 		return this.#objectCodec.decode(await toUint8ArrayAsync(data));
+	}
+
+	async fetchInfo(tid:TID) : Promise<StoredObjectInfo<T, TID>> {
+		const encodedValueId = this.#identifierTranslator.valueToEncodedId(tid);
+		const data = await this.#datastore.fetch(encodedValueId);
+		const serializedValue = await toUint8ArrayAsync(data);
+		return {
+			id: tid,
+			serializedValue,
+			value: this.#objectCodec.decode(serializedValue)
+		};
 	}
 }
 

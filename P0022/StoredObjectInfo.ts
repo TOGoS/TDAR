@@ -1,4 +1,4 @@
-export default interface ObjectInfo<T, TID> {
+export default interface StoredObjectInfo<T, TID> {
 	id: TID;
 	serializedValue: Uint8Array,
 	value: T;

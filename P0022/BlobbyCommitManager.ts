@@ -2,6 +2,7 @@ import { Commit } from './Commit.ts';
 import { MergeUtil, calculateCommitState } from './mergeutil.ts';
 import ObjectStore from './ObjectStore.ts';
 import { CacheEntry, LRUCache } from './LRUCache.ts';
+import StoredObjectInfo from './StoredObjectInfo.ts';
 
 export type CommitInit<S,U,CID> = {
 	level: number,
@@ -36,14 +37,21 @@ interface CCCE<V> extends CacheEntry {
 	valuePromise?: Promise<V>;
 }
 
+export interface CommitManager<S, U, C extends Commit<S,U,CID>, CID>
+extends
+	MergeUtil<S, U, CID>,
+	CommitCreator<S, U, CID, Promise<StoredObjectInfo<C, CID>>>
+{
+	fetchCommitInfo(id:CID) : Promise<StoredObjectInfo<C,CID>>;
+	fetchCommitSequenceNumber(id:CID) : Promise<number>;
+}
+
 /**
  * Simple cache for stuff.
  * Abstracts away the actual commit objects / serialization to provide MergeUtil functions.
  */
- export class BlobbyCommitManager<S, U, C extends Commit<S,U,CID>, CID>
-implements
-	MergeUtil<S, U, CID>,
-	CommitCreator<S, U, CID, Promise<CID>>
+export class BlobbyCommitManager<S, U, C extends Commit<S,U,CID>, CID>
+	implements CommitManager<S, U, C, CID>
 {
 	readonly defaultState : S;
 	readonly identityUpdate : U;
@@ -66,8 +74,8 @@ implements
 		this.mergeUpdatesAsync = params.updateMergeFunction;
 	}
 	
-	createCommit(p:CommitInit<S,U,CID>) : Promise<CID> {
-		return this.#commitCreator.createCommit(p).then(c => this.#commitStore.store(c));
+	createCommit(p:CommitInit<S,U,CID>) : Promise<StoredObjectInfo<C, CID>> {
+		return this.#commitCreator.createCommit(p).then(c => this.#commitStore.storeReturningInfo(c));
 	}
 
 	applyUpdateAsync(s:S, u:U) : Promise<S> {
@@ -109,6 +117,10 @@ implements
 			// Something somethjing updateMerger
 			throw new Error("Calculating updates not yet implemented");
 		});
+	}
+
+	fetchCommitInfo(id:CID) : Promise<StoredObjectInfo<C,CID>> {
+		return this.#commitStore.fetchInfo(id);
 	}
 }
 

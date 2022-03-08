@@ -138,7 +138,7 @@ export class SerializingObjectStore<T, TID> implements ObjectStore<T, TID> {
 		return this.#identifierTranslator.encodedToValueId(encodedId);
 	}
 
-	async storeReturningInfo(item:T) : Promise<StoredObjectInfo<T, TID>> {
+	async storeReturningInfo<V extends T>(item:V) : Promise<StoredObjectInfo<T, TID>> {
 		const encoded = this.#objectCodec.encode(item);
 		const encodedId = await this.#datastore.store(blobLikeFrom(encoded))
 		const tid = this.#identifierTranslator.encodedToValueId(encodedId);

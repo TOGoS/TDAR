@@ -39,14 +39,8 @@ export type XMLNode = XMLElement|string;
 const RESOLVED_PROMISE = Promise.resolve();
 
 /**
- * XML Emitter that can emit to synchronous or asynchronous emitters.
- * If the passed-in emitter returns a promise (when called by the constructor with an empty string),
- * emit functions will return promises.
- * 
- * Otherwise, with the exception of emitAsync, emission happens immediately and undefined will be returned.
- * Internal state of the XML Emitter is updated immediately -- only actual emission is deferred to promises --
- * so you can in any case ignore returned Promises if that's your style, and things will still be
- * output in the correct order.
+ * XML Emitter that will send XML text to a provided emitter,
+ * which may be 'synchronous' (return void/undefined) or 'asynchronous' (return a Promise<void>).
  */
 export class PrettyXMLEmitter {
 	indentLevel : number = 0;
@@ -137,14 +131,14 @@ export class PrettyXMLEmitter {
 		return this.#emitResult ?? RESOLVED_PROMISE;
 	}
 
-	emit(item:XMLNode) : void {
+	#emitItemImmediately(item:XMLNode) : void {
 		if( typeof(item) == 'string' ) {
 			this.text(item);
 		} else {
 			if( item.children !== undefined && item.children.length > 0 ) {
 				this.openElement(item.name, item.attributes);
 				for( const child of item.children ) {
-					this.emit(child);
+					this.#emitItemImmediately(child);
 				}
 				this.closeElement(item.name);
 			} else {
@@ -158,7 +152,7 @@ export class PrettyXMLEmitter {
 	 * before emitting more stuff.  i.e. state changes won't happen immediately,
 	 * which means this method, unlike all the others, is not 'thread safe'.
 	 */
-	async emitAsync(item:XMLNode) : Promise<void> {
+	async #emitItemAsync(item:XMLNode) : Promise<void> {
 		if( typeof(item) == 'string' ) {
 			await this.text(item);
 		} else {
@@ -166,12 +160,23 @@ export class PrettyXMLEmitter {
 				await this.openElement(item.name, item.attributes);
 				
 				for( const child of item.children ) {
-					await this.emitAsync(child);
+					await this.#emitItemAsync(child);
 				}
 				await this.closeElement(item.name);
 			} else {
 				await this.openElement(item.name, item.attributes, true);
 			}
+		}
+	}
+	
+	emit(item:XMLNode) : Promise<void> {
+		if( this.#emitResult ) {
+			return this.#emitResult = this.#emitResult.then(() => {
+				this.#emitItemAsync(item);
+			});
+		} else {
+			this.#emitItemImmediately(item);
+			return this.#emitResult ?? RESOLVED_PROMISE;
 		}
 	}
 }

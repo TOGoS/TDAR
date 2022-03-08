@@ -1,7 +1,10 @@
 import StoredObjectInfo from './StoredObjectInfo.ts';
 
-export interface ObjectStore<T, TID> {
+export interface Fetcher<T, TID> {
 	fetch(id:TID) : Promise<T>;
+}
+
+export interface ObjectStore<T, TID> extends Fetcher<T,TID> {
 	fetchInfo(id:TID) : Promise<StoredObjectInfo<T,TID>>;
 	/** Get the identified thing, if immediately available.  Otherwise returns undefined. */
 	get?(id:TID) : T|undefined;

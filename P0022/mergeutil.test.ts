@@ -18,8 +18,8 @@ function doTheTests() {
 	);
 	const defaultState = 0;
 	const identityUpdate = 0;
-	const updateFunction : AsyncUpdateFunction<S,U> = (s:S, u:U) => Promise.resolve(u + s);
-	const updateMergeFunction : AsyncMergeUpdateFunction<U> = (a:U, b:U) => Promise.resolve(a + b);
+	const applyUpdateAsync : AsyncUpdateFunction<S,U> = (s:S, u:U) => Promise.resolve(u + s);
+	const mergeUpdatesAsync : AsyncMergeUpdateFunction<U> = (a:U, b:U) => Promise.resolve(a + b);
 	const commitStore = new MassagingObjectStore<C,JSO,CID>(validatingEncoder<C,JSO>(isCommit, "Commit"), objectStore);
 	async function createCommit(commitInit:CommitInit<S,U,CID>) : Promise<Commit<S,U,CID>> {
 		const sequenceNumber = 1 + await Promise.all(commitInit.parentIds.map(parentId =>
@@ -39,8 +39,8 @@ function doTheTests() {
 		commitStore,
 		defaultState,
 		identityUpdate,
-		updateMergeFunction,
-		updateFunction,
+		mergeUpdatesAsync,
+		applyUpdateAsync,
 	});
 
 	async function generateTree(commitCount:number, minParentCount:number, maxParentCount:number, pickFrom:"beginning"|"end"|"random") : Promise<{

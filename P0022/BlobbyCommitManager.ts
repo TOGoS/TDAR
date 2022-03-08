@@ -15,8 +15,8 @@ interface CommitCreator<S,U,CID,Result> {
 	createCommit(commitInit:CommitInit<S,U,CID>) : Result;
 }
 
-export type AsyncMergeUpdateFunction<U> = (a:U, b:U) => Promise<U>;
-export type AsyncUpdateFunction<S,U> = (s:S, u:U) => Promise<S>;
+export type AsyncMergeUpdateFunction<U> = (this:void, a:U, b:U) => Promise<U>;
+export type AsyncUpdateFunction<S,U> = (this:void, s:S, u:U) => Promise<S>;
 
 export interface BlobbyCommitManagerParams<S,U,C,CID> {
 	defaultState : S;
@@ -24,8 +24,8 @@ export interface BlobbyCommitManagerParams<S,U,C,CID> {
 	commitStore : ObjectStore<C,CID>;
 	commitCreator : CommitCreator<S,U,CID, Promise<C>>;
 	/** Turn zero or more updates into a single update */
-	updateMergeFunction : AsyncMergeUpdateFunction<U>;
-	updateFunction : AsyncUpdateFunction<S,U>;
+	mergeUpdatesAsync : AsyncMergeUpdateFunction<U>;
+	applyUpdateAsync : AsyncUpdateFunction<S,U>;
 }
 
 /** Cached or Calculated Cache Entry */
@@ -55,31 +55,28 @@ export class BlobbyCommitManager<S, U, C extends Commit<S,U,CID>, CID>
 {
 	readonly defaultState : S;
 	readonly identityUpdate : U;
-	#commitStore : ObjectStore<C,CID>;
-	#commitCreator : CommitCreator<S,U,CID, Promise<C>>;
-	#updateFunction : AsyncUpdateFunction<S,U>;
+	readonly #commitStore : ObjectStore<C,CID>;
+	readonly #commitCreator : CommitCreator<S,U,CID, Promise<C>>;
+	readonly applyUpdateAsync : AsyncUpdateFunction<S,U>;
 	readonly mergeUpdatesAsync : AsyncMergeUpdateFunction<U>; 
-	#commitStateCache : LRUCache<CID, CCCE<S>> = new LRUCache((cid) => {
+	readonly #commitStateCache : LRUCache<CID, CCCE<S>> = new LRUCache((cid) => {
 		return {
 			cachedValuePromise: this.#commitStore.fetch(cid).then(c => c.state)
 		}
 	});
+
 	/** Incremented for every cache hit */
 	constructor(params:BlobbyCommitManagerParams<S,U,C,CID>) {
 		this.defaultState = params.defaultState;
 		this.identityUpdate = params.identityUpdate;
 		this.#commitStore = params.commitStore;
 		this.#commitCreator = params.commitCreator;
-		this.#updateFunction = params.updateFunction;
-		this.mergeUpdatesAsync = params.updateMergeFunction;
+		this.applyUpdateAsync = params.applyUpdateAsync;
+		this.mergeUpdatesAsync = params.mergeUpdatesAsync;
 	}
 	
 	createCommit(p:CommitInit<S,U,CID>) : Promise<StoredObjectInfo<C, CID>> {
 		return this.#commitCreator.createCommit(p).then(c => this.#commitStore.storeReturningInfo(c));
-	}
-
-	applyUpdateAsync(s:S, u:U) : Promise<S> {
-		return this.#updateFunction(s,u);
 	}
 
 	fetchCachedCommitState(cid:CID) : Promise<S|undefined> {

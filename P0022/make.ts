@@ -47,6 +47,9 @@ export const buildRules : Record<string,BuildRule> = {
 			"www",
 		],
 	},
+	"rando-commit-graph.svg": {
+		cmd: [Deno.execPath(), "run", "--import-map=../P0019/import-map.json", "CommitGraphVisualizer.demo.ts", "-o", "tdb:target"]
+	},
 	"test": {
 		cmd: [Deno.execPath(), "test", "--import-map=../P0019/import-map.json", "."]
 	}

@@ -171,9 +171,8 @@ export class PrettyXMLEmitter {
 	
 	emit(item:XMLNode) : Promise<void> {
 		if( this.#emitResult ) {
-			return this.#emitResult = this.#emitResult.then(() => {
-				this.#emitItemAsync(item);
-			});
+			// Enqueue all the stuff after any queued emissions
+			return this.#emitResult.then(() => this.#emitItemAsync(item));
 		} else {
 			this.#emitItemImmediately(item);
 			return this.#emitResult ?? RESOLVED_PROMISE;

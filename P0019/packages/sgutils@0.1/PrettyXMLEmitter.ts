@@ -38,6 +38,10 @@ export type XMLNode = XMLElement|string;
 
 const RESOLVED_PROMISE = Promise.resolve();
 
+function childrenAreCompact(items:XMLNode[]) : items is string[] {
+	return items.length == 1 && typeof(items[0]) == 'string' && items[0].match(/\n/) == null;
+}
+
 /**
  * XML Emitter that will send XML text to a provided emitter,
  * which may be 'synchronous' (return void/undefined) or 'asynchronous' (return a Promise<void>).
@@ -138,6 +142,7 @@ export class PrettyXMLEmitter {
 			if( item.children !== undefined && item.children.length > 0 ) {
 				this.openElement(item.name, item.attributes);
 				for( const child of item.children ) {
+					// TODO: compact text logic
 					this.#emitItemImmediately(child);
 				}
 				this.closeElement(item.name);
@@ -158,9 +163,14 @@ export class PrettyXMLEmitter {
 		} else {
 			if( item.children !== undefined && item.children.length > 0 ) {
 				await this.openElement(item.name, item.attributes);
-				
-				for( const child of item.children ) {
-					await this.#emitItemAsync(child);
+				if( childrenAreCompact(item.children) ) {
+					for( const child of item.children ) {
+						await this.text(child, true);
+					}
+				} else {
+					for( const child of item.children ) {
+						await this.#emitItemAsync(child);
+					}
 				}
 				await this.closeElement(item.name);
 			} else {

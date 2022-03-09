@@ -225,7 +225,7 @@ export async function* layoutItemsToSvg<C extends GraphableCommit<CID>, CID exte
 	function formatItemId(id:IDLike) {
 		let str = ""+id;
 		if( str.startsWith("urn:sha1:") ) {
-			str = str.substring(9,10);
+			str = str.substring(9,9+10);
 		}
 		return str;
 	}

@@ -24,10 +24,17 @@ interface CommitWithParentsAndSequenceNumber<CID> {
 type DemoCommit = CommitWithParentsAndSequenceNumber<CID> & GraphableCommit<CID>;
 
 function createCommit<C extends CommitWithParentsAndSequenceNumber<CID>>(commitInit:Omit<C, "sequenceNumber">) : Promise<ValueAndID<C, CID>> {
-	return Promise.all(commitInit.parentIds.map(id => objectStore.fetch(id))).then(parents => {
+	return Promise.all(commitInit.parentIds.map(id => objectStore.fetch(id))).then((parents : C[]) => {
+		let sequenceNumber = 1;
+		// parents.reduce gave me trouble, so:
+		for( const parent of parents ) {
+			sequenceNumber = Math.max(sequenceNumber, parent.sequenceNumber+1);
+		}
+		//console.log(`Creating a commit; parents:`, parents);
+		//console.log(`Creating a commit with sequence number: ${sequenceNumber} (${parents.length == 0 ? 'no parents' : `parents': ${parents.map(p => p.sequenceNumber).join(', ')}`})`);
 		const commit : C = {
 			...commitInit,
-			sequenceNumber: parents.reduce((a,b) => Math.max(a.sequenceNumber, b.sequenceNumber), 0) + 1,
+			sequenceNumber,
 		} as C; // Don't quite understand the type error I'm getting here
 		return objectStore.storeReturningInfo<C>(commit);
 	});
@@ -83,13 +90,20 @@ import { PrettyXMLEmitter } from 'SGP0019PACKAGES/sgutils@0.1/PrettyXMLEmitter.t
 if( import.meta.main ) {
 	const clientIds = ["Joe","Jack","Jim"];
 	const treeInfo = await generateTree(30, 0, 3, clientIds, 'random');
+	//console.log("Commit graph:", treeInfo);
 
+	const NODE_BOUNDS = {
+		minX: -32,
+		maxX: +88,
+		minY: -16,
+		maxY: +32,
+	};
 	const THE_PORTS = new Map<PortKey,Port>();
 	THE_PORTS.set("children", {
-		position: { x: 0, y: -7 },
+		position: { x: 0, y: NODE_BOUNDS.minY },
 	})
 	THE_PORTS.set("parents", {
-		position: { x: 0, y: +7 },
+		position: { x: 0, y: NODE_BOUNDS.maxY },
 	}) // maybe have first parent have its own port for cool looks
 
 	const stdout = Deno.stdout;
@@ -101,18 +115,14 @@ if( import.meta.main ) {
 	});
 
 	generateSvgForCommitGraph({
-		cellSize: {x: 20, y: 20 },
+		cellSize: {x: 128, y: 128 },
+		cell0Offset: {x: 64, y: 64},
 		childPortKey: "children",
 		parentPortKeys: ["parents"],
 		clientIds,
 		createNode: (commitInfo, nodeInfo) => {
 			return {
-				bounds: {
-					minX: -7,
-					maxX: +7,
-					minY: -7,
-					maxY: +7,
-				},
+				bounds: NODE_BOUNDS,
 				id: commitInfo.id,
 				ports: THE_PORTS,
 				position: nodeInfo.position,

@@ -37,12 +37,20 @@ export interface LayoutEdge {
 	port0Id: PortID;
 	port1Id: PortID;
 }
-export type LayoutItem<T> = LayoutNode<T>|LayoutEdge;
+export interface DebugItem {
+	comment: string;
+}
+export type LayoutItem<T> = LayoutNode<T>|LayoutEdge|DebugItem;
 
 function isLayoutNode<T>(item:LayoutItem<T>) : item is LayoutNode<T> {
 	if( (item as Partial<LayoutNode<T>>).id ) return true;
 	return false;
 }
+function isLayoutEdge<T>(item:LayoutItem<T>) : item is LayoutEdge {
+	if( (item as Partial<LayoutEdge>).port0Id ) return true;
+	return false;
+}
+
 
 
 
@@ -69,6 +77,20 @@ interface LayoutParams<C, CID> {
 	/** Stop generating after hitting this Y position.  Set to infinity for no limit! */
 	maxY: number;
 }
+
+interface LayoutParams<C, CID> {
+	headCommitIds: CID[];
+	/** List of known client IDs, so that we can keep columns vertical */
+	clientIds: string[];
+	createNode(this:void, c:ValueAndID<C,CID>, nodeInfo:{position:Vector2D<number>}): LayoutNode<C>;
+	childPortKey: PortKey;
+	parentPortKeys: PortKey[];
+	cellSize: Vector2D<number>;
+	cell0Offset: Vector2D<number>;
+	/** Stop generating after hitting this Y position.  Set to infinity for no limit! */
+	maxY: number;
+}
+
 
 function compareCommitsForLayout<CID extends IDLike>(a:ValueAndID<GraphableCommit<CID>, CID>, b:ValueAndID<GraphableCommit<CID>, CID>) : number {
 	// higher sequence number processed first, since we walk backwards
@@ -108,8 +130,8 @@ export async function* generateCommitGraphLayout<C extends GraphableCommit<CID>,
 		return col;
 	}
 
-	let currentY = 0;
-	let currentSequenceNumber = undefined;
+	let currentY = params.cell0Offset.y;
+	let currentSequenceNumber;
 	// Edges to be emitted as soon as 
 	const edgeQueue = new Map<CID, LayoutEdge[]>();
 	function enqueueEdge(parentCid:CID, edge:LayoutEdge) {
@@ -128,18 +150,28 @@ export async function* generateCommitGraphLayout<C extends GraphableCommit<CID>,
 	
 	let index = 0;
 	while( index < commitQueue.length ) {
-		if( currentSequenceNumber == undefined ) currentSequenceNumber = commitQueue[index].value.sequenceNumber;
+		currentSequenceNumber = commitQueue[index].value.sequenceNumber;
+
+		yield {
+			comment: `currentSequenceNumber:${currentSequenceNumber}, currentY:${currentY}, cellSize.y:${params.cellSize.y}`,
+		};
 
 		while( index < commitQueue.length && currentSequenceNumber <= commitQueue[index].value.sequenceNumber ) {
 			const commitInfo = commitQueue[index];
+			const columnIndex = getClientColumn(commitInfo.value.committerClientId);
 			const position = {
-				x: getClientColumn(commitInfo.value.committerClientId) * params.cellSize.x,
+				x: params.cell0Offset.x + columnIndex * params.cellSize.x,
 				y: currentY,
 			};
 			const node = params.createNode(commitInfo, {position});
+			yield {
+				comment: `node at ${JSON.stringify(position)}; client ${commitInfo.value.committerClientId}'s column is ${columnIndex}`,
+			};	
 			yield node;
-			for( const edge of takeEdgesFromQueue(commitInfo.id) ) yield(edge);
-			fetchInfos(commitInfo.value.parentIds, accessor, commitQueue);
+			for( const edge of takeEdgesFromQueue(commitInfo.id) ) {
+				yield(edge);
+			}
+			await fetchInfos(commitInfo.value.parentIds, accessor, commitQueue);
 
 			const parentIds = commitInfo.value.parentIds;
 			for( let parentIndex=0; parentIndex<parentIds.length; ++parentIndex ) {
@@ -174,9 +206,10 @@ interface XMLElement {
 }
 type XMLNode = XMLElement|string;
 
-function svgTextLines(lines:string[], x0:number, y0:number) : XMLNode {
+function svgTextLines(lines:string[], x0:number, y0:number, textAttrs:Record<string,string|number>) : XMLNode {
 	return {
 		name: "text",
+		attributes: textAttrs,
 		children: lines.map((line, index) => ({
 			name: "tspan",
 			attributes: {
@@ -189,6 +222,14 @@ function svgTextLines(lines:string[], x0:number, y0:number) : XMLNode {
 }
 
 export async function* layoutItemsToSvg<C extends GraphableCommit<CID>, CID extends IDLike>(layoutItems: AsyncIterable<LayoutItem<C>>) : AsyncIterable<XMLNode> {
+	function formatItemId(id:IDLike) {
+		let str = ""+id;
+		if( str.startsWith("urn:sha1:") ) {
+			str = str.substring(9,10);
+		}
+		return str;
+	}
+
 	const nodeCache = new Map<NodeID, LayoutNode<C>>();
 	for await( const item of layoutItems ) {
 		//console.log("<!-- a layout item -->");
@@ -207,11 +248,25 @@ export async function* layoutItemsToSvg<C extends GraphableCommit<CID>, CID exte
 			};
 			const textX = item.position.x + item.bounds.minX + 5;
 			yield svgTextLines([
-				""+item.id,
+				formatItemId(item.id),
 				"C:"+item.target.committerClientId,
 				"S:"+item.target.sequenceNumber,
-			], textX, item.position.y)
-		} else {
+			], textX, item.position.y, {
+				style: `max-width: ${item.bounds.maxX - textX}px; overflow: hidden`,
+			})
+		} else if( isLayoutEdge(item) ) {
+			let direction : "p-c"|"c-p";
+			//let port0Id : PortID, port1Id : PortID;
+			// Remember: ports are named by the node on the *other* end of the edge;
+			// child's 'parent' port is linked to the child's parent node's 'child' port.
+			if( item.port0Id.portKey == "parents" && item.port1Id.portKey == "children" ) {
+				direction = "c-p";
+			} else if( item.port0Id.portKey == "children" && item.port1Id.portKey == "parents" ) {
+				direction = "p-c";
+			} else {
+				throw new Error(`Weird edge port configuration: ${JSON.stringify(item.port0Id)} - ${JSON.stringify(item.port1Id)}`);
+			}
+
 			//console.log("<!-- a layout edge -->");
 			const node0 = nodeCache.get(item.port0Id.nodeId);
 			if( node0 == undefined ) throw new Error(`Couldn't render edge due to no info for edge.port0.node: ${item.port0Id.nodeId}`);
@@ -221,6 +276,11 @@ export async function* layoutItemsToSvg<C extends GraphableCommit<CID>, CID exte
 			if( port0 == undefined ) throw new Error(`Couldn't render edge due to no info for edge.port0: ${item.port0Id.nodeId}.ports/${item.port0Id.portKey}`);
 			const port1 = node0.ports.get(item.port1Id.portKey);
 			if( port1 == undefined ) throw new Error(`Couldn't render edge due to no info for edge.port1: ${item.port1Id.nodeId}.ports/${item.port1Id.portKey}`);
+			
+
+			if( (direction == "c-p" && port1.position.y <= port0.position.y) || (direction == "p-c" && port1.position.y >= port0.position.y) ) {
+				throw new Error(`Hm, parent commit (${node1.id}, sn:${node1.target.sequenceNumber}) drawn not below child (${node0.id}, sn:${node0.target.sequenceNumber})!`);
+			}
 			
 			yield {
 				// TODO: A nice bezier path would be nicer lmao
@@ -232,6 +292,11 @@ export async function* layoutItemsToSvg<C extends GraphableCommit<CID>, CID exte
 					y2: node1.position.y + port1.position.y,
 					style: "stroke: yellow; stroke-width: 2;"
 				}
+			}
+		} else {
+			yield {
+				name: "xx-comment", // TODO: Add proper comment XML nodes
+				children: [item.comment],
 			}
 		}
 	}
@@ -252,7 +317,7 @@ export async function generateSvgForCommitGraph<C extends GraphableCommit<CID>, 
 ) : Promise<void> {
 	// TODO: Get width, height, scale from params
 	const width = 768;
-	const height = 512;
+	const height = params.maxY;
 	const bounds = {
 		minX: 0,
 		minY: 0,
@@ -265,7 +330,8 @@ export async function generateSvgForCommitGraph<C extends GraphableCommit<CID>, 
 		"xmlns:xlink": "http://www.w3.org/1999/xlink",
 		"width": `${width}`,
 		"height": `${height}`,
-		"viewBox": `${bounds.minX} ${bounds.minY} ${bounds.maxX - bounds.minX} ${bounds.maxY - bounds.minY}`
+		"viewBox": `${bounds.minX} ${bounds.minY} ${bounds.maxX - bounds.minX} ${bounds.maxY - bounds.minY}`,
+		"overflow": "scroll",
 	})
 	//console.log("<!-- time to emit the items! -->");
 	for await( const item of layoutItemsToSvg(generateCommitGraphLayout(params, accessor)) ) {

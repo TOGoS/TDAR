@@ -281,16 +281,35 @@ export async function* layoutItemsToSvg<C extends GraphableCommit<CID>, CID exte
 			if( (direction == "c-p" && port1.position.y <= port0.position.y) || (direction == "p-c" && port1.position.y >= port0.position.y) ) {
 				console.error(`Hm, parent commit (${node1.id}, sn:${node1.target.sequenceNumber}) drawn not below child (${node0.id}, sn:${node0.target.sequenceNumber})!`);
 			}
+
+			const colorIndex = node0.target.sequenceNumber + node1.target.sequenceNumber;
+			const colors = [
+				"#C88",
+				"#B98",
+				"#AA8",
+				"#9B8",
+				"#8C8",
+				"#8B9",
+				"#8AA",
+				"#89B",
+				"#88C",
+				"#98B",
+				"#A8A",
+				"#B89",
+			];
+			const color = colors[colorIndex & colors.length];
 			
 			yield {
 				// TODO: A nice bezier path would be nicer lmao
-				name: "line",
+				name: "path",
 				attributes: {
-					x1: node0.position.x + port0.position.x,
-					y1: node0.position.y + port0.position.y,
-					x2: node1.position.x + port1.position.x,
-					y2: node1.position.y + port1.position.y,
-					style: "stroke: yellow; stroke-width: 2;"
+					d: [
+						`M ${node0.position.x + port0.position.x},${node0.position.y + port0.position.y}`,
+						`C ${node0.position.x + port0.position.x},${node0.position.y + port0.position.y * 3}`,
+						`${node1.position.x + port1.position.x},${node1.position.y + port1.position.y * 3}`,
+						`${node1.position.x + port1.position.x},${node1.position.y + port1.position.y}`,
+					].join(" "),
+					style: `stroke: ${color}; stroke-width: 2; fill: none;`
 				}
 			}
 		} else {

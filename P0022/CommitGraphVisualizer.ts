@@ -117,7 +117,9 @@ export async function* generateCommitGraphLayout<C extends GraphableCommit<CID>,
 	const commitQueue : ValueAndID<C, CID>[] = [];
 	await fetchInfos(params.headCommitIds, accessor, commitQueue);
 	commitQueue.sort(compareCommitsForLayout);
+
 	const clientColumns : Map<string,number> = new Map();
+	const nodes = new Map<NodeID,LayoutNode<C>>();
 
 	for( const clientId of params.clientIds ) clientColumns.set(clientId, clientColumns.size);
 
@@ -156,22 +158,30 @@ export async function* generateCommitGraphLayout<C extends GraphableCommit<CID>,
 			comment: `currentSequenceNumber:${currentSequenceNumber}, currentY:${currentY}, cellSize.y:${params.cellSize.y}`,
 		};
 
-		while( index < commitQueue.length && commitQueue[index].value.sequenceNumber == currentSequenceNumber ) {
+		for( ; index < commitQueue.length && commitQueue[index].value.sequenceNumber == currentSequenceNumber; ++index ) {
 			const commitInfo = commitQueue[index];
 			const columnIndex = getClientColumn(commitInfo.value.committerClientId);
 			const position = {
 				x: params.cell0Offset.x + columnIndex * params.cellSize.x + (Math.random()-0.5) * 0.5 * params.cellSize.x,
 				y: currentY + (Math.random()-0.5) * 0.5 * params.cellSize.y,
 			};
+			if( nodes.has(commitInfo.id) ) {
+				continue;
+			}
 			const node = params.createNode(commitInfo, {position});
+			nodes.set(node.id, node);
+			if( node.id != commitInfo.id ) {
+				throw new Error(`Node ID should be same as commit's, but is not! ${node.id} != ${commitInfo.id}`);
+			}
 			yield {
-				comment: `node at ${JSON.stringify(position)}; client ${commitInfo.value.committerClientId}'s column is ${columnIndex}`,
-			};	
+				comment: `node ${node.id}, at ${JSON.stringify(position)}; client ${commitInfo.value.committerClientId}'s column is ${columnIndex}`,
+			};
 			yield node;
 			for( const edge of takeEdgesFromQueue(commitInfo.id) ) {
 				yield(edge);
 			}
 			await fetchInfos(commitInfo.value.parentIds, accessor, commitQueue);
+			commitQueue.sort(compareCommitsForLayout);
 
 			const parentIds = commitInfo.value.parentIds;
 			for( let parentIndex=0; parentIndex<parentIds.length; ++parentIndex ) {
@@ -187,8 +197,6 @@ export async function* generateCommitGraphLayout<C extends GraphableCommit<CID>,
 					}
 				})
 			}
-
-			++index;
 		}
 		
 		currentY += params.cellSize.y;
@@ -234,6 +242,9 @@ export async function* layoutItemsToSvg<C extends GraphableCommit<CID>, CID exte
 	for await( const item of layoutItems ) {
 		//console.log("<!-- a layout item -->");
 		if( isLayoutNode(item) ) {
+			if( nodeCache.has(item.id) ) {
+				throw new Error(`Received duplicate node ${item.id}`);
+			}
 			//console.log("<!-- a layout node -->");
 			nodeCache.set(item.id, item);
 			yield {
@@ -278,11 +289,11 @@ export async function* layoutItemsToSvg<C extends GraphableCommit<CID>, CID exte
 			if( port1 == undefined ) throw new Error(`Couldn't render edge due to no info for edge.port1: ${item.port1Id.nodeId}.ports/${item.port1Id.portKey}`);
 			
 
-			if( (direction == "c-p" && port1.position.y <= port0.position.y) || (direction == "p-c" && port1.position.y >= port0.position.y) ) {
+			if( (direction == "c-p" && node1.position.y <= node0.position.y) || (direction == "p-c" && node1.position.y >= node0.position.y) ) {
 				console.error(`Hm, parent commit (${node1.id}, sn:${node1.target.sequenceNumber}) drawn not below child (${node0.id}, sn:${node0.target.sequenceNumber})!`);
 			}
 
-			const colorIndex = node0.target.sequenceNumber + node1.target.sequenceNumber;
+			const colorIndex = Math.round(node0.target.sequenceNumber + node1.target.sequenceNumber + Math.random());
 			const colors = [
 				"#C88",
 				"#B98",
@@ -297,7 +308,8 @@ export async function* layoutItemsToSvg<C extends GraphableCommit<CID>, CID exte
 				"#A8A",
 				"#B89",
 			];
-			const color = colors[colorIndex & colors.length];
+			const color = colors[colorIndex % colors.length];
+			const fatness = 3;
 			
 			yield {
 				// TODO: A nice bezier path would be nicer lmao
@@ -309,7 +321,25 @@ export async function* layoutItemsToSvg<C extends GraphableCommit<CID>, CID exte
 						`${node1.position.x + port1.position.x},${node1.position.y + port1.position.y * 3}`,
 						`${node1.position.x + port1.position.x},${node1.position.y + port1.position.y}`,
 					].join(" "),
-					style: `stroke: ${color}; stroke-width: 2; fill: none;`
+					style: `stroke: ${color}; stroke-width: ${fatness}; fill: none;`
+				}
+			}
+			yield {
+				name: "circle",
+				attributes: {
+					"cx": node0.position.x + port0.position.x,
+					"cy": node0.position.y + port0.position.y,
+					"r": fatness,
+					"style": `stroke-width: ${fatness}; stroke: ${color}; fill: black;`
+				}
+			}
+			yield {
+				name: "circle",
+				attributes: {
+					"cx": node1.position.x + port1.position.x,
+					"cy": node1.position.y + port1.position.y,
+					"r": fatness,
+					"style": `stroke-width: ${fatness}; stroke: ${color}; fill: black;`
 				}
 			}
 		} else {

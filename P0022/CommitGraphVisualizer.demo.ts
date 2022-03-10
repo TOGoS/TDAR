@@ -96,7 +96,7 @@ if( import.meta.main ) {
 		minX: -32,
 		maxX: +88,
 		minY: -16,
-		maxY: +32,
+		maxY: +48,
 	};
 	const THE_PORTS = new Map<PortKey,Port>();
 	THE_PORTS.set("children", {
@@ -115,7 +115,7 @@ if( import.meta.main ) {
 	});
 
 	generateSvgForCommitGraph({
-		cellSize: {x: 128, y: 128 },
+		cellSize: {x: 256, y: 128 },
 		cell0Offset: {x: 64, y: 64},
 		childPortKey: "children",
 		parentPortKeys: ["parents"],

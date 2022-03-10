@@ -156,12 +156,12 @@ export async function* generateCommitGraphLayout<C extends GraphableCommit<CID>,
 			comment: `currentSequenceNumber:${currentSequenceNumber}, currentY:${currentY}, cellSize.y:${params.cellSize.y}`,
 		};
 
-		while( index < commitQueue.length && currentSequenceNumber <= commitQueue[index].value.sequenceNumber ) {
+		while( index < commitQueue.length && commitQueue[index].value.sequenceNumber == currentSequenceNumber ) {
 			const commitInfo = commitQueue[index];
 			const columnIndex = getClientColumn(commitInfo.value.committerClientId);
 			const position = {
-				x: params.cell0Offset.x + columnIndex * params.cellSize.x,
-				y: currentY,
+				x: params.cell0Offset.x + columnIndex * params.cellSize.x + (Math.random()-0.5) * 0.5 * params.cellSize.x,
+				y: currentY + (Math.random()-0.5) * 0.5 * params.cellSize.y,
 			};
 			const node = params.createNode(commitInfo, {position});
 			yield {
@@ -279,7 +279,7 @@ export async function* layoutItemsToSvg<C extends GraphableCommit<CID>, CID exte
 			
 
 			if( (direction == "c-p" && port1.position.y <= port0.position.y) || (direction == "p-c" && port1.position.y >= port0.position.y) ) {
-				throw new Error(`Hm, parent commit (${node1.id}, sn:${node1.target.sequenceNumber}) drawn not below child (${node0.id}, sn:${node0.target.sequenceNumber})!`);
+				console.error(`Hm, parent commit (${node1.id}, sn:${node1.target.sequenceNumber}) drawn not below child (${node0.id}, sn:${node0.target.sequenceNumber})!`);
 			}
 			
 			yield {
@@ -317,12 +317,12 @@ export async function generateSvgForCommitGraph<C extends GraphableCommit<CID>, 
 ) : Promise<void> {
 	// TODO: Get width, height, scale from params
 	const width = 768;
-	const height = params.maxY;
+	const height = 2048;
 	const bounds = {
 		minX: 0,
 		minY: 0,
-		maxX: 768,
-		maxY: 512,
+		maxX: width,
+		maxY: height,
 	}
 
 	await xmlEmitter.openElement("svg", {
@@ -331,7 +331,7 @@ export async function generateSvgForCommitGraph<C extends GraphableCommit<CID>, 
 		"width": `${width}`,
 		"height": `${height}`,
 		"viewBox": `${bounds.minX} ${bounds.minY} ${bounds.maxX - bounds.minX} ${bounds.maxY - bounds.minY}`,
-		"overflow": "scroll",
+		"style": "background: darkblue; overflow: scroll",
 	})
 	//console.log("<!-- time to emit the items! -->");
 	for await( const item of layoutItemsToSvg(generateCommitGraphLayout(params, accessor)) ) {

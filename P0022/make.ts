@@ -54,7 +54,7 @@ export const buildRules : Record<string,BuildRule> = {
 		keepOnFailure: false,
 		async invoke(ctx:BuildContext) {
 			await fsutil.makeRemoved(ctx.targetName);
-			const cmd = [Deno.execPath(), "run", "--import-map=../P0019/import-map.json", "CommitGraphVisualizer.demo.ts"];
+			const cmd = [Deno.execPath(), "run", "--import-map=../P0019/import-map.json", "CommitGraphVisualizer.demo.ts", "CommitGraphVisualizer.ts"];
 			const outStream = await Deno.open(ctx.targetName, {create:true, createNew:true, write:true});
 			let proc : Deno.Process|undefined, exitCode : number|undefined;
 			try {

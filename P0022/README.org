@@ -234,7 +234,6 @@ This is what would be posted in the updates channel.
 
 *** A complicated catch-up method
 
-- By default, accept whatever has been posted in /latest (the 'latest snapshot') as the canonical head.
 - Treat the commit posted to /update with the highest commit ID as the canonical head
   *if and only if* you can recreate its state.
   Otherwise it is only the 'would-be-canonical' head.
@@ -261,3 +260,52 @@ This is what would be posted in the updates channel.
 
 Have an HTTP endpoint that one hits to request the latest state for a subject.
 It can spit back all the events you need.
+
+*** A simplified catch-up method?
+
+/latest is redundant.
+Instead of having separate latest and update channels,
+only set the retain bit when indicating state.
+
+Maybe this reduces the number of different things that can happen.
+
+- .../commit - all updates get sent here.
+  - Set the retain bit to true only if the message indicates state, and
+    the commit has higher sequence number than the current retained message
+  - "commit;... <data>" - send commit info, possibly with state, possibly retained
+
+** Libraries to potentially use instead of rolling own
+
+*** [[https://github.com/yjs/yjs][Yjs]]
+
+#+BEGIN_QUOTE
+Yjs is network agnostic (p2p!), supports many existing rich text editors, offline editing, version snapshots
+#+END_QUOTE
+
+I should probably just use Yjs.
+
+*** [[https://github.com/webgme/webgme/][WebGME]]
+
+#+BEGIN_QUOTE
+WebGME promotes collaboration where each change is translated into a micro-commit broadcast to all connected users.
+A lightweight branching scheme is transparently supported by the infrastructure.
+Code generators and externals tools can work on consistent snapshots (specific commits) while users can continue editing the models.
+#+END_QUOTE
+
+Uses Git, MongoDB, and Redis.
+
+*** [[https://automerge.org/][AutoMerge]]
+
+#+BEGIN_QUOTE
+Automerge is a library of data structures for building collaborative applications.
+You can have a copy of the application state locally on several devices
+which may belong to the same user, or to different users.
+Each user can independently update the application state on their local device,
+even while offline, and save the state to local disk.
+This is similar to Git, which allows you to edit files and commit changes offline.
+#+END_QUOTE
+
+This soungs great and very similar to what I am doing,
+but based on https://automerge.org/docs/cookbook/real-time/,
+it sounds like they haven't really solved my current problem,
+which is syncing multiple users.  Yjs maybe would be able to do that.

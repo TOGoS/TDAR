@@ -170,3 +170,81 @@ as actually containing a start node (representing the state of all their parents
 an edge representing the update (in my mind this one is teal), and then another node.
 Since the edges connecting commits to parents don't do anything, they are light gray in my mind,
 to signify that they are boring.
+
+** [2022-03-10]
+
+I got rid of subParentIds.  Seems good decision so far.  Anyway, different problem to think on now:
+how to get people caught up when they join?
+Because they will only see new messages.
+
+*** Terminology
+
+- room :: a shared space where stuff is happening.  may consist of multiple, separate shared objects.
+  e.g. a room may have a 'world' entity and a 'chat' entity.  These are related by being part of the same room,
+  and will be presented together, but as far as updates and data storage are concerned, are completely separate.
+- shared object :: an entity that may be updated and snapshoted, independently of other entities.
+  These have a 'state' that may change over time, and updates can be posted that change the state
+- commit :: a commit provides a new state to a shared object based on a set of parent commits.
+  Whether the new state is specified explicitly or calculated based on an 'update'
+  is an implementation detail--they are conceptually equivalent
+  (see [[https://en.wikipedia.org/wiki/Conflict-free_replicated_data_type#Operation-based_CRDTs][operation-based]] vs [[https://en.wikipedia.org/wiki/Conflict-free_replicated_data_type#State-based_CRDTs][state-based CRDTs]]).
+  It may be convenient in cases if state and updates are the same data type,
+  but for now let's say that each commit to a shared object represents
+  both a state and an update (two updates if you consider merging all parent commits
+  as one update and any explicitly-indicated update as a second), which may be different data types.
+- state :: data representing a shared object at a specific point in time, from a specific perspective
+  (due to relativity, different clients may percieve different states at different points in time!)
+- update :: an update is some data that can be applied to a state to get another (or potentially the same!) state.  
+
+*** MQTT message formats / protocol
+
+Maybe simply "commit-state <commit ID> <serialized state data>".
+That "commit-state" prefix is there for future-proofing.
+The state is not just stored in the commit, since you may want to be able
+to indicate the state for existing commits, by their hash ID.
+Alternatively, could create no-update commits that just add state,
+which would I suppose have the same effect.
+But really the state is metadata, so let's have it be separate.
+
+For posting the commit itself "commit <commit ID> <commit-data>".
+This is what would be posted in the updates channel.
+
+- $shared_object_prefix/latest (retained)
+  - Posted to occasionally to indicate state;
+    once seen, updaters should prefer to build upon histories that
+    include this commit (maybe even rebasing other histories onto it)
+  - "commit-state <commit ID> <serialized state data>"
+- $shared_object_prefix/update (not retained)
+  - All updates get posted here
+  - "commit <commit ID> <commit data>"
+- $shared_object_prefix/state-request
+  - "state-request <commit ID>"
+  - Post here to request the state of a given commit be posted,
+    presumably one very recently posted in /update.
+    The request may be ignored if the specified commit is older
+    than the one whose state has already been posted in $shared_object_prefix/latest.
+
+*** Catch-up methods
+
+- By default, accept whatever has been posted in /latest (the 'latest snapshot') as the canonical head.
+- Treat the commit posted to /update with the highest commit ID as the canonical head
+  *if and only if* you can recreate its state.
+  Otherwise it is only the 'would-be-canonical' head.
+- If you see a (not obviously invalid) post to /state-request,
+  [re]set a timeout of 3-6 seconds before posting one
+- If you can't calculate the state of the would-be-canonical head,
+  and the state-request timeout has ended,
+  post a request to /state-request.
+- Always build on whatever that 'canonical head' commit is.
+- You may post your own updates to /update even if the canonical head
+  upon which you are building is not the
+- If you see a post to /state-request that you can fulfill,
+  wait a random short amount of time (let's say 1 to 2 seconds),
+  and if nobody else has already fulfilled the request,
+- Every time a new /latest is posted, set a snapshot timeout for a random
+  amount of time, maybe 1-2 minutes.  If after that timeout ends
+  there have been updates, post a new snapshot.
+- If a new /latest is posted based on a history that does not
+  include changes you have made, rebase your changes onto that new latest
+- snapshot commits *may* be new, higher-level commits that include
+  a reference to the calculated snapshot in the commit data itself.

@@ -203,7 +203,7 @@ Because they will only see new messages.
 
 *** MQTT message formats / protocol
 
-Maybe something like "commit;id=<commit ID>;stateRef:<URI of state object> <serialized state data>".
+Maybe something like "commit;id=<commit ID>;stateRef=<URI of state object> <serialized state data>".
 Metadata is crammed into the first part so that message can be split on the space and
 everything after the space be treated as the literal commit data
 (which is important to have bit-for-bit exact so that the ID hash matches)
@@ -214,19 +214,19 @@ Alternatively, could create no-update commits that just add state,
 which would I suppose have the same effect.
 But really the state is metadata, so let's have it be separate.
 
-For posting the commit itself "commit <commit ID> <commit-data>".
+For posting the commit itself "commit;id=<commit ID> <commit-data>".
 This is what would be posted in the updates channel.
 
-- $shared_object_prefix/latest/state (retained)
+- $shared_object_prefix/latest (retained)
   - Posted to occasionally to indicate state;
     once seen, updaters should prefer to build upon histories that
     include this commit (maybe even rebasing other histories onto it)
-  - "commit-state <commit ID> <serialized state data>"
+  - "commit;id=<commit ID>;state-ref=<URI of state object> <serialized commit>"
 - $shared_object_prefix/update (not retained)
   - All updates get posted here
-  - "commit <commit ID> <commit data>"
+  - "commit;id=<commit ID> <commit data>"
 - $shared_object_prefix/state-request
-  - "state-request <commit ID>"
+  - "state-request;commit-id=<commit ID>"
   - Post here to request the state of a given commit be posted,
     presumably one very recently posted in /update.
     The request may be ignored if the specified commit is older

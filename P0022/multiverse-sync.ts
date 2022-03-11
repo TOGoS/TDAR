@@ -1,4 +1,5 @@
 import { URI } from 'SGP0019PACKAGES/tdtypes@0.1/synx.ts';
+import { Crank, CRANK_CODEC } from './Crank.ts';
 
 interface CommitPost {
 	subjectKey: string;
@@ -29,13 +30,16 @@ interface StreamTranslatorPair<V, ENCODED> {
 	decode : StreamTranslator<ENCODED, V>;
 }
 
+//// MQTT specific
+
 /** Compatible with Paho messages */
 interface MQTTMessage {
 	destinationName : string;
 	payloadBytes : Uint8Array;
 	retained : boolean;
 }
-class MQTTMultiverseEventCodec implements StreamTranslatorPair<MultiverseSyncPost, MQTTMessage> {
+
+export class MQTTMultiverseEventCodec implements StreamTranslatorPair<MultiverseSyncPost, MQTTMessage> {
 	#subjects = new Map<string, {updateChannel:string, latestChannel:string, stateRequestChannel:string}>();
 	#channels = new Map<string, {subjectKey:string, channelRole:"update"|"latest"|"state-request"}>();
 
@@ -56,16 +60,89 @@ class MQTTMultiverseEventCodec implements StreamTranslatorPair<MultiverseSyncPos
 		const channelInfo = this.#channels.get(message.destinationName);
 		if( channelInfo == undefined ) return;
 
-		
+		let isLatest : boolean;
 
 		switch( channelInfo.channelRole ) {
 		case "latest":
+			isLatest = true;
+			break;
+		default:
+			isLatest = false;
+		}
 
+		let crank;
+		try {
+			crank = CRANK_CODEC.decode(message.payloadBytes);
+		} catch( err ) {
+			console.error("Received invalid crank packet", err);
+			return;
+		}
+
+		if( crank.typeString == "commit" || crank.typeString == "update" ) {
+			const commitId = crank.params.get("id");
+			if( commitId == undefined ) {
+				console.error("Received commit packet with no ID; ignoring");
+				return;
+			}
+			const stateRef = crank.params.get("state-ref");
+			const commitData = crank.payload;
+
+			into.push({
+				subjectKey: channelInfo.subjectKey,
+				postType: "commit",
+				isLatest,
+				commitId,
+				commitData,
+				stateRef,
+			});
+		} else if( crank.typeString == "state-request" ) {
+			const commitId = crank.params.get("commit-id");
+			if( commitId == undefined ) {
+				console.error("Received state-request packet with no commit ID; ignoring");
+				return;
+			}
+			into.push({
+				postType: "commit-state-request",
+				subjectKey: channelInfo.subjectKey,
+				commitId,
+			})
 		}
 
 		throw new Error("TODO");
 	}
+
 	encode(post:MultiverseSyncPost, into:MQTTMessage[]) {
-		throw new Error("TODO");
+		const subjectInfo = this.#subjects.get(post.subjectKey);
+		if( subjectInfo == undefined ) {
+			console.error(`Attempted to encode post for subject ${post.subjectKey}, for which there is no channel registered`);
+			return;
+		}
+		if( post.postType == "commit" ) {
+			let retained:boolean = (post.isLatest == true && post.stateRef != undefined); 
+			let channel:string = retained ? subjectInfo.latestChannel : subjectInfo.updateChannel;
+			const params = new Map();
+			params.set("id", post.commitId);
+			if( post.stateRef ) {
+				params.set("state-ref", post.stateRef);
+			}
+			const crank:Crank = {
+				typeString: "commit",
+				params,
+				payload: post.commitData,
+			}
+			into.push({
+				destinationName: channel,
+				payloadBytes: CRANK_CODEC.encode(crank),
+				retained,
+			});
+		} else if( post.postType == "commit-state-request" ) {
+			into.push({
+				destinationName: subjectInfo.stateRequestChannel,
+				payloadBytes: new TextEncoder().encode(`state-request;commit-id=${post.commitId}`),
+				retained: false,
+			});
+		} else {
+			throw new Error(`Invalid post type ${(post as MultiverseSyncPost).postType}`);
+		}
 	}
 }

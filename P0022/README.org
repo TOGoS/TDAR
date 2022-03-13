@@ -284,6 +284,8 @@ Yjs is network agnostic (p2p!), supports many existing rich text editors, offlin
 
 I should probably just use Yjs.
 
+[2022-03-11T22:30]  Yeah I don't have time to make a thing that does [[https://youtu.be/RqXMh4C_HkI?t=406][all that stuff]].
+
 *** [[https://github.com/webgme/webgme/][WebGME]]
 
 #+BEGIN_QUOTE

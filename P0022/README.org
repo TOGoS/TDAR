@@ -1,0 +1,313 @@
+#+TITLE: P0022 READMe
+
+Goal is to have shared spaces where objects can be added, moved around, etc.
+
+Use CRDTs to synchronize state between participants.
+
+Probably using websockets?  Or server-sent events would be fine.
+
+Perhaps I need this: https://github.com/automerge/automerge
+
+https://news.ycombinator.com/item?id=30413682 suggests I should check out Yjs.
+
+Matrix-CRDT (https://github.com/YousefED/Matrix-CRDT) is a Yjs frontend that uses Matrix.
+
+Any of those libraries might be overkill or require more setup than I want to do,
+but it might be worth understanding their APIs so that I build something
+that is easy to port if I decide to use e.g. Matrix-CRDT.
+
+#+BEGIN_QUOTE
+Each provider has pros and cons.
+The ~y-webrtc~ provider connects clients directly with each other
+and is a perfect choice for demo applications because it doesn't require you to set up a server.
+#+END_QUOTE
+
+Okay honestly that sounds pretty good.
+
+But maybe for now I will try to set up a mosquitto/websocket server, since that's something I understand.
+
+
+[2022-02-21T13:58:04-06:00] Following
+https://iotassistant.io/home-assistant/install-mqtt-websockets-on-nginx/
+
+[2022-02-21T14:22] Okay, got mqtt.synthgen2100.nuke24.net set up.
+I guess I should look at https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.0.1/mqttws31.js
+
+** [2022-02-26] thoughts on hierarchical commits
+
+From [[https://synthgen2100.slack.com/archives/C02H5Q5CDCN/p1645911369972289][Slack]]:
+
+#+BEGIN_QUOTE
+Preparing farmhouse for us leaving for 2 months.  But also I have written a proof-of-concept commit-graph-based CRDT.
+
+...or rather a function to create one based on any ~(state, update) => new state~ function
+to create a ~(tracker state, commit) => new tracker state~ function,
+where commits reference any number of parents along with an update,
+and tracker state includes the updated state of any commits that haven't been referenced by any other,
+along with an ever-growing set of processed commit IDs
+and a list of ones that can't yet be processed because their parents haven't yet been processed.
+
+It's horribly inefficient because of the ever-growing sets which need to be copied for each state update,
+but I think it's neat that I got it to work.
+I only wrote it that way so it can be unit tested.
+I could have that function provide an alternative, mutable tracker,
+or I could create data structures more optimized for immutable use.
+
+e.g.
+
+#+BEGIN_SRC typescript
+LinkedSet<T> implements ReadonlySet<T> {
+  item: T;
+  next: ReadonlySet<T>;
+  // ...implementation of has() etc.
+}
+#+END_SRC
+
+...and 'repack' occasionally.
+
+
+I have a generic 'testCrdt' function that will ask the CRDT
+to generate a random initial state and a series of updates,
+and then it applies the updates in different orders and
+checks that the result is the same each time.
+
+
+For practical use I think something where we take occasional
+snapshots of the world state and only store the events that have happened since then might work.
+If a new person joins the room they can grab that state and replay
+whatever events to see the same state as everyone else.
+Could have multiple levels of state, too.
+Like permanently-stored every-few-minutes (assuming anything has changed) snapshots,
+temporary ones every 200 updates or so (so that we don't need to keep huge update lists around),
+and then the individual updates.
+Each level would store the hash of parents at that same level
+(so that you can see the overall history and derive patches without having to look at the intermediate ones),
+and those of the next level (so that anyone following along with the event stream
+knows that the state of big snapshot commit X is equivalent
+to that of little snapshot commit or little update commit Y).
+
+
+Which is something I kind of wish Git had.
+You can by convention have the first parent of a Git commit point at the next major commit,
+with the other parents pointing at minor ones,
+but that provides no way for the computer to differentiate
+between 'actual merges' and merges that only exist to group a series of minor commits.
+
+
+Hmm, how do I model this
+
+#+BEGIN_SRC typescript
+/**
+ * Represents a snapshot of the model (represented by type S)
+ * at a point in time.  The actual state can be calculated
+ * by different means, which should all give the exact same result.
+ */
+interface Commit<S, U, CID> {
+	parentIds : CID[];
+	/**
+	 * Update that this commit applies on top of the result of
+	 * applying parents' updates
+	 */
+	update : U;
+	
+	/**
+	 * IDs of commits that provide a more detailed history
+	 * of the update described by 'update'.
+	 * The result of merging the updates of minorParentIds
+	 * should be the same as this commit's conceptual state.
+	 */
+	minorParentIds? : CID[];
+	
+	/** Result of merging parents' updates and this commit's update. */
+	state? : S;
+}
+#+END_SRC
+
+i.e. it should be true that merge(parents) + update = merge(minor parents) = state.
+They are different ways of arriving at the same result,
+so that someone joining the channel can quickly get up-to-date
+(by using a recent snapshot) and arrive at the same state as someone
+who has been following along with every minor update since the beginning of time,
+and hierarchical so that once you see a commit,
+you know it is safe to forget about all the minor parent commits and their parents and so on,
+until you hit one that you know is a major commit
+(because it was referenced as a parent by the major commit and not a minor parent).
+
+Commit objects might also know their level
+(0 for minor updates, 1 for temporary snapshots, 2 for permanent snapshots, 3 for archival purposes if you generate too many 2s, etc),
+and the total number of updates that went into them,
+both to give some sense of time, and maybe weighting when you need to merge
+(if merging a history with 10000 updates with one that has 5,
+it's probably faster and more likely to give the desired result to apply the 5 on top of the 10000 than the other way around).
+
+A whole 'nother approach would be to have separate update systems for realtime changes and snapshots.
+But that would require clever update logic (model everything as real CRDTs
+instead of cheating by making a CRDT that just orders everything)
+and I'd still want to store snapshot commits,
+so I think it would be more work overall.
+But letting commits have minor parents does provide sort of an escape hatch -
+I could decide at some point to track lower-level changes using a different
+type of commit that only makes sense when doing realtime updates,
+and a program that's walking the higher-level history can just ignore them.
+#+END_QUOTE
+
+** [2022-03-05] Separate subParentIds may be problematic
+
+I am thinking that having parentIds and subParentIds
+(or ~minorParentIds~ as I called them in [2022-02-26] notes)
+will lead to confusion, as I have already forgotten
+why they need to be separate, and make me wonder if my merge code is correct.
+
+I am currently thinking that it would be better to simply include
+lower-level parents in the same list as the other parents.
+Higher-level commits will probably be linked to state anyway;
+rolling up updates might not be that useful.
+
+It might be making it more confusing that commits 'contain' updates at all;
+if you think of the commit graph, edges should be updates, and nodes states.
+A more accurate way to visualize the graph would be with commits
+as actually containing a start node (representing the state of all their parents merged together),
+an edge representing the update (in my mind this one is teal), and then another node.
+Since the edges connecting commits to parents don't do anything, they are light gray in my mind,
+to signify that they are boring.
+
+** [2022-03-10]
+
+I got rid of subParentIds.  Seems good decision so far.
+Though maybe commits could have a 'subParentIndex' that indicates
+the index in the parents list of the first commit that is of a lower level,
+and therefore shouldn't be considered data loss if historians can't find it.
+
+Anyway, different problem to think on now:
+how to get people caught up when they join?
+Because they will only see new messages.
+
+*** Terminology
+
+- room :: a shared space where stuff is happening.  may consist of multiple, separate shared objects.
+  e.g. a room may have a 'world' entity and a 'chat' entity.  These are related by being part of the same room,
+  and will be presented together, but as far as updates and data storage are concerned, are completely separate.
+- shared object :: an entity that may be updated and snapshoted, independently of other entities.
+  These have a 'state' that may change over time, and updates can be posted that change the state
+- commit :: a commit provides a new state to a shared object based on a set of parent commits.
+  Whether the new state is specified explicitly or calculated based on an 'update'
+  is an implementation detail--they are conceptually equivalent
+  (see [[https://en.wikipedia.org/wiki/Conflict-free_replicated_data_type#Operation-based_CRDTs][operation-based]] vs [[https://en.wikipedia.org/wiki/Conflict-free_replicated_data_type#State-based_CRDTs][state-based CRDTs]]).
+  It may be convenient in cases if state and updates are the same data type,
+  but for now let's say that each commit to a shared object represents
+  both a state and an update (two updates if you consider merging all parent commits
+  as one update and any explicitly-indicated update as a second), which may be different data types.
+- state :: data representing a shared object at a specific point in time, from a specific perspective
+  (due to relativity, different clients may percieve different states at different points in time!)
+- update :: an update is some data that can be applied to a state to get another (or potentially the same!) state.  
+
+*** MQTT message formats / protocol
+
+Maybe something like "commit;id=<commit ID>;stateRef=<URI of state object> <serialized state data>".
+Metadata is crammed into the first part so that message can be split on the space and
+everything after the space be treated as the literal commit data
+(which is important to have bit-for-bit exact so that the ID hash matches)
+
+The state is not just stored in the commit, since you may want to be able
+to indicate the state for existing commits, by their hash ID.
+Alternatively, could create no-update commits that just add state,
+which would I suppose have the same effect.
+But really the state is metadata, so let's have it be separate.
+
+For posting the commit itself "commit;id=<commit ID> <commit-data>".
+This is what would be posted in the updates channel.
+
+- $shared_object_prefix/latest (retained)
+  - Posted to occasionally to indicate state;
+    once seen, updaters should prefer to build upon histories that
+    include this commit (maybe even rebasing other histories onto it)
+  - "commit;id=<commit ID>;state-ref=<URI of state object> <serialized commit>"
+- $shared_object_prefix/update (not retained)
+  - All updates get posted here
+  - "commit;id=<commit ID> <commit data>"
+- $shared_object_prefix/state-request
+  - "state-request;commit-id=<commit ID>"
+  - Post here to request the state of a given commit be posted,
+    presumably one very recently posted in /update.
+    The request may be ignored if the specified commit is older
+    than the one whose state has already been posted in $shared_object_prefix/latest.
+
+*** A complicated catch-up method
+
+- Treat the commit posted to /update with the highest commit ID as the canonical head
+  *if and only if* you can recreate its state.
+  Otherwise it is only the 'would-be-canonical' head.
+- If you see a (not obviously invalid) post to /state-request,
+  [re]set a timeout of 3-6 seconds before posting one
+- If you can't calculate the state of the would-be-canonical head,
+  and the state-request timeout has ended,
+  post a request to /state-request.
+- Always build on whatever that 'canonical head' commit is.
+- You may post your own updates to /update even if the canonical head
+  upon which you are building is not the
+- If you see a post to /state-request that you can fulfill,
+  wait a random short amount of time (let's say 1 to 2 seconds),
+  and if nobody else has already fulfilled the request,
+- Every time a new /latest is posted, set a snapshot timeout for a random
+  amount of time, maybe 1-2 minutes.  If after that timeout ends
+  there have been updates, post a new snapshot.
+- If a new /latest is posted based on a history that does not
+  include changes you have made, rebase your changes onto that new latest
+- snapshot commits *may* be new, higher-level commits that include
+  a reference to the calculated snapshot in the commit data itself.
+
+*** A different catch-up method
+
+Have an HTTP endpoint that one hits to request the latest state for a subject.
+It can spit back all the events you need.
+
+*** A simplified catch-up method?
+
+/latest is redundant.
+Instead of having separate latest and update channels,
+only set the retain bit when indicating state.
+
+Maybe this reduces the number of different things that can happen.
+
+- .../commit - all updates get sent here.
+  - Set the retain bit to true only if the message indicates state, and
+    the commit has higher sequence number than the current retained message
+  - "commit;... <data>" - send commit info, possibly with state, possibly retained
+
+** Libraries to potentially use instead of rolling own
+
+*** [[https://github.com/yjs/yjs][Yjs]]
+
+#+BEGIN_QUOTE
+Yjs is network agnostic (p2p!), supports many existing rich text editors, offline editing, version snapshots
+#+END_QUOTE
+
+I should probably just use Yjs.
+
+[2022-03-11T22:30]  Yeah I don't have time to make a thing that does [[https://youtu.be/RqXMh4C_HkI?t=406][all that stuff]].
+
+*** [[https://github.com/webgme/webgme/][WebGME]]
+
+#+BEGIN_QUOTE
+WebGME promotes collaboration where each change is translated into a micro-commit broadcast to all connected users.
+A lightweight branching scheme is transparently supported by the infrastructure.
+Code generators and externals tools can work on consistent snapshots (specific commits) while users can continue editing the models.
+#+END_QUOTE
+
+Uses Git, MongoDB, and Redis.
+
+*** [[https://automerge.org/][AutoMerge]]
+
+#+BEGIN_QUOTE
+Automerge is a library of data structures for building collaborative applications.
+You can have a copy of the application state locally on several devices
+which may belong to the same user, or to different users.
+Each user can independently update the application state on their local device,
+even while offline, and save the state to local disk.
+This is similar to Git, which allows you to edit files and commit changes offline.
+#+END_QUOTE
+
+This soungs great and very similar to what I am doing,
+but based on https://automerge.org/docs/cookbook/real-time/,
+it sounds like they haven't really solved my current problem,
+which is syncing multiple users.  Yjs maybe would be able to do that.

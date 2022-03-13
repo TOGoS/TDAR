@@ -27,12 +27,21 @@ export interface BlobLike1 {
 	 *   chunks, and the iterator must provide its own (either unique per chunk).
 	 */
 	getChunkIterable(buffer?:Uint8Array) : Iterable<Uint8Array>|AsyncIterable<Uint8Array>;
+
+	/**
+	 * If this blob is backed by an array of Uint8Arrays, here they are
+	 */
+	chunkArray? : Uint8Array[];
 }
 
 export class ChunkListBlobLike1 implements BlobLike1 {
 	public constructor(protected chunkList:Uint8Array[]) {}
 
 	public getChunkIterable() {
+		return this.chunkList;
+	}
+
+	get chunkArray() {
 		return this.chunkList;
 	}
 }
@@ -108,5 +117,58 @@ export function from(o:string|ArrayBuffer|Uint8Array|Blob|BlobLike1) {
 
 	throw new Error("Don't know how to create BlobLike from(...)");
 }
+
+function isIterable<T>(thing:unknown) : thing is Iterable<T> {
+	return (thing as Partial<Iterable<T>>)[Symbol.iterator] != undefined;
+}
+
+function concat(chunks:Uint8Array[]) : Uint8Array {
+	if( chunks.length == 0 ) return ALLOW_BUFFER_REUSE;
+	if( chunks.length == 1 ) return chunks[0];
+
+	let totalLength = 0;
+	for( const piece of chunks ) {
+		totalLength += piece.length;
+	}
+
+	const concatenated = new Uint8Array(totalLength);
+	for( let i=0, off=0; i<chunks.length; ++i ) {
+		concatenated.set(chunks[i], off);
+		off += chunks[i].length;
+	}
+	return concatenated;
+
+}
+
+export function toChunkList(blob:BlobLike1) : Uint8Array[] {
+	let chunks = blob.chunkArray;
+	if( chunks == undefined ) {
+		const chunkIterable = blob.getChunkIterable();
+		if( !isIterable(chunkIterable) ) {
+			throw new Error("Blob cannot be synchronousely turned into Uint8Array");
+		}
+		chunks = [...chunkIterable];
+	}
+	return chunks;
+}
+export async function toChunkListAsync(blob:BlobLike1) : Promise<Uint8Array[]> {
+	let chunks = blob.chunkArray;
+	if( chunks == undefined ) {
+		chunks = [];
+		for await( const piece of blob.getChunkIterable() ) {
+			chunks.push(piece);
+		}
+	}
+	return chunks;
+}
+
+export function toUint8Array(blob:BlobLike1) : Uint8Array {
+	return concat(toChunkList(blob));
+}
+
+export function toUint8ArrayAsync(blob:BlobLike1) : Promise<Uint8Array> {
+	return toChunkListAsync(blob).then(concat);
+}
+
 
 export default BlobLike1;

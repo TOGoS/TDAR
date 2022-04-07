@@ -3,17 +3,19 @@
 /// <reference lib="dom"/>
 // /// <reference lib="deno.ns"/>
 
+import {
+	Vector3D, AABB2D, AABB3D,
+	ZERO_VECTOR,
+	emptyAabb3d,
+	aabb3dUnion,
+	aabb2dIntersects,
+} from 'SGP0019PACKAGES/sgutils@0.1/vectors.ts';
+
 const UNIT_SYMBOL = Symbol.for("http://ns.nuke24.net/Synx/unit");
 
 type CanvasPixel = number & { [UNIT_SYMBOL]?: "canvas-pixel" };
 type ClientPixel = number & { [UNIT_SYMBOL]?: "client-pixel" };
 type WorldUnit   = number & { [UNIT_SYMBOL]?: "world-unit" };
-
-interface Vector3D<T> {
-	x: T;
-	y: T;
-	z: T;
-}
 
 type DrawCallback = (ctx:CanvasRenderingContext2D) => void;
 
@@ -24,16 +26,12 @@ interface ShadowConfig {
 
 interface RenderItemQueue {
 	addSurface(layer:number, cb:DrawCallback) : void;
+	// TODO: Maybe replace with addShadowVolume
 	addShadow(layer:number, cb:DrawCallback) : void;
+	// TODO: Rename; emissive surface; not related to shadows; addLight is confusing
 	addLight(layer:number, cb:DrawCallback) : void;
 }
 
-/*
-interface ARIQrderedRenderItem {
-	order: number,
-	draw: DrawCallback,
-}
-*/
 interface LayerRenderList {
 	shadows: DrawCallback[],
 	surfaces: DrawCallback[], // ARIQrderedRenderItem[],
@@ -86,14 +84,16 @@ class ARenderItemQueue implements RenderItemQueue {
 }
 
 interface PrerenderContext {
+	shadowConfig: ShadowConfig;
+	queue: RenderItemQueue;
+	clipRect: AABB2D<CanvasPixel>;
+
 	position: Vector3D<CanvasPixel>;
 	scale: number;
-	shadowConfig: ShadowConfig;
-
-	queue: RenderItemQueue;
 }
 
 interface Prerenderable {
+	bounds : AABB3D<WorldUnit>;
 	prerender(ctx:PrerenderContext) : void;
 }
 
@@ -175,7 +175,14 @@ function fillShadowRect(ctx:CanvasRenderingContext2D, x0:number, y0:number, w:nu
 }
 
 class RectRenderable implements Prerenderable {
-	constructor(protected width:number, protected height:number, protected color:string) {}
+	bounds : AABB3D<WorldUnit>;
+
+	constructor(protected width:number, protected height:number, protected color:string) {
+		this.bounds = {
+			minX: -width/2, minY: -height/2, minZ: -0.5,
+			maxX: +width/2, maxY: +height/2, maxZ: +0.5,
+		}
+	}
 
 	prerender(ctx:PrerenderContext) : void {
 		const pos = ctx.position;
@@ -268,50 +275,109 @@ class RectRenderable implements Prerenderable {
 	}
 }
 
-class RenderableGroup implements Prerenderable {
-	public items : {
-		position: {x:number, y:number, z:number},
-		node: Prerenderable,
-	}[] = [];
+interface SceneGraphEdge<Node> {
+	position : Vector3D<WorldUnit>;
+	scale : number;
+	node : Node;
+}
 
-	prerender(ctx:PrerenderContext) : void {
-		const pos = ctx.position;
+/**
+ * Scene graph is an *arbitrarily* branching tree,
+ * presumably constructed to optimize finding objects
+ * in a given spatial area.
+ * 
+ * The structure of the scene graph may or not have anything
+ * to do with some other logical arrangement of world objects,
+ * which are represented by payload.
+ * 
+ * TODO: Remove the template stuff;
+ * instead, users can extend it if they want.
+ * Maybe even the prerenderable stuff is out of scope.
+ */
+interface SceneGraphNode<O, OID> {
+	payload? : O;
+	payloadId? : OID;
+	payloadPrerenderable? : Prerenderable;
+	payloadBounds? : AABB3D<WorldUnit>;
+	
+	children : SceneGraphEdge<this>[];
+
+	/**
+	 * Maximum bounds of the object at this node.
+	 * Undefined if not yet calculated.
+	 */
+	maxBounds? : AABB3D<WorldUnit>;
+	prerender?(ctx:PrerenderContext) : void;
+}
+
+function renderableSceneGraphNode<O,OID>(renderable:Prerenderable&{bounds:AABB3D<WorldUnit>} ) : SceneGraphNode<O, OID> {
+	return {
+		payloadPrerenderable: renderable,
+		payloadBounds: renderable.bounds,
+		children: [],
+	}
+}
+
+function getSceneGraphNodeMaxBounds<O, OID>(node:SceneGraphNode<O, OID>) : AABB3D<WorldUnit> {
+	if( node.maxBounds ) return node.maxBounds;
+
+	const maxBounds = node.maxBounds = emptyAabb3d();
+	if(node.payloadBounds) aabb3dUnion(maxBounds, node.payloadBounds, ZERO_VECTOR, 1, maxBounds);
+	for(const edge of node.children) {
+		aabb3dUnion(maxBounds, getSceneGraphNodeMaxBounds(edge.node), edge.position, edge.scale, maxBounds);
+	}
+	return maxBounds;
+}
+
+function prerenderSceneGraph<O,OID>(node:SceneGraphNode<O, OID>, ctx:PrerenderContext) {
+	const maxBounds = getSceneGraphNodeMaxBounds(node);
+	const pos = ctx.position;
+	const scale = ctx.scale;
+	const clip = ctx.clipRect;
+	if( !aabb2dIntersects(clip, maxBounds, pos, scale) ) return;
+	
+	if( node.payloadPrerenderable ) {
+		node.payloadPrerenderable.prerender(ctx);
+	}
+
+	if( node.children.length > 0 ) {
 		const x = pos.x;
 		const y = pos.y;
 		const z = pos.z;
 		const scale = ctx.scale;
-		for( const item of this.items ) {
-			pos.x = x + item.position.x * scale;
-			pos.y = y + item.position.y * scale,
-			pos.z = z + item.position.z,
-			item.node.prerender(ctx);
+		for( const edge of node.children ) {
+			pos.x = x + edge.position.x * scale;
+			pos.y = y + edge.position.y * scale,
+			pos.z = z + edge.position.z,
+			ctx.scale *= edge.scale;
+			prerenderSceneGraph(edge.node, ctx);
 		}
 	}
 }
 
 const SOME_COLORS = ['orange','teal','blue','silver','white','red','purple'];
 
-function pickOne<T>(items:T[]) : T {
-	return items[Math.floor(Math.random()*items.length)];
-}
-
-function generateScene() : RenderableGroup {
-	const g = new RenderableGroup();
-	g.items.push({
+function generateScene() : SceneGraphNode<void,void> {
+	const g : SceneGraphNode<void,void> = {
+		children: [],
+	};
+	g.children.push({
 		position: {
 			x: 0, y: 0, z: 0,
 		},
-		node: new RectRenderable(20, 20, SOME_COLORS[0])
+		scale: 1,
+		node: renderableSceneGraphNode(new RectRenderable(20, 20, SOME_COLORS[0])),
 	});
 	for( let i=0; i<80; ++i ) {
 		const layer = Math.floor(1 + Math.random() * 3);
-		g.items.push({
+		g.children.push({
 			position: {
 				x: Math.random() * 20 - 10,
 				y: Math.random() * 20 - 10,
 				z: layer,
 			},
-			node: new RectRenderable(2 + Math.floor(Math.random()*3), 2 + Math.floor(Math.random()*3), SOME_COLORS[layer])
+			scale: 1,
+			node: renderableSceneGraphNode(new RectRenderable(2 + Math.floor(Math.random()*3), 2 + Math.floor(Math.random()*3), SOME_COLORS[layer]))
 		});
 	}
 	return g;
@@ -371,6 +437,7 @@ export function doShadowDemo(canv:HTMLCanvasElement) {
 	let previousRenderDuration = 0;
 
 	const prerenderContext : PrerenderContext = {
+		clipRect: emptyAabb3d(),
 		position: {x:0, y:0, z:0},
 		scale: 1,
 		shadowConfig: {
@@ -417,6 +484,10 @@ export function doShadowDemo(canv:HTMLCanvasElement) {
 		const shadowCtx = shadowCanvas.getContext('2d');
 		const mainCtx = canv.getContext('2d');
 
+		prerenderContext.clipRect.minX = 0;
+		prerenderContext.clipRect.minY = 0;
+		prerenderContext.clipRect.maxX = canv.width;
+		prerenderContext.clipRect.maxY = canv.height;
 		prerenderContext.position.x = canv.width/2;
 		prerenderContext.position.y = canv.height/2;
 		prerenderContext.position.z = 0;
@@ -425,7 +496,7 @@ export function doShadowDemo(canv:HTMLCanvasElement) {
 		prerenderContext.shadowConfig.offsetPerLayer.y = +(hashParams.get("shadow-offset-y") ?? 1);
 		
 		queue.clear();
-		scene.prerender(prerenderContext);
+		prerenderSceneGraph(scene, prerenderContext);
 		const layers = queue.getLayerRenderLists();
 
 		if( layerCtx && shadowCtx && mainCtx ) {
@@ -497,13 +568,14 @@ export function doShadowDemo(canv:HTMLCanvasElement) {
 	function renderAndUpdate() {
 		render();
 
-		for( const item of scene.items ) {
-			item.position = {
-				x: item.position.x + Math.random() - 0.5,
-				y: item.position.y + Math.random() - 0.5,
-				z: item.position.z
+		for( const edge of scene.children ) {
+			edge.position = {
+				x: edge.position.x + Math.random() - 0.5,
+				y: edge.position.y + Math.random() - 0.5,
+				z: edge.position.z
 			};
 		}
+		scene.maxBounds = undefined;
 
 		setTimeout(() => {
 			requestAnimationFrame(() => renderAndUpdate());

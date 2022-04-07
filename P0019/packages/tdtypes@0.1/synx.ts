@@ -4,6 +4,7 @@
  * Value of said attribute should be a URI string.
  */
 export const SCHEMA_SYMBOL = Symbol.for("http://ns.nuke24.net/Synx/schema");
+export const UNIT_SYMBOL = Symbol.for("http://ns.nuke24.net/Synx/unit");
 
 export type URI           = string & {[SCHEMA_SYMBOL]?: "http://ns.nuke24.net/Synx/Schema/URI"};
 export type FilePath      = string & {[SCHEMA_SYMBOL]?: "http://ns.nuke24.net/Synx/Schema/FilePath"};

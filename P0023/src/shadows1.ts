@@ -10,6 +10,7 @@ import {
 	aabb3dUnion,
 	aabb2dIntersects,
 } from 'SGP0019PACKAGES/sgutils@0.1/vectors.ts';
+import { WorldViewCanvasManager, PaintArg } from 'SGP0019PACKAGES/sgweb@0.1/gui/WorldViewCanvas.ts';
 
 const UNIT_SYMBOL = Symbol.for("http://ns.nuke24.net/Synx/unit");
 
@@ -447,7 +448,7 @@ export function doShadowDemo(canv:HTMLCanvasElement) {
 		queue
 	};
 
-	function render() {
+	function render(paintArg:PaintArg) {
 		let ha = window.location.hash;
 		if( ha.startsWith('#') ) ha = ha.substring(1);
 		const hashParams = parseQueryString(ha);
@@ -488,10 +489,10 @@ export function doShadowDemo(canv:HTMLCanvasElement) {
 		prerenderContext.clipRect.minY = 0;
 		prerenderContext.clipRect.maxX = canv.width;
 		prerenderContext.clipRect.maxY = canv.height;
-		prerenderContext.position.x = canv.width/2;
-		prerenderContext.position.y = canv.height/2;
+		prerenderContext.position.x = -paintArg.topLeftPosition.x * paintArg.scale;
+		prerenderContext.position.y = -paintArg.topLeftPosition.y * paintArg.scale;
 		prerenderContext.position.z = 0;
-		prerenderContext.scale = scale;
+		prerenderContext.scale = paintArg.scale;
 		prerenderContext.shadowConfig.offsetPerLayer.x = +(hashParams.get("shadow-offset-x") ?? 0.5);
 		prerenderContext.shadowConfig.offsetPerLayer.y = +(hashParams.get("shadow-offset-y") ?? 1);
 		
@@ -563,10 +564,24 @@ export function doShadowDemo(canv:HTMLCanvasElement) {
 		console.log(`Rendering took ${previousRenderDuration} ms`);
 	}
 
-	requestAnimationFrame(() => renderAndUpdate());
-
-	function renderAndUpdate() {
-		render();
+	const worldViewCanvasManager = new WorldViewCanvasManager(canv);
+	worldViewCanvasManager.initializeInputHandlers();
+	worldViewCanvasManager.scale = 24;
+	worldViewCanvasManager.prepaint = function(this:WorldViewCanvasManager) {
+		const canvas = this.canvas;
+		const pixelSize = 2;
+		this.setCanvasSize(
+			Math.floor(canvas.clientWidth / pixelSize),
+			Math.floor(canvas.clientHeight / pixelSize)
+		);
+		//console.log(`prepaint!  ${canvas.width} x ${canvas.height}`);
+		this.setFocuxPixel(
+			Math.floor(canvas.width / 2),
+			Math.floor(canvas.height / 2)
+		);
+	}
+	worldViewCanvasManager.paint = (paintArg:PaintArg) => {
+		render(paintArg);
 
 		for( const edge of scene.children ) {
 			edge.position = {
@@ -576,9 +591,19 @@ export function doShadowDemo(canv:HTMLCanvasElement) {
 			};
 		}
 		scene.maxBounds = undefined;
-
 		setTimeout(() => {
-			requestAnimationFrame(() => renderAndUpdate());
+			worldViewCanvasManager.requestRepaint();
 		}, 1);
 	}
+	globalThis.addEventListener("resize", () => {
+		console.log("onresize");
+		worldViewCanvasManager.prepaint();
+	});
+	document.addEventListener("load", () => {
+		console.log("onload");
+		worldViewCanvasManager.prepaint();
+	});
+	setTimeout(() => {
+		worldViewCanvasManager.requestRepaint();
+	}, 1);
 }

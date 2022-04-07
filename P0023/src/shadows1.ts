@@ -24,23 +24,33 @@ interface DrawContext {
 	clipRect : AABB2D<CanvasPixel>;
 }
 
+interface ShadowDrawContext  extends DrawContext {
+	surfaceZ : CanvasPixel;
+}
+
 type DrawCallback = (ctx:DrawContext) => void;
+type ShadowDrawCallback = (ctx:ShadowDrawContext) => void;
 
 interface ShadowConfig {
 	offsetPerLayer: { x:number, y: number }, // Before scaling
 	layers: number[],
 }
 
+interface ShadowVolume {
+	bounds : AABB3D<CanvasPixel>
+	draw(this:this, ctx:ShadowDrawContext) : void;
+}
+
 interface RenderItemQueue {
 	addSurface(layer:number, cb:DrawCallback) : void;
-	// TODO: Maybe replace with addShadowVolume
-	addShadow(layer:number, cb:DrawCallback) : void;
+	addShadowVolume(lightId:number, v:ShadowVolume) : void;
 	// TODO: Rename; emissive surface; not related to shadows; addLight is confusing
 	addLight(layer:number, cb:DrawCallback) : void;
 }
 
 interface LayerRenderList {
-	shadows: DrawCallback[],
+	z: number;
+	shadows: ShadowDrawCallback[], // TODO: Per light
 	surfaces: DrawCallback[], // ARIQrderedRenderItem[],
 	lights: DrawCallback[],
 }
@@ -59,6 +69,7 @@ class ARenderItemQueue implements RenderItemQueue {
 		if( layer !== undefined ) return layer;
 
 		layer = {
+			z: index,
 			shadows: [],
 			surfaces: [],
 			lights: [],
@@ -67,9 +78,15 @@ class ARenderItemQueue implements RenderItemQueue {
 		this.#layerCount = Math.max(this.#layerCount, index+1);
 		return layer;
 	}
+	
+	addShadowVolume(_lightId:number, v:ShadowVolume) : void {
+		// For now there is only one light
+		// TODO: separate shadow lists for each light
+		for( const [l,layerRenderList] of this.#layers ) {
+			if( l >= v.bounds.maxZ ) continue;
 
-	addShadow(layer:number, cb:DrawCallback) : void {
-		this.#getLayer(layer).shadows.push(cb);
+			layerRenderList.shadows.push(v.draw)
+		}
 	}
 	addSurface(layer:number, cb:DrawCallback) : void {
 		this.#getLayer(layer).surfaces.push(cb);
@@ -221,63 +238,44 @@ class RectRenderable implements Prerenderable {
 				*/
 			}
 		);
-		for( const l of ctx.shadowConfig.layers ) {
-			if( l < z ) {
-				const zDist = (z - l);
-				//console.log(`${this.color} object at z = ${position.z} drawing shadow onto layer ${l}; zDist = ${zDist}, pixel offset = ${position.scale * shadowConfig.offsetPerLayer.x * zDist}`);
-				/*queue.addSurface(layer, (ctx) => {
-					ctx.strokeStyle = 'white';
-					ctx.strokeRect(
-						position.x + position.scale * (shadowConfig.offsetPerLayer.x * zDist - this.width/2),
-						position.y + position.scale * (shadowConfig.offsetPerLayer.y * zDist - this.height/2),
-						position.scale * this.width,
-						position.scale * this.height,
-					)
-				});
-				*/
-				queue.addShadow(l, (drawCtx) => {
-					const shadX0 = Math.floor(x + scale * (ctx.shadowConfig.offsetPerLayer.x * zDist - this.width/2));
-					const shadY0 = Math.floor(y + scale * (ctx.shadowConfig.offsetPerLayer.y * zDist - this.height/2));
-					const shadX1 = shadX0 + drawWidth;
-					const shadY1 = shadY0 + drawHeight;
-					const overlapArea = areaOfRectangleOverlap(
-						drawX0, drawY0, drawX1, drawY1,
-						shadX0, shadY0, shadX1, shadY1,
-					);
-					/*if( Math.random() < 0.01 ) {
-						console.log(`overlap area: ${overlapArea}; mobss: ${renderParams.maxOverlapBeforeSplittingShadows}`);
-					}*/
-					if( overlapArea > renderParams.maxOverlapBeforeSplittingShadows ) { // shrugly
-						// If lots of overlap, draw two separate rectangles
-						let vertShadY0, vertShadY1, horizShadX0, horizShadX1, horizShadY0, horizShadY1;
-						if( shadY0 > drawY0 ) {
-							horizShadY0 = shadY0;
-							horizShadY1 = drawY1;
-							vertShadY0 = drawY1;
-							vertShadY1 = shadY1;
-						} else {
-							vertShadY0 = shadY0;
-							vertShadY1 = drawY0;							
-							horizShadY0 = drawY0;
-							horizShadY1 = shadY1;
-						}
-						if( shadX0 > drawX0 ) {
-							horizShadX0 = drawX1;
-							horizShadX1 = shadX1;
-						} else {
-							horizShadX0 = shadX0;
-							horizShadX1 = drawX0;
-						}
-						fillShadowRect(drawCtx, shadX0, vertShadY0, drawWidth, vertShadY1-vertShadY0);
-						fillShadowRect(drawCtx, horizShadX0, horizShadY0, horizShadX1-horizShadX0, horizShadY1-horizShadY0);
-						++renderStats.edgeDrawnShadowCount;
-					} else {
-						fillShadowRect(drawCtx, shadX0, shadY0, drawWidth, drawHeight);
-						++renderStats.fullyDrawnShadowCount;
-					}
-				});
+		const shadowVolume = {
+			bounds: {
+				minX: -Infinity, minY: -Infinity, minZ: -Infinity,
+				maxX: +Infinity, maxY: +Infinity, maxZ: z,
+			},
+			draw(this:ShadowVolume, drawCtx:ShadowDrawContext) {
+				const zDist = this.bounds.maxZ - drawCtx.surfaceZ;
+				const shadX0 = Math.floor(drawX0 + scale * (ctx.shadowConfig.offsetPerLayer.x * zDist));
+				const shadY0 = Math.floor(drawY0 + scale * (ctx.shadowConfig.offsetPerLayer.y * zDist));
+				const shadX1 = shadX0 + drawWidth;
+				const shadY1 = shadY0 + drawHeight;
+				// If lots of overlap, draw two separate rectangles
+				let vertShadY0, vertShadY1, horizShadX0, horizShadX1, horizShadY0, horizShadY1;
+				if( shadY0 > drawY0 ) {
+					horizShadY0 = shadY0;
+					horizShadY1 = drawY1;
+					vertShadY0 = drawY1;
+					vertShadY1 = shadY1;
+				} else {
+					vertShadY0 = shadY0;
+					vertShadY1 = drawY0;							
+					horizShadY0 = drawY0;
+					horizShadY1 = shadY1;
+				}
+				if( shadX0 > drawX0 ) {
+					horizShadX0 = drawX1;
+					horizShadX1 = shadX1;
+				} else {
+					horizShadX0 = shadX0;
+					horizShadX1 = drawX0;
+				}
+				fillShadowRect(drawCtx, shadX0, vertShadY0, drawWidth, vertShadY1-vertShadY0);
+				fillShadowRect(drawCtx, horizShadX0, horizShadY0, horizShadX1-horizShadX0, horizShadY1-horizShadY0);
+				++renderStats.edgeDrawnShadowCount;
 			}
-		}
+		};
+		shadowVolume.draw = shadowVolume.draw.bind(shadowVolume);
+		queue.addShadowVolume(0, shadowVolume);
 	}
 }
 
@@ -457,12 +455,17 @@ export function doShadowDemo(canv:HTMLCanvasElement) {
 		},
 		queue
 	};
-	const drawContext : Partial<DrawContext> = {
+	const drawContext : Partial<ShadowDrawContext> = {
 		clipRect: prerenderContext.clipRect,
 	};
 	function drawContextFor(ctx2d:CanvasRenderingContext2D) : DrawContext {
 		drawContext.ctx2d = ctx2d;
 		return drawContext as DrawContext;
+	}
+	function shadowDrawContextFor(ctx2d:CanvasRenderingContext2D, surfaceZ:number) : ShadowDrawContext {
+		drawContext.ctx2d = ctx2d;
+		drawContext.surfaceZ = surfaceZ;
+		return drawContext as ShadowDrawContext;
 	}
 
 	function getHashParams() {
@@ -518,7 +521,7 @@ export function doShadowDemo(canv:HTMLCanvasElement) {
 					shadowCtx.fillStyle = '#546';
 					// Shadows shouldn't accumulate
 					shadowCtx.globalCompositeOperation = 'darken';
-					for( const drawCb of layer.shadows ) drawCb(drawContextFor(shadowCtx));
+					for( const drawCb of layer.shadows ) drawCb(shadowDrawContextFor(shadowCtx, layer.z));
 
 					// Draw surfaces
 					surfaceCtx.clearRect(0,0,surfaceCanvas.width,surfaceCanvas.height);

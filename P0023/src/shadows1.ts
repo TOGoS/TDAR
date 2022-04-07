@@ -429,8 +429,8 @@ function parseQueryString(qs:string) : Map<string,string> {
 export function doShadowDemo(canv:HTMLCanvasElement) {
 	console.log("Hello, world!");
 	
-	const layerCanvas = document.createElement("canvas");
-	layerCanvas.style.imageRendering = 'pixelated'; // Shouldn't matter because the canvas is never drawn to the page!
+	const surfaceCanvas = document.createElement("canvas");
+	surfaceCanvas.style.imageRendering = 'pixelated'; // Shouldn't matter because the canvas is never drawn to the page!
 
 	const shadowCanvas = document.createElement("canvas");
 	shadowCanvas.style.imageRendering = 'pixelated'; // Shouldn't matter because the canvas is never drawn to the page!
@@ -481,7 +481,7 @@ export function doShadowDemo(canv:HTMLCanvasElement) {
 		renderStats.reset();
 		renderStats.startTime = performance.now();
 
-		const layerCtx = layerCanvas.getContext('2d');
+		const surfaceCtx = surfaceCanvas.getContext('2d');
 		const shadowCtx = shadowCanvas.getContext('2d');
 		const mainCtx = canv.getContext('2d');
 
@@ -500,38 +500,43 @@ export function doShadowDemo(canv:HTMLCanvasElement) {
 		prerenderSceneGraph(scene, prerenderContext);
 		const layers = queue.getLayerRenderLists();
 
-		if( layerCtx && shadowCtx && mainCtx ) {
+		if( surfaceCtx && shadowCtx && mainCtx ) {
 			mainCtx.imageSmoothingEnabled = renderParams.smoothingEnabled;
-			layerCtx.imageSmoothingEnabled = renderParams.smoothingEnabled;
+			surfaceCtx.imageSmoothingEnabled = renderParams.smoothingEnabled;
 			shadowCtx.imageSmoothingEnabled = renderParams.smoothingEnabled;
 
 			mainCtx.fillStyle = 'darkred';
 			mainCtx.fillRect(0, 0, canv.width, canv.height);
 			// Could draw a background or whatever at this point
-
-
+			
 			for( const layer of layers ) {
 				if( layer.surfaces.length > 0 ) {
 					// Draw shadows
-					shadowCtx.clearRect(0,0,shadowCanvas.width,shadowCanvas.height);
-					shadowCtx.fillStyle = 'black';
+					shadowCtx.globalCompositeOperation = 'source-over';
+					shadowCtx.fillStyle = 'white';
+					shadowCtx.fillRect(0,0,shadowCanvas.width,shadowCanvas.height);
+					shadowCtx.fillStyle = '#546';
+					// Shadows shouldn't accumulate
 					shadowCtx.globalCompositeOperation = 'darken';
 					for( const drawCb of layer.shadows ) drawCb(drawContextFor(shadowCtx));
 
 					// Draw surfaces
-					layerCtx.clearRect(0,0,layerCanvas.width,layerCanvas.height);
-					drawContext.ctx2d = layerCtx;
-					for( const drawCb of layer.surfaces ) drawCb(drawContextFor(layerCtx));
+					surfaceCtx.clearRect(0,0,surfaceCanvas.width,surfaceCanvas.height);
+					surfaceCtx.globalCompositeOperation = 'source-over';
+					for( const drawCb of layer.surfaces ) drawCb(drawContextFor(surfaceCtx));
+
+					// Crop the shadow layer to the opaque parts of the surface layer.
+					// I expected multiply to do this (it would work if alpha was multiplied)
+					// but it does not, so extra step.
+					shadowCtx.globalCompositeOperation = 'destination-in';
+					shadowCtx.drawImage(surfaceCanvas, 0, 0);
 
 					// Apply shadows to surfaces
-					layerCtx.save();	
-					layerCtx.globalCompositeOperation = 'source-atop';
-					layerCtx.globalAlpha = shadowIntensity;
-					layerCtx.drawImage(shadowCanvas, 0, 0);
-					layerCtx.restore();
+					surfaceCtx.globalCompositeOperation = 'multiply';
+					surfaceCtx.drawImage(shadowCanvas, 0, 0);
 
 					// Composite shaded surfaces onto main context
-					mainCtx.drawImage(layerCanvas, 0, 0);
+					mainCtx.drawImage(surfaceCanvas, 0, 0);
 				}
 
 				// Lights can be drawn directly onto main context
@@ -563,7 +568,7 @@ export function doShadowDemo(canv:HTMLCanvasElement) {
 
 		renderStats.endTime = performance.now();
 		previousRenderDuration = renderStats.endTime - renderStats.startTime;
-		console.log(`Rendering took ${previousRenderDuration} ms`);
+		//console.log(`Rendering took ${previousRenderDuration} ms`);
 	}
 
 	const worldViewCanvasManager = new WorldViewCanvasManager(canv);
@@ -576,7 +581,7 @@ export function doShadowDemo(canv:HTMLCanvasElement) {
 		const targetWidth = Math.floor(canvas.clientWidth / pixelSize);
 		const targetHeight = Math.floor(canvas.clientHeight / pixelSize);
 		this.setCanvasSize(targetWidth, targetHeight);
-		setCanvasSize(layerCanvas, targetWidth, targetHeight);
+		setCanvasSize(surfaceCanvas, targetWidth, targetHeight);
 		setCanvasSize(shadowCanvas, targetWidth, targetHeight);
 		
 		//console.log(`prepaint!  ${canvas.width} x ${canvas.height}`);

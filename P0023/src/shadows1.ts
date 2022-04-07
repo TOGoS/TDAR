@@ -18,7 +18,13 @@ type CanvasPixel = number & { [UNIT_SYMBOL]?: "canvas-pixel" };
 type ClientPixel = number & { [UNIT_SYMBOL]?: "client-pixel" };
 type WorldUnit   = number & { [UNIT_SYMBOL]?: "world-unit" };
 
-type DrawCallback = (ctx:CanvasRenderingContext2D) => void;
+interface DrawContext {
+	ctx2d : CanvasRenderingContext2D;
+	/** Screen space clip rectangle */
+	clipRect : AABB2D<CanvasPixel>;
+}
+
+type DrawCallback = (ctx:DrawContext) => void;
 
 interface ShadowConfig {
 	offsetPerLayer: { x:number, y: number }, // Before scaling
@@ -141,9 +147,6 @@ const renderParams = {
 	maxOverlapBeforeSplittingShadows: 64,
 	smoothingEnabled: false,
 };
-const renderBounds = {
-	minX: 0, minY: 0, maxX: 0, maxY: 0,
-};
 const renderStats = {
 	fullyDrawnShadowCount: 0,
 	edgeDrawnShadowCount: 0,
@@ -161,15 +164,16 @@ const renderStats = {
 	}
 };
 
-function fillShadowRect(ctx:CanvasRenderingContext2D, x0:number, y0:number, w:number, h:number) {
-	const x1 = Math.min(renderBounds.maxX, x0+w)
+function fillShadowRect(ctx:DrawContext, x0:number, y0:number, w:number, h:number) {
+	const renderBounds = ctx.clipRect;
+	const x1 = Math.min(ctx.clipRect.maxX, x0+w)
 	const y1 = Math.min(renderBounds.maxY, y0+h)
 	x0 = Math.max(renderBounds.minX, x0);
 	y0 = Math.max(renderBounds.minY, y0);
 	if( x1 > x0 && y1 > y0 ) {
 		w = x1-x0;
 		h = y1-y0;
-		ctx.fillRect(x0, y0, w, h);
+		ctx.ctx2d.fillRect(x0, y0, w, h);
 		renderStats.shadowRectCount += 1;
 		renderStats.shadowPixelCount += w*h;
 	}
@@ -199,10 +203,11 @@ class RectRenderable implements Prerenderable {
 		const drawY1 = drawY0 + drawHeight;
 		queue.addSurface(
 			layer,
-			(ctx) => {
-				ctx.fillStyle = this.color;
-				ctx.strokeStyle = '#000';
-				ctx.fillRect(
+			(drawCtx) => {
+				const ctx2d = drawCtx.ctx2d;
+				ctx2d.fillStyle = this.color;
+				ctx2d.strokeStyle = '#000';
+				ctx2d.fillRect(
 					drawX0, drawY0,
 					drawWidth, drawHeight,
 				)
@@ -230,7 +235,7 @@ class RectRenderable implements Prerenderable {
 					)
 				});
 				*/
-				queue.addShadow(l, (ctx2d) => {
+				queue.addShadow(l, (drawCtx) => {
 					const shadX0 = Math.floor(x + scale * (ctx.shadowConfig.offsetPerLayer.x * zDist - this.width/2));
 					const shadY0 = Math.floor(y + scale * (ctx.shadowConfig.offsetPerLayer.y * zDist - this.height/2));
 					const shadX1 = shadX0 + drawWidth;
@@ -263,11 +268,11 @@ class RectRenderable implements Prerenderable {
 							horizShadX0 = shadX0;
 							horizShadX1 = drawX0;
 						}
-						fillShadowRect(ctx2d, shadX0, vertShadY0, drawWidth, vertShadY1-vertShadY0);
-						fillShadowRect(ctx2d, horizShadX0, horizShadY0, horizShadX1-horizShadX0, horizShadY1-horizShadY0);
+						fillShadowRect(drawCtx, shadX0, vertShadY0, drawWidth, vertShadY1-vertShadY0);
+						fillShadowRect(drawCtx, horizShadX0, horizShadY0, horizShadX1-horizShadX0, horizShadY1-horizShadY0);
 						++renderStats.edgeDrawnShadowCount;
 					} else {
-						fillShadowRect(ctx2d, shadX0, shadY0, drawWidth, drawHeight);
+						fillShadowRect(drawCtx, shadX0, shadY0, drawWidth, drawHeight);
 						++renderStats.fullyDrawnShadowCount;
 					}
 				});
@@ -423,12 +428,17 @@ function parseQueryString(qs:string) : Map<string,string> {
  */
 export function doShadowDemo(canv:HTMLCanvasElement) {
 	console.log("Hello, world!");
-
+	
 	const layerCanvas = document.createElement("canvas");
 	layerCanvas.style.imageRendering = 'pixelated'; // Shouldn't matter because the canvas is never drawn to the page!
 
 	const shadowCanvas = document.createElement("canvas");
 	shadowCanvas.style.imageRendering = 'pixelated'; // Shouldn't matter because the canvas is never drawn to the page!
+
+	function setCanvasSize(canv:HTMLCanvasElement, width:number, height:number) {
+		if( canv.width != width ) canv.width = width;
+		if( canv.height != height ) canv.height = height;
+	}
 
 	const shadowIntensity = 0.5;
 
@@ -447,39 +457,29 @@ export function doShadowDemo(canv:HTMLCanvasElement) {
 		},
 		queue
 	};
+	const drawContext : Partial<DrawContext> = {
+		clipRect: prerenderContext.clipRect,
+	};
+	function drawContextFor(ctx2d:CanvasRenderingContext2D) : DrawContext {
+		drawContext.ctx2d = ctx2d;
+		return drawContext as DrawContext;
+	}
 
-	function render(paintArg:PaintArg) {
+	function getHashParams() {
 		let ha = window.location.hash;
 		if( ha.startsWith('#') ) ha = ha.substring(1);
-		const hashParams = parseQueryString(ha);
+		return parseQueryString(ha);
+	}
 
+	let hashParams = getHashParams();
+
+	function render(paintArg:PaintArg) {
 		renderParams.maxOverlapBeforeSplittingShadows = +(hashParams.get("mobss") ?? 999999);
 		renderParams.smoothingEnabled = parseBoolean(hashParams.get("smoothing-enabled"), false);
-		const scale = +(hashParams.get("scale") ?? "24");
 
 		const previousRenderStartTime = renderStats.startTime;
 		renderStats.reset();
 		renderStats.startTime = performance.now();
-
-		const aspectRatio = canv.clientWidth / canv.clientHeight;
-		const targetHeight = Math.min(canv.clientHeight, +(hashParams.get("max-height") ?? 768));
-		const targetWidth = Math.floor(targetHeight * aspectRatio);
-
-		if( canv.width != targetWidth || canv.height != targetHeight ) {
-			canv.width = targetWidth;
-			canv.height = targetHeight;
-		
-			layerCanvas.width = targetWidth;
-			layerCanvas.height = targetHeight;
-		
-			shadowCanvas.width = targetWidth;
-			shadowCanvas.height = targetHeight;
-		}
-
-		renderBounds.minX = 0;
-		renderBounds.minY = 0;
-		renderBounds.maxX = targetWidth;
-		renderBounds.maxY = targetHeight;
 
 		const layerCtx = layerCanvas.getContext('2d');
 		const shadowCtx = shadowCanvas.getContext('2d');
@@ -509,17 +509,19 @@ export function doShadowDemo(canv:HTMLCanvasElement) {
 			mainCtx.fillRect(0, 0, canv.width, canv.height);
 			// Could draw a background or whatever at this point
 
+
 			for( const layer of layers ) {
 				if( layer.surfaces.length > 0 ) {
 					// Draw shadows
 					shadowCtx.clearRect(0,0,shadowCanvas.width,shadowCanvas.height);
 					shadowCtx.fillStyle = 'black';
 					shadowCtx.globalCompositeOperation = 'darken';
-					for( const drawCb of layer.shadows ) drawCb(shadowCtx);
+					for( const drawCb of layer.shadows ) drawCb(drawContextFor(shadowCtx));
 
 					// Draw surfaces
 					layerCtx.clearRect(0,0,layerCanvas.width,layerCanvas.height);
-					for( const drawCb of layer.surfaces ) drawCb(layerCtx);
+					drawContext.ctx2d = layerCtx;
+					for( const drawCb of layer.surfaces ) drawCb(drawContextFor(layerCtx));
 
 					// Apply shadows to surfaces
 					layerCtx.save();	
@@ -536,7 +538,7 @@ export function doShadowDemo(canv:HTMLCanvasElement) {
 				if( layer.lights.length > 0 ) {
 					mainCtx.save();
 					mainCtx.globalCompositeOperation = 'lighter'; // Not perfact since lower layer needs to be opaque, but it usually will be
-					for( const drawCb of layer.lights ) drawCb(mainCtx);
+					for( const drawCb of layer.lights ) drawCb(drawContextFor(mainCtx));
 					mainCtx.restore();
 				}
 			}
@@ -545,7 +547,7 @@ export function doShadowDemo(canv:HTMLCanvasElement) {
 			const messages = [
 				`Frame interval: ${renderStats.startTime - previousRenderStartTime}ms`,
 				`Render duration: ${previousRenderDuration}ms`,
-				`Size: ${targetWidth} x ${targetHeight}; mobss: ${renderParams.maxOverlapBeforeSplittingShadows}`,
+				`Size: ${canv.width} x ${canv.height}; mobss: ${renderParams.maxOverlapBeforeSplittingShadows}`,
 				`Shadows drawn fully: ${renderStats.fullyDrawnShadowCount}, shadows drawn fragmented: ${renderStats.edgeDrawnShadowCount}`,
 				`Total shadow rectangles: ${renderStats.shadowRectCount}`,
 				`Total shadow pixels: ${renderStats.shadowPixelCount}`,
@@ -566,14 +568,17 @@ export function doShadowDemo(canv:HTMLCanvasElement) {
 
 	const worldViewCanvasManager = new WorldViewCanvasManager(canv);
 	worldViewCanvasManager.initializeInputHandlers();
-	worldViewCanvasManager.scale = 24;
+	worldViewCanvasManager.scale = +(hashParams.get("scale") ?? "24");
 	worldViewCanvasManager.prepaint = function(this:WorldViewCanvasManager) {
+		hashParams = getHashParams();
 		const canvas = this.canvas;
-		const pixelSize = 2;
-		this.setCanvasSize(
-			Math.floor(canvas.clientWidth / pixelSize),
-			Math.floor(canvas.clientHeight / pixelSize)
-		);
+		const pixelSize = +(hashParams.get("pixel-size") ?? "2");
+		const targetWidth = Math.floor(canvas.clientWidth / pixelSize);
+		const targetHeight = Math.floor(canvas.clientHeight / pixelSize);
+		this.setCanvasSize(targetWidth, targetHeight);
+		setCanvasSize(layerCanvas, targetWidth, targetHeight);
+		setCanvasSize(shadowCanvas, targetWidth, targetHeight);
+		
 		//console.log(`prepaint!  ${canvas.width} x ${canvas.height}`);
 		this.setFocuxPixel(
 			Math.floor(canvas.width / 2),

@@ -41,6 +41,18 @@ interface ShadowVolume {
 	draw(this:this, ctx:ShadowDrawContext) : void;
 }
 
+/*
+class CubeShadowVolume implements ShadowVolume {
+	cubeBounds : AABB3D<CanvasPixel> = emptyAabb3d();
+	bounds : AABB3D<CanvasPixel> = emptyAAbb3d();
+	fix(lightVec:Vec) {
+
+	}
+
+	draw(this:this, ctx:ShadowDrawContext) : void;
+}
+*/
+
 interface RenderItemQueue {
 	addSurface(layer:number, cb:DrawCallback) : void;
 	addShadowVolume(lightId:number, v:ShadowVolume) : void;
@@ -78,7 +90,7 @@ class ARenderItemQueue implements RenderItemQueue {
 		this.#layerCount = Math.max(this.#layerCount, index+1);
 		return layer;
 	}
-	
+
 	addShadowVolume(_lightId:number, v:ShadowVolume) : void {
 		// For now there is only one light
 		// TODO: separate shadow lists for each light

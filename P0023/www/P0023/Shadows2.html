@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Shadows</title>
+<style>/* <![CDATA[ */
+	* {
+		box-sizing: border-box;
+	}
+
+	body {
+		font-family: Verdana, Geneva, Tahoma, sans-serif;
+		margin: 0;
+		padding: 0;
+		background-color: #666;
+		display: flex;
+		flex-direction: column;
+		justify-items: stretch;
+	}
+	body > .world-view {
+		width: 100vw;
+		height: 100vh;
+	}
+
+	body > * {
+		margin: 0;
+	}
+
+	.overlay {
+		position: fixed;
+		background-color: #181818;
+		opacity: 0.95;
+		color: #ccc;
+		border: 1px solid #888;
+	}
+	.overlay h2 {
+		margin: 0;
+		padding: 4px 8px;
+	}
+	.overlay .status-item {
+		margin: 0;
+		padding: 4px 8px;
+	}
+	#local-hud {
+		position: fixed;
+		width: 50vw;
+		overflow: hidden;
+	}
+	input[type="text"] {
+		color: #F88;
+		margin: 2px;
+		border: 2px #333 inset;
+		border: 1px solid;
+		border-color: #222 #444 #555 #222;
+		background-color: black;
+	}
+
+	.successful-task-text {
+		color: limegreen;
+	}
+	.in-progress-task-text {
+		color: yellowgreen;
+	}
+	.failed-task-text {
+		color: red;
+	}
+
+	.world-view {
+		image-rendering: pixelated;
+	}
+/* ]]> */</style>
+</head>
+<body>
+
+<div class="overlay">
+	<h2>P0023 Shadows 2</h2>
+
+	<p>Click to change draw mode</p>
+	<p>Aux click to randomize shape</p>
+</div>
+
+<canvas id="world-view" class="world-view" style="margin: 0; padding: 0; background-color: #557;">
+
+</canvas>
+
+<script type="module">//<![CDATA[
+	import { doShadowDemo } from './shadows2.js';
+
+	doShadowDemo(document.getElementById('world-view'));
+//]]></script>
+
+</body>
+</html>

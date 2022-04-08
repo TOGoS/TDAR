@@ -32,7 +32,10 @@
 		color: #ccc;
 		border: 1px solid #888;
 	}
-	.overlay h2 {
+	.overlay > * {
+		margin: 4px 8px;
+	}
+	.overlay > h2 {
 		margin: 0;
 		padding: 4px 8px;
 	}
@@ -71,11 +74,13 @@
 </head>
 <body>
 
-<div class="overlay">
+<div class="overlay" style="right: 0" id="info-overlay">
 	<h2>P0023 Shadows 2</h2>
 
 	<p>Click to change draw mode</p>
-	<p>Aux click to randomize shape</p>
+	<p>Middle-click to randomize shape</p>
+	<button onclick="document.getElementById('info-overlay').style.display = 'none'">Hide</button>
+	<button id="randomize-button">Randomize</button>
 </div>
 
 <canvas id="world-view" class="world-view" style="margin: 0; padding: 0; background-color: #557;">
@@ -83,9 +88,14 @@
 </canvas>
 
 <script type="module">//<![CDATA[
-	import { doShadowDemo } from './shadows2.js';
+	import { doShadowDemo,  } from './shadows2.js';
 
-	doShadowDemo(document.getElementById('world-view'));
+	const shadem = doShadowDemo({
+		canvas: document.getElementById('world-view'),
+	});
+	document.getElementById('randomize-button').addEventListener('click', () => {
+		shadem.randomize();
+	});
 //]]></script>
 
 </body>

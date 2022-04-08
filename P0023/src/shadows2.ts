@@ -135,10 +135,9 @@ function shapeToPath(shape:Shape2D, xf:TransformationMatrix2D, ctx2d:CanvasRende
 	ctx2d.lineTo(xfPoints[0].x, xfPoints[0].y);
 }
 
-let shape = generateShape();
 let drawMode = 2;
 
-function redraw(canvas:HTMLCanvasElement) {
+function redraw(shape:Shape2D, canvas:HTMLCanvasElement) {
 	canvas.width = canvas.clientWidth;
 	canvas.height = canvas.clientHeight;
 	const scale = Math.min(canvas.width, canvas.height) / 12;
@@ -191,18 +190,37 @@ function redraw(canvas:HTMLCanvasElement) {
 	ctx2d.restore();
 }
 
-export function doShadowDemo(canvas:HTMLCanvasElement) : void {
-	requestAnimationFrame
-	redraw(canvas);
+export function doShadowDemo(params:{canvas:HTMLCanvasElement}) {
+	const canvas = params.canvas;
+	let shape = generateShape();
+
+	let redrawRequested = false;
+	function requestRedraw() {
+		if( redrawRequested ) return;
+		requestAnimationFrame(() => {
+			redraw(shape, canvas);
+			redrawRequested = false;
+		});
+		redrawRequested = true;
+	}
+
+	requestRedraw();
 	globalThis.addEventListener("resize", () => {
-		redraw(canvas);
+		requestRedraw();
 	});
 	canvas.addEventListener("click", () => {
 		++drawMode;
-		redraw(canvas);
+		requestRedraw();
 	});
-	canvas.addEventListener("auxclick", () => {
+	canvas.addEventListener("auxclick", (evt:MouseEvent) => {
+		if( evt.button != 1 ) return;
 		shape = generateShape();
-		redraw(canvas);
+		requestRedraw();
 	})
+	return {
+		randomize() {
+			shape = generateShape();
+			requestRedraw();
+		}
+	};
 }

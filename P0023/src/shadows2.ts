@@ -16,10 +16,10 @@ import Vector2D from 'SGP0019PACKAGES/tdvectormath@0.1/Vector2D.ts';
 import * as xf2dutil from 'SGP0019PACKAGES/tdvectormath@0.1/matrix2dutil.ts';
 import * as v2dutil from 'SGP0019PACKAGES/tdvectormath@0.1/vector2dutil.ts';
 
-interface Polygon2D<T=number> {
+export interface Polygon2D<T=number> {
 	points : Vector2D<T>[];
 }
-interface Shape2D<T=number> {
+export interface Shape2D<T=number> {
 	polygons: Polygon2D<T>[];
 }
 
@@ -34,15 +34,20 @@ function transformShape(s:Shape2D, xf:TransformationMatrix2D) : Shape2D {
 	}
 }
 
-function generateShape() : Shape2D<number> {
+
+
+export function generateShape(opts:{
+	outerRadius?: number,
+}={}) : Shape2D<number> {
 	const ang0 = Math.random()*Math.PI;
 	const ptct = 3 + Math.floor(Math.random()*20);
+	const outerRadius = (opts.outerRadius ?? 5);
 	const polygons : Polygon2D[] = [];
 	{
 		const points : Vector2D<number>[] = [];
 		for( let i=0; i<ptct; ++i ) {
 			const ang = ang0 + 2*Math.PI*i/ptct;
-			const amp = 3 + Math.random()*2;
+			const amp = (0.5 + Math.random() * 0.5)*outerRadius;
 			points.push({
 				x: Math.cos(ang) * amp,
 				y: Math.sin(ang) * amp,
@@ -53,18 +58,18 @@ function generateShape() : Shape2D<number> {
 	if( Math.random() < 0.5 ) {
 		// Make a hole!
 		const points : Vector2D<number>[] = [];
-		const interiorAmp = Math.random()*2;
+		const interiorRadius = Math.random()*outerRadius/2;
 		const interiorPtct = 3+Math.floor(Math.random()*5);
 		const interiorPt = {
-			x: Math.cos(ang0) * interiorAmp,
-			y: Math.sin(ang0) * interiorAmp,
+			x: Math.cos(ang0) * interiorRadius,
+			y: Math.sin(ang0) * interiorRadius,
 		}
 		points.push(interiorPt);
 		for( let j=0; j<interiorPtct; ++j ) {
 			const ang = ang0 - 2*Math.PI*j/interiorPtct;
 			points.push({
-				x: Math.cos(ang) * interiorAmp,
-				y: Math.sin(ang) * interiorAmp,
+				x: Math.cos(ang) * interiorRadius,
+				y: Math.sin(ang) * interiorRadius,
 			});
 		}
 		polygons.push({points});
@@ -98,24 +103,24 @@ function polygonHullish(shape:Polygon2D, xfA:TransformationMatrix2D, xfB:Transfo
 		points: pointsD
 	};
 }
-function shapeHullish(shape:Shape2D, xfA:TransformationMatrix2D, xfB:TransformationMatrix2D) : Shape2D {
+export function shapeHullish(shape:Shape2D, xfA:TransformationMatrix2D, xfB:TransformationMatrix2D) : Shape2D {
 	return {
 		polygons: shape.polygons.map(poly => polygonHullish(poly, xfA, xfB))
 	};
 }
 
-function polygonToPath(shape:Polygon2D, xf:TransformationMatrix2D, ctx2d:CanvasRenderingContext2D) : void {
+export function polygonToPath(shape:Polygon2D, xf:TransformationMatrix2D, ctx2d:CanvasRenderingContext2D) : void {
 	if( shape.points.length == 0 ) return;
-
+	
 	const xfPoints = transformPolygon(shape, xf).points;
-
+	
 	ctx2d.moveTo(xfPoints[0].x, xfPoints[0].y);
 	for( let i=1; i<xfPoints.length; ++i ) {
 		ctx2d.lineTo(xfPoints[i].x, xfPoints[i].y);
 	}
 	ctx2d.lineTo(xfPoints[0].x, xfPoints[0].y);
 }
-function shapeToPath(shape:Shape2D, xf:TransformationMatrix2D, ctx2d:CanvasRenderingContext2D) : void {
+export function shapeToPath(shape:Shape2D, xf:TransformationMatrix2D, ctx2d:CanvasRenderingContext2D) : void {
 	for( const poly of shape.polygons ) {
 		polygonToPath(poly, xf, ctx2d);
 	}

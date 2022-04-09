@@ -20,6 +20,15 @@ export function angleBetween(a:Vector2D, b:Vector2D) : number {
 	return Math.atan2(determinant(a, b), dotProduct(a, b));
 }
 
+export function add( ...vectors:Vector2D[] ):Vector2D {
+	let x = 0, y = 0, z = 0;
+	for( const v in vectors ) {
+		x += vectors[v].x;
+		y += vectors[v].y;
+	}
+	return {x,y};
+}
+
 export function subtract(a:Vector2D, b:Vector2D) : Vector2D {
 	return {
 		x: a.x - b.x,

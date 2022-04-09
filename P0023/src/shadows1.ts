@@ -3,14 +3,15 @@
 /// <reference lib="dom"/>
 // /// <reference lib="deno.ns"/>
 
-import { TransformationMatrix2D, Vector3D, AABB2D, AABB3D } from 'SGP0019PACKAGES/tdvectormath@0.1/types.ts';
-import * as xf2dutil from 'SGP0019PACKAGES/tdvectormath@0.1/matrix2dutil.ts';
+import { Vector3D, AABB2D, AABB3D } from 'SGP0019PACKAGES/tdvectormath@0.1/types.ts';
 import * as aabb3dutil from 'SGP0019PACKAGES/tdvectormath@0.1/aabb3dutil.ts';
 import * as aabb2dutil from 'SGP0019PACKAGES/tdvectormath@0.1/aabb2dutil.ts';
-
+import * as xf2dutil from 'SGP0019PACKAGES/tdvectormath@0.1/matrix2dutil.ts';
+import * as vec2dutil from 'SGP0019PACKAGES/tdvectormath@0.1/vector2dutil.ts';
 import {
 	ZERO_VECTOR,
 } from 'SGP0019PACKAGES/tdvectormath@0.1/vector3dutil.ts';
+import { Shape2D, generateShape, shapeHullish, shapeToPath } from './shadows2.ts';
 import { WorldViewCanvasManager, PaintArg } from 'SGP0019PACKAGES/sgweb@0.1/gui/WorldViewCanvas.ts';
 
 const UNIT_SYMBOL = Symbol.for("http://ns.nuke24.net/Synx/unit");
@@ -41,18 +42,6 @@ interface ShadowVolume {
 	bounds : AABB3D<CanvasPixel>
 	draw(this:this, ctx:ShadowDrawContext) : void;
 }
-
-/*
-class CubeShadowVolume implements ShadowVolume {
-	cubeBounds : AABB3D<CanvasPixel> = emptyAabb3d();
-	bounds : AABB3D<CanvasPixel> = emptyAAbb3d();
-	fix(lightVec:Vec) {
-
-	}
-
-	draw(this:this, ctx:ShadowDrawContext) : void;
-}
-*/
 
 interface RenderItemQueue {
 	addSurface(layer:number, cb:DrawCallback) : void;
@@ -102,9 +91,11 @@ class ARenderItemQueue implements RenderItemQueue {
 		}
 	}
 	addSurface(layer:number, cb:DrawCallback) : void {
+		layer = Math.floor(layer);
 		this.#getLayer(layer).surfaces.push(cb);
 	}
 	addLight(layer:number, cb:DrawCallback) : void {
+		layer = Math.floor(layer);
 		this.#getLayer(layer).lights.push(cb);
 	}
 
@@ -179,112 +170,96 @@ const renderParams = {
 };
 const renderStats = {
 	fullyDrawnShadowCount: 0,
-	edgeDrawnShadowCount: 0,
-	shadowRectCount: 0,
-	shadowPixelCount: 0,
 	startTime: 0,
 	endTime: 0,
 	reset() {
 		this.startTime = 0;
 		this.endTime = 0;
-		this.edgeDrawnShadowCount = 0;
 		this.fullyDrawnShadowCount = 0;
-		this.shadowRectCount = 0;
-		this.shadowPixelCount = 0;
 	}
 };
 
-function fillShadowRect(ctx:DrawContext, x0:number, y0:number, w:number, h:number) {
-	const renderBounds = ctx.clipRect;
-	const x1 = Math.min(ctx.clipRect.maxX, x0+w)
-	const y1 = Math.min(renderBounds.maxY, y0+h)
-	x0 = Math.max(renderBounds.minX, x0);
-	y0 = Math.max(renderBounds.minY, y0);
-	if( x1 > x0 && y1 > y0 ) {
-		w = x1-x0;
-		h = y1-y0;
-		ctx.ctx2d.fillRect(x0, y0, w, h);
-		renderStats.shadowRectCount += 1;
-		renderStats.shadowPixelCount += w*h;
-	}
+interface Prism {
+	shape: Shape2D;
+	minZ: number;
+	maxZ: number;
 }
 
-class RectRenderable implements Prerenderable {
+function prismBounds(prism:Prism) {
+	const bounds = aabb3dutil.empty();
+	bounds.minZ = prism.minZ;
+	bounds.maxZ = prism.maxZ;
+	for( const poly of prism.shape.polygons ) {
+		for( const point of poly.points ) {
+			if( point.x < bounds.minX ) bounds.minX = point.x;
+			if( point.x > bounds.maxX ) bounds.maxX = point.x;
+			if( point.y < bounds.minY ) bounds.minY = point.y;
+			if( point.y > bounds.maxY ) bounds.maxY = point.y;
+		}
+	}
+	return bounds;
+}
+
+const SCRATCH_VECTOR = {x:0, y:0};
+
+class PrismRenderable implements Prerenderable {
 	bounds : AABB3D<WorldUnit>;
 
-	constructor(protected width:number, protected height:number, protected color:string) {
-		this.bounds = {
-			minX: -width/2, minY: -height/2, minZ: -0.5,
-			maxX: +width/2, maxY: +height/2, maxZ: +0.5,
-		}
+	constructor(protected prism:Prism, protected color:string) {
+		this.bounds = prismBounds(prism);
 	}
 
 	prerender(ctx:PrerenderContext) : void {
-		const pos = ctx.position;
+		const vv_pos = ctx.position;
 		const queue = ctx.queue;
-		const x = pos.x, y = pos.y, z = pos.z, scale = ctx.scale;
-		
-		const layer = Math.ceil(z);
-		const drawX0 = Math.floor(x - scale * this.width/2);
-		const drawY0 = Math.floor(y - scale * this.height/2);
-		const drawWidth = Math.ceil(scale * this.width);
-		const drawHeight = Math.ceil(scale * this.height);
-		const drawX1 = drawX0 + drawWidth;
-		const drawY1 = drawY0 + drawHeight;
+		/** 'pos' is VOLATILE!  extract components now. */
+		const x = vv_pos.x, y = vv_pos.y, z = vv_pos.z, scale = ctx.scale;
+		const xf = xf2dutil.multiply(
+			xf2dutil.fromTranslation(vv_pos),
+			xf2dutil.fromScale(scale),
+		);
+
+		const frontZ = z + this.prism.maxZ;
+		const backZ  = z + this.prism.minZ;
+		const shape = this.prism.shape;
+
 		queue.addSurface(
-			layer,
+			frontZ,
 			(drawCtx) => {
 				const ctx2d = drawCtx.ctx2d;
 				ctx2d.fillStyle = this.color;
-				ctx2d.strokeStyle = '#000';
-				ctx2d.fillRect(
-					drawX0, drawY0,
-					drawWidth, drawHeight,
-				)
-				/*
-				ctx.strokeRect(
-					position.x - position.scale * this.width/2,
-					position.y - position.scale * this.height/2,
-					position.scale * this.width,
-					position.scale * this.height,
-				)
-				*/
+				ctx2d.beginPath();
+				shapeToPath(shape, xf, ctx2d);
+				ctx2d.fill();
 			}
 		);
+		const sopl = ctx.shadowConfig.offsetPerLayer;
 		const shadowVolume = {
 			bounds: {
 				minX: -Infinity, minY: -Infinity, minZ: -Infinity,
 				maxX: +Infinity, maxY: +Infinity, maxZ: z,
 			},
 			draw(this:ShadowVolume, drawCtx:ShadowDrawContext) {
-				const zDist = this.bounds.maxZ - drawCtx.surfaceZ;
-				const shadX0 = Math.floor(drawX0 + scale * (ctx.shadowConfig.offsetPerLayer.x * zDist));
-				const shadY0 = Math.floor(drawY0 + scale * (ctx.shadowConfig.offsetPerLayer.y * zDist));
-				const shadX1 = shadX0 + drawWidth;
-				const shadY1 = shadY0 + drawHeight;
-				// If lots of overlap, draw two separate rectangles
-				let vertShadY0, vertShadY1, horizShadX0, horizShadX1, horizShadY0, horizShadY1;
-				if( shadY0 > drawY0 ) {
-					horizShadY0 = shadY0;
-					horizShadY1 = drawY1;
-					vertShadY0 = drawY1;
-					vertShadY1 = shadY1;
-				} else {
-					vertShadY0 = shadY0;
-					vertShadY1 = drawY0;							
-					horizShadY0 = drawY0;
-					horizShadY1 = shadY1;
-				}
-				if( shadX0 > drawX0 ) {
-					horizShadX0 = drawX1;
-					horizShadX1 = shadX1;
-				} else {
-					horizShadX0 = shadX0;
-					horizShadX1 = drawX0;
-				}
-				fillShadowRect(drawCtx, shadX0, vertShadY0, drawWidth, vertShadY1-vertShadY0);
-				fillShadowRect(drawCtx, horizShadX0, horizShadY0, horizShadX1-horizShadX0, horizShadY1-horizShadY0);
-				++renderStats.edgeDrawnShadowCount;
+				const frontZDist = Math.max(0, frontZ - drawCtx.surfaceZ);
+				const  backZDist = Math.max(0,  backZ - drawCtx.surfaceZ);
+				SCRATCH_VECTOR.x = x + scale * frontZDist * sopl.x;
+				SCRATCH_VECTOR.y = y + scale * frontZDist * sopl.y;
+				const frontXf = xf2dutil.multiply(
+					xf2dutil.fromTranslation(SCRATCH_VECTOR),
+					xf2dutil.fromScale(scale),
+				);
+				SCRATCH_VECTOR.x = x + scale *  backZDist * sopl.x;
+				SCRATCH_VECTOR.y = y + scale *  backZDist * sopl.y;
+				const backXf = xf2dutil.multiply(
+					xf2dutil.fromTranslation(SCRATCH_VECTOR),
+					xf2dutil.fromScale(scale),
+				);
+				const shadowShape = shapeHullish(shape, frontXf, backXf);
+				const ctx2d = drawCtx.ctx2d;
+				ctx2d.beginPath();
+				shapeToPath(shadowShape, xf2dutil.IDENTITY, ctx2d);
+				ctx2d.fill();
+				++renderStats.fullyDrawnShadowCount;
 			}
 		};
 		shadowVolume.draw = shadowVolume.draw.bind(shadowVolume);
@@ -383,7 +358,11 @@ function generateScene() : SceneGraphNode<void,void> {
 			x: 0, y: 0, z: 0,
 		},
 		scale: 1,
-		node: renderableSceneGraphNode(new RectRenderable(20, 20, SOME_COLORS[0])),
+		node: renderableSceneGraphNode(new PrismRenderable({
+			shape: generateShape({outerRadius: 15}),
+			maxZ: 0,
+			minZ: -1,
+		}, SOME_COLORS[0])),
 	});
 	for( let i=0; i<80; ++i ) {
 		const layer = Math.floor(1 + Math.random() * 3);
@@ -394,7 +373,11 @@ function generateScene() : SceneGraphNode<void,void> {
 				z: layer,
 			},
 			scale: 1,
-			node: renderableSceneGraphNode(new RectRenderable(2 + Math.floor(Math.random()*3), 2 + Math.floor(Math.random()*3), SOME_COLORS[layer]))
+			node: renderableSceneGraphNode(new PrismRenderable({
+				shape: generateShape({outerRadius: 2 + Math.random() * 3}),
+				maxZ: 0,
+				minZ: -1,
+			}, SOME_COLORS[layer]))
 		});
 	}
 	return g;
@@ -569,9 +552,7 @@ export function doShadowDemo(canv:HTMLCanvasElement) {
 				`Frame interval: ${renderStats.startTime - previousRenderStartTime}ms`,
 				`Render duration: ${previousRenderDuration}ms`,
 				`Size: ${canv.width} x ${canv.height}; mobss: ${renderParams.maxOverlapBeforeSplittingShadows}`,
-				`Shadows drawn fully: ${renderStats.fullyDrawnShadowCount}, shadows drawn fragmented: ${renderStats.edgeDrawnShadowCount}`,
-				`Total shadow rectangles: ${renderStats.shadowRectCount}`,
-				`Total shadow pixels: ${renderStats.shadowPixelCount}`,
+				`Shadows drawn fully: ${renderStats.fullyDrawnShadowCount}`,
 				`Smoothing enabledd: ${renderParams.smoothingEnabled}`,
 			];
 

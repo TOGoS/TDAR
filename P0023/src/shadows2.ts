@@ -49,33 +49,43 @@ function subtractVector2d(a:Vector2D, b:Vector2D) : Vector2D {
 	};
 }
 
-interface Shape2D<T=number> {
+interface Polygon2D<T=number> {
 	points : Vector2D<T>[];
 }
+interface Shape2D<T=number> {
+	polygons: Polygon2D<T>[];
+}
 
-function getShapePoints(s:Shape2D, xf:TransformationMatrix2D) : Vector2D[] {
-	return s.points.map(p => transformVector2d(xf, p));
+function transformPolygon(poly:Polygon2D, xf:TransformationMatrix2D) : Polygon2D {
+	return {
+		points: poly.points.map(point => transformVector2d(xf, point))
+	}
 }
 function transformShape(s:Shape2D, xf:TransformationMatrix2D) : Shape2D {
 	return {
-		points: getShapePoints(s, xf)
+		polygons: s.polygons.map(poly => transformPolygon(poly, xf))
 	}
 }
 
 function generateShape() : Shape2D<number> {
 	const ang0 = Math.random()*Math.PI;
-	const points : Vector2D<number>[] = [];
 	const ptct = 3 + Math.floor(Math.random()*20);
-	for( let i=0; i<ptct; ++i ) {
-		const ang = ang0 + 2*Math.PI*i/ptct;
-		const amp = 3 + Math.random()*2;
-		points.push({
-			x: Math.cos(ang) * amp,
-			y: Math.sin(ang) * amp,
-		});
+	const polygons : Polygon2D[] = [];
+	{
+		const points : Vector2D<number>[] = [];
+		for( let i=0; i<ptct; ++i ) {
+			const ang = ang0 + 2*Math.PI*i/ptct;
+			const amp = 3 + Math.random()*2;
+			points.push({
+				x: Math.cos(ang) * amp,
+				y: Math.sin(ang) * amp,
+			});
+		}
+		polygons.push({points});
 	}
 	if( Math.random() < 0.5 ) {
-		points.push(points[0]);
+		// Make a hole!
+		const points : Vector2D<number>[] = [];
 		const interiorAmp = Math.random()*2;
 		const interiorPtct = 3+Math.floor(Math.random()*5);
 		const interiorPt = {
@@ -83,21 +93,21 @@ function generateShape() : Shape2D<number> {
 			y: Math.sin(ang0) * interiorAmp,
 		}
 		points.push(interiorPt);
-		for( let j=interiorPtct-1; j>0; --j ) {
-			const ang = ang0 + 2*Math.PI*j/interiorPtct;
+		for( let j=0; j<interiorPtct; ++j ) {
+			const ang = ang0 - 2*Math.PI*j/interiorPtct;
 			points.push({
 				x: Math.cos(ang) * interiorAmp,
 				y: Math.sin(ang) * interiorAmp,
 			});
 		}
-		points.push(interiorPt);
+		polygons.push({points});
 	}
-	return { points };
+	return { polygons };
 }
 
-function hullish(shape:Shape2D, xfA:TransformationMatrix2D, xfB:TransformationMatrix2D) : Shape2D {
-	let pointsA = getShapePoints(shape, xfA);
-	let pointsB = getShapePoints(shape, xfB);
+function polygonHullish(shape:Polygon2D, xfA:TransformationMatrix2D, xfB:TransformationMatrix2D) : Polygon2D {
+	let pointsA = transformPolygon(shape, xfA).points
+	let pointsB = transformPolygon(shape, xfB).points;
 	const pointsD:Vector2D<number>[] = [];
 
 	const nextVec = subtractVector2d(pointsA[0], pointsA[pointsA.length-1]);
@@ -121,19 +131,29 @@ function hullish(shape:Shape2D, xfA:TransformationMatrix2D, xfB:TransformationMa
 		points: pointsD
 	};
 }
+function shapeHullish(shape:Shape2D, xfA:TransformationMatrix2D, xfB:TransformationMatrix2D) : Shape2D {
+	return {
+		polygons: shape.polygons.map(poly => polygonHullish(poly, xfA, xfB))
+	};
+}
 
-function shapeToPath(shape:Shape2D, xf:TransformationMatrix2D, ctx2d:CanvasRenderingContext2D) : void {
+function polygonToPath(shape:Polygon2D, xf:TransformationMatrix2D, ctx2d:CanvasRenderingContext2D) : void {
 	if( shape.points.length == 0 ) return;
 
-	const xfPoints = getShapePoints(shape, xf);
+	const xfPoints = transformPolygon(shape, xf).points;
 
-	ctx2d.beginPath();
 	ctx2d.moveTo(xfPoints[0].x, xfPoints[0].y);
 	for( let i=1; i<xfPoints.length; ++i ) {
 		ctx2d.lineTo(xfPoints[i].x, xfPoints[i].y);
 	}
 	ctx2d.lineTo(xfPoints[0].x, xfPoints[0].y);
 }
+function shapeToPath(shape:Shape2D, xf:TransformationMatrix2D, ctx2d:CanvasRenderingContext2D) : void {
+	for( const poly of shape.polygons ) {
+		polygonToPath(poly, xf, ctx2d);
+	}
+}
+
 
 let drawMode = 2;
 
@@ -145,14 +165,12 @@ function redraw(shape:Shape2D, canvas:HTMLCanvasElement) {
 	const ctx2d = canvas.getContext('2d');
 	if( ctx2d == undefined ) return;
 
-	const shadowShift = {x:1, y:1};
-
 	const scaleXf = scaleToTransform2d(scale);
 	const xfObj = multiplyTransform2d(scaleXf, translationToTransform2d({x:-1, y:-1}))
 	const xfA = multiplyTransform2d(scaleXf, translationToTransform2d({x:1, y:1}));
 	const xfB = multiplyTransform2d(scaleXf, translationToTransform2d({x:3, y:3}));
 
-	const theHullish = hullish(shape, xfA, xfB);
+	const theHullish = shapeHullish(shape, xfA, xfB);
 
 	ctx2d.clearRect(0,0,canvas.width,canvas.height);
 
@@ -162,10 +180,12 @@ function redraw(shape:Shape2D, canvas:HTMLCanvasElement) {
 	ctx2d.translate(canvas.width/2, canvas.height/2);
 	if( drawMode >= 0 ) {
 		ctx2d.fillStyle = '#00000080';
+		ctx2d.beginPath();
 		shapeToPath(theHullish, IDENTITY_TRANSFORMATION_MATRIX, ctx2d);
 		ctx2d.fill();
 
 		ctx2d.fillStyle = '#9090A0FF';
+		ctx2d.beginPath();
 		shapeToPath(shape, xfObj, ctx2d);
 		ctx2d.fill();
 	}
@@ -173,6 +193,7 @@ function redraw(shape:Shape2D, canvas:HTMLCanvasElement) {
 	if( drawMode >= 2 ) {
 		ctx2d.strokeStyle = 'black';
 		ctx2d.lineWidth = 8;
+		ctx2d.beginPath();
 		shapeToPath(theHullish, IDENTITY_TRANSFORMATION_MATRIX, ctx2d);
 		ctx2d.stroke();
 	}
@@ -180,10 +201,12 @@ function redraw(shape:Shape2D, canvas:HTMLCanvasElement) {
 	if( drawMode >= 1 ) {
 		ctx2d.strokeStyle = '#FF8000FF';
 		ctx2d.lineWidth = 2;
+		ctx2d.beginPath();
 		shapeToPath(shape, xfA, ctx2d);
 		ctx2d.stroke();
 
 		ctx2d.strokeStyle = '#FF0000FF';
+		ctx2d.beginPath();
 		shapeToPath(shape, xfB, ctx2d);
 		ctx2d.stroke();
 	}

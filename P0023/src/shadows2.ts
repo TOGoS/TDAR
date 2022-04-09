@@ -11,43 +11,10 @@
 // In either system, a polygon drawn with sin(ang),cos(ang), where ang is increasing,
 // will be front-facing.
 
-import {
-	Vector2D,
-	TransformationMatrix2D,
-	scaleToTransform2d,
-	multiplyTransform2d,
-	transformVector2d,
-	translationToTransform2d,
-	IDENTITY_TRANSFORMATION_MATRIX,
-} from './vectormath.ts';
-
-function isZero(vec:Vector2D<number>) {
-	return vec.x == 0 && vec.y == 0;
-}
-function vectorLength(vec:Vector2D<number>) : number {
-	return Math.sqrt(vec.x*vec.x + vec.y*vec.y);
-}
-
-function dotProduct(a:Vector2D<number>, b:Vector2D<number>) : number {
-	return a.x*b.x + a.y*b.y;
-}
-function determinant(a:Vector2D<number>, b:Vector2D<number>) : number {
-	return a.x*b.y - a.y*b.x;
-}
-function angleBetween(a:Vector2D<number>, b:Vector2D<number>) : number {
-	if( isZero(a) || isZero(b) ) return 0; // *shrug*
-
-	// https://stackoverflow.com/questions/14066933/direct-way-of-computing-clockwise-angle-between-2-vectors
-
-	return Math.atan2(determinant(a, b), dotProduct(a, b));
-}
-
-function subtractVector2d(a:Vector2D, b:Vector2D) : Vector2D {
-	return {
-		x: a.x - b.x,
-		y: a.y - b.y,
-	};
-}
+import TransformationMatrix2D from 'SGP0019PACKAGES/tdvectormath@0.1/TransformationMatrix2D.ts';
+import Vector2D from 'SGP0019PACKAGES/tdvectormath@0.1/Vector2D.ts';
+import * as xf2dutil from 'SGP0019PACKAGES/tdvectormath@0.1/matrix2dutil.ts';
+import * as v2dutil from 'SGP0019PACKAGES/tdvectormath@0.1/vector2dutil.ts';
 
 interface Polygon2D<T=number> {
 	points : Vector2D<T>[];
@@ -58,7 +25,7 @@ interface Shape2D<T=number> {
 
 function transformPolygon(poly:Polygon2D, xf:TransformationMatrix2D) : Polygon2D {
 	return {
-		points: poly.points.map(point => transformVector2d(xf, point))
+		points: poly.points.map(point => xf2dutil.multiplyVector(xf, point))
 	}
 }
 function transformShape(s:Shape2D, xf:TransformationMatrix2D) : Shape2D {
@@ -110,18 +77,18 @@ function polygonHullish(shape:Polygon2D, xfA:TransformationMatrix2D, xfB:Transfo
 	let pointsB = transformPolygon(shape, xfB).points;
 	const pointsD:Vector2D<number>[] = [];
 
-	const nextVec = subtractVector2d(pointsA[0], pointsA[pointsA.length-1]);
-	const switchVec = subtractVector2d(pointsB[0], pointsA[pointsA.length-1]);
-	if( angleBetween(switchVec, nextVec) > 0 ) {
+	const nextVec = v2dutil.subtract(pointsA[0], pointsA[pointsA.length-1]);
+	const switchVec = v2dutil.subtract(pointsB[0], pointsA[pointsA.length-1]);
+	if( v2dutil.angleBetween(switchVec, nextVec) > 0 ) {
 		[pointsA, pointsB] = [pointsB, pointsA];
 	}
 
 	for( let i=0; i < pointsA.length; ++i ) {
 		pointsD.push(pointsA[i]);
 		const iNext = (i+1) % pointsA.length;
-		const nextVec = subtractVector2d(pointsA[iNext], pointsA[i]);
-		const switchVec = subtractVector2d(pointsB[i], pointsA[i]);
-		if( angleBetween(switchVec, nextVec) > 0 ) {
+		const nextVec = v2dutil.subtract(pointsA[iNext], pointsA[i]);
+		const switchVec = v2dutil.subtract(pointsB[i], pointsA[i]);
+		if( v2dutil.angleBetween(switchVec, nextVec) > 0 ) {
 			// Switch!
 			pointsD.push(pointsB[i]);
 			[pointsA, pointsB] = [pointsB, pointsA];
@@ -165,10 +132,10 @@ function redraw(shape:Shape2D, canvas:HTMLCanvasElement) {
 	const ctx2d = canvas.getContext('2d');
 	if( ctx2d == undefined ) return;
 
-	const scaleXf = scaleToTransform2d(scale);
-	const xfObj = multiplyTransform2d(scaleXf, translationToTransform2d({x:-1, y:-1}))
-	const xfA = multiplyTransform2d(scaleXf, translationToTransform2d({x:1, y:1}));
-	const xfB = multiplyTransform2d(scaleXf, translationToTransform2d({x:3, y:3}));
+	const scaleXf = xf2dutil.fromScale(scale);
+	const xfObj = xf2dutil.multiply(scaleXf, xf2dutil.fromTranslation({x:-1, y:-1}))
+	const xfA = xf2dutil.multiply(scaleXf, xf2dutil.fromTranslation({x:1, y:1}));
+	const xfB = xf2dutil.multiply(scaleXf, xf2dutil.fromTranslation({x:3, y:3}));
 
 	const theHullish = shapeHullish(shape, xfA, xfB);
 
@@ -181,7 +148,7 @@ function redraw(shape:Shape2D, canvas:HTMLCanvasElement) {
 	if( drawMode >= 0 ) {
 		ctx2d.fillStyle = '#00000080';
 		ctx2d.beginPath();
-		shapeToPath(theHullish, IDENTITY_TRANSFORMATION_MATRIX, ctx2d);
+		shapeToPath(theHullish, xf2dutil.IDENTITY, ctx2d);
 		ctx2d.fill();
 
 		ctx2d.fillStyle = '#9090A0FF';
@@ -194,7 +161,7 @@ function redraw(shape:Shape2D, canvas:HTMLCanvasElement) {
 		ctx2d.strokeStyle = 'black';
 		ctx2d.lineWidth = 8;
 		ctx2d.beginPath();
-		shapeToPath(theHullish, IDENTITY_TRANSFORMATION_MATRIX, ctx2d);
+		shapeToPath(theHullish, xf2dutil.IDENTITY, ctx2d);
 		ctx2d.stroke();
 	}
 

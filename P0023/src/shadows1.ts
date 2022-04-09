@@ -3,13 +3,14 @@
 /// <reference lib="dom"/>
 // /// <reference lib="deno.ns"/>
 
+import { TransformationMatrix2D, Vector3D, AABB2D, AABB3D } from 'SGP0019PACKAGES/tdvectormath@0.1/types.ts';
+import * as xf2dutil from 'SGP0019PACKAGES/tdvectormath@0.1/matrix2dutil.ts';
+import * as aabb3dutil from 'SGP0019PACKAGES/tdvectormath@0.1/aabb3dutil.ts';
+import * as aabb2dutil from 'SGP0019PACKAGES/tdvectormath@0.1/aabb2dutil.ts';
+
 import {
-	Vector3D, AABB2D, AABB3D,
 	ZERO_VECTOR,
-	emptyAabb3d,
-	aabb3dUnion,
-	aabb2dIntersects,
-} from 'SGP0019PACKAGES/sgutils@0.1/vectors.ts';
+} from 'SGP0019PACKAGES/tdvectormath@0.1/vector3dutil.ts';
 import { WorldViewCanvasManager, PaintArg } from 'SGP0019PACKAGES/sgweb@0.1/gui/WorldViewCanvas.ts';
 
 const UNIT_SYMBOL = Symbol.for("http://ns.nuke24.net/Synx/unit");
@@ -337,10 +338,10 @@ function renderableSceneGraphNode<O,OID>(renderable:Prerenderable&{bounds:AABB3D
 function getSceneGraphNodeMaxBounds<O, OID>(node:SceneGraphNode<O, OID>) : AABB3D<WorldUnit> {
 	if( node.maxBounds ) return node.maxBounds;
 
-	const maxBounds = node.maxBounds = emptyAabb3d();
-	if(node.payloadBounds) aabb3dUnion(maxBounds, node.payloadBounds, ZERO_VECTOR, 1, maxBounds);
+	const maxBounds = node.maxBounds = aabb3dutil.empty();
+	if(node.payloadBounds) aabb3dutil.union(maxBounds, node.payloadBounds, ZERO_VECTOR, 1, maxBounds);
 	for(const edge of node.children) {
-		aabb3dUnion(maxBounds, getSceneGraphNodeMaxBounds(edge.node), edge.position, edge.scale, maxBounds);
+		aabb3dutil.union(maxBounds, getSceneGraphNodeMaxBounds(edge.node), edge.position, edge.scale, maxBounds);
 	}
 	return maxBounds;
 }
@@ -350,7 +351,7 @@ function prerenderSceneGraph<O,OID>(node:SceneGraphNode<O, OID>, ctx:PrerenderCo
 	const pos = ctx.position;
 	const scale = ctx.scale;
 	const clip = ctx.clipRect;
-	if( !aabb2dIntersects(clip, maxBounds, pos, scale) ) return;
+	if( !aabb2dutil.intersects(clip, maxBounds, pos, scale) ) return;
 	
 	if( node.payloadPrerenderable ) {
 		node.payloadPrerenderable.prerender(ctx);
@@ -458,7 +459,7 @@ export function doShadowDemo(canv:HTMLCanvasElement) {
 	let previousRenderDuration = 0;
 
 	const prerenderContext : PrerenderContext = {
-		clipRect: emptyAabb3d(),
+		clipRect: aabb3dutil.empty(),
 		position: {x:0, y:0, z:0},
 		scale: 1,
 		shadowConfig: {

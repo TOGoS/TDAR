@@ -3,34 +3,56 @@
 /// <reference lib="dom"/>
 // /// <reference lib="deno.ns"/>
 
-type DrawCallback = (ctx:CanvasRenderingContext2D) => void;
+import { Vector3D, AABB2D, AABB3D } from 'SGP0019PACKAGES/tdvectormath@0.1/types.ts';
+import * as aabb3dutil from 'SGP0019PACKAGES/tdvectormath@0.1/aabb3dutil.ts';
+import * as aabb2dutil from 'SGP0019PACKAGES/tdvectormath@0.1/aabb2dutil.ts';
+import * as xf2dutil from 'SGP0019PACKAGES/tdvectormath@0.1/matrix2dutil.ts';
+import * as vec2dutil from 'SGP0019PACKAGES/tdvectormath@0.1/vector2dutil.ts';
+import {
+	ZERO_VECTOR,
+} from 'SGP0019PACKAGES/tdvectormath@0.1/vector3dutil.ts';
+import { Shape2D, generateShape, shapeHullish, shapeToPath } from './shadows2.ts';
+import { WorldViewCanvasManager, PaintArg } from 'SGP0019PACKAGES/sgweb@0.1/gui/WorldViewCanvas.ts';
 
-interface PositionAndScale {
-	x: number,
-	y: number,
-	z: number,
-	scale: number,
+const UNIT_SYMBOL = Symbol.for("http://ns.nuke24.net/Synx/unit");
+
+type CanvasPixel = number & { [UNIT_SYMBOL]?: "canvas-pixel" };
+type ClientPixel = number & { [UNIT_SYMBOL]?: "client-pixel" };
+type WorldUnit   = number & { [UNIT_SYMBOL]?: "world-unit" };
+
+interface DrawContext {
+	ctx2d : CanvasRenderingContext2D;
+	/** Screen space clip rectangle */
+	clipRect : AABB2D<CanvasPixel>;
 }
+
+interface ShadowDrawContext  extends DrawContext {
+	surfaceZ : CanvasPixel;
+}
+
+type DrawCallback = (ctx:DrawContext) => void;
+type ShadowDrawCallback = (ctx:ShadowDrawContext) => void;
 
 interface ShadowConfig {
 	offsetPerLayer: { x:number, y: number }, // Before scaling
 	layers: number[],
 }
 
+interface ShadowVolume {
+	bounds : AABB3D<CanvasPixel>
+	draw(this:this, ctx:ShadowDrawContext) : void;
+}
+
 interface RenderItemQueue {
 	addSurface(layer:number, cb:DrawCallback) : void;
-	addShadow(layer:number, cb:DrawCallback) : void;
+	addShadowVolume(lightId:number, v:ShadowVolume) : void;
+	// TODO: Rename; emissive surface; not related to shadows; addLight is confusing
 	addLight(layer:number, cb:DrawCallback) : void;
 }
 
-/*
-interface ARIQrderedRenderItem {
-	order: number,
-	draw: DrawCallback,
-}
-*/
 interface LayerRenderList {
-	shadows: DrawCallback[],
+	z: number;
+	shadows: ShadowDrawCallback[], // TODO: Per light
 	surfaces: DrawCallback[], // ARIQrderedRenderItem[],
 	lights: DrawCallback[],
 }
@@ -49,6 +71,7 @@ class ARenderItemQueue implements RenderItemQueue {
 		if( layer !== undefined ) return layer;
 
 		layer = {
+			z: index,
 			shadows: [],
 			surfaces: [],
 			lights: [],
@@ -58,13 +81,21 @@ class ARenderItemQueue implements RenderItemQueue {
 		return layer;
 	}
 
-	addShadow(layer:number, cb:DrawCallback) : void {
-		this.#getLayer(layer).shadows.push(cb);
+	addShadowVolume(_lightId:number, v:ShadowVolume) : void {
+		// For now there is only one light
+		// TODO: separate shadow lists for each light
+		for( const [l,layerRenderList] of this.#layers ) {
+			if( l >= v.bounds.maxZ ) continue;
+
+			layerRenderList.shadows.push(v.draw)
+		}
 	}
 	addSurface(layer:number, cb:DrawCallback) : void {
+		layer = Math.floor(layer);
 		this.#getLayer(layer).surfaces.push(cb);
 	}
 	addLight(layer:number, cb:DrawCallback) : void {
+		layer = Math.floor(layer);
 		this.#getLayer(layer).lights.push(cb);
 	}
 
@@ -80,8 +111,18 @@ class ARenderItemQueue implements RenderItemQueue {
 	}
 }
 
-interface Renderable {
-	render(position:PositionAndScale, shadowConfig:ShadowConfig, queue:RenderItemQueue) : void;
+interface PrerenderContext {
+	shadowConfig: ShadowConfig;
+	queue: RenderItemQueue;
+	clipRect: AABB2D<CanvasPixel>;
+
+	position: Vector3D<CanvasPixel>;
+	scale: number;
+}
+
+interface Prerenderable {
+	bounds : AABB3D<WorldUnit>;
+	prerender(ctx:PrerenderContext) : void;
 }
 
 function sizeOfOverlap(
@@ -127,171 +168,216 @@ const renderParams = {
 	maxOverlapBeforeSplittingShadows: 64,
 	smoothingEnabled: false,
 };
-const renderBounds = {
-	minX: 0, minY: 0, maxX: 0, maxY: 0,
-};
 const renderStats = {
 	fullyDrawnShadowCount: 0,
-	edgeDrawnShadowCount: 0,
-	shadowRectCount: 0,
-	shadowPixelCount: 0,
 	startTime: 0,
 	endTime: 0,
 	reset() {
 		this.startTime = 0;
 		this.endTime = 0;
-		this.edgeDrawnShadowCount = 0;
 		this.fullyDrawnShadowCount = 0;
-		this.shadowRectCount = 0;
-		this.shadowPixelCount = 0;
 	}
 };
 
-function fillShadowRect(ctx:CanvasRenderingContext2D, x0:number, y0:number, w:number, h:number) {
-	const x1 = Math.min(renderBounds.maxX, x0+w)
-	const y1 = Math.min(renderBounds.maxY, y0+h)
-	x0 = Math.max(renderBounds.minX, x0);
-	y0 = Math.max(renderBounds.minY, y0);
-	if( x1 > x0 && y1 > y0 ) {
-		w = x1-x0;
-		h = y1-y0;
-		ctx.fillRect(x0, y0, w, h);
-		renderStats.shadowRectCount += 1;
-		renderStats.shadowPixelCount += w*h;
-	}
+interface Prism {
+	shape: Shape2D;
+	minZ: number;
+	maxZ: number;
 }
 
-class RectDrawable implements Renderable {
-	constructor(protected width:number, protected height:number, protected color:string) {}
-	render(position:PositionAndScale, shadowConfig:ShadowConfig, queue:RenderItemQueue) : void {
-		const layer = Math.ceil(position.z);
-		const drawX0 = Math.floor(position.x - position.scale * this.width/2);
-		const drawY0 = Math.floor(position.y - position.scale * this.height/2);
-		const drawWidth = Math.ceil(position.scale * this.width);
-		const drawHeight = Math.ceil(position.scale * this.height);
-		const drawX1 = drawX0 + drawWidth;
-		const drawY1 = drawY0 + drawHeight;
-		queue.addSurface(
-			layer,
-			(ctx) => {
-				ctx.fillStyle = this.color;
-				ctx.strokeStyle = '#000';
-				ctx.fillRect(
-					drawX0, drawY0,
-					drawWidth, drawHeight,
-				)
-				/*
-				ctx.strokeRect(
-					position.x - position.scale * this.width/2,
-					position.y - position.scale * this.height/2,
-					position.scale * this.width,
-					position.scale * this.height,
-				)
-				*/
-			}
-		);
-		for( const l of shadowConfig.layers ) {
-			if( l < position.z ) {
-				const zDist = (position.z - l);
-				//console.log(`${this.color} object at z = ${position.z} drawing shadow onto layer ${l}; zDist = ${zDist}, pixel offset = ${position.scale * shadowConfig.offsetPerLayer.x * zDist}`);
-				/*queue.addSurface(layer, (ctx) => {
-					ctx.strokeStyle = 'white';
-					ctx.strokeRect(
-						position.x + position.scale * (shadowConfig.offsetPerLayer.x * zDist - this.width/2),
-						position.y + position.scale * (shadowConfig.offsetPerLayer.y * zDist - this.height/2),
-						position.scale * this.width,
-						position.scale * this.height,
-					)
-				});
-				*/
-				queue.addShadow(l, (ctx) => {
-					const shadX0 = Math.floor(position.x + position.scale * (shadowConfig.offsetPerLayer.x * zDist - this.width/2));
-					const shadY0 = Math.floor(position.y + position.scale * (shadowConfig.offsetPerLayer.y * zDist - this.height/2));
-					const shadX1 = shadX0 + drawWidth;
-					const shadY1 = shadY0 + drawHeight;
-					const overlapArea = areaOfRectangleOverlap(
-						drawX0, drawY0, drawX1, drawY1,
-						shadX0, shadY0, shadX1, shadY1,
-					);
-					/*if( Math.random() < 0.01 ) {
-						console.log(`overlap area: ${overlapArea}; mobss: ${renderParams.maxOverlapBeforeSplittingShadows}`);
-					}*/
-					if( overlapArea > renderParams.maxOverlapBeforeSplittingShadows ) { // shrugly
-						// If lots of overlap, draw two separate rectangles
-						let vertShadY0, vertShadY1, horizShadX0, horizShadX1, horizShadY0, horizShadY1;
-						if( shadY0 > drawY0 ) {
-							horizShadY0 = shadY0;
-							horizShadY1 = drawY1;
-							vertShadY0 = drawY1;
-							vertShadY1 = shadY1;
-						} else {
-							vertShadY0 = shadY0;
-							vertShadY1 = drawY0;							
-							horizShadY0 = drawY0;
-							horizShadY1 = shadY1;
-						}
-						if( shadX0 > drawX0 ) {
-							horizShadX0 = drawX1;
-							horizShadX1 = shadX1;
-						} else {
-							horizShadX0 = shadX0;
-							horizShadX1 = drawX0;
-						}
-						fillShadowRect(ctx, shadX0, vertShadY0, drawWidth, vertShadY1-vertShadY0);
-						fillShadowRect(ctx, horizShadX0, horizShadY0, horizShadX1-horizShadX0, horizShadY1-horizShadY0);
-						++renderStats.edgeDrawnShadowCount;
-					} else {
-						fillShadowRect(ctx, shadX0, shadY0, drawWidth, drawHeight);
-						++renderStats.fullyDrawnShadowCount;
-					}
-				});
-			}
+function prismBounds(prism:Prism) {
+	const bounds = aabb3dutil.empty();
+	bounds.minZ = prism.minZ;
+	bounds.maxZ = prism.maxZ;
+	for( const poly of prism.shape.polygons ) {
+		for( const point of poly.points ) {
+			if( point.x < bounds.minX ) bounds.minX = point.x;
+			if( point.x > bounds.maxX ) bounds.maxX = point.x;
+			if( point.y < bounds.minY ) bounds.minY = point.y;
+			if( point.y > bounds.maxY ) bounds.maxY = point.y;
 		}
 	}
+	return bounds;
 }
 
-class RenderableGroup implements Renderable {
-	public items : {
-		position: {x:number, y:number, z:number},
-		renderable: Renderable,
-	}[] = [];
+const SCRATCH_VECTOR = {x:0, y:0};
 
-	render(position:PositionAndScale, shadowConfig:ShadowConfig, queue:RenderItemQueue) : void {
-		for( const item of this.items ) {
-			const itemRenderPosition = {
-				x: position.x + item.position.x * position.scale,
-				y: position.y + item.position.y * position.scale,
-				z: position.z + item.position.z,
-				scale: position.scale,
-			};
-			item.renderable.render(itemRenderPosition, shadowConfig, queue);
+class PrismRenderable implements Prerenderable {
+	bounds : AABB3D<WorldUnit>;
+
+	constructor(protected prism:Prism, protected color:string) {
+		this.bounds = prismBounds(prism);
+	}
+
+	prerender(ctx:PrerenderContext) : void {
+		const vv_pos = ctx.position;
+		const queue = ctx.queue;
+		/** 'pos' is VOLATILE!  extract components now. */
+		const x = vv_pos.x, y = vv_pos.y, z = vv_pos.z, scale = ctx.scale;
+		const xf = xf2dutil.multiply(
+			xf2dutil.fromTranslation(vv_pos),
+			xf2dutil.fromScale(scale),
+		);
+
+		const frontZ = z + this.prism.maxZ;
+		const backZ  = z + this.prism.minZ;
+		const shape = this.prism.shape;
+
+		queue.addSurface(
+			frontZ,
+			(drawCtx) => {
+				const ctx2d = drawCtx.ctx2d;
+				ctx2d.fillStyle = this.color;
+				ctx2d.beginPath();
+				shapeToPath(shape, xf, ctx2d);
+				ctx2d.fill();
+			}
+		);
+		const sopl = ctx.shadowConfig.offsetPerLayer;
+		const shadowVolume = {
+			bounds: {
+				minX: -Infinity, minY: -Infinity, minZ: -Infinity,
+				maxX: +Infinity, maxY: +Infinity, maxZ: z,
+			},
+			draw(this:ShadowVolume, drawCtx:ShadowDrawContext) {
+				const frontZDist = Math.max(0, frontZ - drawCtx.surfaceZ);
+				const  backZDist = Math.max(0,  backZ - drawCtx.surfaceZ);
+				SCRATCH_VECTOR.x = x + scale * frontZDist * sopl.x;
+				SCRATCH_VECTOR.y = y + scale * frontZDist * sopl.y;
+				const frontXf = xf2dutil.multiply(
+					xf2dutil.fromTranslation(SCRATCH_VECTOR),
+					xf2dutil.fromScale(scale),
+				);
+				SCRATCH_VECTOR.x = x + scale *  backZDist * sopl.x;
+				SCRATCH_VECTOR.y = y + scale *  backZDist * sopl.y;
+				const backXf = xf2dutil.multiply(
+					xf2dutil.fromTranslation(SCRATCH_VECTOR),
+					xf2dutil.fromScale(scale),
+				);
+				const shadowShape = shapeHullish(shape, frontXf, backXf);
+				const ctx2d = drawCtx.ctx2d;
+				ctx2d.beginPath();
+				shapeToPath(shadowShape, xf2dutil.IDENTITY, ctx2d);
+				ctx2d.fill();
+				++renderStats.fullyDrawnShadowCount;
+			}
+		};
+		shadowVolume.draw = shadowVolume.draw.bind(shadowVolume);
+		queue.addShadowVolume(0, shadowVolume);
+	}
+}
+
+interface SceneGraphEdge<Node> {
+	position : Vector3D<WorldUnit>;
+	scale : number;
+	node : Node;
+}
+
+/**
+ * Scene graph is an *arbitrarily* branching tree,
+ * presumably constructed to optimize finding objects
+ * in a given spatial area.
+ * 
+ * The structure of the scene graph may or not have anything
+ * to do with some other logical arrangement of world objects,
+ * which are represented by payload.
+ * 
+ * TODO: Remove the template stuff;
+ * instead, users can extend it if they want.
+ * Maybe even the prerenderable stuff is out of scope.
+ */
+interface SceneGraphNode<O, OID> {
+	payload? : O;
+	payloadId? : OID;
+	payloadPrerenderable? : Prerenderable;
+	payloadBounds? : AABB3D<WorldUnit>;
+	
+	children : SceneGraphEdge<this>[];
+
+	/**
+	 * Maximum bounds of the object at this node.
+	 * Undefined if not yet calculated.
+	 */
+	maxBounds? : AABB3D<WorldUnit>;
+	prerender?(ctx:PrerenderContext) : void;
+}
+
+function renderableSceneGraphNode<O,OID>(renderable:Prerenderable&{bounds:AABB3D<WorldUnit>} ) : SceneGraphNode<O, OID> {
+	return {
+		payloadPrerenderable: renderable,
+		payloadBounds: renderable.bounds,
+		children: [],
+	}
+}
+
+function getSceneGraphNodeMaxBounds<O, OID>(node:SceneGraphNode<O, OID>) : AABB3D<WorldUnit> {
+	if( node.maxBounds ) return node.maxBounds;
+
+	const maxBounds = node.maxBounds = aabb3dutil.empty();
+	if(node.payloadBounds) aabb3dutil.union(maxBounds, node.payloadBounds, ZERO_VECTOR, 1, maxBounds);
+	for(const edge of node.children) {
+		aabb3dutil.union(maxBounds, getSceneGraphNodeMaxBounds(edge.node), edge.position, edge.scale, maxBounds);
+	}
+	return maxBounds;
+}
+
+function prerenderSceneGraph<O,OID>(node:SceneGraphNode<O, OID>, ctx:PrerenderContext) {
+	const maxBounds = getSceneGraphNodeMaxBounds(node);
+	const pos = ctx.position;
+	const scale = ctx.scale;
+	const clip = ctx.clipRect;
+	if( !aabb2dutil.intersects(clip, maxBounds, pos, scale) ) return;
+	
+	if( node.payloadPrerenderable ) {
+		node.payloadPrerenderable.prerender(ctx);
+	}
+
+	if( node.children.length > 0 ) {
+		const x = pos.x;
+		const y = pos.y;
+		const z = pos.z;
+		const scale = ctx.scale;
+		for( const edge of node.children ) {
+			pos.x = x + edge.position.x * scale;
+			pos.y = y + edge.position.y * scale,
+			pos.z = z + edge.position.z,
+			ctx.scale *= edge.scale;
+			prerenderSceneGraph(edge.node, ctx);
 		}
 	}
 }
 
 const SOME_COLORS = ['orange','teal','blue','silver','white','red','purple'];
 
-function pickOne<T>(items:T[]) : T {
-	return items[Math.floor(Math.random()*items.length)];
-}
-
-function generateScene() : RenderableGroup {
-	const g = new RenderableGroup();
-	g.items.push({
+function generateScene() : SceneGraphNode<void,void> {
+	const g : SceneGraphNode<void,void> = {
+		children: [],
+	};
+	g.children.push({
 		position: {
 			x: 0, y: 0, z: 0,
 		},
-		renderable: new RectDrawable(20, 20, SOME_COLORS[0])
+		scale: 1,
+		node: renderableSceneGraphNode(new PrismRenderable({
+			shape: generateShape({outerRadius: 15}),
+			maxZ: 0,
+			minZ: -1,
+		}, SOME_COLORS[0])),
 	});
 	for( let i=0; i<80; ++i ) {
 		const layer = Math.floor(1 + Math.random() * 3);
-		g.items.push({
+		g.children.push({
 			position: {
 				x: Math.random() * 20 - 10,
 				y: Math.random() * 20 - 10,
 				z: layer,
 			},
-			renderable: new RectDrawable(2 + Math.floor(Math.random()*3), 2 + Math.floor(Math.random()*3), SOME_COLORS[layer])
+			scale: 1,
+			node: renderableSceneGraphNode(new PrismRenderable({
+				shape: generateShape({outerRadius: 2 + Math.random() * 3}),
+				maxZ: 0,
+				minZ: -1,
+			}, SOME_COLORS[layer]))
 		});
 	}
 	return g;
@@ -336,12 +422,17 @@ function parseQueryString(qs:string) : Map<string,string> {
  */
 export function doShadowDemo(canv:HTMLCanvasElement) {
 	console.log("Hello, world!");
-
-	const layerCanvas = document.createElement("canvas");
-	layerCanvas.style.imageRendering = 'pixelated'; // Shouldn't matter because the canvas is never drawn to the page!
+	
+	const surfaceCanvas = document.createElement("canvas");
+	surfaceCanvas.style.imageRendering = 'pixelated'; // Shouldn't matter because the canvas is never drawn to the page!
 
 	const shadowCanvas = document.createElement("canvas");
 	shadowCanvas.style.imageRendering = 'pixelated'; // Shouldn't matter because the canvas is never drawn to the page!
+
+	function setCanvasSize(canv:HTMLCanvasElement, width:number, height:number) {
+		if( canv.width != width ) canv.width = width;
+		if( canv.height != height ) canv.height = height;
+	}
 
 	const shadowIntensity = 0.5;
 
@@ -350,95 +441,108 @@ export function doShadowDemo(canv:HTMLCanvasElement) {
 
 	let previousRenderDuration = 0;
 
-	function render() {
+	const prerenderContext : PrerenderContext = {
+		clipRect: aabb3dutil.empty(),
+		position: {x:0, y:0, z:0},
+		scale: 1,
+		shadowConfig: {
+			offsetPerLayer: { x: 1, y: 1, },
+			layers: [0, 1, 2, 3, 4],
+		},
+		queue
+	};
+	const drawContext : Partial<ShadowDrawContext> = {
+		clipRect: prerenderContext.clipRect,
+	};
+	function drawContextFor(ctx2d:CanvasRenderingContext2D) : DrawContext {
+		drawContext.ctx2d = ctx2d;
+		return drawContext as DrawContext;
+	}
+	function shadowDrawContextFor(ctx2d:CanvasRenderingContext2D, surfaceZ:number) : ShadowDrawContext {
+		drawContext.ctx2d = ctx2d;
+		drawContext.surfaceZ = surfaceZ;
+		return drawContext as ShadowDrawContext;
+	}
+
+	function getHashParams() {
 		let ha = window.location.hash;
 		if( ha.startsWith('#') ) ha = ha.substring(1);
-		const hashParams = parseQueryString(ha);
+		return parseQueryString(ha);
+	}
 
+	let hashParams = getHashParams();
+
+	function render(paintArg:PaintArg) {
 		renderParams.maxOverlapBeforeSplittingShadows = +(hashParams.get("mobss") ?? 999999);
 		renderParams.smoothingEnabled = parseBoolean(hashParams.get("smoothing-enabled"), false);
-		const scale = +(hashParams.get("scale") ?? "24");
 
 		const previousRenderStartTime = renderStats.startTime;
 		renderStats.reset();
 		renderStats.startTime = performance.now();
 
-		const aspectRatio = canv.clientWidth / canv.clientHeight;
-		const targetHeight = Math.min(canv.clientHeight, +(hashParams.get("max-height") ?? 768));
-		const targetWidth = Math.floor(targetHeight * aspectRatio);
-
-		if( canv.width != targetWidth || canv.height != targetHeight ) {
-			canv.width = targetWidth;
-			canv.height = targetHeight;
-		
-			layerCanvas.width = targetWidth;
-			layerCanvas.height = targetHeight;
-		
-			shadowCanvas.width = targetWidth;
-			shadowCanvas.height = targetHeight;
-		}
-
-		renderBounds.minX = 0;
-		renderBounds.minY = 0;
-		renderBounds.maxX = targetWidth;
-		renderBounds.maxY = targetHeight;
-
-		const layerCtx = layerCanvas.getContext('2d');
+		const surfaceCtx = surfaceCanvas.getContext('2d');
 		const shadowCtx = shadowCanvas.getContext('2d');
 		const mainCtx = canv.getContext('2d');
 
+		prerenderContext.clipRect.minX = 0;
+		prerenderContext.clipRect.minY = 0;
+		prerenderContext.clipRect.maxX = canv.width;
+		prerenderContext.clipRect.maxY = canv.height;
+		prerenderContext.position.x = -paintArg.topLeftPosition.x * paintArg.scale;
+		prerenderContext.position.y = -paintArg.topLeftPosition.y * paintArg.scale;
+		prerenderContext.position.z = 0;
+		prerenderContext.scale = paintArg.scale;
+		prerenderContext.shadowConfig.offsetPerLayer.x = +(hashParams.get("shadow-offset-x") ?? 0.5);
+		prerenderContext.shadowConfig.offsetPerLayer.y = +(hashParams.get("shadow-offset-y") ?? 1);
+		
 		queue.clear();
-		scene.render({
-			x: canv.width/2,
-			y: canv.height/2,
-			z: 0,
-			scale,
-		}, {
-			offsetPerLayer: {
-				x: +(hashParams.get("shadow-offset-x") ?? 0.5),
-				y: +(hashParams.get("shadow-offset-y") ?? 1),
-			},
-			layers: [0, 1, 2, 3, 4],
-		}, queue);
+		prerenderSceneGraph(scene, prerenderContext);
 		const layers = queue.getLayerRenderLists();
 
-		if( layerCtx && shadowCtx && mainCtx ) {
+		if( surfaceCtx && shadowCtx && mainCtx ) {
 			mainCtx.imageSmoothingEnabled = renderParams.smoothingEnabled;
-			layerCtx.imageSmoothingEnabled = renderParams.smoothingEnabled;
+			surfaceCtx.imageSmoothingEnabled = renderParams.smoothingEnabled;
 			shadowCtx.imageSmoothingEnabled = renderParams.smoothingEnabled;
 
 			mainCtx.fillStyle = 'darkred';
 			mainCtx.fillRect(0, 0, canv.width, canv.height);
 			// Could draw a background or whatever at this point
-
+			
 			for( const layer of layers ) {
 				if( layer.surfaces.length > 0 ) {
 					// Draw shadows
-					shadowCtx.clearRect(0,0,shadowCanvas.width,shadowCanvas.height);
-					shadowCtx.fillStyle = 'black';
+					shadowCtx.globalCompositeOperation = 'source-over';
+					shadowCtx.fillStyle = 'white';
+					shadowCtx.fillRect(0,0,shadowCanvas.width,shadowCanvas.height);
+					shadowCtx.fillStyle = '#546';
+					// Shadows shouldn't accumulate
 					shadowCtx.globalCompositeOperation = 'darken';
-					for( const drawCb of layer.shadows ) drawCb(shadowCtx);
+					for( const drawCb of layer.shadows ) drawCb(shadowDrawContextFor(shadowCtx, layer.z));
 
 					// Draw surfaces
-					layerCtx.clearRect(0,0,layerCanvas.width,layerCanvas.height);
-					for( const drawCb of layer.surfaces ) drawCb(layerCtx);
+					surfaceCtx.clearRect(0,0,surfaceCanvas.width,surfaceCanvas.height);
+					surfaceCtx.globalCompositeOperation = 'source-over';
+					for( const drawCb of layer.surfaces ) drawCb(drawContextFor(surfaceCtx));
+
+					// Crop the shadow layer to the opaque parts of the surface layer.
+					// I expected multiply to do this (it would work if alpha was multiplied)
+					// but it does not, so extra step.
+					shadowCtx.globalCompositeOperation = 'destination-in';
+					shadowCtx.drawImage(surfaceCanvas, 0, 0);
 
 					// Apply shadows to surfaces
-					layerCtx.save();	
-					layerCtx.globalCompositeOperation = 'source-atop';
-					layerCtx.globalAlpha = shadowIntensity;
-					layerCtx.drawImage(shadowCanvas, 0, 0);
-					layerCtx.restore();
+					surfaceCtx.globalCompositeOperation = 'multiply';
+					surfaceCtx.drawImage(shadowCanvas, 0, 0);
 
 					// Composite shaded surfaces onto main context
-					mainCtx.drawImage(layerCanvas, 0, 0);
+					mainCtx.drawImage(surfaceCanvas, 0, 0);
 				}
 
 				// Lights can be drawn directly onto main context
 				if( layer.lights.length > 0 ) {
 					mainCtx.save();
 					mainCtx.globalCompositeOperation = 'lighter'; // Not perfact since lower layer needs to be opaque, but it usually will be
-					for( const drawCb of layer.lights ) drawCb(mainCtx);
+					for( const drawCb of layer.lights ) drawCb(drawContextFor(mainCtx));
 					mainCtx.restore();
 				}
 			}
@@ -447,10 +551,8 @@ export function doShadowDemo(canv:HTMLCanvasElement) {
 			const messages = [
 				`Frame interval: ${renderStats.startTime - previousRenderStartTime}ms`,
 				`Render duration: ${previousRenderDuration}ms`,
-				`Size: ${targetWidth} x ${targetHeight}; mobss: ${renderParams.maxOverlapBeforeSplittingShadows}`,
-				`Shadows drawn fully: ${renderStats.fullyDrawnShadowCount}, shadows drawn fragmented: ${renderStats.edgeDrawnShadowCount}`,
-				`Total shadow rectangles: ${renderStats.shadowRectCount}`,
-				`Total shadow pixels: ${renderStats.shadowPixelCount}`,
+				`Size: ${canv.width} x ${canv.height}; mobss: ${renderParams.maxOverlapBeforeSplittingShadows}`,
+				`Shadows drawn fully: ${renderStats.fullyDrawnShadowCount}`,
 				`Smoothing enabledd: ${renderParams.smoothingEnabled}`,
 			];
 
@@ -463,24 +565,52 @@ export function doShadowDemo(canv:HTMLCanvasElement) {
 
 		renderStats.endTime = performance.now();
 		previousRenderDuration = renderStats.endTime - renderStats.startTime;
-		console.log(`Rendering took ${previousRenderDuration} ms`);
+		//console.log(`Rendering took ${previousRenderDuration} ms`);
 	}
 
-	requestAnimationFrame(() => renderAndUpdate());
+	const worldViewCanvasManager = new WorldViewCanvasManager(canv);
+	worldViewCanvasManager.initializeInputHandlers();
+	worldViewCanvasManager.scale = +(hashParams.get("scale") ?? "24");
+	worldViewCanvasManager.prepaint = function(this:WorldViewCanvasManager) {
+		hashParams = getHashParams();
+		const canvas = this.canvas;
+		const pixelSize = +(hashParams.get("pixel-size") ?? "2");
+		const targetWidth = Math.floor(canvas.clientWidth / pixelSize);
+		const targetHeight = Math.floor(canvas.clientHeight / pixelSize);
+		this.setCanvasSize(targetWidth, targetHeight);
+		setCanvasSize(surfaceCanvas, targetWidth, targetHeight);
+		setCanvasSize(shadowCanvas, targetWidth, targetHeight);
+		
+		//console.log(`prepaint!  ${canvas.width} x ${canvas.height}`);
+		this.setFocuxPixel(
+			Math.floor(canvas.width / 2),
+			Math.floor(canvas.height / 2)
+		);
+	}
+	worldViewCanvasManager.paint = (paintArg:PaintArg) => {
+		render(paintArg);
 
-	function renderAndUpdate() {
-		render();
-
-		for( const item of scene.items ) {
-			item.position = {
-				x: item.position.x + Math.random() - 0.5,
-				y: item.position.y + Math.random() - 0.5,
-				z: item.position.z
+		for( const edge of scene.children ) {
+			edge.position = {
+				x: edge.position.x + Math.random() - 0.5,
+				y: edge.position.y + Math.random() - 0.5,
+				z: edge.position.z
 			};
 		}
-
+		scene.maxBounds = undefined;
 		setTimeout(() => {
-			requestAnimationFrame(() => renderAndUpdate());
+			worldViewCanvasManager.requestRepaint();
 		}, 1);
 	}
+	globalThis.addEventListener("resize", () => {
+		console.log("onresize");
+		worldViewCanvasManager.prepaint();
+	});
+	document.addEventListener("load", () => {
+		console.log("onload");
+		worldViewCanvasManager.prepaint();
+	});
+	setTimeout(() => {
+		worldViewCanvasManager.requestRepaint();
+	}, 1);
 }

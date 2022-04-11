@@ -22,11 +22,12 @@ const PRIVKEY_PEM = Deno.env.get("PRIVKEY_PEM") ?? "../P0019/packages/certs@0.1/
 
 export const buildRules : Record<string,BuildRule> = {
 	"www/P0023/shadows1.js": denoBundleRule("src/shadows1.ts"),
+	"www/P0023/shadows2.js": denoBundleRule("src/shadows2.ts"),
 	//"some-processors.js": denoBundleRule("some-processors.ts"),
 	"www": {
 		targetType: "directory",
 		keepOnFailure: true,
-		prereqs: ["www/P0023/shadows1.js"],
+		prereqs: ["www/P0023/shadows1.js", "www/P0023/shadows2.js"],
 		invoke(ctx:BuildContext) {
 			return Deno.mkdir(ctx.targetName, {recursive:true});
 		}

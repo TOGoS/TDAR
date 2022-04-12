@@ -1,2 +1,5 @@
+# Ignore every Pxxx besides P0022, since I like to symlink them all into here.
+/www/P*
+!/www/P0022
 # Probably any javascript in www/ is compiled from TypeScript, so:
 /www/P0022/*.js

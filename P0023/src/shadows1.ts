@@ -573,13 +573,13 @@ export function doShadowDemo(canv:HTMLCanvasElement) {
 
 		for( const edge of scene.children ) {
 			edge.node.velocity = vec3dutil.normalize({
-				x: (edge.node.velocity?.x ?? 0) + Math.random() - 0.5 - edge.transform.x1 / 100,
-				y: (edge.node.velocity?.y ?? 0) + Math.random() - 0.5 - edge.transform.y1 / 100,
+				x: (edge.node.velocity?.x ?? 0) + Math.random() - 0.5 - edge.transform.x1 / 1000,
+				y: (edge.node.velocity?.y ?? 0) + Math.random() - 0.5 - edge.transform.y1 / 1000,
 				z: 0,
 			});
 			edge.transform = xf3dutil.fromTranslation({
-				x: edge.transform.x1 + edge.node.velocity.x,
-				y: edge.transform.y1 + edge.node.velocity.y,
+				x: edge.transform.x1 + edge.node.velocity.x / 20,
+				y: edge.transform.y1 + edge.node.velocity.y / 20,
 				z: edge.transform.z1
 			});
 		}

@@ -17,7 +17,7 @@ export function empty( into:AABB3D<number>={} as AABB3D<number> ) : AABB3D<numbe
 
 export const NULL = Object.freeze(empty());
 
-export function intersects(a:AABB3D<number>, b:AABB3D<number>, bOffset:Vector3D<number>=ZERO_VECTOR, bScale=1) : boolean {
+export function intersectsWithOffsetAndScale(a:AABB3D<number>, b:AABB3D<number>, bOffset:Vector3D<number>=ZERO_VECTOR, bScale=1) : boolean {
 	if( a.maxX <= b.minX * bScale + bOffset.x ) return false;
 	if( a.minX >= b.maxX * bScale + bOffset.x ) return false;
 	if( a.maxY <= b.minY * bScale + bOffset.y ) return false;
@@ -27,7 +27,7 @@ export function intersects(a:AABB3D<number>, b:AABB3D<number>, bOffset:Vector3D<
 	return true;
 }
 
-export function union( a:AABB3D<number>, b:AABB3D<number>, bOffset:Vector3D<number>=ZERO_VECTOR, bScale=1, into:AABB3D<number>={} as AABB3D<number> ) : AABB3D<number> {
+export function unionWithOffsetAndScale( a:AABB3D<number>, b:AABB3D<number>, bOffset:Vector3D<number>=ZERO_VECTOR, bScale=1, into:AABB3D<number>={} as AABB3D<number> ) : AABB3D<number> {
 	into.minX = Math.min(a.minX, b.minX * bScale + bOffset.x);
 	into.minY = Math.min(a.minX, b.minY * bScale + bOffset.y);
 	into.minZ = Math.min(a.minX, b.minZ * bScale + bOffset.z);

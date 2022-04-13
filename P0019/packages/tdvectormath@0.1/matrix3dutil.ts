@@ -31,6 +31,14 @@ export function multiplyVector(m:TransformationMatrix3D, vec:Vector3D):Vector3D 
 	};
 }
 
+export function multiplyXyzCallXyz(m:TransformationMatrix3D, x:number, y:number, z:number, cb:(x:number, y:number, z:number)=>void):void {
+	cb(
+		m.xx*x + m.xy*y + m.xz*z + m.x1,
+		m.yx*x + m.yy*y + m.yz*z + m.y1,
+		m.zx*x + m.zy*y + m.zz*z + m.z1,
+	);
+}
+
 export function identity():TransformationMatrix3D {
 	return {
 		xx:1, xy:0, xz:0, x1:0,
@@ -38,8 +46,6 @@ export function identity():TransformationMatrix3D {
 		zx:0, zy:0, zz:1, z1:0,
 	};
 }
-
-
 
 export function fromTranslation(v:Vector3D):TransformationMatrix3D {
 	return {

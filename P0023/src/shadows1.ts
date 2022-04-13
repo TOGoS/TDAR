@@ -3,16 +3,19 @@
 /// <reference lib="dom"/>
 // /// <reference lib="deno.ns"/>
 
+import TransformationMatrix3D from 'SGP0019PACKAGES/tdvectormath@0.1/TransformationMatrix3D.ts';
 import { Vector3D, AABB2D, AABB3D } from 'SGP0019PACKAGES/tdvectormath@0.1/types.ts';
 import * as aabb3dutil from 'SGP0019PACKAGES/tdvectormath@0.1/aabb3dutil.ts';
 import * as aabb2dutil from 'SGP0019PACKAGES/tdvectormath@0.1/aabb2dutil.ts';
 import * as xf2dutil from 'SGP0019PACKAGES/tdvectormath@0.1/matrix2dutil.ts';
+import * as xf3dutil from 'SGP0019PACKAGES/tdvectormath@0.1/matrix3dutil.ts';
 import * as vec2dutil from 'SGP0019PACKAGES/tdvectormath@0.1/vector2dutil.ts';
 import {
 	ZERO_VECTOR,
 } from 'SGP0019PACKAGES/tdvectormath@0.1/vector3dutil.ts';
 import { Shape2D, generateShape, shapeHullish, shapeToPath } from './shadows2.ts';
 import { WorldViewCanvasManager, PaintArg } from 'SGP0019PACKAGES/sgweb@0.1/gui/WorldViewCanvas.ts';
+import { Node as SGNode, Edge as SGEdge, getSceneGraphNodeMaxBounds } from 'SGP0019PACKAGES/sgscenegraph@0.1/p23scenegraph.ts';
 
 const UNIT_SYMBOL = Symbol.for("http://ns.nuke24.net/Synx/unit");
 
@@ -116,8 +119,7 @@ interface PrerenderContext {
 	queue: RenderItemQueue;
 	clipRect: AABB2D<CanvasPixel>;
 
-	position: Vector3D<CanvasPixel>;
-	scale: number;
+	transform: TransformationMatrix3D;
 }
 
 interface Prerenderable {
@@ -210,17 +212,17 @@ class PrismRenderable implements Prerenderable {
 	}
 
 	prerender(ctx:PrerenderContext) : void {
-		const vv_pos = ctx.position;
 		const queue = ctx.queue;
-		/** 'pos' is VOLATILE!  extract components now. */
-		const x = vv_pos.x, y = vv_pos.y, z = vv_pos.z, scale = ctx.scale;
-		const xf = xf2dutil.multiply(
-			xf2dutil.fromTranslation(vv_pos),
-			xf2dutil.fromScale(scale),
-		);
+		const xf = ctx.transform;
+		const x = xf.x1;
+		const y = xf.y1;
+		const z = xf.z1;
+		const xScale = xf.xx;
+		const yScale = xf.yy;
+		const zScale = xf.zz;
 
-		const frontZ = z + this.prism.maxZ;
-		const backZ  = z + this.prism.minZ;
+		const frontZ = xf.z1 + this.prism.maxZ;
+		const backZ  = xf.z1 + this.prism.minZ;
 		const shape = this.prism.shape;
 
 		queue.addSurface(
@@ -242,17 +244,17 @@ class PrismRenderable implements Prerenderable {
 			draw(this:ShadowVolume, drawCtx:ShadowDrawContext) {
 				const frontZDist = Math.max(0, frontZ - drawCtx.surfaceZ);
 				const  backZDist = Math.max(0,  backZ - drawCtx.surfaceZ);
-				SCRATCH_VECTOR.x = x + scale * frontZDist * sopl.x;
-				SCRATCH_VECTOR.y = y + scale * frontZDist * sopl.y;
+				SCRATCH_VECTOR.x = frontZDist * sopl.x;
+				SCRATCH_VECTOR.y = frontZDist * sopl.y;
 				const frontXf = xf2dutil.multiply(
+					xf,
 					xf2dutil.fromTranslation(SCRATCH_VECTOR),
-					xf2dutil.fromScale(scale),
 				);
-				SCRATCH_VECTOR.x = x + scale *  backZDist * sopl.x;
-				SCRATCH_VECTOR.y = y + scale *  backZDist * sopl.y;
+				SCRATCH_VECTOR.x = backZDist * sopl.x;
+				SCRATCH_VECTOR.y = backZDist * sopl.y;
 				const backXf = xf2dutil.multiply(
+					xf,
 					xf2dutil.fromTranslation(SCRATCH_VECTOR),
-					xf2dutil.fromScale(scale),
 				);
 				const shadowShape = shapeHullish(shape, frontXf, backXf);
 				const ctx2d = drawCtx.ctx2d;
@@ -265,12 +267,6 @@ class PrismRenderable implements Prerenderable {
 		shadowVolume.draw = shadowVolume.draw.bind(shadowVolume);
 		queue.addShadowVolume(0, shadowVolume);
 	}
-}
-
-interface SceneGraphEdge<Node> {
-	position : Vector3D<WorldUnit>;
-	scale : number;
-	node : Node;
 }
 
 /**
@@ -286,19 +282,11 @@ interface SceneGraphEdge<Node> {
  * instead, users can extend it if they want.
  * Maybe even the prerenderable stuff is out of scope.
  */
-interface SceneGraphNode<O, OID> {
+interface SceneGraphNode<O, OID> extends SGNode {
 	payload? : O;
 	payloadId? : OID;
 	payloadPrerenderable? : Prerenderable;
 	payloadBounds? : AABB3D<WorldUnit>;
-	
-	children : SceneGraphEdge<this>[];
-
-	/**
-	 * Maximum bounds of the object at this node.
-	 * Undefined if not yet calculated.
-	 */
-	maxBounds? : AABB3D<WorldUnit>;
 	prerender?(ctx:PrerenderContext) : void;
 }
 
@@ -310,40 +298,33 @@ function renderableSceneGraphNode<O,OID>(renderable:Prerenderable&{bounds:AABB3D
 	}
 }
 
-function getSceneGraphNodeMaxBounds<O, OID>(node:SceneGraphNode<O, OID>) : AABB3D<WorldUnit> {
-	if( node.maxBounds ) return node.maxBounds;
-
-	const maxBounds = node.maxBounds = aabb3dutil.empty();
-	if(node.payloadBounds) aabb3dutil.union(maxBounds, node.payloadBounds, ZERO_VECTOR, 1, maxBounds);
-	for(const edge of node.children) {
-		aabb3dutil.union(maxBounds, getSceneGraphNodeMaxBounds(edge.node), edge.position, edge.scale, maxBounds);
-	}
-	return maxBounds;
+function getSceneGraphNodeLeafBounds<O,OID>(node:SceneGraphNode<O,OID>) {
+	if( node.payloadBounds ) return node.payloadBounds;
+	return aabb3dutil.NULL;
 }
 
+const MY_AABB_MUNGER = new aabb3dutil.AABB3DMunger();
+
 function prerenderSceneGraph<O,OID>(node:SceneGraphNode<O, OID>, ctx:PrerenderContext) {
-	const maxBounds = getSceneGraphNodeMaxBounds(node);
-	const pos = ctx.position;
-	const scale = ctx.scale;
+	const maxBounds = getSceneGraphNodeMaxBounds(node, getSceneGraphNodeLeafBounds);
 	const clip = ctx.clipRect;
-	if( !aabb2dutil.intersects(clip, maxBounds, pos, scale) ) return;
+	MY_AABB_MUNGER.clear();
+	MY_AABB_MUNGER.xf0 = ctx.transform;
+	MY_AABB_MUNGER.growToIncludeXf0TimesAabb(maxBounds);
+	
+	if( !aabb2dutil.intersects(clip, MY_AABB_MUNGER.aabb) ) return;
 	
 	if( node.payloadPrerenderable ) {
 		node.payloadPrerenderable.prerender(ctx);
 	}
-
+	
 	if( node.children.length > 0 ) {
-		const x = pos.x;
-		const y = pos.y;
-		const z = pos.z;
-		const scale = ctx.scale;
+		const originalXf = ctx.transform;
 		for( const edge of node.children ) {
-			pos.x = x + edge.position.x * scale;
-			pos.y = y + edge.position.y * scale,
-			pos.z = z + edge.position.z,
-			ctx.scale *= edge.scale;
+			ctx.transform = xf3dutil.multiply(originalXf, edge.transform);
 			prerenderSceneGraph(edge.node, ctx);
 		}
+		ctx.transform = originalXf;
 	}
 }
 
@@ -354,10 +335,7 @@ function generateScene() : SceneGraphNode<void,void> {
 		children: [],
 	};
 	g.children.push({
-		position: {
-			x: 0, y: 0, z: 0,
-		},
-		scale: 1,
+		transform: xf3dutil.IDENTITY,
 		node: renderableSceneGraphNode(new PrismRenderable({
 			shape: generateShape({outerRadius: 15}),
 			maxZ: 0,
@@ -367,12 +345,11 @@ function generateScene() : SceneGraphNode<void,void> {
 	for( let i=0; i<80; ++i ) {
 		const layer = Math.floor(1 + Math.random() * 3);
 		g.children.push({
-			position: {
+			transform: xf3dutil.fromTranslation({
 				x: Math.random() * 20 - 10,
 				y: Math.random() * 20 - 10,
 				z: layer,
-			},
-			scale: 1,
+			}),
 			node: renderableSceneGraphNode(new PrismRenderable({
 				shape: generateShape({outerRadius: 2 + Math.random() * 3}),
 				maxZ: 0,
@@ -443,8 +420,7 @@ export function doShadowDemo(canv:HTMLCanvasElement) {
 
 	const prerenderContext : PrerenderContext = {
 		clipRect: aabb3dutil.empty(),
-		position: {x:0, y:0, z:0},
-		scale: 1,
+		transform: xf3dutil.IDENTITY,
 		shadowConfig: {
 			offsetPerLayer: { x: 1, y: 1, },
 			layers: [0, 1, 2, 3, 4],
@@ -488,10 +464,14 @@ export function doShadowDemo(canv:HTMLCanvasElement) {
 		prerenderContext.clipRect.minY = 0;
 		prerenderContext.clipRect.maxX = canv.width;
 		prerenderContext.clipRect.maxY = canv.height;
-		prerenderContext.position.x = -paintArg.topLeftPosition.x * paintArg.scale;
-		prerenderContext.position.y = -paintArg.topLeftPosition.y * paintArg.scale;
-		prerenderContext.position.z = 0;
-		prerenderContext.scale = paintArg.scale;
+		prerenderContext.transform = xf3dutil.multiply(
+			xf3dutil.fromScale({x:paintArg.scale, y:paintArg.scale, z:1}),
+			xf3dutil.fromTranslation({
+				x: -paintArg.topLeftPosition.x,
+				y: -paintArg.topLeftPosition.y,
+				z: 0,
+			}),
+		)
 		prerenderContext.shadowConfig.offsetPerLayer.x = +(hashParams.get("shadow-offset-x") ?? 0.5);
 		prerenderContext.shadowConfig.offsetPerLayer.y = +(hashParams.get("shadow-offset-y") ?? 1);
 		
@@ -504,8 +484,9 @@ export function doShadowDemo(canv:HTMLCanvasElement) {
 			surfaceCtx.imageSmoothingEnabled = renderParams.smoothingEnabled;
 			shadowCtx.imageSmoothingEnabled = renderParams.smoothingEnabled;
 
-			mainCtx.fillStyle = 'darkred';
-			mainCtx.fillRect(0, 0, canv.width, canv.height);
+			//mainCtx.fillStyle = '#080000';
+			//mainCtx.fillRect(0, 0, canv.width, canv.height);
+			mainCtx.clearRect(0, 0, canv.width, canv.height);
 			// Could draw a background or whatever at this point
 			
 			for( const layer of layers ) {
@@ -591,11 +572,11 @@ export function doShadowDemo(canv:HTMLCanvasElement) {
 		render(paintArg);
 
 		for( const edge of scene.children ) {
-			edge.position = {
-				x: edge.position.x + Math.random() - 0.5,
-				y: edge.position.y + Math.random() - 0.5,
-				z: edge.position.z
-			};
+			edge.transform = xf3dutil.fromTranslation({
+				x: edge.transform.x1 + Math.random() - 0.5,
+				y: edge.transform.y1 + Math.random() - 0.5,
+				z: edge.transform.z1
+			});
 		}
 		scene.maxBounds = undefined;
 		setTimeout(() => {

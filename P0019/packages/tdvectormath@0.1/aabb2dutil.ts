@@ -1,5 +1,4 @@
-import { AABB2D, AABB3D, Vector2D } from './types.ts';
-import { ZERO_VECTOR } from './vector3dutil.ts';
+import { AABB2D, AABB3D } from './types.ts';
 
 export function squareBounds(width:number) : AABB3D<number> {
 	return {
@@ -9,10 +8,10 @@ export function squareBounds(width:number) : AABB3D<number> {
 	};
 }
 
-export function intersects(a:AABB2D<number>, b:AABB2D<number>, bOffset:Vector2D<number>=ZERO_VECTOR, bScale=1) : boolean {
-	if( a.maxX <= b.minX * bScale + bOffset.x ) return false;
-	if( a.minX >= b.maxX * bScale + bOffset.x ) return false;
-	if( a.maxY <= b.minY * bScale + bOffset.y ) return false;
-	if( a.minY >= b.maxY * bScale + bOffset.y ) return false;
+export function intersects(a:AABB2D<number>, b:AABB2D<number>) : boolean {
+	if( a.maxX <= b.minX ) return false;
+	if( a.minX >= b.maxX ) return false;
+	if( a.maxY <= b.minY ) return false;
+	if( a.minY >= b.maxY ) return false;
 	return true;
 }

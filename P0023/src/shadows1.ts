@@ -121,6 +121,7 @@ interface PrerenderContext {
 	clipRect: AABB2D<CanvasPixel>;
 
 	transform: TransformationMatrix3D;
+	drawScale: number;
 }
 
 interface Prerenderable {
@@ -218,9 +219,7 @@ class PrismRenderable implements Prerenderable {
 		const x = xf.x1;
 		const y = xf.y1;
 		const z = xf.z1;
-		const xScale = xf.xx;
-		const yScale = xf.yy;
-		const zScale = xf.zz;
+		const scale = ctx.drawScale;
 
 		const frontZ = xf.z1 + this.prism.maxZ;
 		const backZ  = xf.z1 + this.prism.minZ;
@@ -245,17 +244,17 @@ class PrismRenderable implements Prerenderable {
 			draw(this:ShadowVolume, drawCtx:ShadowDrawContext) {
 				const frontZDist = Math.max(0, frontZ - drawCtx.surfaceZ);
 				const  backZDist = Math.max(0,  backZ - drawCtx.surfaceZ);
-				SCRATCH_VECTOR.x = frontZDist * sopl.x;
-				SCRATCH_VECTOR.y = frontZDist * sopl.y;
+				SCRATCH_VECTOR.x = frontZDist * sopl.x * scale;
+				SCRATCH_VECTOR.y = frontZDist * sopl.y * scale;
 				const frontXf = xf2dutil.multiply(
-					xf,
 					xf2dutil.fromTranslation(SCRATCH_VECTOR),
+					xf,
 				);
-				SCRATCH_VECTOR.x = backZDist * sopl.x;
-				SCRATCH_VECTOR.y = backZDist * sopl.y;
+				SCRATCH_VECTOR.x = backZDist * sopl.x * scale;
+				SCRATCH_VECTOR.y = backZDist * sopl.y * scale;
 				const backXf = xf2dutil.multiply(
-					xf,
 					xf2dutil.fromTranslation(SCRATCH_VECTOR),
+					xf,
 				);
 				const shadowShape = shapeHullish(shape, frontXf, backXf);
 				const ctx2d = drawCtx.ctx2d;
@@ -421,6 +420,7 @@ export function doShadowDemo(canv:HTMLCanvasElement) {
 	const prerenderContext : PrerenderContext = {
 		clipRect: aabb3dutil.empty(),
 		transform: xf3dutil.IDENTITY,
+		drawScale: 1,
 		shadowConfig: {
 			offsetPerLayer: { x: 1, y: 1, },
 			layers: [0, 1, 2, 3, 4],
@@ -472,6 +472,7 @@ export function doShadowDemo(canv:HTMLCanvasElement) {
 				z: 0,
 			}),
 		)
+		prerenderContext.drawScale = paintArg.scale;
 		prerenderContext.shadowConfig.offsetPerLayer.x = +(hashParams.get("shadow-offset-x") ?? 0.5);
 		prerenderContext.shadowConfig.offsetPerLayer.y = +(hashParams.get("shadow-offset-y") ?? 1);
 		
@@ -573,15 +574,21 @@ export function doShadowDemo(canv:HTMLCanvasElement) {
 
 		for( const edge of scene.children ) {
 			edge.node.velocity = vec3dutil.normalize({
-				x: (edge.node.velocity?.x ?? 0) + Math.random() - 0.5 - edge.transform.x1 / 1000,
-				y: (edge.node.velocity?.y ?? 0) + Math.random() - 0.5 - edge.transform.y1 / 1000,
+				x: (edge.node.velocity?.x ?? 0) + Math.random() - 0.5 - edge.transform.x1 / 10000,
+				y: (edge.node.velocity?.y ?? 0) + Math.random() - 0.5 - edge.transform.y1 / 10000,
 				z: 0,
 			});
-			edge.transform = xf3dutil.fromTranslation({
-				x: edge.transform.x1 + edge.node.velocity.x / 20,
-				y: edge.transform.y1 + edge.node.velocity.y / 20,
-				z: edge.transform.z1
-			});
+			edge.transform = xf3dutil.multiply(
+				xf3dutil.fromTranslation({
+					x: edge.transform.x1 + edge.node.velocity.x / 20,
+					y: edge.transform.y1 + edge.node.velocity.y / 20,
+					z: edge.transform.z1
+				}),
+				xf3dutil.fromAxisAngle(
+					{x:0, y:0, z:1},
+					edge.transform.x1 + edge.transform.y1
+				)
+			);
 		}
 		scene.maxBounds = undefined;
 		setTimeout(() => {

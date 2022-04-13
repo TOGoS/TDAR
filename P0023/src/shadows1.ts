@@ -10,6 +10,7 @@ import * as aabb2dutil from 'SGP0019PACKAGES/tdvectormath@0.1/aabb2dutil.ts';
 import * as xf2dutil from 'SGP0019PACKAGES/tdvectormath@0.1/matrix2dutil.ts';
 import * as xf3dutil from 'SGP0019PACKAGES/tdvectormath@0.1/matrix3dutil.ts';
 import * as vec2dutil from 'SGP0019PACKAGES/tdvectormath@0.1/vector2dutil.ts';
+import * as vec3dutil from 'SGP0019PACKAGES/tdvectormath@0.1/vector3dutil.ts';
 import {
 	ZERO_VECTOR,
 } from 'SGP0019PACKAGES/tdvectormath@0.1/vector3dutil.ts';
@@ -282,15 +283,14 @@ class PrismRenderable implements Prerenderable {
  * instead, users can extend it if they want.
  * Maybe even the prerenderable stuff is out of scope.
  */
-interface SceneGraphNode<O, OID> extends SGNode {
-	payload? : O;
-	payloadId? : OID;
+interface ShadowDemoSceneGraphNode extends SGNode {
 	payloadPrerenderable? : Prerenderable;
 	payloadBounds? : AABB3D<WorldUnit>;
+	velocity? : Vector3D<WorldUnit>;
 	prerender?(ctx:PrerenderContext) : void;
 }
 
-function renderableSceneGraphNode<O,OID>(renderable:Prerenderable&{bounds:AABB3D<WorldUnit>} ) : SceneGraphNode<O, OID> {
+function renderableSceneGraphNode(renderable:Prerenderable&{bounds:AABB3D<WorldUnit>} ) : ShadowDemoSceneGraphNode {
 	return {
 		payloadPrerenderable: renderable,
 		payloadBounds: renderable.bounds,
@@ -298,14 +298,14 @@ function renderableSceneGraphNode<O,OID>(renderable:Prerenderable&{bounds:AABB3D
 	}
 }
 
-function getSceneGraphNodeLeafBounds<O,OID>(node:SceneGraphNode<O,OID>) {
+function getSceneGraphNodeLeafBounds<O,OID>(node:ShadowDemoSceneGraphNode) {
 	if( node.payloadBounds ) return node.payloadBounds;
 	return aabb3dutil.NULL;
 }
 
 const MY_AABB_MUNGER = new aabb3dutil.AABB3DMunger();
 
-function prerenderSceneGraph<O,OID>(node:SceneGraphNode<O, OID>, ctx:PrerenderContext) {
+function prerenderSceneGraph(node:ShadowDemoSceneGraphNode, ctx:PrerenderContext) {
 	const maxBounds = getSceneGraphNodeMaxBounds(node, getSceneGraphNodeLeafBounds);
 	const clip = ctx.clipRect;
 	MY_AABB_MUNGER.clear();
@@ -330,8 +330,8 @@ function prerenderSceneGraph<O,OID>(node:SceneGraphNode<O, OID>, ctx:PrerenderCo
 
 const SOME_COLORS = ['orange','teal','blue','silver','white','red','purple'];
 
-function generateScene() : SceneGraphNode<void,void> {
-	const g : SceneGraphNode<void,void> = {
+function generateScene() : ShadowDemoSceneGraphNode {
+	const g : ShadowDemoSceneGraphNode = {
 		children: [],
 	};
 	g.children.push({
@@ -572,9 +572,14 @@ export function doShadowDemo(canv:HTMLCanvasElement) {
 		render(paintArg);
 
 		for( const edge of scene.children ) {
+			edge.node.velocity = vec3dutil.normalize({
+				x: (edge.node.velocity?.x ?? 0) + Math.random() - 0.5 - edge.transform.x1 / 100,
+				y: (edge.node.velocity?.y ?? 0) + Math.random() - 0.5 - edge.transform.y1 / 100,
+				z: 0,
+			});
 			edge.transform = xf3dutil.fromTranslation({
-				x: edge.transform.x1 + Math.random() - 0.5,
-				y: edge.transform.y1 + Math.random() - 0.5,
+				x: edge.transform.x1 + edge.node.velocity.x,
+				y: edge.transform.y1 + edge.node.velocity.y,
 				z: edge.transform.z1
 			});
 		}

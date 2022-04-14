@@ -82,4 +82,43 @@ export function fromAxisAngle( axis:Vector3D, angle:number):TransformationMatrix
 	return fromXyzAxisAngle(axis.x, axis.y, axis.z, angle);
 }
 
+// input * A = output
+// input * A * B = input
+// output.x = A.xx*input.x + A.xy*input.y + A.xz*input.z
+// output.y = A.yx*input.x + A.yy*input.y + A.yz*input.z
+// output.z = A.zx*input.x + A.zy*input.y + A.zz*input.z
+// input.x = B.xx*(A.xx*input.x + A.xy*input.y + A.xz*input.z) + B.xy*(A.yx*input.x + A.yy*input.y + A.yz*input.z) + B.xz*(A.zx*input.x + A.zy*input.y + A.zz*input.z)
+// B.xx = input.x - B.xy*(A.yx*input.x + A.yy*input.y + A.yz*input.z) + B.xz*(A.zx*input.x + A.zy*input.y + A.zz*input.z)
+//        --------------
+//        (A.xx*input.x + A.xy*input.y + A.xz*input.z)
+//      = 1 - B.xy*(A.yx + A.yy*input.y/input.x + A.yz*input.z/input.x) + B.xz*(A.zx + A.zy*input.y/input.x + A.zz*input.z/input.x)
+//        --------------
+//        (A.xx + A.xy*input.y/input.x + A.xz*input.z/input.x)
+//      = TOO COMPLICATED
+
+import { Matrix, invert as _invert } from './_matrix.ts';
+
+export function toRows<T>( xf:TransformationMatrix3D<T>, itemFromNumber:(n:number)=>T ) : Matrix<T> {
+	const zero = itemFromNumber(0);
+	const one  = itemFromNumber(1);
+	return [
+		[xf.xx, xf.xy, xf.xz, xf.x1],
+		[xf.yx, xf.yy, xf.yz, xf.y1],
+		[xf.zx, xf.zy, xf.zz, xf.z1],
+		[ zero,  zero,  zero,   one],
+	]
+}
+export function fromRows<T>( rows:Matrix<T> ) : TransformationMatrix3D<T> {
+	return {
+		xx: rows[0][0], xy: rows[0][1], xz: rows[0][2], x1: rows[0][3],
+		yx: rows[1][0], yy: rows[1][1], yz: rows[1][2], y1: rows[1][3],
+		zx: rows[2][0], zy: rows[2][1], zz: rows[2][2], z1: rows[2][3],
+	}
+}
+
+
+export function invert( xf:TransformationMatrix3D ) : TransformationMatrix3D {
+	return fromRows(_invert(toRows(xf, n=>n)));
+}
+
 export const IDENTITY = Object.freeze(identity());

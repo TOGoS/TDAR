@@ -296,6 +296,10 @@ export class WorldViewCanvasManager
 		}
 	}
 
+	get cursorPixelPosition() : Vector2D<CanvasPixel> {
+		return getPixelPositionOfClientPosition(this.cursorClientPositionVariable.value, this.#canvas);
+	}
+
 	#updateCursorPosition() {
 		this.cursorWorldPositionVariable.update(this.#getWorldPositionOfClientPosition(this.cursorClientPositionVariable.value));
 	}

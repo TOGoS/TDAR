@@ -15,6 +15,13 @@ export function empty( into:AABB3D<number>={} as AABB3D<number> ) : AABB3D<numbe
 	return into;
 }
 
+export function isEmpty( aabb:AABB3D ) : boolean {
+	if( aabb.minX > aabb.maxX ) return true;
+	if( aabb.minY > aabb.maxY ) return true;
+	if( aabb.minZ > aabb.maxZ ) return true;
+	return false;
+}
+
 export const NULL = Object.freeze(empty());
 
 export function intersectsWithOffsetAndScale(a:AABB3D<number>, b:AABB3D<number>, bOffset:Vector3D<number>=ZERO_VECTOR, bScale=1) : boolean {
@@ -93,6 +100,9 @@ export class AABB3DMunger {
 	}
 
 	growToIncludeXf0TimesAabb(aabb:AABB3D) {
+		// Multiplying by infinite AABBs can be troublesome.
+		// Avoid some of those cases by skipping empty ones.
+		if( isEmpty(aabb) ) return;
 		forEachCornerXyz(aabb, this.growToIncludeXf0TimesXyz);
 	}
 }

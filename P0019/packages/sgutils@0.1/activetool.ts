@@ -222,8 +222,29 @@ function getBlob(uri:URI, ctx:ActiveContext) : Promise<BlobLike1> {
 	);
 }
 
+const helpText = `
+Activetool, 2022-05-06 edition.
+Usage: activetool [command] [options...]
+
+Commands:
+  copy <source URI> <dest path>   Copy a URI-referenced resource to a file
+  help                            Show this text
+  id <input paths/URIs...>        Identify named inputs
+  run-web-server                  Run a web server
+
+Web server options:
+  --port=<port>                   TCP port on which to listen
+
+Notes:
+  'id' output is of the form:
+    <input, as given> + space + <hash URN>
+`;
+
 async function doSargAction(act:SGUAction, ctx:ActiveContext) : Promise<void> {
 	switch( act.classRef ) {
+	case "http://ns.nuke24.net/SGUtils/Action/PrintHelp":
+		console.log(helpText);
+		return Promise.resolve();
 	case "http://ns.nuke24.net/SGUtils/Action/None":
 		return Promise.resolve();
 	case "http://ns.nuke24.net/SGUtils/Action/Copy":

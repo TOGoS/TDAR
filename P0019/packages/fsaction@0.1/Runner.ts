@@ -24,7 +24,7 @@ function prettyCmdArg(arg:string|URL) : string {
 	}
 }
 
-function prettyCmd(cmd:(string|URL)[]) : string {
+function prettyCmd(cmd:readonly (string|URL)[]) : string {
 	return cmd.map(prettyCmdArg).join(' ');
 }
 

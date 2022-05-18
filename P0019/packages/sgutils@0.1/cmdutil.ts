@@ -15,7 +15,7 @@ export function prettyCmdArg(arg:any) : string {
 	}
 }
 
-export function prettyCmd(cmd:any[]) : string {
+export function prettyCmd(cmd:readonly any[]) : string {
 	return cmd.map(prettyCmdArg).join(' ');
 }
 

@@ -204,7 +204,7 @@ async function readFileInto(sourceFile:string, dest:Deno.Writer) : Promise<numbe
 
 class ForRealFSActionHandler implements Danducer19B<FSAction,void> {
 	async _handle(act:FSAction) : Promise<void> {
-		console.info("Doing "+cmdify(act));
+		//console.info("Doing "+cmdify(act));
 
 		switch(act.classRef) {
 		case "http://ns.nuke24.net/SynthGen2100/FSAction/SerialFSAction":
@@ -232,7 +232,7 @@ class ForRealFSActionHandler implements Danducer19B<FSAction,void> {
 			if( act.targetPath == '.' || act.targetPath == '' || act.targetPath == '/' ) {
 				throw new Error(`Refusing to rm -rf '${act.targetPath}`);
 			}
-			console.log(shellify(act).join("; ")+" # Cancel now if wrong!");
+			// console.log(shellify(act).join("; ")+" # Cancel now if wrong!");
 			// return Deno.remove(act.targetPath, {recursive: false});
 			return Promise.reject("rm -rf not implemented");
 		default:

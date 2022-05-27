@@ -7,8 +7,12 @@ project(sgtatool)
 # C++17 for string_view
 set(CMAKE_CXX_STANDARD 11)
 
-set(SGP0019_PACKAGES_DIR ../P0019/packages)
-set(sgcpplib_src "${SGP0019_PACKAGES_DIR}/sgcpplib@0.1/src/sgcpplib/cpp")
+# For now, importing libraries into src/imported using ccollect.
+# Otherwise CMake would glob too many things and complain when dependencies
+# that we don't need for SGTATool are missing.
+#set(SGP0019_PACKAGES_DIR ../P0019/packages)
+#set(sgcpplib_src "${SGP0019_PACKAGES_DIR}/sgcpplib@0.1/src/sgcpplib/cpp")
+set(sgcpplib_src "src/imported/cpp")
 include_directories(${sgcpplib_src})
 
 ## Libs

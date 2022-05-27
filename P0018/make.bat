@@ -19,6 +19,10 @@ goto failed
 
 
 :build
+rem Calling import-libs for each build is not ideal.
+rem Should only do it if source files have changed.
+call import-libs.bat
+if errorlevel 1 goto failed
 call cmake --build "%build_dir%"
 if errorlevel 1 goto failed
 if errorlevel 0 goto build_succeeded

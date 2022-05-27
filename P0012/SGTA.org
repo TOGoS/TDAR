@@ -41,9 +41,12 @@ and pass directly to a processor.
 - "channel-count" <nchannels> ::
   Indicate number of channels
 - "sample-data" <s0> <s1> <s2> ... ::
-  Provide sample data - must be some multiple of channel-count channels
+- "sample-data" <s0> <s1> <s2> ... ::
+  Provide interleaved sample data.
+  i.e. channel 0's first sample, channel 1's first sample ... channel 0's second sample, etc.
+  Arguments must be some multiple of channel-count channels.
 - "sample-data/channels" <channel-list> ::
-  Provide sample data for certain channels.
+  Provide interleaved sample data for certain channels.
   All other channels repeat their previous value.
 - "sample-data/none" <nsamples> ::
   Pass time without providing sample data; each channel repeats its previous value.

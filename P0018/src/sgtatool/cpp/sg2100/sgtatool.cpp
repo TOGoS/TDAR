@@ -196,28 +196,28 @@ struct Formatted {
 };
 
 void sg2100::sgtatool::SGTAOutput::processSamples(size_t sampleCount, float sampleRate, const SampleData &inSamples, SampleData &outSamples, EventList &outEvents) {
+	if( sampleCount == 0 ) return;
+	
 	this->ensureHeaderWritten();
-
-	if( sampleCount > 0 ) {
-		if( this->currentSampleRate != sampleRate ) {
-			this->ostream << "sample-rate " << Formatted(sampleRate) << "\n";
-			this->currentSampleRate = sampleRate;
-		}
-		if( this->currentChannelCount != inSamples.channelCount ) {
-			this->ostream << "channel-count " << Formatted(inSamples.channelCount) << "\n";
-			this->currentChannelCount = inSamples.channelCount;
-		}
-		if( inSamples.channelCount > 0 ) {
-			this->ostream << "sample-data";
-			for( size_t t=0; t<sampleCount; ++t ) {
-				for( size_t c=0; c<inSamples.channelCount; ++c ) {
-					this->ostream << " " << Formatted(inSamples.sampleArrays[c].data[t]);
-				}
+	
+	if( this->currentSampleRate != sampleRate ) {
+		this->ostream << "sample-rate " << Formatted(sampleRate) << "\n";
+		this->currentSampleRate = sampleRate;
+	}
+	if( this->currentChannelCount != inSamples.channelCount ) {
+		this->ostream << "channel-count " << Formatted(inSamples.channelCount) << "\n";
+		this->currentChannelCount = inSamples.channelCount;
+	}
+	if( inSamples.channelCount > 0 ) {
+		this->ostream << "sample-data";
+		for( size_t t=0; t<sampleCount; ++t ) {
+			for( size_t c=0; c<inSamples.channelCount; ++c ) {
+				this->ostream << " " << Formatted(inSamples.sampleArrays[c].data[t]);
 			}
-			this->ostream << "\n";
-		} else {
-			this->ostream << "sample-data/none " << Formatted(sampleCount) << "\n";
 		}
+		this->ostream << "\n";
+	} else {
+		this->ostream << "sample-data/none " << Formatted(sampleCount) << "\n";
 	}
 }
 

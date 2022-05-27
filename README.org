@@ -58,6 +58,7 @@ This way I can go off and experiment and any mess I make is somewhat isolated.
 - P0022 :: Attempt to make a CRDT-based shared environment on a web page
 - P0023 :: Playing with simple 2D shadow algorithms
 - P0024 :: Attempt to use Yjs from Deno
+- P0025 :: Deno sound generator thing
   
 ** Additional documentation
 

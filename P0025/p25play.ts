@@ -5,14 +5,19 @@ interface ReadonlyArrayLike<T> extends Iterable<T> {
 	readonly [index:number]: T
 }
 
-interface SoundChunk {
+interface MCASChunk {
+	sampleRate : number;
 	sampleData : ReadonlyArrayLike<ReadonlyArrayLike<number>>;
 }
 
-interface Sound {
-	channelCount : number;
-	sampleRate : number;
-	sampleChunks : AsyncIterable<SoundChunk>;
+interface MCASChunkOptions {
+	requestedSampleRate: number;
+}
+
+/** Multi-channel analog signal */
+interface MCAS {
+	preferredSampleRate? : number;
+	getSampleChunks(chunkOptions:MCASChunkOptions) : AsyncIterable<MCASChunk>;
 }
 
 function toAsyncIterable<T>(iterable:Iterable<T>) : AsyncIterable<T> {
@@ -332,15 +337,14 @@ Deno.test("sinewt is correct", () => {
 	assertEquals(sineWt(0.75), -1);
 })
 
-const oneSecond440HzSine : Sound = {
-	channelCount: 1,
-	sampleRate: 44100,
-	get sampleChunks() : AsyncIterable<SoundChunk> {
+const oneSecond440HzSine : MCAS = {
+	getSampleChunks(opts:MCASChunkOptions) : AsyncIterable<MCASChunk> {
 		return toAsyncIterable([
 			{
+				sampleRate: opts.requestedSampleRate,
 				sampleData: [
-					generateFloat32Array(this.sampleRate, i => {
-						const phase = i * 440 / this.sampleRate;
+					generateFloat32Array(opts.requestedSampleRate, i => {
+						const phase = i * 440 / opts.requestedSampleRate;
 						return Math.sin(phase * 2 * Math.PI);
 					})
 				]
@@ -349,14 +353,13 @@ const oneSecond440HzSine : Sound = {
 	}
 }
 
-const sineFromWavetable : Sound = {
-	channelCount: 1,
-	sampleRate: 44100,
-	get sampleChunks() : AsyncIterable<SoundChunk> {
+const sineFromWavetable : MCAS = {
+	getSampleChunks(opts:MCASChunkOptions) : AsyncIterable<MCASChunk> {
 		return toAsyncIterable([
 			{
+				sampleRate: opts.requestedSampleRate,
 				sampleData: [
-					generateFloat32Array(this.sampleRate, sineWt, 440/this.sampleRate)
+					generateFloat32Array(opts.requestedSampleRate, sineWt, 440/opts.requestedSampleRate)
 				]
 			}
 		]);
@@ -393,37 +396,22 @@ Deno.test("kick to 55 frequency curve", () => {
 	assertEquals(kickTo55Freq(1  ), 55);
 });
 
-function repeatSound(s:Sound, times:number) : Sound {
+function repeatSound(s:MCAS, times:number) : MCAS {
 	return {
-		channelCount: s.channelCount,
-		sampleRate: s.sampleRate,
-		get sampleChunks() : AsyncIterable<SoundChunk> {
-			return repeatAsyncIterable(s.sampleChunks, times)
+		preferredSampleRate: s.preferredSampleRate,
+		getSampleChunks(opts:MCASChunkOptions) : AsyncIterable<MCASChunk> {
+			return repeatAsyncIterable(s.getSampleChunks(opts), times)
 		}
 	}
 }
 
-function concatSounds(sounds:Iterable<Sound>) : Sound {
-	let sampleRate = undefined;
-	let channelCount = undefined;
-	for( const sound of sounds ) {
-		if( channelCount != undefined && sound.channelCount != channelCount ) throw new Error(`Channel count mismatch when concatenating sounds: ${channelCount}, ${sound.channelCount}`);
-		if( sampleRate != undefined && sound.sampleRate != sampleRate ) throw new Error(`Sample rate mismatch when concatenating sounds: ${sampleRate}, ${sound.sampleRate}`);
-
-		channelCount = sound.channelCount;
-		sampleRate = sound.sampleRate;
-	}
-	if( channelCount == undefined || sampleRate == undefined ) {
-		throw new Error(`No way to represent empty sound lmao; should prly work on that`);
-	}
+function concatSounds(sounds:Iterable<MCAS>) : MCAS {
 	return {
-		channelCount,
-		sampleRate,
-		get sampleChunks() : AsyncIterable<SoundChunk> {
+		getSampleChunks(opts:MCASChunkOptions) : AsyncIterable<MCASChunk> {
 			return {
 				async *[Symbol.asyncIterator]() {
 					for( const sound of sounds ) {
-						for await( const chunk of sound.sampleChunks ) yield chunk;
+						for await( const chunk of sound.getSampleChunks(opts) ) yield chunk;
 					}
 				}
 			}
@@ -431,24 +419,23 @@ function concatSounds(sounds:Iterable<Sound>) : Sound {
 	}
 }
 
-function generateKickBass(sampleCount:number, bassPitch:number) : Sound {
+function generateKickBass(sampleCount:number, bassPitch:number) : MCAS {
 	return {
-		channelCount: 1,
-		sampleRate: 44100,
-		get sampleChunks() : AsyncIterable<SoundChunk> {
+		getSampleChunks(opts:MCASChunkOptions) : AsyncIterable<MCASChunk> {
 			return toAsyncIterable([
 				{
+					sampleRate: opts.requestedSampleRate,
 					sampleData: [
 						generateFloat32Array(sampleCount, composeFunc1(
 							kickBassPhase({
 								sampleCount: sampleCount, // 1/4 note at 120BPM
-								sampleRate: this.sampleRate,
+								sampleRate: opts.requestedSampleRate,
 								startPhase: 0,
 								endPhase: 0,
 								frequency: arrayBackedPiecewiseLinearFunc1FromFunc1(1024, 1, kickFreqCurve(3000, bassPitch, 28, 0.25)),
 							}),
 							sineWt
-						), 1/this.sampleRate)
+						), 1/opts.requestedSampleRate)
 					]
 				}
 			]);
@@ -456,24 +443,23 @@ function generateKickBass(sampleCount:number, bassPitch:number) : Sound {
 	}
 }
 
-const kickTo55 : Sound = {
-	channelCount: 1,
-	sampleRate: 44100,
-	get sampleChunks() : AsyncIterable<SoundChunk> {
-		const length = this.sampleRate/2;
+const kickTo55 : MCAS = {
+	getSampleChunks(opts:MCASChunkOptions) : AsyncIterable<MCASChunk> {
+		const length = opts.requestedSampleRate/2;
 		return toAsyncIterable([
 			{
+				sampleRate: opts.requestedSampleRate,
 				sampleData: [
 					generateFloat32Array(length, composeFunc1(
 						kickBassPhase({
 							sampleCount: length, // 1/4 note at 120BPM
-							sampleRate: this.sampleRate,
+							sampleRate: opts.requestedSampleRate,
 							startPhase: 0,
 							endPhase: 0,
 							frequency: arrayBackedPiecewiseLinearFunc1FromFunc1(1024, 1, kickFreqCurve(3000, 55, 28, 0.25)),
 						}),
 						sineWt
-					), 1/this.sampleRate)
+					), 1/opts.requestedSampleRate)
 				]
 			}
 		]);
@@ -482,7 +468,7 @@ const kickTo55 : Sound = {
 
 const coolBassNotes = ["f1","f#1","g#1","a#1","b","c#2"];
 
-async function writeSoundAsSgta(sound : Sound, output : Deno.Writer ) {
+async function writeSoundAsSgta(sound : MCAS, output : Deno.Writer ) {
 	const te = new TextEncoder();
 	const nl = te.encode("\n");
 	async function writeLine(text:string) {
@@ -502,10 +488,12 @@ async function writeSoundAsSgta(sound : Sound, output : Deno.Writer ) {
 		}
 		return sampleCount ?? 0;
 	}
-	const channelCount = sound.channelCount;
-	await writeLine(`sample-rate ${sound.sampleRate}`);
-	await writeLine(`channel-count ${channelCount}`);
-	for await( const chunk of sound.sampleChunks ) {
+	for await( const chunk of sound.getSampleChunks({
+		requestedSampleRate: sound.preferredSampleRate ?? 44100
+	}) ) {
+		const channelCount = chunk.sampleData.length;
+		await writeLine(`channel-count ${channelCount}`);
+		await writeLine(`sample-rate ${chunk.sampleRate}`);
 		const sampleData = chunk.sampleData;
 		const length = validateSampleData(sampleData, channelCount);
 		const tokens = ["sample-data"];
@@ -520,7 +508,7 @@ async function writeSoundAsSgta(sound : Sound, output : Deno.Writer ) {
 
 import { parseNote } from './pitches.ts';
 
-function parseSound(s:string) : Sound {
+function parseSound(s:string) : MCAS {
 	let m;
 	if( (m = /^x:kickbass(;.*)$/.exec(s)) ) {
 		let pitch = 55;
@@ -561,6 +549,7 @@ if( import.meta.main ) {
 			slurpRest = true;
 		} else if( arg.startsWith("-") ) {
 			console.error(`Unrecognized argument: ${arg}`);
+			Deno.exit(1);
 		} else {
 			soundSpecs.push(arg);
 		}

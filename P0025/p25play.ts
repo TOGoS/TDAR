@@ -5,20 +5,7 @@ interface ReadonlyArrayLike<T> extends Iterable<T> {
 	readonly [index:number]: T
 }
 
-interface MCASChunk {
-	sampleRate : number;
-	sampleData : ReadonlyArrayLike<ReadonlyArrayLike<number>>;
-}
-
-interface MCASChunkOptions {
-	requestedSampleRate: number;
-}
-
-/** Multi-channel analog signal */
-interface MCAS {
-	preferredSampleRate? : number;
-	getSampleChunks(chunkOptions:MCASChunkOptions) : AsyncIterable<MCASChunk>;
-}
+//// Iterable / ITerator utils
 
 function toAsyncIterable<T>(iterable:Iterable<T>) : AsyncIterable<T> {
 	return {
@@ -40,14 +27,6 @@ function repeatAsyncIterable<T>(iterable:AsyncIterable<T>, times:number) : Async
 			}
 		}
 	}
-}
-
-function generateFloat32Array(count:number, fn:(index:number)=>number, inputScale=1) : Float32Array {
-	const arr = new Float32Array(count);
-	for( let i=0; i<count; ++i ) {
-		arr[i] = fn(i * inputScale);
-	}
-	return arr;
 }
 
 //// Function stuff
@@ -95,8 +74,18 @@ type HasDomain<D,R> = {
 	domainMax: D;
 };
 
+//// Array-based functions
+
 function fdmod(dividend:number, divisor:number) {
 	return dividend - divisor * Math.floor(dividend / divisor)
+}
+
+function generateFloat32Array(count:number, fn:(index:number)=>number, inputScale=1) : Float32Array {
+	const arr = new Float32Array(count);
+	for( let i=0; i<count; ++i ) {
+		arr[i] = fn(i * inputScale);
+	}
+	return arr;
 }
 
 Deno.test("fdmod", () => {
@@ -336,6 +325,24 @@ Deno.test("sinewt is correct", () => {
 	assertEquals(sineWt(0.25), 1);
 	assertEquals(sineWt(0.75), -1);
 })
+
+//// Sounds
+
+interface MCASChunk {
+	sampleRate : number;
+	sampleData : ReadonlyArrayLike<ReadonlyArrayLike<number>>;
+}
+
+interface MCASChunkOptions {
+	requestedSampleRate: number;
+}
+
+/** Multi-channel analog signal */
+interface MCAS {
+	preferredSampleRate? : number;
+	getSampleChunks(chunkOptions:MCASChunkOptions) : AsyncIterable<MCASChunk>;
+}
+
 
 const oneSecond440HzSine : MCAS = {
 	getSampleChunks(opts:MCASChunkOptions) : AsyncIterable<MCASChunk> {

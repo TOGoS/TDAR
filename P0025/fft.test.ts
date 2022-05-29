@@ -9,12 +9,14 @@ interface ArrayLike<T> extends Iterable<T> {
 
 type NumArray = ArrayLike<number>;
 
-function printSamples(real:NumArray, imag:NumArray) {
+const debuggingEnabled = false;
+
+function fftDebug(label:string, real:NumArray, imag:NumArray) {
+	if( !debuggingEnabled ) return;
+	console.log("-- "+label+":");
 	for( let i=0; i<real.length; ++i ) {
 		console.log(real[i].toFixed(2) + " + " + imag[i].toFixed(2)+"i");
 	}
-	//console.log( "real:", [...real].map(v => v.toFixed(2)).join(' ') );
-	//console.log( "imag:", [...imag].map(v => v.toFixed(2)).join(' ') );
 }
 
 function roundish(n:number) {
@@ -23,7 +25,7 @@ function roundish(n:number) {
 	return n;
 }
 
-Deno.test("fft sort of works", () => {
+Deno.test("fft outputs represent cos coefficients", () => {
 	const size = 8;
 	const harmonics = [
 		0.125,
@@ -42,12 +44,11 @@ Deno.test("fft sort of works", () => {
 		}
 	}
 
-	//printSamples(samplesReal, samplesImag);
+	fftDebug("input samples", samplesReal, samplesImag);
 
 	transform(samplesReal, samplesImag);
-	//console.log("-- transformed");
 
-	//printSamples(samplesReal, samplesImag);
+	fftDebug("dft(input samples)", samplesReal, samplesImag);
 
 	for( let h=0; h<harmonics.length/2; ++h ) {
 		// https://dsp.stackexchange.com/questions/4825/why-is-the-fft-mirrored
@@ -56,7 +57,26 @@ Deno.test("fft sort of works", () => {
 	}
 
 	inverseTransform(samplesReal, samplesImag);
-	//console.log("-- transformed back");
+	
+	fftDebug("idft(dft(input samples))", samplesReal, samplesImag);
+});
 
-	//printSamples(samplesReal, samplesImag);
+Deno.test("idft(dft(X)) == X", () => {
+	const size = 64;
+	const inputReal = new Float32Array(size);
+	const inputImag = new Float32Array(size);
+	for( let i=0; i<size; ++i ) {
+		inputReal[i] = roundish(Math.random());
+		inputImag[i] = roundish(Math.random());
+	}
+
+	const fftReal = new Float32Array(inputReal);
+	const fftImag = new Float32Array(inputImag);
+	transform(fftReal, fftImag);
+	inverseTransform(fftReal, fftImag);
+
+	for( let i=0; i<size; ++i ) {
+		assertEquals( roundish(fftReal[i]), inputReal[i] );
+		assertEquals( roundish(fftImag[i]), inputImag[i] );
+	}
 });

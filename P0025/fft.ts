@@ -4,9 +4,11 @@
  * Copyright (c) 2022 Project Nayuki. (MIT License)
  * https://www.nayuki.io/page/free-small-fft-in-multiple-languages
  * 
- * Modified by TOGoS:
+ * Modified by TOGoS, 2022:
  * - Replace Array<number>|Float64Array with NumArray
- * - Make inverseTransform scale so that it actually does IFFT
+ * - Make inverseTransform scale (olr behavior is unscaledInverseTransform) so that
+ *   inverseTransform(transform(X)) = X
+ * - 
  * 
  * Permission is hereby granted, free of charge, to any person obtaining a copy of
  * this software and associated documentation files (the "Software"), to deal in
@@ -37,6 +39,16 @@ type NumArray = ArrayLike<number>;
  * Computes the discrete Fourier transform (DFT) of the given complex vector,
  * storing the result back into the vector.
  * The vector can have any length. This is a wrapper function.
+ * 
+ * Interpreting FFT results for dummies:
+ * - real/imag[0] = N * DC offset
+ * - real/imag[1] = N/2 * cos/sin amplitudes of first harmonic, i.e. fundamental frequency (wavelength=N)
+ * - real/imag[2] = N/2 * cos/sin amplitudes of second harmonic
+ * - Note that the results are 'mirrored', and for only-real inputs,
+ *   real[1] == real[n-1] and imag[1] == -imag[n-1].
+ *   (note that the imaginary part is mirrored such that they cancel out to zero!)
+ *   Since the DC offset is 'written to twice', its scale is N rather than N/2.
+ *   https://dsp.stackexchange.com/questions/4825/why-is-the-fft-mirrored
  */
 export function transform(real: NumArray, imag: NumArray): void {
 	const n: number = real.length;

@@ -294,7 +294,7 @@ function annotateFunction<A, F extends Function>( func:F, attributes:A ) : F&A {
 	return annotated as F&FunctionCloneMetadata<F>&A;
 }
 
-const sineWt = arrayBackedPiecewiseLinearFunc1FromFunc1(32, 1, annotateFunction((x:number) => {
+const sineWt = arrayBackedPiecewiseLinearFunc1FromFunc1(256, 1, annotateFunction((x:number) => {
 	// Ensure exact values where possible for unit-testing purposes:
 	if( x == 0.0  ) return  0;
 	if( x == 0.25 ) return  1;
@@ -308,6 +308,8 @@ const sineWt = arrayBackedPiecewiseLinearFunc1FromFunc1(32, 1, annotateFunction(
 	domainMax: 1,
 } as HasDomain<number,number>&OutOfDomainBehavior<number>));
 
+const squareWt = arrayBackedPiecewiseLinearFunc1([1,-1], [0,0], 2);
+
 /*
 console.log(
 	"sine wavetable values:", (sineWt as any).segmentLeftValues,
@@ -319,6 +321,7 @@ console.log(
 Deno.test("sinewt is correct", () => {
 	// Classic zero-crossings
 	assertEquals(sineWt(0.0), 0);
+	assertEquals(Math.round(sineWt(1/12)*1024), 0.5*1024);
 	assertEquals(sineWt(0.5), 0);
 	assertEquals(sineWt(1.0), 0);
 	// Should be nonzero!
@@ -563,7 +566,7 @@ if( import.meta.main ) {
 	}
 
 	if( soundSpecs.length == 0 ) {
-		console.warn(`No sounds specified; try 'x:kickbass;note=c#-4;length=22050samples' or similar`)
+		console.warn(`No sounds specified; try 'x:kickbass;note=c#1;length=22050samples' or similar`)
 	}
 
 	const sounds = soundSpecs.map(s => parseSound(s));

@@ -101,7 +101,7 @@ async function parseSoundRef(s:string) : Promise<MCAS> {
 	}
 
 	let m : RegExpExecArray|null;
-	if( (m = /^esmod:([^?]+)(?:#(.*))?/.exec(s)) != null ) {
+	if( (m = /^esmod:([^#]+)(?:#(.*))?/.exec(s)) != null ) {
 		const modName = m[1];
 		const paramString = m[2] ?? "";
 		const esModule = await import(modName);

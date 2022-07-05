@@ -1,0 +1,33 @@
+** ~http://ns.nuke24.net/SynthGen2100/P0025/Datatypes/MCAS~
+
+Datatype to be used as rdf:datatype to indicate that we're talking about the 'MCAS' represented by a sound file, not the sound file itself.
+
+'Multi-channel analog signal'.  Think 'audio file', though this is somewhat more abstract.
+
+Lexical space: Any unambiguously-parseable 'multi-channel' format, such as a wav, flac, MP3, or even a more complex format such as XM
+(if the exact translation algorithm can be nailed down).
+
+Value space: A 'multi-channel analog signal'.  See next section.
+
+** ~http://ns.nuke24.net/SynthGen2100/P0025/MCAS~
+
+Conceptually:
+- A set of numbered channels, each of which is conceptually a function of ~(t:number) => number~
+- a 'time' unit
+- a length
+
+In practice, most sound files are probably a series of samples, not actually continuous functions,
+and so may indicate a sample rate, together with a total length in samples,
+which could then be used to derive the 'time length' of a signal.
+
+Note that since samples are infinite and their 'length' is only advisory,
+they may represent sounds that extend before t=0 or beyond t=length!
+
+MCASs may also include other meta-data, such as bounds on ~t~ beyond which they will always output zero
+(that particular piece of metadata might be useful on individual channels, too).
+
+By default, unless they have a way to indicate otherwise (e.g. a 'loop' flag),
+sound files should be treated as MCASs with length equal to the
+length of the data in the file, and produce zeroes at t<0 and t>length
+(and in most cases at t=length, because of the common treatment of
+the first sample value representing amplitude at t=0, not at t=1 sanoke or t=0.5 samples).

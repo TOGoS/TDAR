@@ -4,6 +4,8 @@ version: 0.1.0
 tef-x:namespace-aliases/rdfs: http://www.w3.org/2000/01/rdf-schema#
 tef-x:namespace-aliases/rdf: http://www.w3.org/1999/02/22-rdf-syntax-ns#
 tef-x:type-aliases/type: http://www.w3.org/2000/01/rdf-schema#Class
+tef-x:type-aliases/extrapolation-mode: http://ns.nuke24.net/SynthGen2100/Data/ExtrapolationMode
+tef-x:type-aliases/interpolation-mode: http://ns.nuke24.net/SynthGen2100/Data/InterpolationMode
 tef-x:properties/extends: http://www.w3.org/2000/01/rdf-schema#subClassOf
 tef-x:properties/extends.value-interpretation: URIReference
 tef-x:properties/comment: http://www.w3.org/2000/01/rdf-schema#comment
@@ -172,6 +174,12 @@ Single-channel low-frequency output.
 
 Pretty much an output, but not exposed to the world outside the device.
 Generated values can be used internally.
+
+
+=type http://ns.nuke24.net/SynthGen2100/Component/Memory
+required-attribute: http://ns.nuke24.net/SynthGen2100/Component/isReadOnly : boolean
+	: comment @ "true for baked-in ROM, false if the value may be overwritten"
+required-attribute: http://ns.nuke24.net/SynthGen2100/Component/valueType : comment @ "what type of value does this store?"
 
 
 =attribute http://ns.nuke24.net/SynthGen2100/Component/name
@@ -477,3 +485,47 @@ optional-attribute: http://ns.nuke24.net/SynthGen2100/FSAction/FileRequirements/
   : rdfs:domain @ http://www.w3.org/TR/xmlschema11-2/#boolean
 optional-attribute: http://ns.nuke24.net/SynthGen2100/FSAction/FileRequirements/minSize
   : comment @ "Minimum size, in bytes"
+
+
+=type http://ns.nuke24.net/SynthGen2100/Data/NonNegativeInteger
+=type http://ns.nuke24.net/SynthGen2100/Data/Int32
+=type http://ns.nuke24.net/SynthGen2100/Data/Int64
+=type http://ns.nuke24.net/SynthGen2100/Data/Float32
+=type http://ns.nuke24.net/SynthGen2100/Data/Float64
+=type http://ns.nuke24.net/SynthGen2100/Data/Array
+required-attribute: http://ns.nuke24.net/SynthGen2100/Data/elementType
+	: type @ http://www.w3.org/2000/01/rdf-schema#Class
+required-attribute: http://ns.nuke24.net/SynthGen2100/Data/elementCount
+	: type @ http://ns.nuke24.net/SynthGen2100/Data/NonNegativeInteger
+optional-attribute: http://ns.nuke24.net/SynthGen2100/Data/extrapolationMode
+	: type @ http://ns.nuke24.net/SynthGen2100/Data/ExtrapolationMode
+	: comment @ "What is returned if a value is requested outside the array's domain?"
+	: default-value @ http://ns.nuke24.net/SynthGen2100/Data/ExtrapolationModes/Error
+optional-attribute: http://ns.nuke24.net/SynthGen2100/Data/interpolationMode
+	: type @ http://ns.nuke24.net/SynthGen2100/Data/InterpolationMode
+	: comment @ "What is returned if a value is requested at a non-integer index?"
+	: default-value @ http://ns.nuke24.net/SynthGen2100/Data/InterpolationModes/Error
+
+
+elementType and elementCount can be used to describe a specific array,
+but they can also be used to constrain a subclass, e.g.:
+
+	<rdf:Class
+		xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+		xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#"
+		xmlns:sgd="http://ns.nuke24.net/SynthGen2100/Data/"
+	>
+		<rdfs:subClassOf rdf:resource="http://ns.nuke24.net/SynthGen2100/Data/Array"/>
+		<sgd:elementType rdf:resource="http://ns.nuke24.net/SynthGen2100/Data/Float32"/>
+		<sgd:elementCount>1024</sgd:elementCount>
+	</rdf:Class>
+
+=extrapolation-mode http://ns.nuke24.net/SynthGen2100/Data/ExtrapolationModes/Error
+=extrapolation-mode http://ns.nuke24.net/SynthGen2100/Data/ExtrapolationModes/Loop
+=extrapolation-mode http://ns.nuke24.net/SynthGen2100/Data/ExtrapolationModes/Zero
+
+=interpolation-mode http://ns.nuke24.net/SynthGen2100/Data/InterpolationModes/Error
+=interpolation-mode http://ns.nuke24.net/SynthGen2100/Data/InterpolationModes/Linear
+=interpolation-mode http://ns.nuke24.net/SynthGen2100/Data/InterpolationModes/Left
+=interpolation-mode http://ns.nuke24.net/SynthGen2100/Data/InterpolationModes/Right
+=interpolation-mode http://ns.nuke24.net/SynthGen2100/Data/InterpolationModes/Zero

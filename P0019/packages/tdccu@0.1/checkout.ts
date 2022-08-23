@@ -2,7 +2,8 @@ import Datastore1 from 'SGP0019PACKAGES/tdtypes@0.1/Datastore1.ts';
 import { FilePath } from 'SGP0019PACKAGES/tdtypes@0.1/synx.ts';
 import { ALLOW_BUFFER_REUSE, from as blobLikeFrom } from 'SGP0019PACKAGES/tdtypes@0.1/BlobLike1.ts';
 import {
-	LiteralStringExpression, SubjectExpression, VariableExpression,
+	DataInterpretationExpression,
+	LiteralStringExpression, VariableExpression,
 	isFileExpression,
 	expressionToFilePath,
 } from 'SGP0019PACKAGES/tdar@0.1/expressions.ts';
@@ -115,7 +116,8 @@ export class AFileSystem implements FileSystem {
 }
 
 export type CheckoutableExpression =
-	LiteralStringExpression|VariableExpression|SubjectExpression<VariableExpression>;
+	LiteralStringExpression|VariableExpression|
+	DataInterpretationExpression<VariableExpression>;
 
 interface CheckouterInit {
 	name?: string;
@@ -184,16 +186,16 @@ export class Checkouter {
 		throw new Error(`Don't know how to get blob from expression: ${JSON.stringify(resolved)}`);
 	}
 
-	protected decodeFsObject(expr:SubjectExpression<CheckoutableExpression>) : Promise<Archive> {
-		if( expr.encodingRef == "http://ns.nuke24.net/TOGVM/Encodings/TEFArchive" ) {
-			return this.getBlob(expr.sourceExpression).then(blob => new TEFArchive(blob, expr.fragmentId));
+	protected decodeFsObject(expr:DataInterpretationExpression<CheckoutableExpression>) : Promise<Archive> {
+		if(	expr.datatypeRef == "http://ns.nuke24.net/TOGVM/Datatypes/TEFArchive" ) {
+			return this.getBlob(expr.dataExpression).then(blob => new TEFArchive(blob, expr.fragmentId));
 		} else {
-			return Promise.reject(`Unknown subject encoding: ${expr.encodingRef}`);
+			return Promise.reject(`Unknown subject encoding: ${expr.datatypeRef}`);
 		}
 	}
 
 	public async checkoutFsObject(expr:CheckoutableExpression, destFs:FileSystem, destPath:FilePath, destPathDelimiter='/', putOptions:PutOptions) {
-		if( expr.classRef == "http://ns.nuke24.net/TOGVM/Expression/Subject" ) {
+		if( expr.classRef == "http://ns.nuke24.net/TOGVM/Expression/DataInterpretation" ) {
 			const obj = await this.decodeFsObject(expr);
 			await extractArchive(obj, destFs, destPath, destPathDelimiter);
 			return;

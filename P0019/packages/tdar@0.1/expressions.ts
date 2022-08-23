@@ -42,30 +42,21 @@ export interface FunctionApplication {
 	argumentExpressions: NamedValueExpression[]
 }
 
-/**
- * Represents a value that cannot be directly represented,]
- * but is encoded by another, 'source', value.
- * 
- * Note that 'x-rdf-subject:X' and '[x-]parse-rdf:X' URIs are equivalent to a subject expression
- * with encodingRef=http://ns.nuke24.net/TOGVM/Encodings/RDFXML and sourceExpression=X
- * 
- * TODO: Once the shape seems settled, document it in TOGVM-Spec
- */
-export interface SubjectExpression<D extends Expression> {
-	classRef: "http://ns.nuke24.net/TOGVM/Expression/Subject";
+export interface DataInterpretationExpression<D extends Expression> {
+	classRef: "http://ns.nuke24.net/TOGVM/Expression/DataInterpretation";
 	/**
 	 * Expression that provides the thing which can be
 	 * interpreted to determine the subject
 	 */
-	sourceExpression: D;
+	dataExpression: D;
 	/**
 	 * How is the subject encoded in the source?
 	 * e.g.
-	 * http://ns.nuke24.net/TOGVM/Encodings/RDFXML - encodes anything
-	 * http://ns.nuke24.net/TOGVM/Encodings/JSON - encodes a JavaScript object
-	 * http://ns.nuke24.net/TOGVM/Encodings/TEFArchive - encodes a directory
+	 * http://ns.nuke24.net/TOGVM/Datatypes/RDFXMLValue - encodes anything
+	 * http://ns.nuke24.net/TOGVM/Datatypes/JSONValue - encodes a JavaScript object
+	 * http://ns.nuke24.net/TOGVM/Datatypes/TEFArchive - encodes a directory
 	 */
-	encodingRef: string;
+	datatypeRef: string;
 	/**
 	 * A name whose meaning depends on the source format, indicating which
 	 * object from the source we are referring to.
@@ -75,7 +66,8 @@ export interface SubjectExpression<D extends Expression> {
 	fragmentId: string;
 }
 
-export type Expression = VariableExpression|FunctionApplication|LiteralNumberExpression|LiteralStringExpression|SubjectExpression<Expression>;
+export type Expression = VariableExpression|FunctionApplication|LiteralNumberExpression|LiteralStringExpression|
+	DataInterpretationExpression<Expression>;
 
 export type FileURI = `file:${string}`;
 

@@ -206,10 +206,10 @@ export function vcvPluginBuildRules(params:VCVPluginBuilderParams) : {[k:string]
 			prereqs: [`${pluginDir}/.source0-generated`, pluginPackageTefFile],
 			async invoke(ctx:BuildContext) : Promise<void> {
 				await (await params.checkouterPromise).checkoutFsObject({
-					classRef: "http://ns.nuke24.net/TOGVM/Expression/Subject",
-					encodingRef: "http://ns.nuke24.net/TOGVM/Encodings/TEFArchive",
+					classRef: "http://ns.nuke24.net/TOGVM/Expression/DataInterpretation",
+					datatypeRef: "http://ns.nuke24.net/TOGVM/Datatypes/TEFArchive",
 					fragmentId: `vcv-plugins/${params.pluginSlug}`,
-					sourceExpression: filePathToExpression(pluginPackageTefFile),
+					dataExpression: filePathToExpression(pluginPackageTefFile),
 				}, HOST_FILESYSTEM, pluginDir, '/', {
 					copyishMethodAlternatives: ["copy"] // 'link' is problematic!
 				});

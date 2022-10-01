@@ -1,3 +1,9 @@
+/*
+ * kickbass.ts: a sound generator (that can be used by rendersound)
+ * that generates a downward sweep followed by a constant tone
+ * sine wave with zero crossings exactly at the beginning and end.
+ */
+
 //// Function cloning/annotation stuff
 
 // Inspiration for function cloning implementation: https://stackoverflow.com/questions/1833588/javascript-clone-a-function

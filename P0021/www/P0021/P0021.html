@@ -107,6 +107,9 @@
 		<textarea id="waveform-generator-source-textbox" class="large-value-display" rows="10" cols="30"></textarea>
 		<textarea id="waveform-generation-log-textbox" class="large-value-display" rows="4" cols="30" readonly></textarea>
 	</div>
+	<div class="control-subpanel">
+		<button id="start-audio-button" disabled>Start Audio</button>
+	</div>
 </div>
 </div>
 
@@ -150,6 +153,12 @@ For now the entire waveform is always 128 samples regardless of cycle count.</p>
 
 	const theCanv = document.getElementById("the-wave-canv");
 	const frobulator = await doThing(theCanv);
+	console.log("Frobulator acquired by P0021.html");
+	const startAudioButton = document.getElementById("start-audio-button");
+	startAudioButton.removeAttribute('disabled');
+	startAudioButton.addEventListener('click', () => {
+		frobulator.startAudio();
+	});
 
 	import { SGP0019Knob, SyncedWidgetGroup, digitalDisplayWrapper } from './P0021.js';
 

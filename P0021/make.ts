@@ -16,8 +16,8 @@ function denoBundleRule(inputFile:string) : BuildRule {
 
 //import * as ws from "https://deno.land/std@0.125.0/http/file_server.ts";
 
-const CERT_PEM = Deno.env.get("CERT_PEM") ?? "cert.pem";
-const PRIVKEY_PEM = Deno.env.get("PRIVKEY_PEM") ?? "privkey.pem";
+const CERT_PEM = Deno.env.get("CERT_PEM") ?? "../P0019/packages/certs@0.1/synthgen-local-dev.nuke24.net/fullchain.pem";
+const PRIVKEY_PEM = Deno.env.get("PRIVKEY_PEM") ?? "../P0019/packages/certs@0.1/synthgen-local-dev.nuke24.net/privkey.pem";
 
 export const buildRules : Record<string,BuildRule> = {
 	"P0021.js": denoBundleRule("P0021.ts"),

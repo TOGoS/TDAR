@@ -20,21 +20,22 @@ const CERT_PEM = Deno.env.get("CERT_PEM") ?? "../P0019/packages/certs@0.1/synthg
 const PRIVKEY_PEM = Deno.env.get("PRIVKEY_PEM") ?? "../P0019/packages/certs@0.1/synthgen-local-dev.nuke24.net/privkey.pem";
 
 export const buildRules : Record<string,BuildRule> = {
-	"P0021.js": denoBundleRule("P0021.ts"),
-	"some-processors.js": denoBundleRule("some-processors.ts"),
+	"www/P0021/P0021.js": denoBundleRule("P0021.ts"),
+	"www/P0021/some-processors.js": denoBundleRule("some-processors.ts"),
 	"run-web-server": {
 		targetType: "phony",
-		prereqs: ["P0021.js"],
-		cmd: [Deno.execPath(), "run", "--allow-net", "--allow-read", "https://deno.land/std@0.125.0/http/file_server.ts"],
+		prereqs: ["www/P0021/P0021.js", "www/P0021/some-processors.js"],
+		cmd: [Deno.execPath(), "run", "--allow-net", "--allow-read", "https://deno.land/std@0.125.0/http/file_server.ts", "www"],
 	},
 	"run-web-server-ssl": {
 		targetType: "phony",
-		prereqs: ["P0021.js"],
+		prereqs: ["www/P0021/P0021.js", "www/P0021/some-processors.js"],
 		cmd: [
 			Deno.execPath(), "run", "--allow-net", "--allow-read",
 			"https://deno.land/std@0.125.0/http/file_server.ts",
 			"-c", CERT_PEM,
 			"-k", PRIVKEY_PEM,
+			"www",
 		],
 	},
 };
@@ -42,7 +43,7 @@ export const buildRules : Record<string,BuildRule> = {
 if( import.meta.main ) {
 	const builder = new Builder({
 		rules: buildRules,
-		defaultTargetNames: ["P0021.js", "some-processors.js"],
+		defaultTargetNames: ["www/P0021/P0021.js", "www/P0021/some-processors.js"],
 	});
 	builder.processCommandLine(Deno.args).then(Deno.exit);
 }

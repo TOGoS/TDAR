@@ -63,8 +63,9 @@ export function drawWaveform(waveform:SampledWaveform<SimpleSample|SimpleSampleW
 
 interface Frobulator {
 	gain : {
-		value : number,
-	}
+		value : number;
+	};
+	startAudio() : void;
 }
 
 type ChangeCallback = (evt:Event)=>void;
@@ -520,6 +521,7 @@ export async function doThing(canvas:HTMLCanvasElement) : Promise<Frobulator> {
 		cycleCount: { value: number },
 		wavformGeneratorSource: { value: string },
 		waveformGenerationLog: { value: string },
+		startAudio(): void,
 	} = {
 		 // not connected to anything
 		gain: { value: 0, },
@@ -528,6 +530,7 @@ export async function doThing(canvas:HTMLCanvasElement) : Promise<Frobulator> {
 		cycleCount: { value: 1, },
 		wavformGeneratorSource: { value: DEFAULT_WFGI_SOURCE },
 		waveformGenerationLog: { value: "XXX" },
+		startAudio() { console.error("Can't start audio yet; context not created!"); }
 	}
 
 	let wavetablePlayerPort : MessagePort|undefined;
@@ -567,6 +570,9 @@ export async function doThing(canvas:HTMLCanvasElement) : Promise<Frobulator> {
 			cycleCount: waveformGenerator.cycleCount,
 			wavformGeneratorSource: waveformGenerator.waveformGeneratorSource,
 			waveformGenerationLog: waveformGenerator.waveformGenerationLog,
+			startAudio: () => {
+				actx.resume();
+			},
 		}
 	}).catch( err => {
 		console.error(err);

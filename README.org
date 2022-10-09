@@ -59,7 +59,8 @@ This way I can go off and experiment and any mess I make is somewhat isolated.
 - P0023 :: Playing with simple 2D shadow algorithms
 - P0024 :: Attempt to use Yjs from Deno
 - P0025 :: Deno sound generator thing
-  
+- [[./P0026/][P0026]] :: Clip-to-noise effect
+
 ** Additional documentation
 
 See [[./P0016][P0016]] for developer documentation.

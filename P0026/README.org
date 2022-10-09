@@ -1,0 +1,19 @@
+#+TITLE: SG-P26: Clip-to-noise plugin
+
+Idea: What if every time the input signal goes above 0dB (or some configurable threshold),
+we add random-ish white noise to it such that the sum *doesn't* clip?
+i.e. we would pick white noise that 'just happens' to bring problematic samples down.
+Obviously, the 'picking' will introduce some bias, but we may be able to get away with it
+for a few samples, and hopefully the clipped waveform stops clipping after that,
+at which point we gradually fade out the noise so that it sounds intentional.
+
+Options:
+- Noise gain
+- Noise shape - white noise is simplest,
+  but could filter it to use pink noise or whatever
+- Different ways to 'pick white noise that just happens to fix the signal'
+  - Just call random() some number of times and pick the best value
+  - Switch to a different pregenerated white noise sample
+  - Increase the gain of the noise
+  - Some combination, like picking the best sample and then amplifying
+

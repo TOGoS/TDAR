@@ -21,9 +21,9 @@ const TEMP_DIR = Deno.env.get("TEMP") ?? ".temp";
 //console.log(`BATIK_RASTERIZER_JAR = ${BATIK_RASTERIZER_JAR}`);
 
 const ccouchEnv = new Map<string,string|undefined>();
-ccouchEnv.set("ccouch_repo_name", "demo_repo");
-ccouchEnv.set("ccouch_repo_dir", TEMP_DIR+"/.ccouch");
-ccouchEnv.set("ccouch_store_sector", "tdar-test");
+ccouchEnv.set("CCOUCH_REPO_NAME", "demo_repo");
+ccouchEnv.set("CCOUCH_REPO_DIR", TEMP_DIR+"/.ccouch");
+ccouchEnv.set("CCOUCH_STORE_SECTOR", "tdar-test");
 const appsEnv = new Map<string,string|undefined>(ccouchEnv);
 appsEnv.set("BATIK_RASTERIZER_JAR", BATIK_RASTERIZER_JAR);
 appsEnv.set("JAVA_EXE", JAVA_EXE);

@@ -294,19 +294,19 @@ function makeActionRunner(_env:EnvLike) {
 
 function _createDatastoreFromEnv(env:EnvLike) : Promise<Datastore1> {
 	const problems : string[] = [];
-	const repoDir = env.get("ccouch_repo_dir");
-	const storeSector = env.get("ccouch_store_sector");
+	const repoDir = env.get("CCOUCH_REPO_DIR");
+	const storeSector = env.get("CCOUCH_STORE_SECTOR");
 	if( repoDir == undefined ) {
-		problems.push("ccouch_repo_dir not defined");
+		problems.push("CCOUCH_REPO_DIR not defined");
 	}
 	if( storeSector == undefined ) {
-		problems.push("ccouch_store_sector not defined");
+		problems.push("CCOUCH_STORE_SECTOR not defined");
 	}
 	if( repoDir != undefined && storeSector != undefined ) {
 		return Promise.resolve(new FSDatastore({
 			repoDir: repoDir,
 			sector: storeSector,
-			repoName: env.get("ccouch_repo_name"),
+			repoName: env.get("CCOUCH_REPO_NAME"),
 			hashAlgorithm: BITPRINT_ALGORITHM,
 		}));
 	} else {

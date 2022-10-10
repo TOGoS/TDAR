@@ -399,7 +399,7 @@ const ALL_BUILD_VARIANTS : {[k:string]: BuildVariant} = {
 type FilePath = string;
 
 const buildRoot = "build";
-const pluginName = "SGP20S";
+const pluginName = "SG-P20-S";
 const archiVstTargetDirs : FilePath[] = [];
 const universalVstTargetDir : FilePath = `build/universal/VST3/Debug/${pluginName}.vst3`;
 

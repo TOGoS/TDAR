@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.12.0)
 
 # Project name used by CMake
-set(PLUGIN_PROJECT_NAME "SGP20S")
+set(PLUGIN_PROJECT_NAME "SG-P20-S")
 
 if(NOT VST3_SDK_DIR)
     message(FATAL_ERROR "VST3_SDK_DIR is empty!  This should be the path to the directory containing public.sdk.")

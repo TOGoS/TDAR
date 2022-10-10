@@ -111,8 +111,8 @@ class ProcessWorker {
 };
 */
 
-using Sample32 = float;//Steinberg::Vst::Sample32;
-using Sample64 = double;//Steinberg::Vst::Sample64;
+using Sample32 = Steinberg::Vst::Sample32;
+using Sample64 = Steinberg::Vst::Sample64;
 
 int32 updateGainSamples(float *samples, int32 offset, int32 endOffset, float targetDb0, float targetDb1, sg2100::util::SlewLimiter &limiter, float sampleRate) {
 	float targetDbSlope = (targetDb1-targetDb0) / (endOffset-offset);

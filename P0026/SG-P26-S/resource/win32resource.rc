@@ -1,0 +1,44 @@
+#include <windows.h>
+#include "../src/plugin/cpp/version.h"
+
+#define APSTUDIO_READONLY_SYMBOLS
+
+/////////////////////////////////////////////////////////////////////////////
+// Version
+/////////////////////////////////////////////////////////////////////////////
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION MAJOR_VERSION_INT,SUB_VERSION_INT,RELEASE_NUMBER_INT,BUILD_NUMBER_INT
+ PRODUCTVERSION MAJOR_VERSION_INT,SUB_VERSION_INT,RELEASE_NUMBER_INT,BUILD_NUMBER_INT
+ FILEFLAGSMASK 0x3fL
+#ifdef _DEBUG
+ FILEFLAGS 0x1L
+#else
+ FILEFLAGS 0x0L
+#endif
+ FILEOS 0x40004L
+ FILETYPE 0x1L
+ FILESUBTYPE 0x0L
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040004e4"
+        BEGIN
+            VALUE "FileVersion",      SG_PLUGIN_FULL_VERSION_STR"\0"
+            VALUE "ProductVersion",   SG_PLUGIN_FULL_VERSION_STR"\0"
+            VALUE "OriginalFilename", SG_PLUGIN_VST3_FILENAME"\0"
+            VALUE "FileDescription",  SG_PLUGIN_VST3_DESCRIPTION"\0"
+            VALUE "InternalName",     SG_PLUGIN_VST3_DESCRIPTION"\0"
+            VALUE "ProductName",      SG_PLUGIN_VST3_DESCRIPTION"\0"
+            VALUE "CompanyName",      SG_PLUGIN_COMPANY_NAME"\0"
+            VALUE "LegalCopyright",   SG_PLUGIN_COPYRIGHT_TEXT"\0"
+            VALUE "LegalTrademarks",  SG_PLUGIN_TRADEMARK_TEXT"\0"
+            //VALUE "PrivateBuild",     " \0"
+            //VALUE "SpecialBuild",     " \0"
+            //VALUE "Comments",         " \0"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x400, 1252
+    END
+END

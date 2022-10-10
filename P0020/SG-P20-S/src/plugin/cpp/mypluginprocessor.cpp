@@ -61,11 +61,11 @@ tresult PLUGIN_API SG_PLUGIN_PROCESSOR_CLASS_NAME::initialize (FUnknown* context
 	}
 
 	//--- create Audio IO ------
-	addAudioInput (STR16 ("Stereo In"), Steinberg::Vst::SpeakerArr::kStereo);
+	//addAudioInput (STR16 ("Stereo In"), Steinberg::Vst::SpeakerArr::kStereo);
 	addAudioOutput (STR16 ("Stereo Out"), Steinberg::Vst::SpeakerArr::kStereo);
 
 	/* If you don't need an event bus, you can remove the next line */
-	//addEventInput (STR16 ("Event In"), 1);
+	addEventInput (STR16 ("Event In"), 1);
 
 	return kResultOk;
 }

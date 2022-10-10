@@ -23,16 +23,10 @@ public:
 	sg2100::util::SlewLimiter gainLimiter;
 	sg2100::util::SlewLimiter octaveLimiter;
 
-	std::vector<float> gainBuffer;
-	std::vector<float> freqBuffer;
-	std::vector<float> phaseBuffer;
+	std::vector<float> noiseGainBuffer;
+	double intensity = 0.5f;
+	double releaseTime = 0.5f;
 
-	float targetGainDb = 1.0f;
-	float targetOctave = 0.0f;
-
-	float phase = 0.0f;
-
-    // Create function
 	static Steinberg::FUnknown* createInstance (void* /*context*/) 
 	{ 
 		return (Steinberg::Vst::IAudioProcessor*)new SG_PLUGIN_PROCESSOR_CLASS_NAME;

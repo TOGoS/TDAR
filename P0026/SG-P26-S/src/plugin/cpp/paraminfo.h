@@ -25,8 +25,8 @@ struct OctfreqParameterInfo {
 
 
 enum ParamIDs {
-	PARAM_GAIN = 1,
-	PARAM_FREQUENCY = 2,
+	PARAM_INTENSITY = 1,
+	PARAM_RELEASE_TIME = 2,
 };
 
 extern GainParameterInfo gainParameterInfo; 

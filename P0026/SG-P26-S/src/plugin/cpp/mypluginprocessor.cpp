@@ -64,6 +64,8 @@ tresult PLUGIN_API SG_PLUGIN_PROCESSOR_CLASS_NAME::initialize (FUnknown* context
 	addAudioInput (STR16 ("Stereo In"), Steinberg::Vst::SpeakerArr::kStereo);
 	addAudioOutput (STR16 ("Stereo Out"), Steinberg::Vst::SpeakerArr::kStereo);
 
+	this->noiseGainBuffer.resize(16); // That should be enough!
+
 	/* If you don't need an event bus, you can remove the next line */
 	//addEventInput (STR16 ("Event In"), 1);
 
@@ -90,14 +92,29 @@ inline float flooredDivisionModulo(float dividend, float divisor) {
 	return dividend - divisor * std::floor(dividend / divisor);
 }
 
+float randBp(float amplitude) {
+	return (((float)std::rand() / RAND_MAX) * 2.0f - 1.0f) * amplitude;
+}
+
 template <typename SampleType>
-void processAudio(SampleType **in, SampleType** out, int32 channelCount, int32 sampleCount) {
+void processAudio(SampleType **in, SampleType** out, int32 channelCount, int32 sampleCount, float *noiseGain, float intensity, float perSampleReleaseMultiplier) {
 	for( int32 i=0; i<channelCount; ++i ) {
+		float ng = noiseGain[i];
 		SampleType *channelIn = in[i];
 		SampleType *channelOut = out[i];
 		for( int32 k=0; k < sampleCount; ++k ) {
-			(*channelOut++) = (*channelIn++) + (((float)std::rand()/RAND_MAX)*2.0f-1.0f) * 0.1f; // TODO: Adjust gain, pick better noise
+			float input = (*channelIn++);
+
+			float inputAbs = std::abs(input);
+			ng = std::max(ng, inputAbs - 1);
+			float adjusted = input + randBp(ng * intensity);
+			if (std::abs(adjusted) > 1) adjusted = input + randBp(ng * intensity);
+			if (std::abs(adjusted) > 1) adjusted = input + randBp(ng * intensity);
+
+			(*channelOut++) = adjusted;
+			ng *= perSampleReleaseMultiplier;
 		}
+		noiseGain[i] = ng;
 	}
 }
 
@@ -139,74 +156,55 @@ int32 updateFrequencySamples(float *freqData, int32 offset, int32 endOffset, flo
 //------------------------------------------------------------------------
 tresult PLUGIN_API SG_PLUGIN_PROCESSOR_CLASS_NAME::process( Vst::ProcessData& data )
 {
-	const double sampleRate = this->processSetup.sampleRate;
-
-	this->gainBuffer.resize(data.numSamples);
-	this->freqBuffer.resize(data.numSamples);
-	this->phaseBuffer.resize(data.numSamples);
-
-	float *gain = gainBuffer.data();
-	float *freq = freqBuffer.data();
-	float *phase = phaseBuffer.data();
-
 	if( data.numOutputs < 1 ) {
 		// *shrug*
 		return kResultOk;
 	}
 	
 	Vst::IParameterChanges *paramChanges = data.inputParameterChanges;
+	
+	int32 numChannels = std::min(data.inputs[0].numChannels, data.outputs[0].numChannels);
+	void **in  = getChannelBuffersPointer(processSetup, data.inputs[ 0]);
+	void **out = getChannelBuffersPointer(processSetup, data.outputs[0]);
 
-	int32 gainValuesFilled = 0;
-	int32 freqValuesFilled = 0;
-	if( paramChanges ) {
-		int32 numParamsChanged = paramChanges->getParameterCount ();
+	if (paramChanges) {
+		int32 numParamsChanged = paramChanges->getParameterCount();
 		// for each parameter which are some changes in this audio block:
-		for( int32 i = 0; i < numParamsChanged; i++ ) {
-			Vst::IParamValueQueue *paramQueue = paramChanges->getParameterData (i);
-			if( paramQueue ) {
+		for (int32 i = 0; i < numParamsChanged; i++) {
+			Vst::IParamValueQueue* paramQueue = paramChanges->getParameterData(i);
+			if (paramQueue) {
 				Vst::ParamValue value;
 				int32 sampleOffset = 0;
-				int32 numPoints = paramQueue->getPointCount ();
-				switch( paramQueue->getParameterId() ) {
-				case PARAM_GAIN:
-					for( int p=0; p<numPoints; ++p ) {
+				int32 numPoints = paramQueue->getPointCount();
+				switch (paramQueue->getParameterId()) {
+				case PARAM_INTENSITY:
+					for (int p = 0; p < numPoints; ++p) {
 						paramQueue->getPoint(p, sampleOffset, value);
-						// For gain, we have to convert to db and then back!
-						float newTarget = amplitudeToDecibels(gainParameterInfo.getCodec<Vst::ParamValue>().decode(value));
-						gainValuesFilled = updateGainSamples(gain, gainValuesFilled, sampleOffset, this->targetGainDb, newTarget, this->gainLimiter, sampleRate);
-						this->targetGainDb = newTarget;
+						this->intensity = value * 2;
 					}
 					break;
-				case PARAM_FREQUENCY:
-					for(int p = 0; p < numPoints; ++p) {
+				case PARAM_RELEASE_TIME:
+					for (int p = 0; p < numPoints; ++p) {
 						paramQueue->getPoint(p, sampleOffset, value);
-						this->targetOctave = octfreqParameterInfo.getCodec<Vst::ParamValue>().decode(value);
-						freqValuesFilled = updateFrequencySamples(freq, freqValuesFilled, data.numSamples, this->targetOctave, this->targetOctave, this->octaveLimiter, sampleRate);
+						this->releaseTime = std::max(value, 0.001);
 					}
 					break;
 				}
 			}
 		}
 	}
-	gainValuesFilled = updateGainSamples(gain, gainValuesFilled, data.numSamples, this->targetGainDb, this->targetGainDb, this->gainLimiter, sampleRate);
-	freqValuesFilled = updateFrequencySamples(freq, freqValuesFilled, data.numSamples, this->targetOctave, this->targetOctave, this->octaveLimiter, sampleRate);
 
-	const int maxPeriods = 2 * 2 * 3 * 3; // 44100 is nice but maybe too high for float32 phase tracking
-	for(int32 i=0; i<data.numSamples; ++i) {
-		phaseBuffer[i] = this->phase;
-		this->phase = flooredDivisionModulo(this->phase + freqBuffer[i] / sampleRate, maxPeriods);
-	}
+	// 0.1 = perSampleReleaseMultiplier ** releaseTimeSamples
+	// perSampleReleaseMultiplier = 0.1 ** (1/releaseTimeSamples)
 
-	int32 numChannels = std::min(data.inputs[0].numChannels, data.outputs[0].numChannels);
-	void **in  = getChannelBuffersPointer(processSetup, data.inputs[ 0]);
-	void **out = getChannelBuffersPointer(processSetup, data.outputs[0]);
-	
+	float perSampleReleaseMultiplier = std::pow(0.1f, 1 / (this->releaseTime * this->processSetup.sampleRate));
+
 	switch( data.symbolicSampleSize ) {
 	case Steinberg::Vst::kSample32:
-		processAudio<Sample32>((Sample32**)in, (Sample32**)out, numChannels, data.numSamples);
+		processAudio<Sample32>((Sample32**)in, (Sample32**)out, numChannels, data.numSamples, this->noiseGainBuffer.data(), intensity, perSampleReleaseMultiplier);
 		break;
 	case Steinberg::Vst::kSample64:
-		processAudio<Sample64>((Sample64**)in, (Sample64**)out, numChannels, data.numSamples);
+		processAudio<Sample64>((Sample64**)in, (Sample64**)out, numChannels, data.numSamples, this->noiseGainBuffer.data(), intensity, perSampleReleaseMultiplier);
 		break;
 	default:
 		throw std::runtime_error(sg2100::util::ssprintf("Unsupported sample size ID: %d", data.symbolicSampleSize));

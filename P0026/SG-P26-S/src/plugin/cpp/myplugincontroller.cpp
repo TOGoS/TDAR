@@ -18,6 +18,48 @@ using namespace Steinberg;
 
 SG_PLUGIN_NAMESPACE_OPEN
 
+// A parameter that controls an octave value, which is presented as a frequency
+class RawParameter : public Steinberg::Vst::Parameter
+{
+	double rootFrequency = 440;
+public:
+	RawParameter(int32_t flags, int32_t id, const char* title, const char* unitName);
+
+	void toString(Steinberg::Vst::ParamValue normValue, Steinberg::Vst::String128 string) const SMTG_OVERRIDE;
+	bool fromString(const Steinberg::Vst::TChar* string, Steinberg::Vst::ParamValue& normValue) const SMTG_OVERRIDE;
+};
+
+RawParameter::RawParameter(int32_t flags, int32_t id, const char *title, const char *unitName)
+{
+	Steinberg::UString(info.title, USTRINGSIZE(info.title)).assign(USTRING(title));
+	Steinberg::UString(info.units, USTRINGSIZE(info.units)).assign(USTRING(unitName));
+
+	info.flags = flags;
+	info.id = id;
+	info.stepCount = 0;
+	info.defaultNormalizedValue = 0.5f;
+	info.unitId = 0;
+}
+
+void RawParameter::toString(Vst::ParamValue normValue, Vst::String128 string) const
+{
+	char text[32];
+	sprintf(text, "%.4f", normValue);
+	Steinberg::UString(string, 128).fromAscii(text);
+}
+
+bool RawParameter::fromString(const Vst::TChar* string, Vst::ParamValue& normValue) const
+{
+	Steinberg::String wrapper((Vst::TChar*)string); // don't know buffer size here!
+	double tmp = 0.0;
+	if (wrapper.scanFloat(tmp)) {
+		normValue = tmp;
+		return true;
+	}
+	return false;
+}
+
+
 //------------------------------------------------------------------------
 // SG_PLUGIN_CONTROLLER_CLASS_NAME Implementation
 //------------------------------------------------------------------------
@@ -27,18 +69,15 @@ tresult PLUGIN_API SG_PLUGIN_CONTROLLER_CLASS_NAME::initialize(FUnknown* context
 
 	//---do not forget to call parent ------
 	tresult result = Vst::EditControllerEx1::initialize(context);
-	if(result != kResultOk)
-	{
-		return result;
-	}
+	if(result != kResultOk) return result;
 
-	auto *gainParam = new GainParameter(Vst::ParameterInfo::kCanAutomate, PARAM_GAIN, gainParameterInfo.getCodec<Vst::ParamValue>());
-	gainParam->setNormalized(0.5f); // To match the processor's default
-	parameters.addParameter(gainParam);
+	auto *intensityParam = new RawParameter(Vst::ParameterInfo::kCanAutomate, PARAM_INTENSITY, "Intensity", "");
+	intensityParam->setNormalized(0.5f); // To match the processor's default
+	parameters.addParameter(intensityParam);
 
-	auto *frequencyParam = new OctfreqParameter(Vst::ParameterInfo::kCanAutomate, PARAM_FREQUENCY, octfreqParameterInfo.getCodec<Vst::ParamValue>());
-	frequencyParam->setNormalized(0.5f); // To match the processor's default
-	parameters.addParameter(frequencyParam);
+	auto * releaseTimeParam = new RawParameter(Vst::ParameterInfo::kCanAutomate, PARAM_RELEASE_TIME, "Release Time", "");
+	releaseTimeParam->setNormalized(0.5f); // To match the processor's default
+	parameters.addParameter(releaseTimeParam);
 
 	return result;
 }

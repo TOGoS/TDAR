@@ -1,0 +1,17 @@
+** Ableton Live says "This VST3 plug-in could not be opened" and gives no other hints as to why!
+
+Possible reasons:
+
+- If it is an instrument, Ableton Live needs it to have an event bus.
+  i.e. this line in your processor initialization function:
+  ~addEventInput (STR16 ("Event In"), 1);~
+
+** Plugin Name Must Match in 3 Places
+
+- The (whatever).vst3 directory
+- The (whatever).vst3 file in Contents/x86_64-win (or whatever)/
+- A string built into the binary magic string 
+
+Somewhere in your plugin, there is a seemingly magic string #defined, ~stringOriginalFilename~.
+This needs to match the plugin name (conventionally ~PLUGIN_PROJECT_NAME~ in SynthGen projects)
+passed to ~smtg_add_vst3plugin~ in CMakeLists.txt.

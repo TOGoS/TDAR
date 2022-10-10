@@ -16,8 +16,8 @@
 #define RELEASE_NUMBER_STR "1"
 #define RELEASE_NUMBER_INT 1
 
-#define BUILD_NUMBER_STR "3" // Build number to be sure that each result could be identified.
-#define BUILD_NUMBER_INT 3
+#define BUILD_NUMBER_STR "4" // Build number to be sure that each result could be identified.
+#define BUILD_NUMBER_INT 4
 
 // Version with build number (example "1.0.3.342")
 #define SG_PLUGIN_FULL_VERSION_STR MAJOR_VERSION_STR "." SUB_VERSION_STR "." RELEASE_NUMBER_STR "." BUILD_NUMBER_STR
@@ -36,6 +36,8 @@
 #define SG_PLUGIN_CONTROLLEr_CLASS_NAME SGP20SController
 #define SG_PLUGIN_PROCESSOR_UUID_WORDS  0xc16ee84d, 0xefe1488e, 0xaca27f66, 0x6b149a7b
 #define SG_PLUGIN_CONTROLLER_UUID_WORDS 0xc5bb3059, 0xe7b444c1, 0x8e066a6f, 0xfb89c982
+// It seems that this must match the actual filename or some hosts
+// (e.g. Ableton Live) won't be able to load it!
 #define SG_PLUGIN_VST3_FILENAME    "SG-P20-S.vst3"
 #define SG_PLUGIN_VST3_DESCRIPTION_BASE "SG-P20-S VST3"
 #define SG_PLUGIN_COMPANY_NAME     "SynthGen, LLC"

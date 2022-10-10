@@ -61,11 +61,11 @@ tresult PLUGIN_API SG_PLUGIN_PROCESSOR_CLASS_NAME::initialize (FUnknown* context
 	}
 
 	//--- create Audio IO ------
-	addAudioInput (STR16 ("Stereo In"), Steinberg::Vst::SpeakerArr::kStereo);
+	//addAudioInput (STR16 ("Stereo In"), Steinberg::Vst::SpeakerArr::kStereo);
 	addAudioOutput (STR16 ("Stereo Out"), Steinberg::Vst::SpeakerArr::kStereo);
 
 	/* If you don't need an event bus, you can remove the next line */
-	//addEventInput (STR16 ("Event In"), 1);
+	addEventInput (STR16 ("Event In"), 1);
 
 	return kResultOk;
 }
@@ -111,8 +111,8 @@ class ProcessWorker {
 };
 */
 
-using Sample32 = float;//Steinberg::Vst::Sample32;
-using Sample64 = double;//Steinberg::Vst::Sample64;
+using Sample32 = Steinberg::Vst::Sample32;
+using Sample64 = Steinberg::Vst::Sample64;
 
 int32 updateGainSamples(float *samples, int32 offset, int32 endOffset, float targetDb0, float targetDb1, sg2100::util::SlewLimiter &limiter, float sampleRate) {
 	float targetDbSlope = (targetDb1-targetDb0) / (endOffset-offset);

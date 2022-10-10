@@ -31,7 +31,7 @@ BEGIN_FACTORY_DEF (SG_PLUGIN_COMPANY_NAME,
 		SG_PLUGIN_TITLE,                  // here the Plug-in name (to be changed)
 		Vst::kDistributable,              // means that component and controller could be distributed on different computers
 		SG_PLUGIN_CATEGORY,               // Subcategory for this Plug-in (to be changed)
-		SG_PLUGIN_FULL_VERSION_STR,                 // Plug-in version (to be changed)
+		SG_PLUGIN_FULL_VERSION_STR,       // Plug-in version (to be changed)
 		kVstVersionString,                // the VST 3 SDK version (do not changed this, use always this define)
 		SG_PLUGIN_NAMESPACE::SG_PLUGIN_PROCESSOR_CLASS_NAME::createInstance)  // function pointer called when this component should be instantiated
 
@@ -42,7 +42,7 @@ BEGIN_FACTORY_DEF (SG_PLUGIN_COMPANY_NAME,
 		SG_PLUGIN_TITLE " Controller",    // controller name (could be the same than component name)
 		0,                                // not used here
 		"",                               // not used here
-		SG_PLUGIN_FULL_VERSION_STR,                 // Plug-in version (to be changed)
+		SG_PLUGIN_FULL_VERSION_STR,       // Plug-in version (to be changed)
 		kVstVersionString,                // the VST 3 SDK version (do not changed this, use always this define)
 		SG_PLUGIN_NAMESPACE::SG_PLUGIN_CONTROLLER_CLASS_NAME::createInstance) // function pointer called when this component should be instantiated
 

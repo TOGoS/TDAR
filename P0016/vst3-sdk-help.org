@@ -8,10 +8,13 @@ Possible reasons:
 
 ** Plugin Name Must Match in 3 Places
 
+Not 100% sure if this matters, but it sort-of seemed to at one point,
+so is something to try while troubleshooting.
+
 - The (whatever).vst3 directory
 - The (whatever).vst3 file in Contents/x86_64-win (or whatever)/
 - A string built into the binary magic string 
 
 Somewhere in your plugin, there is a seemingly magic string #defined, ~stringOriginalFilename~.
-This needs to match the plugin name (conventionally ~PLUGIN_PROJECT_NAME~ in SynthGen projects)
+This may need to match the plugin name (conventionally ~PLUGIN_PROJECT_NAME~ in SynthGen projects)
 passed to ~smtg_add_vst3plugin~ in CMakeLists.txt.

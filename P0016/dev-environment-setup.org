@@ -269,7 +269,7 @@ You may need to install
 Documentation included in the SDK is limited to a checklist for releasing plugins.
 More documentation can be found at https://developer.reasonstudios.com/documentation/rack-extension-sdk/4.2.0/
 
-*** Barik
+*** Batik
 
 Used for SVG rasterization, because GraphicsMagick completely sucks at it.
 

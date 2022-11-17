@@ -281,3 +281,13 @@ This can be done in your [[#win10-system-environment-variables][system-wide envi
 set "BATIK_RASTERIZER_JAR=C:\Apps\batik-1.14\batik-rasterizer-1.14.jar"
 #+END_SRC
 
+*** Delete-readonly.exe
+
+Can be used to delete readonly files on Windows.
+Some of the SynthGen tools look for an environment variable, ~DELETE_READONLY_EXE~,
+pointing to this program, and will use it if set.
+
+You might need to have this to get some unit tests to pass.
+
+Get it from http://wherever-files.nuke24.net/uri-res/raw/urn:bitprint:UTZ7SLR2NZYV6EUJ24BLMTLKRL24UISO.Z4EPSMXKPT726YIRRE2NBVXHRI5GOIJ2H7DC6MQ/delete-readonly.exe
+or compile from [[../P0019/packages/winutil@0.1/]] (with CMake and Visual Studio C++).

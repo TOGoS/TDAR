@@ -236,7 +236,6 @@ Thanks again for all the discussion, I hope this clears up some of the details.
 Cheers, Nick
 #+END_QUOTE
 
-
 ** Sequencing / mixing
 
 *** [[https://ossia.io/][Ossia Score]]
@@ -255,6 +254,12 @@ Dan tried to run it once but the GUI didn't seem to work.
 Liquidsoap is a powerful and flexible language for describing audio and video streams.
 It offers a rich collection of operators that you can combine at will, giving you more power than you need for creating or transforming streams. 
 #+END_QUOTE
+
+** Visual/Flow Programming, Node/Graph editors
+
+(That don't fit into other categories.)
+
+A big list of projects that provide node-based programming: https://github.com/wbkd/awesome-node-based-uis; [[https://news.ycombinator.com/item?id=33639610][HN discussion]].
 
 ** Web stuff
 

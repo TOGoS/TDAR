@@ -25,6 +25,10 @@ Has a huge library of modules, both free and for sale by different parties.
 
 It is relatively easy to build custom modules, and was the first target for [[../P0002/][P0002]].
 
+*** [[https://johanpeitz.itch.io/picosynth][picoSYNTH]]
+
+Appears to be a very minimal VCV-Rack-like program.
+
 *** [[https://www.reasonstudios.com/][Reason]]
 
 A DAW with a skumorphic 19-inch Rack, for which you can build plugins using the 'Jukeboxk' SDK,

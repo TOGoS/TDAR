@@ -167,6 +167,8 @@ CMake's name for this compiler is "Visual Studio 16 2019".
 
 Go to https://rustup.rs/, download ~rustup-init.exe~, and run it.
 
+~choco install rust~ /might/ work...
+
 *** FFMPEG
 
 #+BEGIN_SRC bat
@@ -189,7 +191,27 @@ choco install vsthost
 
 *** [VCV] Rack SDK
 
-Relies on mingw, which I think can be installed with ~choco~
+Relies on mingw, which I think can be installed with ~choco install msys2~
+
+:20221224_walkthrough:
+#+begin_src bat
+install msys2
+C:\tools\msys64\mingw64.exe
+
+# That opens a new window.  In that new window...
+
+pacman -Su git wget make tar unzip zip mingw-w64-x86_64-gcc mingw-w64-x86_64-gdb mingw-w64-x86_64-cmake autoconf automake mingw-w64-x86_64-libtool mingw-w64-x86_64-jq python
+# "y" when asked to confirm something-or-other
+
+# Aaand maybe that's it?  After that and setting a few more variables
+# (and installing rust in order to compile synthgenerate.exe...)
+# (and downloading the VCV Rack 2.1.1 SDK and setting "VCV_RACK_SDK_DIR=C:\apps\Rack-SDK-2.2.1"...)
+# (and manually creating an empty 'P0002/target/vcv-plugins/SG2100-P0002-SimpleOsc-Plugin/res' folder so that a `cp -r` doesn't error...)
+# Yeah, that worked!  I was able to `make` in P0002 and jajaja great, but too complex a set-up.
+# What's the Windows equivalent of Docker?  Or maybe I can cross-compile.
+#+end_src
+
+:END:
 
 https://vcvrack.com/manual/Building#setting-up-your-development-environment
 

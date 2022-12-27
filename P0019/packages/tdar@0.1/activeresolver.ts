@@ -5,8 +5,6 @@ import {
 	NamedValueExpression,
 	SHA1URNExpression,
 	LiteralNumberExpression,
-	LiteralStringExpression,
-	SubjectExpression,
 
 	expressionToFilePath,
 	expressionToUri,

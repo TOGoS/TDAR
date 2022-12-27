@@ -5,13 +5,13 @@
 import {
 	LiteralNumberExpression,
 	LiteralStringExpression,
-	SubjectExpression,
+	DataInterpretationExpression,
 	SHA1URNExpression,
 } from './expressions.ts';
 
 export type SimplifiedExpression =
 	LiteralNumberExpression|LiteralStringExpression|
-	SHA1URNExpression|SubjectExpression<SHA1URNExpression>;
+	SHA1URNExpression|DataInterpretationExpression<SHA1URNExpression>;
 
 /** Either a literal value, a hash URI reference, or an RDFSubject thing */
 export default SimplifiedExpression;

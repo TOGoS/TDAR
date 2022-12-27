@@ -85,7 +85,7 @@ const inheritOutputs : RunOutputSpec = {
 	stdout: "inherit",
 }
 
-function cmdExitError(cmd:(string|URL)[], status:Deno.ProcessStatus) {
+function cmdExitError(cmd:readonly (string|URL)[], status:Deno.ProcessStatus) {
 	return new Error(`\`${prettyCmd(cmd)}\` exited with status code ${status.code}`)
 }
 

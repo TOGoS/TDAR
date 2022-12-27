@@ -184,16 +184,8 @@ interface VCVPluginBuilderParams {
 }
 
 export function vcvPluginBuildRules(params:VCVPluginBuilderParams) : {[k:string]: BuildRule} {
-	const pluginPackageAmFile = `${params.vcvPluginSourcesDir}/${params.pluginPackageSlug}.am`;
 	const pluginPackageTefFile = `${params.vcvPluginSourcesDir}/${params.pluginPackageSlug}.tef`;
 	const pluginDir = `${params.vcvPluginSourcesDir}/${params.pluginSlug}`;
-
-	function getAmDecodeOptions() {
-		if( params.amDecoderCmd ) return {
-			amDecoderCmd: params.amDecoderCmd
-		};
-		throw new Error("amDecoderCmd not configured");
-	}
 
 	return {
 		[`${pluginDir}/.source0-generated`]: {
@@ -202,26 +194,11 @@ export function vcvPluginBuildRules(params:VCVPluginBuilderParams) : {[k:string]
 				await writeMarkerFile(ctx);
 			}
 		},
-		[pluginPackageAmFile]: sgDefToSource1ArchiveBuildRule({
-			resolverPromise: params.resolverPromise,
-			pluginDefinitionFile: params.pluginDefinitionFile,
-			archiveFormat: "am",
-		}),
 		[pluginPackageTefFile]: sgDefToSource1ArchiveBuildRule({
 			resolverPromise: params.resolverPromise,
 			pluginDefinitionFile: params.pluginDefinitionFile,
 			archiveFormat: "tef",
 		}),
-		[`${pluginDir}/.synthgenerated-via-am`]: {
-			targetType: "file",
-			keepOnFailure: false,
-			description: `Marker file`,
-			prereqs: [`${pluginDir}/.source0-generated`, pluginPackageTefFile],
-			async invoke(ctx:BuildContext) : Promise<void> {
-				await extractAm(pluginPackageAmFile, {[pluginDir]: `vcv-plugins/${params.pluginSlug}`}, getAmDecodeOptions());
-				await writeMarkerFile(ctx);
-			}
-		},
 		[`${pluginDir}/.synthgenerated-via-tef`]: {
 			targetType: "file",
 			keepOnFailure: false,
@@ -229,10 +206,10 @@ export function vcvPluginBuildRules(params:VCVPluginBuilderParams) : {[k:string]
 			prereqs: [`${pluginDir}/.source0-generated`, pluginPackageTefFile],
 			async invoke(ctx:BuildContext) : Promise<void> {
 				await (await params.checkouterPromise).checkoutFsObject({
-					classRef: "http://ns.nuke24.net/TOGVM/Expression/Subject",
-					encodingRef: "http://ns.nuke24.net/TOGVM/Encodings/TEFArchive",
+					classRef: "http://ns.nuke24.net/TOGVM/Expression/DataInterpretation",
+					datatypeRef: "http://ns.nuke24.net/TOGVM/Datatypes/TEFArchive",
 					fragmentId: `vcv-plugins/${params.pluginSlug}`,
-					sourceExpression: filePathToExpression(pluginPackageTefFile),
+					dataExpression: filePathToExpression(pluginPackageTefFile),
 				}, HOST_FILESYSTEM, pluginDir, '/', {
 					copyishMethodAlternatives: ["copy"] // 'link' is problematic!
 				});

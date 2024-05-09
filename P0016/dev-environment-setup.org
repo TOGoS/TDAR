@@ -153,6 +153,34 @@ choco install deno
 
 Has a nice Rust mode!  And an org-mode extension.  And other things.
 
+And it's TypeScript and Deno modes work pretty well.
+
+**** Is it possible to get Visual Studio Code to respect Deno import maps?
+
+It is working in one workspace I have!
+Its workspace configuration file is basically this:
+
+#+begin_src js
+{
+	"folders": [
+		{
+			"path": "..\\stuff\\proj\\SynthGen2100"
+		}
+	],
+	"settings": {
+		"deno.enable": true,
+		"deno.lint": true,
+		"deno.unstable": true,
+		"deno.importMap": "P0019/import-map.json"
+	}
+}
+#+end_src
+
+I'm not sure how it knows that "P0019/import-map.json"
+needs to be relative to the SynthGen2100 folder,
+since a workspace can have multiple folders imported into it
+(what we call a 'project' in Eclipse/Phrebar world).
+
 *** Visual Studio C++ tools
 
 [[#win10-run-as-admin][As administrator]]:

@@ -6,8 +6,8 @@ import * as fsutil from '../src/sgp20-utils/deno/FSUtil.ts';
 import Logger, {LevelFilteringLogger, PrefixLogger, NULL_LOGGER} from '../src/sgp20-utils/deno/Logger.ts';
 import ComplexAmount, * as camt from 'SGP0019PACKAGES/tddims@0.1/ComplexAmount.ts';
 import Unit from 'SGP0019PACKAGES/tddims@0.1/Unit.ts';
-import PrettyXMLEmitter from '../../P0019/src/sgutils/deno/prettyxmlemitter.ts';
-import {XMLElement} from '../../P0019/src/sgutils/deno/rdfxml.ts';
+import PrettyXMLEmitter from 'SGP0019PACKAGES/sgutils@0.1/PrettyXMLEmitter.ts';
+import {XMLElement} from 'SGP0019PACKAGES/tdxml@0.1/xmlio.ts';
 import {
 	REASON_HD_PIXEL, INCH, inches,
 

@@ -6,7 +6,7 @@ import ComplexAmount, * as camt from 'SGP0019PACKAGES/tddims@0.1/ComplexAmount.t
 import Unit, { UnitTable } from 'SGP0019PACKAGES/tddims@0.1/Unit.ts';
 import { INCH, inches, distanceUnits } from 'SGP0019PACKAGES/tddims@0.1/units.ts';
 export { INCH, inches } from 'SGP0019PACKAGES/tddims@0.1/units.ts';
-import PrettyXMLEmitter, { XMLElement, XMLNode } from '../../../../P0019/src/sgutils/deno/prettyxmlemitter.ts';
+import PrettyXMLEmitter, { XMLElement, XMLNode } from 'SGP0019PACKAGES/sgutils@0.1/PrettyXMLEmitter.ts';
 import * as fsutil from '../../../src/sgp20-utils/deno/FSUtil.ts';
 
 
@@ -377,7 +377,7 @@ export function mkdirAndWriteXmlFile(path:string, xml:XMLElement) : Promise<void
 
 //// Read some XML
 
-import * as rdfxml from '../../../../P0019/src/sgutils/deno/rdfxml.ts';
+import * as xmlio from 'SGP0019PACKAGES/tdxml@0.1/xmlio.ts';
 
 export function loadSvgDefs(element:XMLElement, into:XMLNode[]) {
 	if( !element.children ) return;
@@ -399,7 +399,7 @@ export function loadSvgDefs(element:XMLElement, into:XMLNode[]) {
 
 export async function loadSvgDefsFrom(file:string) : Promise<XMLElement[]> {
 	const text = await Deno.readTextFile(file);
-	const root = rdfxml.parseXmlNode(text, {filename:file, lineNumber:1, columnNumber:1}, {trimWhitespace: true});
+	const root = xmlio.parseXmlNode(text, {filename:file, lineNumber:1, columnNumber:1}, {trimWhitespace: true});
 	const defs : XMLElement[] = [];
 	if( typeof(root) == 'object' ) {
 		loadSvgDefs(root, defs);

@@ -27,7 +27,7 @@ import {
 } from '../src/sgp20-utils/deno/panels.ts';
 import Unit, { UnitTable } from 'SGP0019PACKAGES/tddims@0.1/Unit.ts';
 import { INCH, inches } from 'SGP0019PACKAGES/tddims@0.1/units.ts';
-import { XMLElement } from '../../P0019/src/sgutils/deno/prettyxmlemitter.ts';
+import { XMLElement } from 'SGP0019PACKAGES/sgutils@0.1/PrettyXMLEmitter.ts';
 import { svgRasterizationBuildRule as batrazSvgRasterizationBuildRule } from '../src/sgp20-utils/deno/batraz.ts';
 
 // TODO: The RDF schema already defines panels and screws.

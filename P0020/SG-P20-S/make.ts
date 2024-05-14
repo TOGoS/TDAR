@@ -1,7 +1,7 @@
 import Builder, {
 	BuildContext, BuildRule,
 	muffledThen, cmdFunc, requireEnvAsync
- } from '../src/sgp20-utils/deno/Builder.ts';
+} from '../src/sgp20-utils/deno/Builder.ts';
 import * as fsutil from '../src/sgp20-utils/deno/FSUtil.ts';
 import ComplexAmount, * as camt from 'SGP0019PACKAGES/tddims@0.1/ComplexAmount.ts';
 import { PrefixLogger } from '../src/sgp20-utils/deno/Logger.ts';

@@ -25,6 +25,10 @@ Has a huge library of modules, both free and for sale by different parties.
 
 It is relatively easy to build custom modules, and was the first target for [[../P0002/][P0002]].
 
+[[https://cardinal.kx.studio/][Cardinal]] is an open-source AudioUnit/CLAP/[[#LV2][LV2]]/VST2/VST3 plugin that wraps VCV Rack,
+in case you don't want to shell out for the official VCV Rack 2.0 Pro or whatever
+(I did).
+
 *** [[https://johanpeitz.itch.io/picosynth][picoSYNTH]]
 
 Appears to be a very minimal VCV-Rack-like program.
@@ -66,6 +70,34 @@ There is also NetJack, which maybe finally works with Jack 2?  But maybe not yet
 This should be looked into.
 
 It might be useful for our stanalone audio synthesis/processing programs could work with JACK.
+
+*** [[https://en.wikipedia.org/wiki/LV2][LV2]]
+:PROPERTIES:
+:CUSTOM_ID: LV2
+:END:
+
+Interestingly, LV2 makes use of RDF in a way that resembles SynthGen device definisions.
+The [[https://en.wikipedia.org/wiki/LV2][LV2 Wikipedia page]] gives an example:
+
+#+begin_src turtle
+@prefix lv2:  <http://lv2plug.in/ns/lv2core#>.
+@prefix doap: <http://usefulinc.com/ns/doap#>.
+@prefix spdx: <http://spdx.org/rdf/terms#>.
+
+<http://example.org/lv2/wikipediaexample/silence>
+  a lv2:Plugin;
+  lv2:binary <silence.so>;
+  doap:name "Silence";
+  doap:license spdx:GPL-3.0-or-later;
+  rdfs:comment "This is an example plugin that includes an example plugin description."
+
+  lv2:port [
+    a lv2:AudioPort, lv2:OutputPort;
+    lv2:index 0;
+    lv2:symbol "output";
+    lv2:name "Output";
+  ].
+#+end_src
 
 *** [[https://en.wikipedia.org/wiki/Virtual_Studio_Technology][VST]]
 
@@ -126,7 +158,7 @@ DPF is designed to make development of new plugins an easy and enjoyable task.
 It allows developers to create plugins with custom UIs using a simple C++ API.
 The framework facilitates exporting various different plugin formats from the same code-base.
 
-DPF can build for LADSPA, DSSI, LV2 and VST formats.
+DPF can build for LADSPA, DSSI, [[#LV2][LV2]] and VST formats.
 All current plugin format implementations are complete.
 A JACK/Standalone mode is also available, allowing you to quickly test plugins.
 

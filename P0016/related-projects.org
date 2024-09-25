@@ -58,6 +58,10 @@ which is an incredible feat.
 
 Dan also got it working by installing Ubuntu Studio on an old laptop.
 
+*** [[https://github.com/tildearrow/furnace][Furnace]]
+
+A chiptune tracker with lots of different chips built-in.
+
 ** Audio routing frameworks
 
 *** JACK

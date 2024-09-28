@@ -45,6 +45,38 @@ one to pay a monthly fee and have access to loads of devices, presets, and other
 
 Dan has used Reason since its 2.0 days and owns Reason 11, so we can play with it.
 
+*** [[https://www.warmplace.ru/soft/sunvox/][SunVox]]
+
+From [[https://news.ycombinator.com/item?id=41679972][this HN thread]]:
+
+#+begin_quote
+very capable piece of software, highly recommended
+#+end_quote
+
+#+begin_quote
+I've been using SunVox on and off for like 15 years now.
+I'm not really musically inclined, but I always come back to toy around for a bit.
+The creator is the sort of mad genius type,
+he seems to have made his own programming language and cross-platform
+rendering toolkit to make it all work and has a number of projects based on it.
+Because of this, SunVox is available on basically any platform you can think,
+including both major mobile OSes app stores and Linux for a few dollars ($5, iirc)
+and is definitely worth it.
+If you're familiar with a sequencer workflow (other notable projects: [[https://www.littlesounddj.com/lsd/index.php][LSDJ]]),
+it doesn't seem too "out there",
+though the built-in synthesizers tend to lean towards a more airey feel.
+Highly recommend loading up the example projects,
+lots of people (including the creator) have some samples in there to poke around with.
+It's really interesting seeing how different people use the tools provided to compose,
+sometimes taking wildly different approaches to get similar results.
+
+TLDR: download it and load up the sample projects, it's really fun
+#+end_quote
+
+[2024-09-28T16]: Based only on the HN comments I immediately bought this for Android
+(while waiting in the GHC waiting room to get my flu/covid vaccination).
+But haven't actually tried it, yet!
+
 *** [[https://www.steinberg.net/cubase/][Cubase]]
 
 An old but still updated popular DAW, and the original home of [[#vst][VST plugins]].

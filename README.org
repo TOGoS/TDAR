@@ -61,6 +61,23 @@ This way I can go off and experiment and any mess I make is somewhat isolated.
 - P0025 :: Deno sound generator thing
 - [[./P0026/][P0026]] :: Clip-to-noise effect
 
+** Video Updates
+:PROPERTIES:
+:CUSTOM_ID: video-updates
+:END:
+
+| number |       date | link/title                                                    | topic                                                       |
+|--------+------------+---------------------------------------------------------------+-------------------------------------------------------------|
+|      ? | 2021-12-07 | [[https://youtu.be/Pe0lSw2EGxE][SynthGen Update, 2021-12-07]] (earlier take, missing visual)    |                                                             |
+|      1 | 2021-12-07 | [[https://youtu.be/YvL52MezWtQ][2021-12-07 SynthGen Update, take 5 or 6 or so]]                 | SG-P20-R                                                    |
+|      2 |          ? | [[https://youtu.be/TwMJtUfY3UQ][SynthGen 2100 Update #2]]                                       | SG-P20-S, goat shack, cats                                  |
+|      3 | 2022-01-10 | [[https://youtu.be/sty29o8sUKI][SynthGen Update 3, take 1]]                                     | TDAR (used to generate graphics for SG-P20-R), sick chicken |
+|        | 2022-01-31 | [[https://youtu.be/szFkaZtkbOE][SG-P20-C 2022-01-31 demo]]                                      | SG-P20-C                                                    |
+|      4 | 2022-02-02 | [[https://youtu.be/x6ibLIZGjVo][SynthGen2100 Update #4]]                                        | SG-P20-R, SG-P20-C, SG-P20-S, hay baile goat wall           |
+|        | 2022-02-17 | [[https://youtu.be/1wEDnh0b7hc][Goat Fort Tour Take 3]]                                         | goat fort (only vaguely SynthGen-related)                   |
+|    5.1 | 2022-09-03 | [[https://youtu.be/SiKqzO_wIho][SynthGen Update #5, Part 1: list-todo.ts]]                      | list-todo                                                   |
+|    5.2 | 2022-09-04 | [[https://youtu.be/UqLWNpEVnhM][SynthGen Update #5, Part 2: ListToDo27 Workflow Demonstration]] | list-todo                                                   |
+
 ** Additional documentation
 
 See [[./P0016][P0016]] for developer documentation.

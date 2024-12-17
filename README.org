@@ -60,6 +60,7 @@ This way I can go off and experiment and any mess I make is somewhat isolated.
 - P0024 :: Attempt to use Yjs from Deno
 - P0025 :: Deno sound generator thing
 - [[./P0026/][P0026]] :: Clip-to-noise effect
+- P0027 :: Stewie Wii Balance Board Project
 
 ** Video Updates
 :PROPERTIES:

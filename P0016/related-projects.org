@@ -367,3 +367,9 @@ Tone.js is a Web Audio framework for creating interactive music in the browser. 
 #+BEGIN_QUOTE
 With the catalogue available it is possible to study the workings of transistors & audio filtering, all the way to programming an EEPROM to run a basic program
 #+END_QUOTE
+
+** Other / to-be-categorized
+
+*** [[https://benjamin.kuperberg.fr/chataigne/en][Chataigne]]
+
+Added [2024-12-24] because Stewie mentioned it.

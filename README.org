@@ -81,6 +81,7 @@ See also: [[https://www.youtube.com/playlist?list=PL_D4O1bzTrlZgQud9HXS3bi0-V5Nd
 |        | 2022-02-17 | [[https://youtu.be/1wEDnh0b7hc][Goat Fort Tour Take 3]]                                         | goat fort (only vaguely SynthGen-related)                   |
 |    5.1 | 2022-09-03 | [[https://youtu.be/SiKqzO_wIho][SynthGen Update #5, Part 1: list-todo.ts]]                      | list-todo                                                   |
 |    5.2 | 2022-09-04 | [[https://youtu.be/UqLWNpEVnhM][SynthGen Update #5, Part 2: ListToDo27 Workflow Demonstration]] | list-todo                                                   |
+|      6 | 2024-12-28 | [[https://youtu.be/bv-oBYxgso8][SynthGen Update #6: Wii Balance Board Events to OSC]]           | P0027/WBBReader2                                            |
 
 ** Additional documentation
 

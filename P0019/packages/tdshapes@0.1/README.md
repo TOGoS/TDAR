@@ -28,21 +28,8 @@ and transformation algorithms on 2D shapes', which would obsolete:
 
 While also making nice visualizations for the web.
 
-### [2025-01-05] Stream of Consciousness
+## See Also
 
-As of [2025-01-05], I've been doing a bit of vector/polygon math
-in OpenSCAD (TOGPath1.scad, etc).  Some of it's a bit buggy.
-
-I kind of want to come up with better algorithms for modifying 2D
-shapes in a language that I can then compile to OpenSCAD or to
-other languages.
-
-Which in the age of LLMs might be a little silly,
-since it might be 'easier' to just write it in TypeScript
-and then have ChatGPT translate it for me as needed.
-
-Why don't I just write this stuff in Scheme, then?
-Or Haxe.  Or Raku.
-
-All this wishy-washiness is, I think, a symptom of cart-before-horsism.
-I would make more progress if I had a specific target in mind.
+As of [2025-01-05]:
+- Scratch38-S0010 has the start of some OpenSCAD-generation Unison code
+- P0024 is actually ahead of this bracnh w.r.t. shape classes

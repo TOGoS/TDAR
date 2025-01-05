@@ -16,8 +16,6 @@ and then have ChatGPT translate it for me as needed.
 Why don't I just write this stuff in Scheme, then?
 Or Haxe.  Or Raku.
 
-Note that Scratch38-S0010 already has the start of some OpenSCAD-generation Unison code.
-
 I think the answer is that I expect to be more effective with TypeScript.
 
 All this wishy-washiness is, I think, a symptom of cart-before-horsism.

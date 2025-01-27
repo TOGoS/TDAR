@@ -61,6 +61,7 @@ This way I can go off and experiment and any mess I make is somewhat isolated.
 - P0025 :: Deno sound generator thing
 - [[./P0026/][P0026]] :: Clip-to-noise effect
 - P0027 :: Stewie Wii Balance Board Project
+- P0028 :: Wii Balance Board Reader (in Deno, formerly part of P0027)
 
 ** Video Updates
 :PROPERTIES:
@@ -82,6 +83,8 @@ See also: [[https://www.youtube.com/playlist?list=PL_D4O1bzTrlZgQud9HXS3bi0-V5Nd
 |    5.1 | 2022-09-03 | [[https://youtu.be/SiKqzO_wIho][SynthGen Update #5, Part 1: list-todo.ts]]                      | list-todo                                                   |
 |    5.2 | 2022-09-04 | [[https://youtu.be/UqLWNpEVnhM][SynthGen Update #5, Part 2: ListToDo27 Workflow Demonstration]] | list-todo                                                   |
 |      6 | 2024-12-28 | [[https://youtu.be/bv-oBYxgso8][SynthGen Update #6: Wii Balance Board Events to OSC]]           | P0027/WBBReader2                                            |
+|      7 | 2025-01-26 | [[https://youtu.be/xqG6yyhCYuw][Writing a TextInput with CoPilot, Part 1]]                      | Getting VS Code [re]set up to CoPilot with me               |
+|    7.2 | 2025-01-26 | [[https://youtu.be/Z8lwdbMSGfY][Writing a TextInput with CoPilot, Part 2]]                      | Making CoPilot fix the TextInput class it wrote earlier     |
 
 ** Additional documentation
 

@@ -86,6 +86,8 @@ See also: [[https://www.youtube.com/playlist?list=PL_D4O1bzTrlZgQud9HXS3bi0-V5Nd
 |    7.1 | 2025-01-26 | [[https://youtu.be/xqG6yyhCYuw][Writing a TextInput with CoPilot, Part 1]]                      | Getting VS Code [re]set up to CoPilot with me               |
 |    7.2 | 2025-01-26 | [[https://youtu.be/Z8lwdbMSGfY][Writing a TextInput with CoPilot, Part 2]]                      | Making CoPilot fix the TextInput class it wrote earlier     |
 |    7.3 | 2025-01-27 | [[https://youtu.be/eQNtdRVXOTo][Configuring PLATFORMIO_UPLOAD_PORT]] ([[https://youtu.be/rDHBaiXQ4eU][former version]])           | Taking way too long to set an environment variable          |
+|    7.4 | 2025-02-01 | [[https://youtu.be/DAHIBHAl1XQ][Switching from PlatformIO to the Pico SDK]]                     | Initial setup of a Pico SDK project in Visual Studio Code   |
+|    7.5 | 2025-02-01 | [[https://youtu.be/lIHnrHrsmRc][BTStack Frustration]]                                           | Trying to get the BTStack run loop working in the Pico SDK  |
 
 ** Additional documentation
 

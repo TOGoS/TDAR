@@ -62,6 +62,7 @@ This way I can go off and experiment and any mess I make is somewhat isolated.
 - [[./P0026/][P0026]] :: Clip-to-noise effect
 - P0027 :: Stewie Wii Balance Board Project
 - P0028 :: Wii Balance Board Reader (in Deno, formerly part of P0027)
+- P0029 :: Different Deno sound generator thing
 
 ** Video Updates
 :PROPERTIES:

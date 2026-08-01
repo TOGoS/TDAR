@@ -377,7 +377,7 @@ export function mkdirAndWriteXmlFile(path:string, xml:XMLElement) : Promise<void
 
 //// Read some XML
 
-import * as xmlio from 'SGP0019PACKAGES/tdxml@0.1/xmlio.ts';
+import * as xmlio from 'jsr:@togos/tsoft1008@0.1.0/xmlio';
 
 export function loadSvgDefs(element:XMLElement, into:XMLNode[]) {
 	if( !element.children ) return;

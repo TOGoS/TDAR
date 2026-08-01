@@ -7,7 +7,7 @@ import Logger, {LevelFilteringLogger, PrefixLogger, NULL_LOGGER} from '../src/sg
 import ComplexAmount, * as camt from 'SGP0019PACKAGES/tddims@0.1/ComplexAmount.ts';
 import Unit from 'SGP0019PACKAGES/tddims@0.1/Unit.ts';
 import PrettyXMLEmitter from 'SGP0019PACKAGES/sgutils@0.1/PrettyXMLEmitter.ts';
-import {XMLElement} from 'SGP0019PACKAGES/tdxml@0.1/xmlio.ts';
+import {XMLElement} from 'jsr:@togos/tsoft1008@0.1.0/xmlio';
 import {
 	REASON_HD_PIXEL, INCH, inches,
 

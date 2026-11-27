@@ -6,8 +6,13 @@ export async function readonlify(file:FilePath) : Promise<void> {
 	try {
 		const stat = await Deno.stat(file);
 		if( stat.mode != null ) {
-			const newMode = stat.mode & 0o333;
-			Deno.chmod(file, newMode);
+			// Strip write bits from every class (~0o222), NOT ~0o444:
+			// the old 0o333 mask cleared the EXECUTE bits and left the
+			// owner's write permission intact -- a bug invisible on
+			// Windows, where attrib +R did the real work afterward.
+			const newMode = stat.mode & ~0o222;
+			await Deno.chmod(file, newMode);
+			if( Deno.build.os != "windows" ) return;
 		}
 	} catch( _ ) {
 		// Okay that didn't work; try the next thing.
